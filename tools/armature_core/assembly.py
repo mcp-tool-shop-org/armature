@@ -707,7 +707,7 @@ def gate_batch_topology(graph, n_frames, batch_id, video_id, save_id, *, expecte
                 problems, "slot_not_bound_to_a_link",
                 f"a batch slot is not bound to a link at all: slot(s) {bad_slots} must "
                 f"each be a [node_id, output_index] 2-element list "
-                f"(got { {k: bi[k] for k in bad_slots[:4]}!r })")
+                f"(got { {k: bi[k] for k in bad_slots[:4]}!r})")
         elif len(set(sources)) != n:
             _problem(problems, "duplicated_load_image",
                 f"the batch's {len(bi)} slot(s) name only {len(set(sources))} distinct "

@@ -789,7 +789,7 @@
           "path": "pyproject.toml"
         },
         {
-          "hash": "4b4f605cce169e47761ec9cd91f0f80304ffa2431fb9bed558298ad8f6066d3b",
+          "hash": "4e5731c4d19fa7f3da10b81e46c9c1471f2756cbf8630da0918644c173905f42",
           "path": "verify.ps1"
         }
       ],
@@ -28049,7 +28049,7 @@
             "test_verify_runs_the_package_from_a_clean_install_the_way_ci_does",
             "test_verify_selects_its_artifacts_by_a_derived_name_not_a_glob"
           ],
-          "hash": "bfe5e52bf8828d52ead15f6c2d39456fc68e878fc6d465e72214610641f7f9f7",
+          "hash": "ec144929e9f4595d6e7faf9c48f7502640f0807ff8b8d8545a139a09c1d16dbf",
           "importsFiles": [
             "tests/conftest.py",
             "tests/test_ci_workflows.py"
@@ -29491,7 +29491,7 @@
               "line": 1187
             }
           ],
-          "hash": "5590534bec0e06dfd1fb733381bd1d198c0b3b88c78deca0adfc48a6bc83cf5a",
+          "hash": "dd46cdf08a3120ff8a1cf9a08e4358d1c94fef7a5b9af66910c86e9f50717e0d",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/route_gates.py",
@@ -50414,7 +50414,7 @@
   ],
   "engine": "1.26.0",
   "generatedFrom": {
-    "commit": "b0350b721da91953ace008dcd2c802d6da693823",
+    "commit": "493ce5489d834ab94a2849bb39413b6517dc85b3",
     "tracked": 537
   },
   "landings": [

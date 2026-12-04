@@ -262,8 +262,18 @@ function Invoke-Leg {
             Write-Host "  command exited $code : $($_.Exception.Message)" -ForegroundColor Red
         }
     } catch {
-        $failureMessage = ($_.Exception.Message -split '\r?\n')[0].Trim()
-        $msgLine = ($failureMessage -creplace '\s*At (?:line|(?:[A-Za-z]:)?[^\r\n:]+):\d+ char:\d+', '').Trim()
+        $msgHead = ($_.Exception.Message -split '\r?\n')[0].Trim()
+        $posHead = if ($_.InvocationInfo -and $_.InvocationInfo.PositionMessage) {
+            ($_.InvocationInfo.PositionMessage -split '\r?\n')[0].Trim()
+        } else {
+            ''
+        }
+        $failureMessage = if ($posHead -and ($msgHead -notmatch 'At (?:line|[^\r\n]+?):\d+ char:\d+')) {
+            "$msgHead $posHead"
+        } else {
+            $msgHead
+        }
+        $msgLine = ($failureMessage -creplace '\s*At (?:line|[^\r\n]+?):\d+ char:\d+', '').Trim()
         $line = '  leg raised:'
         foreach ($word in ($msgLine -split '\s+')) {
             if (-not $word) { continue }
@@ -987,7 +997,7 @@ foreach ($r in $results) {
     $colour = if ($r.Outcome -eq 'PASS') { 'Green' } else { 'Red' }
     Write-VerifyLine ("  {0,-52} {1,7:F1}s  {2}" -f $r.Leg, $r.Seconds, $verdict) -ForegroundColor $colour
     if ($detail) {
-        $displayDetail = ($detail -creplace '\s*At (?:line|(?:[A-Za-z]:)?[^\r\n:]+):\d+ char:\d+', '').Trim()
+        $displayDetail = ($detail -creplace '\s*At (?:line|[^\r\n]+?):\d+ char:\d+', '').Trim()
         $line = '   '
         foreach ($word in ($displayDetail -split '\s+')) {
             if (-not $word) { continue }

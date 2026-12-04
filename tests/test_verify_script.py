@@ -2021,6 +2021,8 @@ def test_invoke_leg_and_receipt_preserve_per_leg_failure_detail(tmp_path):
     assert rows["pass-leg"]["Failure"] is None, rows["pass-leg"]
     assert "non-zero exit code: 7" in rows["native-fail"]["Failure"], rows["native-fail"]
     assert "armature-no-such-binary-8481819" in rows["raised-fail"]["Failure"], rows["raised-fail"]
+    assert "At " in rows["raised-fail"]["Failure"] and "char:" in rows["raised-fail"]["Failure"], rows["raised-fail"]
+    assert not re.search(r"At .+?:\d+ char:\d+", "\n".join(proc.stdout.splitlines()[:-1])), proc.stdout
     assert rows["hand-refusal"]["Failure"] == "custom hand refusal", rows["hand-refusal"]
 
     # End-to-end receipt Detail on a failing verify.ps1 partial run.
