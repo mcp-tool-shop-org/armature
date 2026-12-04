@@ -95,6 +95,7 @@ class MeasurementWithoutScene(ArmatureError):
 
 
 def scene_fps():
+    """Return the active Blender scene's effective frame rate (`fps / fps_base`)."""
     sc = bpy.context.scene
     return sc.render.fps / (sc.render.fps_base or 1.0)
 
@@ -103,18 +104,35 @@ def scene_fps():
 
 
 def reset_scene():
+    """Reset Blender to empty factory settings and return the fresh `bpy.context.scene`."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     return bpy.context.scene
 
 
 def set_frame_rate(scene, fps):
-    """Pin the scene's frame rate. MUST be called before `import_glb`.
+    """Pin the scene's integer frame rate (`fps_base = 1.0`). MUST be called before `import_glb`.
 
     glTF stores animation key times in **seconds**, and the importer converts them to
     frames using the scene's rate *at import time*. Setting the rate afterwards does not
-    move the keys — they are already on the wrong frames.
+    move the keys — they are already on the wrong frames. `fps` must be a positive
+    integer (or integral float); booleans, non-positive values, and fractional rates
+    are refused rather than silently truncated via `int(fps)`.
     """
-    scene.render.fps = int(fps)
+    fps_int = None
+    if not (isinstance(fps, bool) or type(fps).__name__ == "bool_"):
+        if isinstance(fps, numbers.Integral):
+            if int(fps) > 0:
+                fps_int = int(fps)
+        elif isinstance(fps, float):
+            if math.isfinite(fps) and fps > 0.0 and fps.is_integer():
+                fps_int = int(fps)
+    if fps_int is None:
+        raise ArmatureError(
+            f"set_frame_rate fps={fps!r} must be a positive integer frame rate "
+            f"(fractional or non-positive rates cannot be represented at fps_base=1.0)",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "scene_fps_not_positive_int", "fps": repr(fps)})
+    scene.render.fps = fps_int
     scene.render.fps_base = 1.0
     return scene
 
@@ -225,6 +243,13 @@ def render_visible_meshes(scene, objects):
 
 
 def configure_render(scene, spec, width, height):
+    """Apply `spec['render']`, resolution, integer `fps`, and timeline range to `scene`.
+
+    Configures CYCLES (deterministic seed 0, box pixel filter, denoising off) or EEVEE
+    sampling, pins `fps_base = 1.0` with integer `spec['frames']['fps']`, sets the frame
+    range (`1..count` for `per_frame` subject animation, `1..1` otherwise), and settles
+    the scene on frame 1.
+    """
     r = spec["render"]
     scene.render.engine = r["engine"]
     scene.render.resolution_x = width
@@ -863,6 +888,13 @@ def orbit_azimuth(frame_index, count, start_deg, sweep_deg):
 
 
 def orbit_matrix(target, radius, elevation_deg, azimuth_deg):
+    """Build a 4x4 camera `matrix_world` orbiting `target` at `(radius, elevation_deg, azimuth_deg)`.
+
+    Places the camera in Blender's Z-up world frame and tracks `target` down the camera's
+    local `-Z` axis with `+Y` up (`to_track_quat('-Z', 'Y')`). Refuses non-finite targets,
+    non-positive radii, non-finite angles, and vertical gimbal lock (`|cos(el)| < 1e-9`)
+    with `CameraGeometry`.
+    """
     t_vals = []
     if not isinstance(target, (str, bytes, dict, set, frozenset)):
         try:
@@ -933,6 +965,11 @@ def orbit_matrix(target, radius, elevation_deg, azimuth_deg):
 
 
 def make_camera(scene, spec):
+    """Create and link `armature_cam` from `spec['camera']` (`lens_mm`, `sensor_mm`, clip range).
+
+    Uses `sensor_fit = 'AUTO'` to match `half_fovs` (`sensor_mm` spans `max(width, height)`),
+    links the camera object into `scene.collection`, and assigns `scene.camera`.
+    """
     cam_data = bpy.data.cameras.new("armature_cam")
     c = spec["camera"]
     cam_data.lens = float(c["lens_mm"])
@@ -1288,6 +1325,7 @@ def read_exr(path):
 
 
 def blender_provenance():
+    """Return version, build hash/date, and numpy version metadata for run manifests."""
     return {
         "version": bpy.app.version_string,
         "version_tuple": list(bpy.app.version),

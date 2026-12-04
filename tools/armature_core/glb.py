@@ -527,18 +527,22 @@ def _accessor_values(js, bin_chunk, accessor_index, path):
     ctype = acc.get("componentType")
     if ctype not in COMPONENT:
         raise MalformedGLB(
-            f"{path}: accessor {accessor_index} has unsupported componentType {ctype!r}",
+            f"{path}: accessor {accessor_index} has unsupported componentType {ctype!r}; "
+            f"supported glTF componentType codes: {sorted(COMPONENT)}",
             {"gate": None, "andon": "MalformedGLB",
              "clause": "animation_unsupported_component_type",
-             "accessor": accessor_index, "componentType": ctype, "path": str(path)})
+             "accessor": accessor_index, "componentType": ctype,
+             "supported": sorted(COMPONENT), "path": str(path)})
     fmt, csize = COMPONENT[ctype]
     atype = acc.get("type")
     if atype not in TYPE_COUNT:
         raise MalformedGLB(
-            f"{path}: accessor {accessor_index} has unsupported type {atype!r}",
+            f"{path}: accessor {accessor_index} has unsupported type {atype!r}; "
+            f"supported glTF accessor types: {sorted(TYPE_COUNT)}",
             {"gate": None, "andon": "MalformedGLB",
              "clause": "animation_unsupported_accessor_type",
-             "accessor": accessor_index, "type": atype, "path": str(path)})
+             "accessor": accessor_index, "type": atype,
+             "supported": sorted(TYPE_COUNT), "path": str(path)})
     ncomp = TYPE_COUNT[atype]
     count = _as_strict_int(acc.get("count", 0), f"accessor[{accessor_index}].count", path)
     if count < 1:
@@ -660,7 +664,19 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
 
       * `frames` — list of `{frame, t, local: {bone: 3x3}, root: [x,y,z]}`
       * `retarget` — node-name -> sitelist-bone map actually used
-      * `source` — animation name/index, fps, duration
+      * `root_bone` — sitelist bone supplying root translation (`"hips"`, sole
+        translation bone, or `None` when no translation channel exists)
+      * `source` — `{path, animation_index, animation_name, fps, duration, n_frames,
+        n_tracks, cubicspline_samplers, skipped_channel_paths}`
+
+    Interpolation and channel rules:
+      * `'LINEAR'` and `'STEP'` are evaluated directly (`_slerp_quat` for rotations,
+        linear blend for translations). `'CUBICSPLINE'` samplers strip `[in-tangent,
+        value, out-tangent]` tangents to keep key values and evaluate piecewise
+        `'LINEAR'` / `_slerp_quat` as a linearised approximation (recorded in
+        `source["cubicspline_samplers"]`).
+      * Non-TRS target paths (such as morph-target `'weights'`) are skipped and recorded
+        in `source["skipped_channel_paths"]`; `'scale'` channels are refused by name.
 
     Unmapped animated joints are refused by name (no silent drop). Atlas / mesh identity
     gates are untouched — this path never opens image bufferViews.
@@ -710,6 +726,8 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
     tracks = []  # (bone_or_None_for_root_only, path_kind, times, values, interpolation)
     seen_targets = {}
     unmapped = []
+    skipped_paths = []
+    cubicspline_samplers = []
     duration = 0.0
     for ci, raw_ch in enumerate(channels):
         ch = _require_container(raw_ch, dict, f"channels[{ci}]", path)
@@ -719,6 +737,7 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
         path_kind = target.get("path")
         samp_i = ch.get("sampler")
         if path_kind not in ("rotation", "translation", "scale"):
+            skipped_paths.append(path_kind if isinstance(path_kind, str) else repr(path_kind))
             continue
         if path_kind == "scale":
             # Scale is not part of the sitelist motion record; refuse rather than drop.
@@ -800,12 +819,15 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
                  "sampler": samp_i, "n_times": len(times), "n_values": len(values_raw),
                  "path": str(path)})
         interp = samp.get("interpolation", "LINEAR")
-        if interp not in ("LINEAR", "STEP", "CUBICSPLINE"):
+        valid_interps = ("LINEAR", "STEP", "CUBICSPLINE")
+        if interp not in valid_interps:
             raise MalformedGLB(
-                f"{path}: sampler {samp_i} interpolation {interp!r} is unsupported",
+                f"{path}: sampler {samp_i} interpolation {interp!r} is unsupported; "
+                f"supported glTF interpolations: {list(valid_interps)}",
                 {"gate": None, "andon": "MalformedGLB",
                  "clause": "animation_interpolation_unsupported",
-                 "sampler": samp_i, "interpolation": interp, "path": str(path)})
+                 "sampler": samp_i, "interpolation": interp,
+                 "supported": list(valid_interps), "path": str(path)})
         if interp == "CUBICSPLINE":
             # glTF packs [in-tangent, value, out-tangent] per key; take the middle.
             if len(values_raw) != len(times) * 3:
@@ -816,6 +838,8 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
                      "clause": "animation_cubicspline_length_mismatch",
                      "sampler": samp_i, "path": str(path)})
             values_raw = [values_raw[i * 3 + 1] for i in range(len(times))]
+            if samp_i not in cubicspline_samplers:
+                cubicspline_samplers.append(samp_i)
             interp = "LINEAR"
         duration = max(duration, times[-1] if times else 0.0)
         target_key = (bone, path_kind)
@@ -853,12 +877,19 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
              "retarget": dict(retarget), "path": str(path)})
 
     if not tracks:
+        skipped_note = (
+            f" (skipped {len(skipped_paths)} non-TRS channel(s) with target path(s) "
+            f"{sorted(set(skipped_paths))})"
+            if skipped_paths else ""
+        )
         raise MalformedGLB(
             f"{path}: animation {animation_index} produced no rotation/translation tracks "
-            f"after retarget",
+            f"after retarget{skipped_note}",
             {"gate": None, "andon": "MalformedGLB",
              "clause": "animation_no_usable_tracks",
-             "animation_index": animation_index, "path": str(path)})
+             "animation_index": animation_index,
+             "skipped_channel_paths": list(skipped_paths),
+             "path": str(path)})
 
     try:
         fps = float("nan") if isinstance(fps, bool) else float(fps)
@@ -925,6 +956,8 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
             "duration": duration,
             "n_frames": n_frames,
             "n_tracks": len(tracks),
+            "cubicspline_samplers": cubicspline_samplers,
+            "skipped_channel_paths": list(skipped_paths),
         },
     }
 
@@ -952,14 +985,16 @@ def as_motion_record(path, animation_index=0, fps=24.0, retarget=None,
         "retarget": anim["retarget"],
         "root_bone": anim.get("root_bone"),
     }
+    reserved_keys = ("source", "retarget", "root_bone")
     if extra:
         for k, v in extra.items():
             if k in payload:
                 raise MalformedGLB(
-                    f"as_motion_record extra key {k!r} collides with animation metadata",
+                    f"{path}: as_motion_record extra key {k!r} collides with reserved "
+                    f"animation metadata keys {list(reserved_keys)}",
                     {"gate": None, "andon": "MalformedGLB",
                      "clause": "motion_record_extra_key_collision", "key": k,
-                     "path": str(path)})
+                     "reserved": list(reserved_keys), "path": str(path)})
             payload[k] = v
     return lift_solve.dump_motion_record(
         frames, tool=tool or "glb.read_animation",

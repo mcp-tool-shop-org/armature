@@ -346,9 +346,12 @@ def facing(verts, z_ankle, height, z_ground):
     foot = verts[verts[:, 2] < z_ground + 0.03 * height]
     shin = verts[(verts[:, 2] >= z_ankle) & (verts[:, 2] < z_ankle + 0.05 * height)]
     if len(foot) == 0 or len(shin) == 0:
-        raise LandmarkError("no foot or shin slab to read facing from",
+        raise LandmarkError(
+            f"no foot or shin slab to read facing from "
+            f"(n_foot={len(foot)}, n_shin={len(shin)})",
             {"gate": None, "andon": "LandmarkError",
-             "clause": "no_slab_to_read_facing_from"})
+             "clause": "no_slab_to_read_facing_from",
+             "n_foot": int(len(foot)), "n_shin": int(len(shin))})
     y_shin = float(shin[:, 1].mean())
     fwd = float(foot[:, 1].max()) - y_shin
     back = y_shin - float(foot[:, 1].min())
@@ -561,7 +564,7 @@ def derive_proportion_fallback(verts, character_class="proportion_fallback"):
     box = {"lo": lo.tolist(), "hi": hi.tolist(), "height": h, "width": w}
     return _landmark_dict_shape(
         marks, prov, character_class,
-        extra={"box": box, "facing": {"facing_y_sign": 1.0, "left_x_sign": 1.0},
+        extra={"box": box, "facing": {"facing_y_sign": 1.0, "left_x_sign": -1.0},
                "regions": {"x_centreline": float(mid[0])}, "n_bands": None})
 
 
@@ -625,9 +628,12 @@ def derive(verts, n_bands=200, character_class="mannequin_balls", imported_sites
     leg_widths = [(i, max(c["x_hi"] - c["x_lo"] for c in bands[i]["clusters"]))
                   for i in range(l0, l1) if bands[i]["clusters"]]
     if len(leg_widths) < 4:
-        raise LandmarkError("too few leg-only bands to locate an ankle",
+        raise LandmarkError(
+            f"too few leg-only bands to locate an ankle "
+            f"(got {len(leg_widths)}, need at least 4)",
             {"gate": None, "andon": "LandmarkError",
-             "clause": "too_few_leg_bands_for_an_ankle"})
+             "clause": "too_few_leg_bands_for_an_ankle",
+             "n_leg_bands": int(len(leg_widths)), "min_leg_bands": 4})
     shin_ref = float(np.median([w for _, w in leg_widths[len(leg_widths) // 2:]]))
     flare = [i for i, w in leg_widths if w >= 1.6 * shin_ref]
     i_ankle = (max(flare) + 1) if flare else leg_widths[0][0]
@@ -718,7 +724,7 @@ def derive(verts, n_bands=200, character_class="mannequin_balls", imported_sites
     put("crotch", (trunk_x_at(z_crotch), y_trunk, z_crotch),
         "MEASURED — band where the two legs merge; x from the trunk column's own centroid")
     put("neck_base", (trunk_x_at(z_neck_base), y_trunk, z_neck_base),
-        "MEASURED — lowest band above the neck minimum at ≥2× its width; x from the "
+        "MEASURED — highest band below the neck minimum at >=2x its width; x from the "
         "trunk column's own centroid")
     put("head_base", (trunk_x_at(z_head_base), y_trunk, z_head_base),
         "MEASURED — lowest band above the neck minimum at ≥2× its width; x from the "
@@ -746,7 +752,8 @@ def derive(verts, n_bands=200, character_class="mannequin_balls", imported_sites
                 f"side {side}: arm trace has {len(arm)} bands and leg trace {len(leg)}; "
                 f"a limb centreline read off fewer than four bands is noise",
                 {"gate": None, "andon": "LandmarkError",
-                 "clause": "limb_trace_too_short"})
+                 "clause": "limb_trace_too_short",
+                 "side": side, "arm_bands": int(len(arm)), "leg_bands": int(len(leg))})
         arm, arm_health = _prune_discontinuities(arm, f"arm_{side}")
         leg, leg_health = _prune_discontinuities(leg, f"leg_{side}")
         traces[f"arm_{side}"], traces[f"leg_{side}"] = arm, leg

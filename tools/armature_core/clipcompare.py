@@ -56,11 +56,16 @@ def _f(a):
 
 
 def _require_hw3_valid(arr, role, where):
-    if arr.ndim != 3 or arr.shape[2] < 3:
+    if arr.ndim != 3 or arr.shape[2] != 3:
+        ev = {"gate": None, "andon": "ClipCompareError", "clause": "frame_not_hw3",
+              "where": where, "role": role, "shape": list(arr.shape)}
+        if role == "source":
+            ev["source_shape"] = list(arr.shape)
+        elif role == "decoded":
+            ev["decoded_shape"] = list(arr.shape)
         raise ClipCompareError(
             f"{where}: {role} expected an (H, W, 3) frame, got shape {arr.shape}",
-            {"gate": None, "andon": "ClipCompareError", "clause": "frame_not_hw3",
-             "where": where, "role": role, "source_shape": list(arr.shape)})
+            ev)
     if arr.shape[0] == 0 or arr.shape[1] == 0:
         raise ClipCompareError(
             f"{where}: {role} frame has empty spatial dimensions {arr.shape}",
@@ -90,7 +95,7 @@ def frame_fidelity(src, dec):
     accepted anything. The reduction axis is now named in the returned dict as well.
     """
     s, d = _f(src), _f(dec)
-    if s.ndim != 3 or s.shape[2] < 3:
+    if s.ndim != 3 or s.shape[2] != 3:
         raise ClipCompareError(
             f"expected an (H, W, 3) frame, got shape {s.shape}",
             {"gate": None, "andon": "ClipCompareError", "clause": "frame_not_hw3",
@@ -157,7 +162,7 @@ def gradient_split(src, dec, top_frac=0.10, flat_frac=0.50):
       module over).
     """
     s, d = _f(src), _f(dec)
-    if s.ndim != 3 or s.shape[2] < 3:
+    if s.ndim != 3 or s.shape[2] != 3:
         raise ClipCompareError(
             f"expected an (H, W, 3) frame, got shape {s.shape}",
             {"gate": None, "andon": "ClipCompareError", "clause": "frame_not_hw3",

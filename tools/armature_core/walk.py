@@ -271,15 +271,19 @@ def gate_stance_frac_is_modelled(stance_frac, where="GaitParams"):
     support blend and hip_z from `stance_frac`, so every value in (0, 1) is modelled.
     Values outside that interval still cannot describe a leg cycle. Raises `GaitGate`.
     """
-    try:
-        sf = float("nan") if isinstance(stance_frac, bool) else float(stance_frac)
-    except (TypeError, ValueError):
-        sf = float("nan")
-    if not math.isfinite(sf) or not (0.0 < sf < 1.0):
+    sf = None
+    if not (isinstance(stance_frac, bool) or type(stance_frac).__name__ == "bool_"):
+        try:
+            sf = float(stance_frac)
+        except (TypeError, ValueError, OverflowError):
+            sf = None
+    if sf is None or not math.isfinite(sf) or not (0.0 < sf < 1.0):
+        sf_disp = repr(stance_frac) if sf is None else str(sf)
+        sf_ev = repr(stance_frac) if (sf is None or not math.isfinite(sf)) else sf
         raise GaitGate(
-            f"stance_frac={sf} ({where}); a leg cycle needs stance_frac in (0, 1)",
+            f"stance_frac={sf_disp} ({where}); a leg cycle needs stance_frac in (0, 1)",
             {"clause": "stance_frac_outside_0_1",
-             "gate": "GAIT", "andon": "GaitGate", "stance_frac": sf,
+             "gate": "GAIT", "andon": "GaitGate", "stance_frac": sf_ev,
              "where": where})
     phases = gait_phase_fractions(sf)
     named = [n for n, v in NAMED_GAITS.items() if v == sf]
@@ -470,10 +474,14 @@ class GaitParams:
                      "named_gait": named_gait, "known": sorted(NAMED_GAITS)})
             stance_frac = NAMED_GAITS[named_gait]
         self.named_gait = named_gait
-        try:
-            self.stance_frac = float("nan") if isinstance(stance_frac, bool) else float(stance_frac)
-        except (TypeError, ValueError):
-            self.stance_frac = float("nan")
+        raw_stance_frac = stance_frac
+        sf_parsed = None
+        if not (isinstance(stance_frac, bool) or type(stance_frac).__name__ == "bool_"):
+            try:
+                sf_parsed = float(stance_frac)
+            except (TypeError, ValueError, OverflowError):
+                sf_parsed = None
+        self.stance_frac = float("nan") if sf_parsed is None else sf_parsed
         self.contralateral_offset = float(CONTRALATERAL_OFFSET)
         self.hip_swing_deg = _finite_float("hip_swing_deg", hip_swing_deg)
         self.knee_flex_deg = _finite_float("knee_flex_deg", knee_flex_deg)
@@ -494,15 +502,18 @@ class GaitParams:
         # = keyframed bearing (held between keys).
         self.heading_deg = heading_deg
 
-        if not math.isfinite(self.stance_frac) or not (0.0 < self.stance_frac < 1.0):
+        if sf_parsed is None or not math.isfinite(self.stance_frac) or not (0.0 < self.stance_frac < 1.0):
+            sf_disp = repr(raw_stance_frac) if sf_parsed is None else str(self.stance_frac)
+            sf_ev = (repr(raw_stance_frac)
+                     if (sf_parsed is None or not math.isfinite(self.stance_frac))
+                     else self.stance_frac)
             raise WalkError(
-                f"stance_frac={self.stance_frac}; a leg must spend part of the cycle on "
-                f"the ground and part of it in the air",
+                f"stance_frac={sf_disp} must be in (0, 1); a leg must spend part of "
+                f"the cycle on the ground and part of it in the air",
                 {"gate": None, "andon": "WalkError",
                  "clause": "stance_frac_outside_0_1",
-                 "stance_frac": self.stance_frac},
+                 "stance_frac": sf_ev},
             )
-        gate_stance_frac_is_modelled(self.stance_frac, where="GaitParams")
 
     @property
     def n_frames(self):
@@ -587,10 +598,10 @@ class Performer:
                                        ("height", self.height))
                         if not math.isfinite(v) or v <= 0.0])
             raise WalkError(
-                f"the measured {' and '.join(_failed)} is not positive "
+                f"the measured {' and '.join(_failed)} is not finite and positive "
                 f"(leg_length={self.leg_length}, height={self.height}); the gait scales "
                 f"itself against this character's own measurements and both must be "
-                f"greater than zero",
+                f"finite and greater than zero",
                 {"gate": None, "andon": "WalkError", "clause": "measurement_not_positive",
                  "leg_length": self.leg_length, "height": self.height,
                  "not_positive": _failed})
@@ -675,7 +686,20 @@ def _stance_delta(s_of, L, a, b, amp_a, amp_b, key):
 
 
 def resolve_heading_schedule(heading_deg, n_frames):
-    """Expand heading_deg into a per-frame yaw list (degrees). None → all zeros."""
+    """Expand `heading_deg` into a per-frame yaw list (degrees) of length `n_frames`.
+
+    Accepted forms:
+      * `None` -> `[0.0] * n_frames`.
+      * finite scalar (`int` / `float`, non-bool) -> `[float(heading_deg)] * n_frames`.
+      * sequence of finite floats -> per-frame yaw list; length must equal `n_frames`
+        (including `[]` when `n_frames > 0`, which raises `heading_length_mismatch`).
+      * non-empty sequence of `{frame, heading_deg}` keyframe dicts -> sorted by integer
+        `frame`, extended with `(0, first_yaw)` when the earliest key has `frame > 0`
+        and `(n_frames - 1, last_yaw)` when the latest key has `frame < n_frames - 1`.
+        Yaws step-hold (never lerp) from each `frame <= fi` until the next key; out-of-
+        range negative frames apply from frame 0, frames `>= n_frames` never fire, and
+        duplicate `frame` entries keep the last yaw in input order.
+    """
     if (isinstance(n_frames, bool) or type(n_frames).__name__ == "bool_"
             or not isinstance(n_frames, numbers.Integral) or int(n_frames) < 0):
         raise WalkError(
@@ -695,7 +719,7 @@ def resolve_heading_schedule(heading_deg, n_frames):
                 {"gate": None, "andon": "WalkError",
                  "clause": "heading_not_finite", "heading_deg": heading_deg})
         return [yaw] * n
-    if isinstance(heading_deg, (list, tuple)) and heading_deg:
+    if isinstance(heading_deg, (list, tuple)):
         if all(isinstance(v, (int, float)) and not isinstance(v, bool)
                and type(v).__name__ != "bool_" for v in heading_deg):
             if len(heading_deg) != n:
@@ -711,7 +735,7 @@ def resolve_heading_schedule(heading_deg, n_frames):
                     {"gate": None, "andon": "WalkError",
                      "clause": "heading_not_finite"})
             return out
-        if all(isinstance(v, dict) for v in heading_deg):
+        if heading_deg and all(isinstance(v, dict) for v in heading_deg):
             keys = []
             for i, raw in enumerate(heading_deg):
                 try:

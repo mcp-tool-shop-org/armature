@@ -401,9 +401,10 @@ def projection_plan(ortho, lens_mm, sensor_mm, ortho_scale_pin=None, elevations=
                 f"an ortho_scale pin of {ortho_scale_pin!r} is not a finite positive world "
                 "span. A non-positive span collapses every point onto the frame centre and "
                 "a non-finite one sends them nowhere at all; either way the render still "
-                "saves as a well-formed, correctly-sized RGBA PNG. `ortho_half_spans` "
-                "refuses <= 0 downstream but takes nan and inf, so this is the check that "
-                "binds those",
+                "saves as a well-formed, correctly-sized RGBA PNG. "
+                "`framing.py::ortho_half_spans` also refuses non-finite and non-positive "
+                "spans at projection time; refusing here stops the broken plan before any "
+                "view is rendered",
                 {"gate": None, "andon": "TurnaroundPlanRefusal",
                  "clause": "ortho_scale_pin_not_finite_and_positive",
                  "projection": ORTHOGRAPHIC,
@@ -829,11 +830,13 @@ def gate_set_distinct(view_records, expected):
         raise TurnaroundGate(
             f"the set carries {len(view_records)} view(s), not {expected}", ev)
     digests = [r.get("sha256") for r in view_records]
-    if any(d is None for d in digests):
+    missing_sha256 = [i for i, d in enumerate(digests) if d is None]
+    if missing_sha256:
         ev["clause"] = "view_without_a_digest"
+        ev["views_without_sha256"] = missing_sha256
         raise TurnaroundGate(
-            "a view record carries no sha256, so the set can be checked neither for "
-            "duplicates nor for pinning", ev)
+            f"view record(s) at index {missing_sha256} carry no sha256, so the set can be "
+            f"checked neither for duplicates nor for pinning", ev)
     ev["distinct_sha256"] = len(set(digests))
     if len(set(digests)) != len(digests):
         dupes = sorted({d for d in digests if digests.count(d) > 1})
@@ -962,6 +965,11 @@ def gate_set_distinct(view_records, expected):
             f"distinct in PIXELS over {len(distances)} of {n_pairs} adjacent pair(s) "
             f"({carrying} of {len(digests)} view(s) carried a plane): closest adjacent "
             f"pair {min(distances):.6g} mean absolute difference")
+    elif carrying > 0:
+        ev["verdict"] = (
+            f"{len(digests)} distinct view(s) by sha256, as many as were asked for; "
+            f"{carrying} of {len(digests)} view(s) carried a plane, with {n_pairs} view "
+            f"pair(s) to compare in a {len(digests)}-view set")
     else:
         ev["verdict"] = (
             f"{len(digests)} distinct views by sha256, as many as were asked for; pixel "

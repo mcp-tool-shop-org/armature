@@ -213,7 +213,7 @@ def _require_uniform_clip_frames(frames, where):
 
 
 def frame_deltas(frames):
-    """Mean absolute difference between consecutive frames, over all three channels.
+    """Mean absolute difference between consecutive frames, over all channels.
 
     The quantity E08 and E10 both report (E08: min 2.55 / median 3.95 / max 6.16; E10:
     4.91 / 15.95 / 69.85), reproduced here so a third clip is comparable to them. Whole
@@ -224,10 +224,18 @@ def frame_deltas(frames):
     arrays = _require_uniform_clip_frames(frames, "frame_deltas")
     per = [float(np.abs(b - a).mean())
            for a, b in zip(arrays, arrays[1:])]
+    if not arrays:
+        channel_desc = "all channels"
+    elif arrays[0].ndim == 2:
+        channel_desc = "the single channel (2-D grayscale)"
+    elif arrays[0].shape[2] == 3:
+        channel_desc = "all three channels"
+    else:
+        channel_desc = f"all {arrays[0].shape[2]} channel(s)"
     return {"per_frame": per, "stats": _stats(per),
             "scale": scale_of(frames),
             "measures": ("mean absolute difference between consecutive frames, over the "
-                         "whole image and all three channels, in the frames' own units — "
+                         f"whole image and {channel_desc}, in the frames' own units — "
                          "see `scale`. It moves with the background and the exposure as "
                          "much as with the figure and separates none of them; a byte "
                          "decode and a float decode of one clip differ by 255x here")}
@@ -281,6 +289,7 @@ def similarity_to_first(frames):
     if not frames:
         return {"per_frame_mean_abs": [], "per_frame_correlation": [],
                 "stats_mean_abs": _stats([]), "stats_correlation": _stats([]),
+                "scale": scale_of(frames),
                 "measures": "no frames were given, so there is nothing to compare"}
     arrays = _require_uniform_clip_frames(frames, "similarity_to_first")
     first = arrays[0]
@@ -295,6 +304,7 @@ def similarity_to_first(frames):
                     if fz_norm > 0 and an > 0 else float("nan"))
     return {"per_frame_mean_abs": per, "per_frame_correlation": corr,
             "stats_mean_abs": _stats(per), "stats_correlation": _stats(corr),
+            "scale": scale_of(frames),
             "measures": ("distance from the authored start frame. It moves with the "
                          "subject, the camera, the exposure and the scene alike and "
                          "separates none of them; read it beside horizon_row")}
@@ -379,9 +389,13 @@ def horizon_row(frame, band=None, tolerance=3, min_agreement=0.5):
     lo, hi = max(1, lo), min(h - 1, hi)
     if hi - lo < 2:
         raise ClipStatsError(
-            f"band ({lo}, {hi}) leaves fewer than two rows to search",
+            f"band ({lo}, {hi}) leaves fewer than two rows to search "
+            f"(requested band={band!r} clamped to interior rows [1, {h - 1}] "
+            f"for frame height {h})",
             {"gate": None, "andon": "ClipStatsError", "clause": "band_too_narrow",
-             "band": [lo, hi], "frame_height": int(h)})
+             "band": [lo, hi],
+             "band_requested": [int(band[0]), int(band[1])] if band is not None else None,
+             "frame_height": int(h)})
     grad = np.abs(lum[lo + 1:hi + 1, :] - lum[lo - 1:hi - 1, :])
     peak = grad.max(axis=0)
     # Per COLUMN, against that column's own middle: no global constant governs a local
@@ -581,13 +595,35 @@ def motion_aware_diagnostics(frames, motion_record, rest=None, obs=None,
         bone_residuals = lift_solve.bone_length_residuals(rest, obs)
     rotation_compare = None
     if authored_locals is not None:
-        if isinstance(authored_locals, dict) and "local" not in authored_locals \
-                and all(isinstance(v, (list, tuple)) for v in authored_locals.values()):
-            # Single pose dict broadcast against every motion frame.
-            rotation_compare = [
-                lift_solve.compare_rotations(fr.get("local") or {}, authored_locals)
-                for fr in motion_frames
-            ]
+        def _is_mat_entry(v):
+            if isinstance(v, np.ndarray):
+                return v.shape == (3, 3) and v.dtype != np.bool_
+            return isinstance(v, (list, tuple)) and len(v) == 3
+
+        bad_authored_msg = None
+        if isinstance(authored_locals, dict):
+            if "local" in authored_locals:
+                bad_authored_msg = (
+                    "authored_locals is a dict containing 'local' (looks like a single "
+                    "frame record; pass authored_locals['local'] for a broadcast bone->matrix "
+                    "dict or [authored_locals, ...] for a per-frame sequence)"
+                )
+            else:
+                bad_bone = next(
+                    ((bk, bv) for bk, bv in authored_locals.items() if not _is_mat_entry(bv)),
+                    None,
+                )
+                if bad_bone is not None:
+                    bad_authored_msg = (
+                        f"authored_locals[{bad_bone[0]!r}] is {type(bad_bone[1]).__name__} "
+                        f"({bad_bone[1]!r}), expected a 3x3 rotation sequence or (3, 3) ndarray"
+                    )
+                else:
+                    # Single pose dict broadcast against every motion frame.
+                    rotation_compare = [
+                        lift_solve.compare_rotations(fr.get("local") or {}, authored_locals)
+                        for fr in motion_frames
+                    ]
         elif isinstance(authored_locals, (list, tuple)):
             if len(authored_locals) != len(motion_frames):
                 raise ClipStatsError(
@@ -605,8 +641,12 @@ def motion_aware_diagnostics(frames, motion_record, rest=None, obs=None,
                 for fr, al in zip(motion_frames, authored_locals)
             ]
         else:
+            bad_authored_msg = (
+                "authored_locals must be a bone->matrix dict or a per-frame sequence"
+            )
+        if bad_authored_msg is not None:
             raise ClipStatsError(
-                "authored_locals must be a bone->matrix dict or a per-frame sequence",
+                bad_authored_msg,
                 {"gate": None, "andon": "ClipStatsError",
                  "clause": "motion_diag_authored_unreadable",
                  "type": type(authored_locals).__name__})

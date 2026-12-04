@@ -475,17 +475,59 @@ def encode_u8(x01, where="encode_u8", extra=None):
     return np.clip(np.rint(x * 255.0), 0, 255).astype(np.uint8)
 
 
-def world_normals_to_camera(n_world, cam_rot_3x3):
+def world_normals_to_camera(n_world, cam_rot_3x3, extra=None):
     """Rotate world-space normals into camera space.
 
-    cam_rot_3x3 is the camera's world rotation R (columns = camera axes in world
-    space). Camera-space n = R^T n_world, which puts +Z toward the viewer because
-    Blender's camera looks down its own -Z.
+    `cam_rot_3x3` is the camera's world rotation `R` of shape `(3, 3)` (columns = camera
+    axes in world space; pass `cam.matrix_world[:3, :3]`, not a `4x4` matrix).
+    `n_world` must have last axis length `3` (e.g. `(H, W, 3)` or `(N, 3)`). Camera-space
+    `n = R^T n_world`, which puts `+Z` toward the viewer because Blender's camera looks
+    down its own `-Z`.
     """
-    R = np.asarray(cam_rot_3x3, dtype=np.float64).reshape(3, 3)
-    flat = np.asarray(n_world, dtype=np.float64).reshape(-1, 3)
+    R = None
+    if cam_rot_3x3 is not None and not isinstance(cam_rot_3x3, (str, bytes, dict)):
+        try:
+            raw_r = np.asarray(cam_rot_3x3)
+            if raw_r.dtype != np.bool_:
+                R = np.asarray(raw_r, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError):
+            R = None
+    if R is None or R.shape != (3, 3):
+        ev = {"gate": None, "andon": "NormalError",
+              "clause": "world_normals_cam_rot_not_3x3",
+              "where": "world_normals_to_camera",
+              "shape": list(R.shape) if R is not None else None}
+        ev.update(extra or {})
+        raise NormalError(
+            _context_prefix(extra)
+            + f"world_normals_to_camera: cam_rot_3x3 must be a numeric (3, 3) rotation "
+            + f"matrix, got {R.shape if R is not None else type(cam_rot_3x3).__name__}; "
+            + "pass cam.matrix_world[:3, :3] (not a 4x4 matrix_world)",
+            ev)
+    nw = None
+    if n_world is not None and not isinstance(n_world, (str, bytes, dict)):
+        try:
+            raw_nw = np.asarray(n_world)
+            if raw_nw.dtype != np.bool_:
+                nw = np.asarray(raw_nw, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError):
+            nw = None
+    if nw is None or nw.ndim < 1 or nw.shape[-1] != 3:
+        ev = {"gate": None, "andon": "NormalError",
+              "clause": "world_normals_last_dim_not_3",
+              "where": "world_normals_to_camera",
+              "shape": list(nw.shape) if nw is not None else None}
+        ev.update(extra or {})
+        raise NormalError(
+            _context_prefix(extra)
+            + f"world_normals_to_camera: n_world must have last axis length 3 (e.g. "
+            + f"(H, W, 3) or (N, 3)), got "
+            + f"{nw.shape if nw is not None else type(n_world).__name__}; "
+            + "slice [..., :3] if reading a 4-channel EXR",
+            ev)
+    flat = nw.reshape(-1, 3)
     out = flat @ R  # (R^T n) per row == n @ R
-    return out.reshape(np.asarray(n_world).shape)
+    return out.reshape(nw.shape)
 
 
 def _require_normals_3d(n_cam, mask, where, extra=None):
@@ -773,7 +815,7 @@ def derive_edge(z, n_cam, mask, depth_rel_threshold, normal_angle_deg, extra=Non
     rel = np.where(m, grad / local, 0.0)
     depth_break = rel > float(depth_rel_threshold)
 
-    min_dot = _neighbour_min_dot(n_cam, m)
+    min_dot = _neighbour_min_dot(n_cam, m, extra=extra)
     cos_thresh = float(np.cos(np.radians(float(normal_angle_deg))))
     normal_break = np.logical_and(m, min_dot < cos_thresh)
 
@@ -899,9 +941,14 @@ def _require_nonempty_finite(arr, where, extra=None):
 def encode_softedge(edge, radius=2, extra=None):
     """Soft geometric edge → uint8 (F-e37bc671). White ink, background 0.
 
-    `edge` is a geometric edge plane (from `derive_edge` or a binary mask). Softness is
-    a box blur of radius `radius` — an authored falloff, not a detector. Non-finite
-    refused via `encode_u8`.
+    `edge` is a 2-D `H x W` geometric edge plane in either `[0.0, 1.0]` float units or
+    `0..255` `uint8` byte units (`derive_edge` emits `0`/`255` `uint8`). Input scaling is
+    max-based (`if e.max() > 1.0: e = e / 255.0`), not `dtype`-based: any plane whose
+    maximum exceeds `1.0` (including float overshoot above `1.0`) is divided by `255.0`
+    before blurring (clip float inputs to `[0.0, 1.0]` first if they may overshoot), while
+    planes with `max <= 1.0` (including `0/1` integer masks) stay on `[0.0, 1.0]`.
+    Softness is a box blur of radius `radius` — an authored falloff, not a detector.
+    Non-finite values are refused via `encode_u8`.
     """
     r = _require_nonneg_int_radius(radius, extra=extra)
     e = np.asarray(edge, dtype=np.float64)
@@ -932,8 +979,12 @@ def encode_softedge(edge, radius=2, extra=None):
 def encode_canny(edge, extra=None):
     """Thin geometric edge → uint8 0/255 (F-e37bc671). NOT OpenCV Canny.
 
-    Routes that expose a canny ControlNet socket get this authored layout instead of a
-    hand-rolled plate. Thresholds mid-grey so a soft plane still collapses to binary.
+    `edge` is a 2-D `H x W` plane in `[0.0, 1.0]` float units or `0..255` `uint8` byte
+    units. Like `encode_softedge`, normalisation is max-based (`if e.max() > 1.0: e = e /
+    255.0`), not `dtype`-based: planes with any value `> 1.0` are scaled by `1/255` before
+    the `> 0.5` mid-grey threshold (so float overshoot above `1.0` should be clipped to
+    `[0.0, 1.0]` beforehand), while planes with `max <= 1.0` (such as `0/1` binary masks)
+    are thresholded directly against `0.5`.
     """
     e = np.asarray(edge, dtype=np.float64)
     if e.ndim != 2:

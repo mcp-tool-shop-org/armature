@@ -378,7 +378,11 @@ def monotonic(n_src, n_dst):
 
 
 def fps_for(fps_src, n_src, n_dst):
-    """The playback rate that leaves the first-to-last wall-clock span unchanged."""
+    """The playback rate that leaves the first-to-last wall-clock span unchanged.
+
+    `fps_src` must be a finite non-bool number (`fps_src * (n_dst - 1) / (n_src - 1)`),
+    and both `n_src` and `n_dst` must be non-bool integers `>= 2`.
+    """
     fps_src = require_finite(
         "fps_src", repr(fps_src) if isinstance(fps_src, bool) else fps_src,
         ResampleError,
@@ -443,38 +447,44 @@ def _require_frame_dicts(frames, where):
     return frames
 
 
-def _as_mat(m):
+def _as_mat(m, where=None, frame=None, bone=None):
+    prefix = f"{where}: " if where is not None else ""
     if isinstance(m, (str, bytes, dict)) or not hasattr(m, "__len__") or len(m) != 3:
         raise ResampleError(
-            f"expected a 3x3 numeric matrix, got {m!r}",
+            f"{prefix}expected a 3x3 numeric matrix, got {m!r}",
             {"gate": None, "andon": "ResampleError",
-             "clause": "matrix_not_3x3", "matrix": repr(m)})
+             "clause": "matrix_not_3x3", "matrix": repr(m),
+             "where": where, "frame": frame, "bone": bone})
     rows = []
     for row in m:
         if isinstance(row, (str, bytes, dict)) or not hasattr(row, "__len__") or len(row) != 3:
             raise ResampleError(
-                f"expected a 3x3 numeric matrix row of length 3, got {row!r}",
+                f"{prefix}expected a 3x3 numeric matrix row of length 3, got {row!r}",
                 {"gate": None, "andon": "ResampleError",
-                 "clause": "matrix_row_not_3", "row": repr(row)})
+                 "clause": "matrix_row_not_3", "row": repr(row),
+                 "where": where, "frame": frame, "bone": bone})
         vals = []
         for v in row:
             if isinstance(v, bool) or type(v).__name__ == "bool_":
                 raise ResampleError(
-                    f"matrix entry cannot be a bool, got {v!r}",
+                    f"{prefix}matrix entry cannot be a bool, got {v!r}",
                     {"gate": None, "andon": "ResampleError",
-                     "clause": "matrix_entry_bool", "value": repr(v)})
+                     "clause": "matrix_entry_bool", "value": repr(v),
+                     "where": where, "frame": frame, "bone": bone})
             try:
                 fv = float(v)
             except (TypeError, ValueError, OverflowError) as exc:
                 raise ResampleError(
-                    f"matrix entry {v!r} is not numeric",
+                    f"{prefix}matrix entry {v!r} is not numeric",
                     {"gate": None, "andon": "ResampleError",
-                     "clause": "matrix_entry_not_numeric", "value": repr(v)}) from exc
+                     "clause": "matrix_entry_not_numeric", "value": repr(v),
+                     "where": where, "frame": frame, "bone": bone}) from exc
             if not math.isfinite(fv):
                 raise ResampleError(
-                    f"matrix entry {v!r} is not finite",
+                    f"{prefix}matrix entry {v!r} is not finite",
                     {"gate": None, "andon": "ResampleError",
-                     "clause": "matrix_entry_not_finite", "value": repr(v)})
+                     "clause": "matrix_entry_not_finite", "value": repr(v),
+                     "where": where, "frame": frame, "bone": bone})
             vals.append(fv)
         rows.append(tuple(vals))
     return tuple(rows)
@@ -506,7 +516,8 @@ def resample_frames(frames, n_dst):
                 {"gate": None, "andon": "ResampleError",
                  "clause": "bone_set_changes_between_frames"})
         for name in names:
-            require_rotation(_as_mat(fr["local"][name]), f"frame {k}, bone {name!r}")
+            loc = f"frame {k}, bone {name!r}"
+            require_rotation(_as_mat(fr["local"][name], where=loc, frame=k, bone=name), loc)
         _require_root_vec(fr, k)
 
     out = []
@@ -515,12 +526,22 @@ def resample_frames(frames, n_dst):
         if t == 0.0:
             # Verbatim, not round-tripped: "the endpoints are the source's own endpoints"
             # is a contract about the record, not about the algebra.
-            local = {b: _as_mat(src["local"][b]) for b in bones}
+            local = {
+                b: _as_mat(src["local"][b], where=f"frame {i}, bone {b!r}", frame=i, bone=b)
+                for b in bones
+            }
             root = tuple(float(v) for v in src["root"])
         else:
             nxt = frames[i + 1]
-            local = {b: slerp_matrix(_as_mat(src["local"][b]),
-                                     _as_mat(nxt["local"][b]), t) for b in bones}
+            local = {
+                b: slerp_matrix(
+                    _as_mat(src["local"][b], where=f"frame {i}, bone {b!r}", frame=i, bone=b),
+                    _as_mat(nxt["local"][b], where=f"frame {i + 1}, bone {b!r}",
+                            frame=i + 1, bone=b),
+                    t,
+                )
+                for b in bones
+            }
             root = lerp_vec([float(v) for v in src["root"]],
                             [float(v) for v in nxt["root"]], t)
         out.append({"frame": j,
@@ -612,8 +633,13 @@ def endpoints_match(src_frames, dst_frames):
                 dict(ev, label=label, clause="bones_absent_from_source",
                      bones_absent_from_source=extra[:8],
                      n_src_bones=len(src_bones), n_dst_bones=len(dst_bones)))
-        rot_bad = [b for b in s["local"]
-                   if _as_mat(s["local"][b]) != _as_mat(d["local"][b])]
+        rot_bad = [
+            b for b in s["local"]
+            if _as_mat(s["local"][b], where=f"source frame {si} ({label}), bone {b!r}",
+                       frame=si, bone=b)
+            != _as_mat(d["local"][b], where=f"destination frame {di} ({label}), bone {b!r}",
+                       frame=di, bone=b)
+        ]
         root_bad = tuple(float(v) for v in s["root"]) != tuple(float(v) for v in d["root"])
         if rot_bad or root_bad:
             raise ResampleGate(
@@ -637,6 +663,9 @@ def step_angles(frames, bones=None):
     interval ratio wherever the path is smooth, and the same size wherever the source
     turned a corner. Reporting the distribution rather than a single number is the point —
     slerp densifies the path between knots and leaves the knots exactly where they were.
+
+    Returns `{}` when `frames` has length 1 (zero consecutive frame intervals to measure);
+    raises `ResampleError` (`step_angles_empty_frames`) when `frames` is empty.
     """
     _require_frame_dicts(frames, "step_angles")
     if not frames:
@@ -655,7 +684,7 @@ def step_angles(frames, bones=None):
                     f"step_angles: frame {k} is missing bone {b!r}",
                     {"gate": None, "andon": "ResampleError",
                      "clause": "step_angles_missing_bone", "frame": k, "bone": b})
-            seq.append(_as_mat(local[b]))
+            seq.append(_as_mat(local[b], where=f"frame {k}, bone {b!r}", frame=k, bone=b))
         d = [geodesic_deg(seq[i], seq[i + 1]) for i in range(len(seq) - 1)]
         if not d:
             continue
@@ -666,12 +695,19 @@ def step_angles(frames, bones=None):
     return out
 
 
-def _frame_step_cost(a, b, bones):
+def _frame_step_cost(a, b, bones, frame_a=None, frame_b=None):
     """Max geodesic degrees across `bones` between two adjacent motion frames."""
     worst = 0.0
     for name in bones:
-        worst = max(worst, geodesic_deg(_as_mat(a["local"][name]),
-                                        _as_mat(b["local"][name])))
+        where_a = f"frame {frame_a}, bone {name!r}" if frame_a is not None else f"bone {name!r}"
+        where_b = f"frame {frame_b}, bone {name!r}" if frame_b is not None else f"bone {name!r}"
+        worst = max(
+            worst,
+            geodesic_deg(
+                _as_mat(a["local"][name], where=where_a, frame=frame_a, bone=name),
+                _as_mat(b["local"][name], where=where_b, frame=frame_b, bone=name),
+            ),
+        )
     return worst
 
 
@@ -679,10 +715,16 @@ def decimate_frames(frames, max_step_deg, bones=None):
     """Keyframe reduction under a geodesic budget (F-54ffc7d4).
 
     Keeps endpoints. Walks the source left-to-right and drops an interior sample when the
-    geodesic cost from the last *kept* frame stays within `max_step_deg` (max over bones,
-    reusing `geodesic_deg` / the same algebra as `step_angles`). Revalidates with
-    `endpoints_match` and `lift_solve.validate_motion_record`. Densify remains
-    `resample_frames`; this is the reduction half.
+    geodesic cost from the last *kept* frame stays within `max_step_deg` (max over `bones`,
+    reusing `geodesic_deg` / the same algebra as `step_angles`). Returns contiguous frame
+    dicts `{frame, local, root, source_frame}` where `source_frame` records the retained
+    input frame index.
+
+    Every input frame's `local` mapping must carry all 22 registered `sitelist.ALL_NAMES`
+    bones (even when `bones=` narrows the geodesic budget subset): this function
+    revalidates the reduced sequence with `endpoints_match` (`ResampleGate`) and
+    `lift_solve.validate_motion_record` (`lift_solve.SolveGate`, `[SOLVE]`), which refuses
+    partial bone sets. Densify remains `resample_frames`; this is the reduction half.
     """
     _require_frame_dicts(frames, "decimate_frames")
     n = len(frames)
@@ -715,15 +757,18 @@ def decimate_frames(frames, max_step_deg, bones=None):
                  "clause": "bone_set_changes_between_frames", "frame": k,
                  "missing": missing})
         for name in bone_names:
-            require_rotation(_as_mat(local[name]), f"frame {k}, bone {name!r}")
+            loc = f"frame {k}, bone {name!r}"
+            require_rotation(_as_mat(local[name], where=loc, frame=k, bone=name), loc)
         _require_root_vec(fr, k)
 
     kept_idx = [0]
     last = 0
     for i in range(1, n - 1):
-        cost = _frame_step_cost(frames[last], frames[i], bone_names)
+        cost = _frame_step_cost(frames[last], frames[i], bone_names,
+                                frame_a=last, frame_b=i)
         # Also look ahead to the next candidate so a corner past `i` is not absorbed.
-        nxt = _frame_step_cost(frames[i], frames[i + 1], bone_names)
+        nxt = _frame_step_cost(frames[i], frames[i + 1], bone_names,
+                               frame_a=i, frame_b=i + 1)
         if cost > budget or nxt > budget:
             kept_idx.append(i)
             last = i
@@ -732,11 +777,21 @@ def decimate_frames(frames, max_step_deg, bones=None):
     out = []
     for j, src_i in enumerate(kept_idx):
         src = frames[src_i]
-        local = {b: [list(r) for r in _as_mat(src["local"][b])] for b in bone_names}
+        local = {
+            b: [list(r) for r in _as_mat(
+                src["local"][b], where=f"frame {src_i}, bone {b!r}",
+                frame=src_i, bone=b)]
+            for b in bone_names
+        }
         # Preserve any bones beyond the budget set so validate_motion_record still sees
         # the full registered set when the caller passed a subset.
         for b, mat in (src.get("local") or {}).items():
-            local.setdefault(b, [list(r) for r in _as_mat(mat)])
+            local.setdefault(
+                b,
+                [list(r) for r in _as_mat(
+                    mat, where=f"frame {src_i}, bone {b!r}",
+                    frame=src_i, bone=b)],
+            )
         root = _require_root_vec(src, src_i)
         out.append({"frame": j, "local": local, "root": root,
                     "source_frame": int(src.get("frame", src_i))})

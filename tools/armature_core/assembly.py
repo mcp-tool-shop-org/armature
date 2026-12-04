@@ -698,8 +698,16 @@ def gate_batch_topology(graph, n_frames, batch_id, video_id, save_id, *, expecte
         sources = [str(v[0]) for v in bi.values() if isinstance(v, list) and len(v) == 2]
         ev["distinct_sources"] = len(set(sources))
         if len(sources) != len(bi):
-            _problem(problems, "slot_not_bound_to_a_link",
-                     "a batch slot is not bound to a link at all")
+            bad_slots = [
+                k for k, v in sorted(bi.items())
+                if not (isinstance(v, list) and len(v) == 2)
+            ]
+            ev["slots_not_bound_to_links"] = bad_slots
+            _problem(
+                problems, "slot_not_bound_to_a_link",
+                f"a batch slot is not bound to a link at all: slot(s) {bad_slots} must "
+                f"each be a [node_id, output_index] 2-element list "
+                f"(got { {k: bi[k] for k in bad_slots[:4]}!r })")
         elif len(set(sources)) != n:
             _problem(problems, "duplicated_load_image",
                 f"the batch's {len(bi)} slot(s) name only {len(set(sources))} distinct "
@@ -1062,7 +1070,8 @@ def gate_cascade_topology(graph, n_frames, group_ids, final_id, video_id, consum
     if len(group_ids) != len(plan):
         ev["clause"] = "group_node_count_disagrees_with_the_plan"
         raise CascadeGate(
-            f"{len(group_ids)} group node(s) for a plan that needs {len(plan)}", ev)
+            f"{len(group_ids)} group node(s) for a plan that needs {len(plan)} "
+            f"(n_frames={n}, group_size={group_size})", ev)
 
     # ---- each group: dotted keys, contiguous slot names, distinct LoadImage sources, and
     # slot k bound to FRAME start+k rather than to some other frame of the same clip.

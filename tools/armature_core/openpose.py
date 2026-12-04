@@ -169,10 +169,76 @@ def check_convention(keypoint_count=None, limb_seq=None, palette=None):
                 or int(keypoint_count) <= 0 or int(keypoint_count) != KEYPOINT_COUNT):
             problems.append(
                 f"caller keypoint_count {keypoint_count!r} != banked {KEYPOINT_COUNT}")
-    if limb_seq is not None and list(limb_seq) != list(LIMB_SEQ):
-        problems.append("caller limb_seq differs from banked LIMB_SEQ")
-    if palette is not None and [list(c) for c in palette] != [list(c) for c in PALETTE]:
-        problems.append("caller palette differs from banked PALETTE")
+    if limb_seq is not None:
+        if isinstance(limb_seq, (str, bytes, dict)) or not hasattr(limb_seq, "__iter__"):
+            problems.append(
+                f"caller limb_seq differs from banked LIMB_SEQ: expected a sequence of "
+                f"pairs, got {type(limb_seq).__name__}")
+        else:
+            raw_limbs = list(limb_seq)
+            bad_pair = next(
+                ((idx, p) for idx, p in enumerate(raw_limbs)
+                 if isinstance(p, (str, bytes, dict)) or not hasattr(p, "__iter__")
+                 or len(list(p)) != 2),
+                None,
+            )
+            if bad_pair is not None:
+                problems.append(
+                    f"caller limb_seq differs from banked LIMB_SEQ at index "
+                    f"{bad_pair[0]}: expected a 2-element pair, got {bad_pair[1]!r}")
+            else:
+                norm_limbs = [list(p) for p in raw_limbs]
+                banked_limbs = [list(p) for p in LIMB_SEQ]
+                if len(norm_limbs) != len(banked_limbs):
+                    problems.append(
+                        f"caller limb_seq differs from banked LIMB_SEQ in length: "
+                        f"got {len(norm_limbs)} pairs != banked {len(banked_limbs)}")
+                elif norm_limbs != banked_limbs:
+                    first_i = next(
+                        idx for idx, (a, b) in enumerate(zip(norm_limbs, banked_limbs))
+                        if a != b
+                    )
+                    zero_note = (
+                        " (0-indexed entry detected; OpenPose LIMB_SEQ is 1-indexed)"
+                        if any(v == 0 for p in norm_limbs for v in p) else ""
+                    )
+                    problems.append(
+                        f"caller limb_seq differs from banked LIMB_SEQ at index "
+                        f"{first_i}: got {norm_limbs[first_i]!r} != banked "
+                        f"{banked_limbs[first_i]!r}{zero_note}")
+    if palette is not None:
+        if isinstance(palette, (str, bytes, dict)) or not hasattr(palette, "__iter__"):
+            problems.append(
+                f"caller palette differs from banked PALETTE: expected a sequence of "
+                f"colour triples, got {type(palette).__name__}")
+        else:
+            raw_pal = list(palette)
+            bad_col = next(
+                ((idx, c) for idx, c in enumerate(raw_pal)
+                 if isinstance(c, (str, bytes, dict)) or not hasattr(c, "__iter__")
+                 or len(list(c)) != 3),
+                None,
+            )
+            if bad_col is not None:
+                problems.append(
+                    f"caller palette differs from banked PALETTE at index "
+                    f"{bad_col[0]}: expected a 3-element colour triple, got {bad_col[1]!r}")
+            else:
+                norm_pal = [list(c) for c in raw_pal]
+                banked_pal = [list(c) for c in PALETTE]
+                if len(norm_pal) != len(banked_pal):
+                    problems.append(
+                        f"caller palette differs from banked PALETTE in length: "
+                        f"got {len(norm_pal)} entries != banked {len(banked_pal)}")
+                elif norm_pal != banked_pal:
+                    first_i = next(
+                        idx for idx, (a, b) in enumerate(zip(norm_pal, banked_pal))
+                        if a != b
+                    )
+                    problems.append(
+                        f"caller palette differs from banked PALETTE at index "
+                        f"{first_i}: got {norm_pal[first_i]!r} != banked "
+                        f"{banked_pal[first_i]!r}")
     if problems:
         raise ConventionError(
             "the emitted OpenPose-18 skeleton does not match the banked ControlNet "
@@ -426,15 +492,26 @@ def draw_hand(canvas, keypoints, threshold=DEFAULT_THRESHOLD,
     return canvas
 
 
+def _count_confident(kp, threshold):
+    if kp is None:
+        return 0
+    arr = np.asarray(kp, dtype=np.float64)
+    if arr.ndim != 2 or arr.shape[-1] < 3:
+        return 0
+    return int(np.sum(arr[:, 2] >= float(threshold)))
+
+
 def draw_frame(height, width, body, left_hand=None, right_hand=None,
                threshold=DEFAULT_THRESHOLD, stickwidth=DEFAULT_STICKWIDTH,
                hands=False, receipt=None):
     """One OpenPose-18 pose-stick frame: black canvas then body pass.
 
     Body-only is the default (`hands=False`). Pass `hands=True` (and optional left/right
-    hand arrays) to also run ControlNet `draw_handpose` (F-3cc4b5d6). Refuses with clause
-    `drawn_ink_empty` when the finished plate has zero non-black pixels — same andon
-    posture as `aapose.draw_frame`.
+    hand arrays) to also run ControlNet `draw_handpose` (F-3cc4b5d6). `stickwidth`
+    controls `draw_body` limb/joint strokes only; `draw_hand` uses ControlNet's fixed
+    `DEFAULT_HAND_STICKWIDTH=2` for finger edges and radius `4` px for hand joint dots.
+    Refuses with clause `drawn_ink_empty` when the finished plate has zero non-black
+    pixels — same andon posture as `aapose.draw_frame`.
     """
     require_drawing_convention()
     canvas = blank_canvas(height, width)
@@ -447,8 +524,11 @@ def draw_frame(height, width, body, left_hand=None, right_hand=None,
                 draw_hand(canvas, hand, threshold=threshold, receipt=hr)
                 hand_receipts.append(hr)
     n_ink = int(np.count_nonzero(np.any(canvas != 0, axis=2)))
-    arr = np.asarray(body, dtype=np.float64)
-    n_confident = int(np.sum(arr[:, 2] >= float(threshold))) if arr.ndim == 2 else 0
+    n_confident = (
+        _count_confident(body, threshold)
+        + (_count_confident(left_hand, threshold) if hands else 0)
+        + (_count_confident(right_hand, threshold) if hands else 0)
+    )
     if receipt is not None:
         receipt.update({
             "n_ink": n_ink,
@@ -467,5 +547,6 @@ def draw_frame(height, width, body, left_hand=None, right_hand=None,
             {"gate": "CONV", "andon": "ConventionError", "clause": "drawn_ink_empty",
              "n_ink": 0, "n_confident": n_confident, "threshold": float(threshold),
              "height": int(height), "width": int(width),
-             "stickwidth_px": int(stickwidth)})
+             "stickwidth_px": int(stickwidth), "hands": bool(hands),
+             "hand_receipts": hand_receipts})
     return canvas

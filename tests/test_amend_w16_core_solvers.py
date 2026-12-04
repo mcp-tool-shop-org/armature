@@ -1306,7 +1306,9 @@ TESTS_STALE_ANCHORS_RECORDED = {
     ('test_amend_w18_builders', 'build_r2v_payload.py', 69),
     ('test_gates', 'build_r2v_payload.py', 86),
     ('test_instruments_amend_w28', 'build_assembly_payload.py', 831),
-    ('test_shotspec', 'framing.py', 155),
+    # Stage C (core-solvers): framing row deleted (resolves to code again);
+    # test_render_visibility historical prose cite onto blender_scene joins.
+    ('test_render_visibility', 'blender_scene.py', 471),
     # ROW DELETED, WAVE 25 (core-solvers), in the commit that made it live again — which is
     # this table's own stated rule. The row named a line in `blender_scene.py` cited by
     # `test_instruments_amend_w14`, kept as a deliberate stale citation because the number

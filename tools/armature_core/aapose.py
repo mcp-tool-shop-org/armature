@@ -70,8 +70,9 @@ suffixes carry the same meaning by construction: `landmarks.facing` measures whi
 figure faces from its own feet and derives `left_x_sign` from that. So the mapping is
 name-to-name and both sides were measured, not assumed.
 
-Toes come from the ankle bones' TAILS (`sitelist` places `ankle.L` head->`ankle_L`,
-tail->`toe_L`), which is the only place toe positions exist on this 22-bone rig.
+Toes come from the rig manifest's measured landmarks (`toe_L` and `toe_R` in
+`LANDMARK_SITES`), not from the `ankle.L` / `ankle.R` leaf-bone tails — glTF round-trips
+synthesise leaf-bone tails on re-import, so landmarks are the durable record.
 """
 
 import hashlib
@@ -363,7 +364,7 @@ def hand_stickwidth(height, width, stickwidth_type="v2"):
     if stickwidth_type == "v2":
         return max(max(int(m / 200) - 1, 1) // 2, 1)
     raise ArmatureError(
-        f"unknown stickwidth_type {stickwidth_type!r}",
+        f"unknown stickwidth_type {stickwidth_type!r}; expected 'v1' or 'v2'",
         {"gate": None, "andon": "ArmatureError", "clause": "unknown_stickwidth_type",
          "stickwidth_type": stickwidth_type, "defined": ["v1", "v2"],
          "where": "hand_stickwidth"})
@@ -847,7 +848,7 @@ def _compare_drawing_constants(record):
 
 
 def check_convention(keypoint_count, limb_seq, palette):
-    """Gate CONV · ANDON — conformance against the RECORDED reference. Raises `ArmatureError`.
+    """Gate CONV · ANDON — conformance against the RECORDED reference. Raises `ConventionError`.
 
     Three comparisons, in the order a reader should trust them, and the returned dict says
     which ones ran:
@@ -894,7 +895,9 @@ def check_convention(keypoint_count, limb_seq, palette):
     itself one of the compared clauses — so the value the digest pins is the value the
     file is checked against.
 
-    **It raises `ConventionError`, and both refusals carry a receipt** (F-d0de0c2d).
+    **It raises `ConventionError`, and all three refusal clauses carry a receipt**
+    (`drawing_constant_outside_the_record`, `recorded_convention_digest_drift`, and
+    `convention_nonconformance`; F-d0de0c2d).
     """
     record = RECORDED_CONVENTION
     outside = [c for c in drawing_constants() if c.lower() not in record]
@@ -1096,15 +1099,18 @@ def articulated_hand(points21, provenance="MEASURED"):
              "reason": non_finite_reason})
     if arr is None or arr.ndim != 2 or arr.shape[0] != HAND_KEYPOINT_COUNT:
         raise ArmatureError(
-            f"articulated_hand needs ({HAND_KEYPOINT_COUNT}, >=2) points, got "
+            f"articulated_hand needs ({HAND_KEYPOINT_COUNT}, 2) or "
+            f"({HAND_KEYPOINT_COUNT}, 3) points, got "
             f"{list(arr.shape) if arr is not None else type(points21).__name__}",
             {"gate": None, "andon": "ArmatureError",
              "clause": "articulated_hand_wrong_point_count",
              "shape": list(arr.shape) if arr is not None else [],
              "recorded": HAND_KEYPOINT_COUNT})
-    if arr.shape[1] < 2:
+    if arr.shape[1] not in (2, 3):
         raise ArmatureError(
-            f"articulated_hand points need >=2 columns, got {arr.shape[1]}",
+            f"articulated_hand points must have 2 or 3 columns — projected 2-D "
+            f"(x, y) or (x, y, conf), not 3-D xyz or 4-D (x, y, z, conf) — got "
+            f"{arr.shape[1]} columns (shape {list(arr.shape)})",
             {"gate": None, "andon": "ArmatureError",
              "clause": "articulated_hand_bad_columns",
              "n_columns": int(arr.shape[1])})

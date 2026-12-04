@@ -47,6 +47,16 @@ import numpy as np
 from .errors import ArmatureError
 
 
+def _require_bone_dict(b, where):
+    if not isinstance(b, dict) or "name" not in b:
+        raise ArmatureError(
+            f"{where}: bone entry {b!r} is missing a 'name'",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "binding_bone_missing_name", "where": where},
+        )
+    return b
+
+
 def _validate_binding_geometry(p, bones, where):
     if not np.isfinite(p).all():
         raise ArmatureError(
@@ -54,9 +64,10 @@ def _validate_binding_geometry(p, bones, where):
             {"gate": None, "andon": "ArmatureError",
              "clause": "binding_geometry_not_finite", "where": where})
     for b in bones:
+        _require_bone_dict(b, where)
         for key in ("head", "tail"):
             vec = None
-            raw = b.get(key) if isinstance(b, dict) else None
+            raw = b.get(key)
             if raw is not None:
                 try:
                     cand = np.asarray(raw, dtype=np.float64)
@@ -69,7 +80,7 @@ def _validate_binding_geometry(p, bones, where):
                     f"{where}: bone {b.get('name')!r} {key} {raw!r} is not a finite 3-vector",
                     {"gate": None, "andon": "ArmatureError",
                      "clause": "binding_bone_endpoint_not_finite",
-                     "where": where, "bone": b.get("name") if isinstance(b, dict) else None,
+                     "where": where, "bone": b.get("name"),
                      "endpoint": key})
 
 
@@ -79,12 +90,7 @@ def _bone_names(bones, where):
     seen = set()
     dups = []
     for b in bones:
-        if not isinstance(b, dict) or "name" not in b:
-            raise ArmatureError(
-                f"{where}: bone entry {b!r} is missing a 'name'",
-                {"gate": None, "andon": "ArmatureError",
-                 "clause": "binding_bone_missing_name", "where": where},
-            )
+        _require_bone_dict(b, where)
         name = b["name"]
         if name in seen and name not in dups:
             dups.append(name)
@@ -100,7 +106,7 @@ def _bone_names(bones, where):
 
 
 def _valid_positive_finite(radii, name):
-    if name not in radii:
+    if not isinstance(radii, dict) or name not in radii:
         return False
     v = radii[name]
     if isinstance(v, bool) or type(v).__name__ == "bool_":
@@ -110,6 +116,23 @@ def _valid_positive_finite(radii, name):
     except (TypeError, ValueError, OverflowError):
         return False
     return math.isfinite(f) and f > 0.0
+
+
+def _offending_radii(radii, missing):
+    if not isinstance(radii, dict):
+        return {n: None for n in missing}
+    out = {}
+    for n in missing:
+        if n not in radii:
+            out[n] = None
+            continue
+        v = radii[n]
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and type(v).__name__ != "bool_":
+            fv = float(v)
+            out[n] = fv if math.isfinite(fv) else repr(v)
+        else:
+            out[n] = repr(v)
+    return out
 
 #: Width of the joint blend, in units of normalised distance. Fixed, and dimensionless.
 BLEND_BAND = 0.35
@@ -217,11 +240,13 @@ def rigid_segment_weights(verts, bones, radii, blend_band=BLEND_BAND):
     names = _bone_names(bones, "rigid_segment_weights")
     missing = [n for n in names if not _valid_positive_finite(radii, n)]
     if missing:
+        bad_radii = _offending_radii(radii, missing)
         raise ArmatureError(
-            f"no positive measured radius for {missing}; the assignment normalises by each "
-            f"bone's own radius and cannot fall back to a length in metres",
+            f"no positive measured radius for {missing} (got {bad_radii}); the assignment "
+            f"normalises by each bone's own radius and cannot fall back to a length in metres",
             {"gate": None, "andon": "ArmatureError",
-             "clause": "bone_radius_not_positive"})
+             "clause": "bone_radius_not_positive",
+             "missing": missing, "radii": bad_radii})
 
     n, m = len(p), len(bones)
     u = np.empty((n, m), dtype=np.float64)
@@ -424,7 +449,8 @@ def bounded_heat_weights(verts, bones, radii, power=HEAT_POWER):
     Clearly named alternate behind `character_class='soft_skinned'`. Not the mannequin
     default — rigid segments remain what the clay figure is. Each vertex gets
     `w_i ∝ 1 / (u_i ** power)` over normalised segment distances, renormalised to sum 1.
-    Power is tightened to `HEAT_POWER` (may only tighten) and capped at `HEAT_POWER_MAX`.
+    `power` defaults to `HEAT_POWER` (2.0) and must lie in `(0, HEAT_POWER_MAX]` (capped
+    at `HEAT_POWER_MAX=8.0` via `parts.tightened`).
     """
     from .parts import tightened
 
@@ -440,10 +466,12 @@ def bounded_heat_weights(verts, bones, radii, power=HEAT_POWER):
             {"gate": None, "andon": "ArmatureError",
              "clause": "no_deforming_bones"})
     _validate_binding_geometry(p, bones, "bounded_heat_weights")
+    req_power = HEAT_POWER if power is None else power
     power = tightened(
-        "power", power, HEAT_POWER, ArmatureError,
+        "power", req_power, HEAT_POWER_MAX, ArmatureError,
         {"gate": None, "andon": "ArmatureError", "where": "bounded_heat_weights",
-         "module_heat_power": HEAT_POWER, "power_requested": power})
+         "module_heat_power": HEAT_POWER, "heat_power_max": HEAT_POWER_MAX,
+         "power_requested": power})
     if not (power > 0) or not (power <= HEAT_POWER_MAX):
         raise ArmatureError(
             f"heat power must be in (0, {HEAT_POWER_MAX}], got {power}",
@@ -453,10 +481,12 @@ def bounded_heat_weights(verts, bones, radii, power=HEAT_POWER):
     names = _bone_names(bones, "bounded_heat_weights")
     missing = [n for n in names if not _valid_positive_finite(radii, n)]
     if missing:
+        bad_radii = _offending_radii(radii, missing)
         raise ArmatureError(
-            f"no positive measured radius for {missing}",
+            f"no positive measured radius for {missing} (got {bad_radii})",
             {"gate": None, "andon": "ArmatureError",
-             "clause": "bone_radius_not_positive"})
+             "clause": "bone_radius_not_positive",
+             "missing": missing, "radii": bad_radii})
     n, m = len(p), len(bones)
     u = np.empty((n, m), dtype=np.float64)
     for j, b in enumerate(bones):
@@ -505,11 +535,12 @@ def bind_weights(verts, bones, radii, character_class="mannequin_balls",
     if arm == "imported_weights":
         if imported is None:
             raise ArmatureError(
-                "character_class requires imported weights; pass imported={{bone: w}}",
+                f"character_class={character_class!r} requires imported weights; "
+                f"pass imported={{bone: weights}}",
                 {"gate": None, "andon": "ArmatureError",
                  "clause": "imported_weights_required",
                  "character_class": character_class})
-        return validate_imported_weights(verts, bones, imported)
+        return validate_imported_weights(verts, bones, imported, **kwargs)
     if arm == "bounded_heat_weights":
         return bounded_heat_weights(verts, bones, radii, **kwargs)
     raise ArmatureError(

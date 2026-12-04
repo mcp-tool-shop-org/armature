@@ -694,13 +694,17 @@ def resolve_root_provider(root_provider, rest, obs, hips_delta):
          "clause": "root_provider_unknown_source", "source": source})
 
 
-def site_map_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_as_toe"):
-    """SITE_FROM_LANDMARK, extended for articulated hands / face landmarks / heels."""
+def _validate_hand_mode(hand_mode):
     if hand_mode not in ("mitten", "articulated"):
         raise SolveError(
             f"hand_mode={hand_mode!r} is not one of ['mitten', 'articulated']",
             {"gate": None, "andon": "SolveError", "clause": "unknown_hand_mode",
              "hand_mode": hand_mode})
+
+
+def site_map_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_as_toe"):
+    """SITE_FROM_LANDMARK, extended for articulated hands / face landmarks / heels."""
+    _validate_hand_mode(hand_mode)
     _validate_face_and_foot_modes(face_mode, foot_mode)
     mapping = dict(SITE_FROM_LANDMARK)
     if hand_mode == "articulated":
@@ -727,6 +731,8 @@ def site_map_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_as_toe")
 
 def unused_landmarks_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_as_toe"):
     """UNUSED_LANDMARKS with mode-unlocked indices removed."""
+    _validate_hand_mode(hand_mode)
+    _validate_face_and_foot_modes(face_mode, foot_mode)
     unused = dict(UNUSED_LANDMARKS)
     if hand_mode == "articulated":
         for idx in HAND_SITES_WHEN_ARTICULATED:
@@ -741,8 +747,9 @@ def unused_landmarks_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_
 
 
 def _require_finite_sites(sites, site_map, table_name):
+    site_names = [s for s in site_map if isinstance(s, str)]
     names = list(dict.fromkeys(
-        list(site_map) + [opt for opt in OPTIONAL_TORSO_LANDMARKS if opt in sites]
+        site_names + [opt for opt in OPTIONAL_TORSO_LANDMARKS if opt in sites]
     ))
     for s in names:
         v = sites[s]
@@ -778,10 +785,19 @@ def solve_frame(rest, obs, root_provider=None, hand_mode="mitten",
                    `armature_core.walk.rotation_matrix` produces, so the applier, the
                    authored ground truth and this solve all speak one language;
       * `total`  — bone -> 3x3 accumulated rotation (parent-composed);
-      * `root`   — the hips' translation, which root source produced it, and what it
-                   does and does not mean (F-e1d071d0);
+      * `root`   — `{hips_delta_translation, translation, source, means}`: the hips'
+                   translation, which root source produced it, and what it does and does
+                   not mean (F-e1d071d0);
       * `underdetermined` — bone -> why its twist was not recovered;
-      * `held`   — bone -> why it carries no rotation at all.
+      * `twist_conditioning` — bone -> sine of the observed bend angle (`[0, 1]`);
+      * `held`   — bone -> why it carries no rotation at all;
+      * `solved` — bone -> solve rule (`"frame"` or `"direction"`);
+      * `held_bones` / `solved_bones` — sorted bone-name lists for held vs solved sets;
+      * `face_held` / `face_solved` — sorted subsets of `FACE_BONES` held vs solved;
+      * `optional_landmarks_used` — sorted optional torso landmarks (`mid_torso`, `crown`)
+                   present in `obs`;
+      * `hand_mode`, `face_mode`, `foot_mode`, `foot_provenance`, `tool_version` — active
+                   mode flags and provenance tags.
 
     `root_provider` supplies optional metric locomotion (walk gait root, image-space
     trajectory + scale, or depth-metered hips). Resample already lerps `root` — this
@@ -799,17 +815,18 @@ def solve_frame(rest, obs, root_provider=None, hand_mode="mitten",
     Nothing here is a gate. `round_trip_report` is where a defect raises.
     """
     site_map = site_map_for(hand_mode, face_mode=face_mode, foot_mode=foot_mode)
-    missing = [s for s in site_map if s not in obs]
+    site_names = [s for s in site_map if isinstance(s, str)]
+    missing = [s for s in site_names if s not in obs]
     if missing:
         raise SolveError(f"observed sites missing: {sorted(missing)}; the solve would place "
                          f"those joints at invented positions with nothing pointing at it",
             {"gate": None, "andon": "SolveError",
-             "clause": "observed_sites_missing"})
-    rest_missing = [s for s in site_map if s not in rest]
+             "clause": "observed_sites_missing", "missing": sorted(missing)})
+    rest_missing = [s for s in site_names if s not in rest]
     if rest_missing:
         raise SolveError(f"the rest landmark table is missing {sorted(rest_missing)}",
             {"gate": None, "andon": "SolveError",
-             "clause": "rest_landmarks_missing"})
+             "clause": "rest_landmarks_missing", "missing": sorted(rest_missing)})
 
     # Optional mid_torso / crown must exist on BOTH rest and obs when unlocking spine/neck.
     for opt in OPTIONAL_TORSO_LANDMARKS:
@@ -1068,7 +1085,7 @@ def round_trip_report(rest, obs, solved, diagonal, tol_frac=ROUND_TRIP_TOL_FRAC,
     grep result. `tests/test_lift_solve.py` now derives the anchors from `tools/` and
     asserts these docstrings name them, so the fifth stale one cannot be written.
 
-    `raise_on_fail` survives only to REFUSE: passing True raises `TypeError` naming the
+    `raise_on_fail` survives only to REFUSE: passing True raises `SolveError` naming the
     gate, so an old call cannot quietly get a diagnostic where it asked for an andon.
 
     The tolerance is a fraction of the character's own bbox diagonal. `within_tolerance`
@@ -1376,13 +1393,23 @@ def validate_motion_record(frames):
                        f"registered bones present on each"}
 
 
-def _as_rotation_matrix(m):
-    """Accept a 3x3 nested list/tuple as the motion-record stores it."""
-    ok = isinstance(m, (list, tuple)) and len(m) == 3
+def _as_rotation_matrix(m, where=None, frame=None, bone=None):
+    """Accept a 3x3 nested list/tuple or a (3, 3) numeric array."""
+    is_array_3x3 = (
+        getattr(m, "shape", None) == (3, 3)
+        and getattr(getattr(m, "dtype", None), "kind", None) != "b"
+    )
+    ok = is_array_3x3 or (isinstance(m, (list, tuple)) and len(m) == 3)
     rows = []
     if ok:
         for row in m:
-            if not isinstance(row, (list, tuple)) or len(row) != 3:
+            row_ok = (
+                is_array_3x3
+                or (isinstance(row, (list, tuple)) and len(row) == 3)
+                or (getattr(row, "shape", None) == (3,)
+                    and getattr(getattr(row, "dtype", None), "kind", None) != "b")
+            )
+            if not row_ok:
                 ok = False
                 break
             if any(isinstance(v, bool) or type(v).__name__ == "bool_" for v in row):
@@ -1394,10 +1421,12 @@ def _as_rotation_matrix(m):
                 ok = False
                 break
     if not ok:
+        prefix = f"{where}: " if where is not None else ""
         raise SolveGate(
-            f"rotation matrix {m!r} is not a numeric 3x3 sequence",
+            f"{prefix}rotation matrix {m!r} is not a numeric 3x3 sequence or (3, 3) array",
             {"clause": "motion_record_unreadable",
-             "gate": "SOLVE", "andon": "SolveGate"})
+             "gate": "SOLVE", "andon": "SolveGate",
+             "where": where, "frame": frame, "bone": bone})
     return tuple(rows)
 
 
@@ -1422,7 +1451,8 @@ def require_motion_rotations(frames):
                  "gate": "SOLVE", "andon": "SolveGate", "frame": i})
         local = fr["local"]
         for name, mat in local.items():
-            require_rotation(_as_rotation_matrix(mat), f"frame {i}, bone {name!r}")
+            loc = f"frame {i}, bone {name!r}"
+            require_rotation(_as_rotation_matrix(mat, where=loc, frame=i, bone=name), loc)
     return {"n_frames": len(frames), "n_bones": len(frames[0]["local"])}
 
 
@@ -1441,13 +1471,16 @@ def dump_motion_record(frames, *, tool=None, tool_version=None, extra=None):
         "frames": frames,
         "validate": gate,
     }
+    reserved = ("motion_schema", "tool", "tool_version", "frames", "validate")
     if extra:
         for k, v in extra.items():
             if k in out:
                 raise SolveError(
-                    f"dump_motion_record extra key {k!r} collides with the schema",
+                    f"dump_motion_record extra key {k!r} collides with reserved schema "
+                    f"keys {list(reserved)}",
                     {"gate": None, "andon": "SolveError",
-                     "clause": "motion_record_extra_key_collision", "key": k})
+                     "clause": "motion_record_extra_key_collision", "key": k,
+                     "reserved": list(reserved)})
             out[k] = v
     return out
 

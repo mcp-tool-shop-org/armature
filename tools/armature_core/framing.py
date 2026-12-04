@@ -100,17 +100,40 @@ def _cross(a, b):
 
 
 def _norm(a):
-    try:
-        vals = [float("nan") if isinstance(v, bool) else float(v) for v in a]
-    except (TypeError, ValueError):
-        vals = None
-    if vals is None or len(vals) != 3 or not all(_finite(v) for v in vals):
-        raw = [repr(v) for v in a] if hasattr(a, "__iter__") and not isinstance(a, (str, bytes)) else [repr(a)]
+    vals = None
+    reason = None
+    msg = None
+    if a is None or isinstance(a, (str, bytes, dict)) or not hasattr(a, "__iter__"):
+        raw = [repr(a)]
+        reason = "not_a_3_vector"
+        msg = f"cannot normalise direction: expected a 3-vector, got {a!r}"
+    else:
+        items = list(a)
+        raw = [repr(v) for v in items]
+        if len(items) != 3:
+            reason = "not_a_3_vector"
+            msg = (f"cannot normalise direction: expected a 3-vector, got "
+                   f"{len(items)} component(s) {raw}")
+        elif any(isinstance(v, bool) or type(v).__name__ == "bool_" for v in items):
+            reason = "boolean_component"
+            msg = f"cannot normalise direction: the vector {raw} contains a boolean component"
+        else:
+            try:
+                vals = [float(v) for v in items]
+            except (TypeError, ValueError, OverflowError):
+                reason = "non_numeric_component"
+                msg = (f"cannot normalise direction: the vector {raw} contains a "
+                       f"non-numeric component")
+            else:
+                if not all(_finite(v) for v in vals):
+                    reason = "non_finite_component"
+                    msg = (f"cannot normalise a non-finite direction: the vector "
+                           f"{raw} contains non-finite component(s)")
+    if reason is not None:
         raise FramingError(
-            f"cannot normalise a non-finite direction: the vector "
-            f"{raw} has length nan",
+            msg,
             {"gate": None, "andon": "FramingError", "clause": "non_finite_direction",
-             "vector": raw, "length": "nan"})
+             "vector": raw, "reason": reason})
     n = math.sqrt(_dot(vals, vals))
     if not _finite(n) or n < 1e-12:
         n_ev = n if math.isfinite(n) else repr(n)
@@ -892,31 +915,79 @@ def normalize_camera_keys(keys):
                 f"camera key {i} is {type(raw).__name__}, not a dict",
                 {"gate": None, "andon": "FramingError",
                  "clause": "camera_key_not_a_dict", "index": i})
-        try:
+        required_keys = ["frame", "azimuth_deg", "elevation_deg", "radius", "target"]
+        missing_keys = [k for k in required_keys if k not in raw]
+        err_msg = None
+        err_field = None
+        err_cause = None
+        if missing_keys:
+            err_field = missing_keys[0]
+            err_msg = (
+                f"camera key {i} is missing required key(s) {missing_keys}; "
+                f"required keys are {required_keys}"
+            )
+        else:
             raw_frame = raw["frame"]
             if (isinstance(raw_frame, bool) or type(raw_frame).__name__ == "bool_"
                     or not isinstance(raw_frame, int)):
-                raise TypeError(f"frame={raw_frame!r} must be a non-bool integer")
-            frame = int(raw_frame)
-            raw_az = raw["azimuth_deg"]
-            raw_el = raw["elevation_deg"]
-            raw_rad = raw["radius"]
-            raw_tgt = raw["target"]
-            if isinstance(raw_tgt, (str, bytes, dict)):
-                raise TypeError("target must be a 3-vector sequence")
-            az = float("nan") if isinstance(raw_az, bool) or type(raw_az).__name__ == "bool_" else float(raw_az)
-            el = float("nan") if isinstance(raw_el, bool) or type(raw_el).__name__ == "bool_" else float(raw_el)
-            radius = float("nan") if isinstance(raw_rad, bool) or type(raw_rad).__name__ == "bool_" else float(raw_rad)
-            target = tuple(
-                float("nan") if isinstance(v, bool) or type(v).__name__ == "bool_" else float(v)
-                for v in raw_tgt
-            )
-        except (KeyError, TypeError, ValueError) as exc:
+                err_field = "frame"
+                err_msg = (
+                    f"camera key {i} field 'frame' is unreadable "
+                    f"(frame={raw_frame!r} must be a non-bool integer); "
+                    f"required keys are {required_keys}"
+                )
+            else:
+                frame = int(raw_frame)
+                scalars = {}
+                for fname in ("azimuth_deg", "elevation_deg", "radius"):
+                    fval = raw[fname]
+                    if isinstance(fval, bool) or type(fval).__name__ == "bool_":
+                        scalars[fname] = float("nan")
+                    else:
+                        try:
+                            scalars[fname] = float(fval)
+                        except (TypeError, ValueError, OverflowError) as exc:
+                            err_field = fname
+                            err_cause = exc
+                            err_msg = (
+                                f"camera key {i} field {fname!r} is unreadable "
+                                f"({exc}); required keys are {required_keys}"
+                            )
+                            break
+                if err_msg is None:
+                    az = scalars["azimuth_deg"]
+                    el = scalars["elevation_deg"]
+                    radius = scalars["radius"]
+                    raw_tgt = raw["target"]
+                    if isinstance(raw_tgt, (str, bytes, dict)) or not hasattr(raw_tgt, "__iter__"):
+                        err_field = "target"
+                        err_msg = (
+                            f"camera key {i} field 'target' is unreadable "
+                            f"(target must be a 3-vector sequence, got {type(raw_tgt).__name__}); "
+                            f"required keys are {required_keys}"
+                        )
+                    else:
+                        try:
+                            target = tuple(
+                                float("nan")
+                                if isinstance(v, bool) or type(v).__name__ == "bool_"
+                                else float(v)
+                                for v in raw_tgt
+                            )
+                        except (TypeError, ValueError, OverflowError) as exc:
+                            err_field = "target"
+                            err_cause = exc
+                            err_msg = (
+                                f"camera key {i} field 'target' is unreadable "
+                                f"({exc}); required keys are {required_keys}"
+                            )
+        if err_msg is not None:
             raise FramingError(
-                f"camera key {i} is missing or unreadable ({exc})",
+                err_msg,
                 {"gate": None, "andon": "FramingError",
                  "clause": "camera_key_unreadable", "index": i,
-                 "keys_present": sorted(raw) if isinstance(raw, dict) else []}) from exc
+                 "keys_present": sorted(raw), "required": required_keys,
+                 "missing": missing_keys, "field": err_field}) from err_cause
         interp = raw.get("interp", "lerp")
         if interp not in CAMERA_INTERP_KINDS:
             raise FramingError(
@@ -964,7 +1035,15 @@ def normalize_camera_keys(keys):
 
 
 def sample_camera_at(keys, frame):
-    """Interpolate a normalised key list to one frame's orbit parameters."""
+    """Interpolate a normalised key list to one frame's orbit parameters.
+
+    Returns a dict with keys `frame`, `azimuth_deg`, `elevation_deg`, `radius`,
+    `target` (3-element float list), `segment` (`"hold_start"`, `"hold_end"`, or
+    `"<a>:<b>"`), `segment_kind` (`"hold_start"`, `"hold_end"`, `"lerp"`, or `"cut"`),
+    and `interp` (`"lerp"` or `"cut"`). Key `t` (blend parameter in `[0.0, 1.0]`) is
+    present on `"lerp"` and `"cut"` segment frames and omitted on `"hold_start"` and
+    `"hold_end"` frames.
+    """
     keys = normalize_camera_keys(keys)
     if (isinstance(frame, bool) or type(frame).__name__ == "bool_"
             or not isinstance(frame, int)):
@@ -1029,7 +1108,10 @@ def solve_path(all_points, keys, lens_mm, sensor_mm, width, height,
 
     `keys` are orbit keyframes (`normalize_camera_keys`). `all_points` is the union
     silhouette that must stay composed across the shot (same cloud `solve_camera` takes).
-    Returns a path record: per-frame azimuth/elevation/radius/target + extent + `in_frame`.
+    Returns a path record `{n_frames, keys, lens_mm, sensor_mm, resolution, frames,
+    n_out_of_frame, out_of_frame, in_frame}` where each entry in `frames` carries
+    `frame`, `azimuth_deg`, `elevation_deg`, `radius`, `target`, `position`, `achieved`
+    (`{union_x, union_y, union_height_frac}` or `None`), `in_frame`, and `segment`.
 
     Reusable by `startframe.framing_cloud` and turnaround plans: pass the same cloud and
     lens/sensor/resolution the single-orbit solver already consumes.

@@ -573,7 +573,8 @@ def framing_cloud(points, cap=1500):
     cap = int(cap)
     if cap < 8:
         raise StartFrameGate(
-            f"cap={cap} is below the 8 bbox corners this reduction must keep",
+            f"cap={cap} is below the floor of 8 needed to retain up to 6 per-axis "
+            f"argmin/argmax extreme vertices plus stride samples",
             {"clause": "cap_below_the_bbox_corners",
              "gate": "WHOLE", "andon": "StartFrameGate", "cap": cap})
     if len(pts) <= cap:
@@ -706,6 +707,36 @@ def gate_whole(extent, width, height, margin_px):
         "margin_px": _no_bool(margin_px),
         "resolution": [_no_bool(width), _no_bool(height)],
     }
+    required_extent_keys = ("x0", "x1", "y0", "y1")
+    missing_extent_keys = (
+        [k for k in required_extent_keys if k not in extent]
+        if isinstance(extent, dict) else list(required_extent_keys)
+    )
+    if not isinstance(extent, dict) or missing_extent_keys:
+        if not isinstance(extent, dict):
+            bbox_hint = (
+                " (got a 4-element sequence; pass a silhouette_extent dict "
+                "{x0, x1, y0, y1, n_points, n_behind}, or use turnaround.gate_view_crop "
+                "for integer pixel bboxes)"
+                if isinstance(extent, (tuple, list)) and len(extent) == 4 else ""
+            )
+            ext_msg = (
+                f"gate_whole expects a silhouette_extent dict with keys "
+                f"{list(required_extent_keys)}, got {type(extent).__name__}{bbox_hint}"
+            )
+        else:
+            ext_msg = (
+                f"gate_whole silhouette_extent dict is missing required key(s) "
+                f"{missing_extent_keys}; expected {list(required_extent_keys)}"
+            )
+        raise StartFrameGate(
+            ext_msg,
+            {"gate": "WHOLE", "andon": "StartFrameGate",
+             "clause": "extent_not_a_bounds_dict",
+             "got_type": type(extent).__name__,
+             "missing": missing_extent_keys,
+             "margin_px": _no_bool(margin_px),
+             "resolution": [_no_bool(width), _no_bool(height)]})
     for _side in ("x0", "x1", "y0", "y1"):
         require_finite("extent_" + _side, _no_bool(extent[_side]), StartFrameGate, ev,
                        positive=False)

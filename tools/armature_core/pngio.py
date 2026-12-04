@@ -1,12 +1,12 @@
-"""A dependency-free PNG writer.
+"""A dependency-free PNG writer and filter-0 reader.
 
 Blender's bundled Python has numpy but no Pillow, and the exporter writes its 8-bit
 consumer images from inside Blender. Rather than add a dependency to the render
-process, the writer is ~60 lines of stdlib zlib.
+process, the writer and filter-0 reader are stdlib `zlib` + `struct`.
 
-Deliberately **not** paired with a reader here: the tests read these files back with
-Pillow, a different implementation by different authors. A writer checked only by its own
-reader has been checked against nothing (EXTERNAL_VERIFIER).
+Pillow remains the independent `EXTERNAL_VERIFIER` in the test suite for `write_png`: a
+writer checked only by its own reader has been checked against nothing, while `read_png`
+loads filter-0 gray/RGB/RGBA PNGs at runtime without requiring Pillow.
 
 Supported, and only what the exporter uses (tripwire 7 — the exporter ships what the
 experiments need, not what the format can do):
@@ -149,7 +149,7 @@ def write_png(path, arr, bit_depth=8):
         channels, color_type = 4, COLOR_RGBA
     else:
         raise PngWriteError(
-            f"{path}: unsupported array shape {arr.shape}",
+            f"{path}: unsupported array shape {arr.shape}; expected (H, W), (H, W, 3), or (H, W, 4)",
             {"gate": None, "andon": "PngWriteError", "clause": "unsupported_shape",
              "shape": list(arr.shape), "path": str(path)})
 
@@ -165,7 +165,7 @@ def write_png(path, arr, bit_depth=8):
 
     if isinstance(bit_depth, bool) or type(bit_depth).__name__ == "bool_" or not isinstance(bit_depth, (int, np.integer)):
         raise PngWriteError(
-            f"{path}: unsupported bit depth {bit_depth!r}",
+            f"{path}: unsupported bit depth {bit_depth!r}; expected 1 (2-D binary grayscale) or 8 (uint8)",
             {"gate": None, "andon": "PngWriteError", "clause": "unsupported_bit_depth",
              "bit_depth": repr(bit_depth), "path": str(path)})
     bit_depth = int(bit_depth)
@@ -197,7 +197,7 @@ def write_png(path, arr, bit_depth=8):
                  "dtype": str(arr.dtype), "path": str(path)})
     else:
         raise PngWriteError(
-            f"{path}: unsupported bit depth {bit_depth}",
+            f"{path}: unsupported bit depth {bit_depth}; expected 1 (2-D binary grayscale) or 8 (uint8)",
             {"gate": None, "andon": "PngWriteError", "clause": "unsupported_bit_depth",
              "bit_depth": bit_depth, "path": str(path)})
 
@@ -254,9 +254,10 @@ def _read_chunk(data, offset, path=None):
     got = zlib.crc32(tag + payload) & 0xFFFFFFFF
     if want != got:
         raise PngWriteError(
-            f"{prefix}PNG chunk {tag!r} CRC mismatch",
+            f"{prefix}PNG chunk {tag!r} CRC mismatch (expected 0x{want:08x}, computed 0x{got:08x})",
             {"gate": None, "andon": "PngWriteError", "clause": "png_crc_mismatch",
-             "tag": tag.decode("latin1", "replace"), "path": p_str})
+             "tag": tag.decode("latin1", "replace"), "expected_crc": want,
+             "computed_crc": got, "path": p_str})
     return tag, payload, crc_end
 
 
@@ -310,12 +311,13 @@ def read_png(path):
         channels = 4
     else:
         raise PngWriteError(
-            f"{path}: color type {color_type} is not gray/RGB/RGBA",
+            f"{path}: color type {color_type} is not gray/RGB/RGBA; expected PNG color type 0, 2, or 6",
             {"gate": None, "andon": "PngWriteError", "clause": "png_unsupported_color_type",
-             "path": str(path), "color_type": color_type})
+             "path": str(path), "color_type": color_type,
+             "supported_color_types": [COLOR_GRAY, COLOR_RGB, COLOR_RGBA]})
     if bit_depth not in (1, 8):
         raise PngWriteError(
-            f"{path}: unsupported bit depth {bit_depth}",
+            f"{path}: unsupported bit depth {bit_depth}; expected 1 (grayscale) or 8",
             {"gate": None, "andon": "PngWriteError", "clause": "unsupported_bit_depth",
              "path": str(path), "bit_depth": bit_depth})
     if bit_depth == 1 and color_type != COLOR_GRAY:
@@ -384,7 +386,7 @@ def read_png(path):
             raise PngWriteError(
                 f"{path}: bit1 scanline bytes {len(raw)} != expected {expect}",
                 {"gate": None, "andon": "PngWriteError", "clause": "png_scanline_length",
-                 "path": str(path)})
+                 "path": str(path), "got": len(raw), "expected": expect})
         rows = []
         for r in range(height):
             base = r * (1 + row_bytes)
