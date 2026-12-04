@@ -2054,6 +2054,13 @@ def test_invoke_leg_and_receipt_preserve_per_leg_failure_detail(tmp_path):
 def test_verify_console_wraps_detail_formats_tenths_and_keeps_receipt_full(tmp_path):
     """F-cc50d058: console strips At-location & wraps <= 90 cols, prints F1 seconds, wraps footer <= 88 cols, and keeps Get-Help."""
     root = _scratch_verify(tmp_path)
+    if os.name != "nt":
+        # On POSIX hosts, pwsh's NativeCommandProcessor checks `access(X_OK)` (`IsExecutable`);
+        # a 0644 file falls through to `UseShellExecute = true` (`FAIL (no outcome)`) instead of
+        # `Process.Start` raising `ApplicationFailedException` (`FAIL (raised)` with `At ... char:`).
+        for cand in (root / ".venv" / "Scripts" / "python.exe", root / r".venv\Scripts\python.exe"):
+            cand.write_bytes(b"#!/nonexistent/armature-bad-shebang-999\n")
+            cand.chmod(0o755)
     got = _run_verify(root, "-NoSite", "-NoPackage")
     assert got.returncode == 1, got.stdout + got.stderr
     out = got.stdout
