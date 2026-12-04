@@ -54,9 +54,9 @@ class AnalyzeP3Error(ArmatureError):
 
 
 def _arr(path):
-    img = Image.open(path)
-    a = np.array(img)
-    return a.astype(bool) if img.mode == "1" else a.astype(np.int16)
+    with Image.open(path) as img:
+        a = np.array(img)
+        return a.astype(bool) if img.mode == "1" else a.astype(np.int16)
 
 
 def analyze(run_dir):
@@ -83,6 +83,12 @@ def analyze(run_dir):
              "run": run_dir, "file": manifest_path, "missing": ["frame_count"],
              "given": sorted(manifest) if isinstance(manifest, dict) else None})
     count = manifest["frame_count"]
+    if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+        raise AnalyzeP3Error(
+            f"{manifest_path} declares frame_count={count!r}; must be a positive integer",
+            {"gate": "INPUT", "andon": "AnalyzeP3Error",
+             "clause": "frame_count_not_positive",
+             "run": run_dir, "file": manifest_path, "frame_count": repr(count)})
 
     frames, all_signed, all_dpf = [], [], []
     for i in range(count):
@@ -92,46 +98,50 @@ def analyze(run_dir):
         d_ps = _arr(os.path.join(run_dir, "depth_pershot", name))[mask]
         signed = (d_ps - d_pf).astype(np.int32)
 
-        # Split the frame's geometry at its own median depth: "near half" and "far
-        # half" are per-frame quantities, not a global brightness constant.
-        #
-        # THE HALVES ARE NOT HALVES, and the denominator is now on the record. The split
-        # was `d_pf > med` / `d_pf < med` — two STRICT subsets, so every masked pixel
-        # sitting exactly AT the median fell into neither, and depth here is 8-bit (this
-        # module's own docstring: measured in the space that actually ships), so ties are
-        # not rare — they are what a flat surface looks like after quantisation. Measured
-        # 2026-09-04 on a plausible masked population of 10,000 samples (4,000 flat at
-        # level 128 plus 6,000 spread over 100..159): near = 3,046, far = 2,864,
-        # EXCLUDED = 4,090 — 40.9% of the geometry in neither half, with `n_px` (the mask
-        # total) the only denominator on the record, so a reader could not derive the
-        # shortfall. The two means then decided the summary this tool exists to produce
-        # (`frames_where_near_half_is_darker` / `frames_where_far_half_is_lighter`).
-        #
-        # The strict split is KEPT — a pixel at the median is neither near nor far, and
-        # folding it into one side would put a flat surface's whole population on that
-        # side — and the three counts are recorded so both means carry their denominator.
-        # The `unit` string below states the convention.
-        med = int(np.median(d_pf))
-        near, far = d_pf > med, d_pf < med
-        at_med = d_pf == med
+        if d_pf.size:
+            med = int(np.median(d_pf))
+            near, far = d_pf > med, d_pf < med
+            at_med = d_pf == med
+            n_near = int(near.sum())
+            n_far = int(far.sum())
+            n_at = int(at_med.sum())
+            frac_at = float(n_at) / float(d_pf.size)
+            mean_near = float(signed[near].mean()) if near.any() else None
+            mean_far = float(signed[far].mean()) if far.any() else None
+            mean_abs = float(np.abs(signed).mean())
+            max_abs = int(np.abs(signed).max())
+            frac_darker = float((signed < 0).mean())
+            frac_lighter = float((signed > 0).mean())
+        else:
+            med = None
+            n_near = n_far = n_at = 0
+            frac_at = mean_near = mean_far = None
+            mean_abs = max_abs = frac_darker = frac_lighter = None
         frames.append({
             "frame": i,
             "n_px": int(mask.sum()),
             "median_d_perframe": med,
-            "n_near_half": int(near.sum()),
-            "n_far_half": int(far.sum()),
-            "n_at_median": int(at_med.sum()),
-            "frac_at_median": (float(at_med.sum()) / float(d_pf.size)
-                               if d_pf.size else None),
-            "mean_signed_near_half": float(signed[near].mean()) if near.any() else None,
-            "mean_signed_far_half": float(signed[far].mean()) if far.any() else None,
-            "mean_abs_levels": float(np.abs(signed).mean()),
-            "max_abs_levels": int(np.abs(signed).max()),
-            "frac_darker": float((signed < 0).mean()),
-            "frac_lighter": float((signed > 0).mean()),
+            "n_near_half": n_near,
+            "n_far_half": n_far,
+            "n_at_median": n_at,
+            "frac_at_median": frac_at,
+            "mean_signed_near_half": mean_near,
+            "mean_signed_far_half": mean_far,
+            "mean_abs_levels": mean_abs,
+            "max_abs_levels": max_abs,
+            "frac_darker": frac_darker,
+            "frac_lighter": frac_lighter,
         })
-        all_signed.append(signed)
-        all_dpf.append(d_pf)
+        if d_pf.size:
+            all_signed.append(signed)
+            all_dpf.append(d_pf)
+
+    if not all_signed:
+        raise AnalyzeP3Error(
+            f"{run_dir} contains 0 masked pixels across {count} frame(s); cannot compute P3 statistics",
+            {"gate": "INPUT", "andon": "AnalyzeP3Error",
+             "clause": "no_masked_pixels_to_analyze",
+             "run": os.path.abspath(run_dir), "n_frames": count})
 
     signed = np.concatenate(all_signed)
     dpf = np.concatenate(all_dpf)

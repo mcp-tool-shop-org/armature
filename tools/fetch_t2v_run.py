@@ -58,7 +58,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # `armature_core.parts.halt_outcome` now and no other line here names either,
 # so the import is dropped rather than left dangling.
 from fetch_run import (  # noqa: E402,F401
-    EXITS_NAME, FetchHalt, PNG_SIGNATURE, gate_downloader_shell, verify_downloads)
+    EXITS_NAME, FetchHalt, PNG_SIGNATURE, clear_run_dir_contents,
+    gate_downloader_shell, validate_result_entry_fields, verify_downloads)
 from fetch_run import download as fetch_download  # noqa: E402
 # The ONE dump reader (wave 22, F-2380aca9). This module carried the identical two lines and
 # RE-MEASURED identically on `e8263a3`: a non-JSON dump -> FETCH_T2V_HALT `JSONDecodeError`
@@ -99,27 +100,29 @@ def plan(results, out):
             "a run that happened",
             {"gate": "FETCH", "andon": "FetchHalt", "clause": "empty_results",
              "n_results": 0, "out": os.path.abspath(out)})
+    unexpected_msg_nodes = sorted({
+        str(r["source_node_id"]) for r in results
+        if str(r["source_node_id"]) not in (LOSSLESS_NODE, VIDEO_NODE)})
+    if unexpected_msg_nodes:
+        nid = unexpected_msg_nodes[0]
+        raise FetchHalt(
+            f"unexpected source node {nid}; this graph emits only "
+            f"{LOSSLESS_NODE} (lossless) and {VIDEO_NODE} (video)",
+            {"gate": "FETCH", "andon": "FetchHalt", "clause": "unexpected_source_node",
+             "unexpected_node": nid,
+             "known": [LOSSLESS_NODE, VIDEO_NODE]})
     jobs, i = [], 0
-    for r in results:
+    for i_row, r in enumerate(results):
+        validate_result_entry_fields(r, index=i_row, exc=FetchHalt, flag="--dump")
         nid = str(r["source_node_id"])
         if nid == LOSSLESS_NODE:
             jobs.append({"url": r["url"], "cloud_name": r["filename"], "array_index": i,
                          "out": os.path.join(out, "lossless", f"{i:05d}.png")})
             i += 1
-        elif nid == VIDEO_NODE:
+        else:
             ext = os.path.splitext(r["filename"])[1] or ".mp4"
             jobs.append({"url": r["url"], "cloud_name": r["filename"], "array_index": None,
                          "out": os.path.join(out, f"donor{ext}")})
-        else:
-            # `fetch_run.plan` raises a typed FetchHalt with an evidence dict for this
-            # exact clause. A SystemExit here left no machine-readable record and walked
-            # straight past any caller catching GateFailure.
-            raise FetchHalt(
-                f"unexpected source node {nid}; this graph emits only "
-                f"{LOSSLESS_NODE} (lossless) and {VIDEO_NODE} (video)",
-                {"gate": "FETCH", "andon": "FetchHalt", "clause": "unexpected_source_node",
-                 "unexpected_node": nid,
-                 "known": [LOSSLESS_NODE, VIDEO_NODE]})
     return jobs
 
 
@@ -351,6 +354,8 @@ def main(argv=None):
     # imported like `download` itself rather than spelled again, armed above the first
     # `os.makedirs` so a rig with no downloader leaves no run directory behind.
     gate_downloader_shell()
+    if a.force:
+        clear_run_dir_contents(a.out)
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, "download_manifest.json"), "w", encoding="utf-8") as fh:
         json.dump({"tool": "fetch_t2v_run", "tool_version": TOOL_VERSION,
@@ -423,7 +428,9 @@ def main(argv=None):
     manifest = {}
     for f in frames:
         p = os.path.join(a.out, "lossless", f)
-        manifest[f] = {"sha256": hashlib.sha256(open(p, "rb").read()).hexdigest(),
+        with open(p, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+        manifest[f] = {"sha256": digest,
                        "bytes": os.path.getsize(p)}
     with open(os.path.join(a.out, "lossless_manifest.json"), "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2, ensure_ascii=False)

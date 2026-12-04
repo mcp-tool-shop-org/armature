@@ -100,7 +100,7 @@ from armature_core.errors import ArmatureError  # noqa: E402
 from build_assembly_payload import (  # noqa: E402
     canonical_payload_digest, comfy_cloud_oss_disclosure, disclosure_lines,
     fetch_recipe, gate_create_video_fps, gate_output_not_overwritten,
-    read_seed_registration, single_path_segment)
+    read_json_doc, read_seed_registration, single_path_segment)
 
 import build_animate_payload as E08  # noqa: E402  - the prompt's source of record
 
@@ -882,8 +882,21 @@ def main(argv=None):
                                         "the server-side filename prefixes"]})
     out = os.path.abspath(a.out)
 
-    with open(a.uploads, encoding="utf-8") as fh:
-        uploads = json.load(fh)
+    uploads, err = read_json_doc(a.uploads, flag="--uploads")
+    if err is not None:
+        if err["clause"] == "input_json_not_a_mapping":
+            raise PayloadError(
+                err["message"],
+                {"gate": "PAYLOAD", "andon": "PayloadError",
+                 "clause": "input_json_not_a_mapping",
+                 "flag": "--uploads", "path": err["path"],
+                 "read_as": err["read_as"]})
+        raise PayloadError(
+            err["message"],
+            {"gate": "PAYLOAD", "andon": "PayloadError",
+             "clause": "input_json_unreadable",
+             "flag": "--uploads", "path": err["path"],
+             "error": err["error"]})
     if "start_frame" not in uploads:
         raise PayloadError(
             f"{a.uploads} carries no `start_frame` upload name",
@@ -930,8 +943,7 @@ def main(argv=None):
         "rebuilt_through": ("build_animate_payload.identity_clause / read_negative — E08's "
                             "own code, not a copy of its output"),
         "negative_source": os.path.abspath(a.negative_source),
-        "negative_source_sha256": hashlib.sha256(
-            open(a.negative_source, "rb").read()).hexdigest(),
+        "negative_source_sha256": E08._sha256_file(a.negative_source),
     }
 
     gpath = os.path.join(out, f"{a.experiment}-probe-i2v.api.json")

@@ -27,6 +27,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -37,7 +38,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from armature_core import route_gates as RG  # noqa: E402
 from armature_core.route_gates import RouteGate  # noqa: E402
 from build_assembly_payload import (  # noqa: E402
-    canonical_payload_digest, read_seed_registration, read_seed_registration_budget)
+    canonical_payload_digest, format_curl_header_config, read_seed_registration,
+    read_seed_registration_budget, validate_https_base_url)
 from gate_saved_graph import (  # noqa: E402
     _as_api_graph, _as_saved_graph, route_facts)
 
@@ -46,6 +48,9 @@ DEFAULT_BASE_URL = "https://cloud.comfy.org"
 DEFAULT_API_KEY_ENV = "COMFY_CLOUD_API_KEY"
 DEFAULT_WAIT_TIMEOUT_S = 900
 DEFAULT_WAIT_INTERVAL_S = 5
+DEFAULT_CONNECT_TIMEOUT_S = 15
+DEFAULT_REQUEST_TIMEOUT_S = 120
+_PROMPT_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 class SubmitGate(RouteGate):
@@ -345,22 +350,71 @@ def append_ledger(path, entry, *, dry_run):
     return doc
 
 
-def post_prompt(api_graph, *, base_url, api_key, body_path):
+def _require_https_base_url(base_url):
+    normalized, reason = validate_https_base_url(base_url)
+    if reason is not None:
+        raise SubmitGate(
+            f"--base-url {base_url!r} rejected ({reason})",
+            {"gate": "SUBMIT", "andon": "SubmitGate",
+             "clause": "base_url_not_https", "base_url": base_url,
+             "reason": reason})
+    return normalized
+
+
+def _validate_prompt_id(prompt_id, *, context="response"):
+    if not isinstance(prompt_id, str) or not _PROMPT_ID_RE.match(prompt_id):
+        raise SubmitGate(
+            f"Comfy Cloud {context} carried an invalid prompt_id {prompt_id!r}; "
+            f"expected ^[A-Za-z0-9_-]+$ with no path separators or query syntax",
+            {"gate": "SUBMIT", "andon": "SubmitGate",
+             "clause": "prompt_id_invalid", "context": context,
+             "prompt_id": repr(prompt_id)})
+    return prompt_id
+
+
+def _curl_auth_config(api_key):
+    cfg, reason = format_curl_header_config([("X-API-Key", api_key)])
+    if reason is not None:
+        raise SubmitGate(
+            f"Comfy Cloud API key cannot be passed to curl.exe safely ({reason})",
+            {"gate": "SUBMIT", "andon": "SubmitGate",
+             "clause": "api_key_invalid", "reason": reason})
+    return cfg
+
+
+def post_prompt(api_graph, *, base_url, api_key, body_path,
+                timeout_s=DEFAULT_REQUEST_TIMEOUT_S):
     """POST API graph to Comfy Cloud /api/prompt via curl.exe. Returns parsed JSON."""
+    clean_base = _require_https_base_url(base_url)
+    curl_cfg = _curl_auth_config(api_key)
     payload = {"prompt": api_graph}
     with open(body_path, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, separators=(",", ":"), ensure_ascii=False)
-    url = base_url.rstrip("/") + "/api/prompt"
-    # curl.exe egress — same shape as fetch_run. Key rides the header for this process
-    # only; nothing stores it. SECURITY.md: no Python networking library here.
+    url = clean_base + "/api/prompt"
+    req_timeout = max(1, int(timeout_s))
+    # curl.exe egress — same shape as fetch_run. Key rides stdin config (-K -) for this
+    # process only; never argv. SECURITY.md: no Python networking library here.
     cmd = [
         "curl.exe", "-sS", "-L", "--fail-with-body",
-        "-X", "POST", url,
+        "--proto", "=https", "--proto-redir", "=https",
+        "--connect-timeout", str(DEFAULT_CONNECT_TIMEOUT_S),
+        "--max-time", str(req_timeout),
+        "-K", "-",
+        "-X", "POST",
         "-H", "Content-Type: application/json",
-        "-H", f"X-API-Key: {api_key}",
         "--data-binary", f"@{body_path}",
+        "--", url,
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    try:
+        proc = subprocess.run(
+            cmd, input=curl_cfg, capture_output=True, text=True, check=False,
+            timeout=req_timeout + 15)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        raise SubmitGate(
+            f"Comfy Cloud POST {url!r} aborted ({type(exc).__name__}: {exc})",
+            {"gate": "SUBMIT", "andon": "SubmitGate",
+             "clause": "cloud_post_timed_out", "url": url,
+             "error": type(exc).__name__, "timeout_s": req_timeout}) from exc
     if proc.returncode != 0:
         raise SubmitGate(
             f"Comfy Cloud POST {url!r} failed (curl exit {proc.returncode}): "
@@ -371,29 +425,52 @@ def post_prompt(api_graph, *, base_url, api_key, body_path):
              "stderr": (proc.stderr or "")[:500],
              "stdout": (proc.stdout or "")[:500]})
     try:
-        return json.loads(proc.stdout)
+        doc = json.loads(proc.stdout)
     except json.JSONDecodeError as exc:
         raise SubmitGate(
             f"Comfy Cloud POST returned non-JSON ({exc}): {(proc.stdout or '')[:300]}",
             {"gate": "SUBMIT", "andon": "SubmitGate",
              "clause": "cloud_post_unreadable", "url": url,
              "stdout": (proc.stdout or "")[:500]}) from exc
+    if not isinstance(doc, dict):
+        raise SubmitGate(
+            f"Comfy Cloud POST returned {type(doc).__name__}, expected JSON object",
+            {"gate": "SUBMIT", "andon": "SubmitGate",
+             "clause": "cloud_post_not_a_mapping", "url": url,
+             "read_as": type(doc).__name__})
+    return doc
 
 
-def _curl_get_json(url, *, api_key):
+def _curl_get_json(url, *, api_key, timeout_s=DEFAULT_REQUEST_TIMEOUT_S):
     """GET JSON via curl.exe — same egress style as POST; no Python networking."""
+    clean_url = _require_https_base_url(url)
+    curl_cfg = _curl_auth_config(api_key)
+    req_timeout = max(1, int(timeout_s))
     cmd = [
         "curl.exe", "-sS", "-L", "--fail-with-body",
-        "-X", "GET", url,
-        "-H", f"X-API-Key: {api_key}",
+        "--proto", "=https", "--proto-redir", "=https",
+        "--connect-timeout", str(DEFAULT_CONNECT_TIMEOUT_S),
+        "--max-time", str(req_timeout),
+        "-K", "-",
+        "-X", "GET",
+        "--", clean_url,
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    try:
+        proc = subprocess.run(
+            cmd, input=curl_cfg, capture_output=True, text=True, check=False,
+            timeout=req_timeout + 15)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        raise SubmitGate(
+            f"Comfy Cloud GET {clean_url!r} aborted ({type(exc).__name__}: {exc})",
+            {"gate": "SUBMIT", "andon": "SubmitGate",
+             "clause": "cloud_history_get_timed_out", "url": clean_url,
+             "error": type(exc).__name__, "timeout_s": req_timeout}) from exc
     if proc.returncode != 0:
         raise SubmitGate(
-            f"Comfy Cloud GET {url!r} failed (curl exit {proc.returncode}): "
+            f"Comfy Cloud GET {clean_url!r} failed (curl exit {proc.returncode}): "
             f"{(proc.stderr or proc.stdout or '')[:500]}",
             {"gate": "SUBMIT", "andon": "SubmitGate",
-             "clause": "cloud_history_get_failed", "url": url,
+             "clause": "cloud_history_get_failed", "url": clean_url,
              "curl_exit": proc.returncode,
              "stderr": (proc.stderr or "")[:500],
              "stdout": (proc.stdout or "")[:500]})
@@ -403,7 +480,7 @@ def _curl_get_json(url, *, api_key):
         raise SubmitGate(
             f"Comfy Cloud GET returned non-JSON ({exc}): {(proc.stdout or '')[:300]}",
             {"gate": "SUBMIT", "andon": "SubmitGate",
-             "clause": "cloud_history_unreadable", "url": url,
+             "clause": "cloud_history_unreadable", "url": clean_url,
              "stdout": (proc.stdout or "")[:500]}) from exc
 
 
@@ -426,7 +503,9 @@ def poll_history(prompt_id, *, base_url, api_key, timeout_s, interval_s):
     """Bounded poll of /api/history/{prompt_id} via curl.exe (wave 37, F-0fc24d24)."""
     import time
 
-    url = base_url.rstrip("/") + f"/api/history/{prompt_id}"
+    clean_base = _require_https_base_url(base_url)
+    clean_pid = _validate_prompt_id(prompt_id, context="poll_history")
+    url = clean_base + f"/api/history/{clean_pid}"
     deadline = time.monotonic() + max(1, int(timeout_s))
     interval = max(1, int(interval_s))
     polls = 0
@@ -436,20 +515,20 @@ def poll_history(prompt_id, *, base_url, api_key, timeout_s, interval_s):
         last = _curl_get_json(url, api_key=api_key)
         entry = None
         if isinstance(last, dict):
-            entry = last.get(prompt_id) if prompt_id in last else last
+            entry = last.get(clean_pid) if clean_pid in last else last
         if history_entry_complete(entry):
-            return {"prompt_id": prompt_id, "url": url, "polls": polls,
+            return {"prompt_id": clean_pid, "url": url, "polls": polls,
                     "completed": True, "history": last,
                     "verdict": f"history complete after {polls} poll(s)"}
         if time.monotonic() >= deadline:
             raise SubmitGate(
-                f"--wait: /api/history/{prompt_id} did not complete within "
+                f"--wait: /api/history/{clean_pid} did not complete within "
                 f"{timeout_s}s ({polls} poll(s)). The spend already left the rig; "
                 f"re-poll by hand or fetch once a dump exists. No automatic retry "
                 f"beyond this bound",
                 {"gate": "SUBMIT", "andon": "SubmitGate",
                  "clause": "wait_exceeded_the_time_bound",
-                 "prompt_id": prompt_id, "url": url, "polls": polls,
+                 "prompt_id": clean_pid, "url": url, "polls": polls,
                  "timeout_s": timeout_s, "interval_s": interval})
         time.sleep(interval)
 
@@ -615,6 +694,7 @@ def main(argv=None):
                     help="recorded on the ledger row; optional")
     a = ap.parse_args(argv)
 
+    clean_base_url = _require_https_base_url(a.base_url)
     ledger_path = os.path.abspath(a.ledger or default_ledger_path(a.seeds))
     frame = parse_frame(a.frame)
 
@@ -670,7 +750,7 @@ def main(argv=None):
         print(json.dumps({
             "path": ledger_path,
             "dry_run": True,
-            "would_post": a.base_url.rstrip("/") + "/api/prompt",
+            "would_post": clean_base_url + "/api/prompt",
             "payload_sha256": receipt["payload_sha256"],
             "ceiling": ceiling_ev["verdict"],
             "admission": admission_ev["verdict"],
@@ -690,6 +770,7 @@ def main(argv=None):
             f"Pass --dry-run to rehearse without spending",
             {"gate": "SUBMIT", "andon": "SubmitGate",
              "clause": "api_key_missing", "api_key_env": a.api_key_env})
+    _curl_auth_config(api_key)
 
     # Count again immediately before POST — refuse if another spend landed.
     ledger = load_ledger(ledger_path)
@@ -698,7 +779,7 @@ def main(argv=None):
     with tempfile.TemporaryDirectory(prefix="armature-submit-") as tmp:
         body_path = os.path.join(tmp, "prompt.json")
         response = post_prompt(
-            api, base_url=a.base_url, api_key=api_key, body_path=body_path)
+            api, base_url=clean_base_url, api_key=api_key, body_path=body_path)
 
     prompt_id = response.get("prompt_id") or response.get("id")
     if not prompt_id:
@@ -707,19 +788,14 @@ def main(argv=None):
             {"gate": "SUBMIT", "andon": "SubmitGate",
              "clause": "cloud_response_no_prompt_id",
              "keys": sorted(map(str, response))[:40]})
+    prompt_id = _validate_prompt_id(prompt_id, context="cloud_response")
 
-    wait_ev = None
+    # Record live spend BEFORE optional --wait polling (F-318e3f64): credits have already
+    # left the rig once post_prompt returns a prompt_id, so a timeout or GET failure in
+    # poll_history must never leave the ledger un-incremented.
     dump_hint = (
-        f"{a.base_url.rstrip('/')}/api/history/{prompt_id} "
+        f"{clean_base_url}/api/history/{prompt_id} "
         f"(save the JSON dump, then fetch_run --dump=<that> --record=...)")
-    if a.wait:
-        wait_ev = poll_history(
-            prompt_id, base_url=a.base_url, api_key=api_key,
-            timeout_s=a.wait_timeout, interval_s=a.wait_interval)
-        dump_hint = (
-            f"history complete; dump from {wait_ev['url']} then "
-            f"fetch_run/--record against that dump")
-
     entry = {
         "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "prompt_id": prompt_id,
@@ -729,18 +805,10 @@ def main(argv=None):
         "seeds": os.path.abspath(a.seeds),
         "seed": a.seed,
         "arm": a.arm,
-        "base_url": a.base_url.rstrip("/"),
+        "base_url": clean_base_url,
         "dump_hint": dump_hint,
     }
     append_ledger(ledger_path, entry, dry_run=False)
-    receipt["prompt_id"] = prompt_id
-    receipt["dump_hint"] = dump_hint
-    receipt["gates"]["CEILING_BUDGET"] = ceiling_ev
-    if wait_ev is not None:
-        receipt["wait"] = {
-            "polls": wait_ev["polls"], "url": wait_ev["url"],
-            "verdict": wait_ev["verdict"]}
-
     spend_block = {
         "prompt_id": prompt_id,
         "utc": entry["utc"],
@@ -748,12 +816,31 @@ def main(argv=None):
         "payload_sha256": receipt["payload_sha256"],
         "ledger": ledger_path,
         "dump_hint": dump_hint,
-        "base_url": a.base_url.rstrip("/"),
+        "base_url": clean_base_url,
         "tool": "submit_comfy_cloud",
         "tool_version": TOOL_VERSION,
     }
-    receipt_path = write_spend_receipt(
-        default_spend_receipt_path(a.record, ledger_path, prompt_id), spend_block)
+    spend_receipt_target = default_spend_receipt_path(a.record, ledger_path, prompt_id)
+    receipt_path = write_spend_receipt(spend_receipt_target, spend_block)
+
+    wait_ev = None
+    if a.wait:
+        wait_ev = poll_history(
+            prompt_id, base_url=clean_base_url, api_key=api_key,
+            timeout_s=a.wait_timeout, interval_s=a.wait_interval)
+        dump_hint = (
+            f"history complete; dump from {wait_ev['url']} then "
+            f"fetch_run/--record against that dump")
+        spend_block["dump_hint"] = dump_hint
+        receipt_path = write_spend_receipt(spend_receipt_target, spend_block)
+
+    receipt["prompt_id"] = prompt_id
+    receipt["dump_hint"] = dump_hint
+    receipt["gates"]["CEILING_BUDGET"] = ceiling_ev
+    if wait_ev is not None:
+        receipt["wait"] = {
+            "polls": wait_ev["polls"], "url": wait_ev["url"],
+            "verdict": wait_ev["verdict"]}
     receipt["spend_receipt"] = receipt_path
     if a.write_record:
         merge_spend_into_record(a.record, spend_block)

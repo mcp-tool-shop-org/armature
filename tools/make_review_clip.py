@@ -257,6 +257,9 @@ def clip_name(fps, source_fps, run=None):
     return f"{run}_{stem}" if run else stem
 
 
+DEFAULT_CROP = 224
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="the motion review and the stills where structure is hardest — a clip "
@@ -288,7 +291,8 @@ def main(argv=None):
                          f"(default {','.join(DEFAULT_TARGET_ORDER)}). Known: "
                          f"{','.join(sorted(KNOWN_TARGETS))}. face uses MediaPipe nose "
                          "(POSE_LANDMARKS[0]); without --detection this flag is refused")
-    ap.add_argument("--crop", type=int, default=224, help="still crop size, native pixels")
+    ap.add_argument("--crop", type=int, default=None,
+                    help=f"still crop size, native pixels (default {DEFAULT_CROP}, capped to frame size when omitted)")
     a = ap.parse_args(argv)
 
     # ---- ANDON, before anything is read or made, and far above `os.makedirs`: both rates
@@ -309,6 +313,17 @@ def main(argv=None):
                 {"gate": "ARGS", "andon": "ReviewClipError",
                  "clause": "playback_rate_not_positive",
                  "flag": _flag, "value": _value, "minimum_exclusive": 0})
+    if a.crop is not None and a.crop <= 0:
+        raise ReviewClipError(
+            f"--crop={a.crop} must be a positive pixel size",
+            {"gate": "ARGS", "andon": "ReviewClipError",
+             "clause": "crop_size_not_positive", "flag": "--crop", "crop": a.crop})
+    if not os.path.isdir(a.frames):
+        raise ReviewClipError(
+            f"--frames {a.frames!r} is not a directory",
+            {"gate": "FRAMES", "andon": "ReviewClipError",
+             "clause": "frames_dir_is_not_a_directory", "flag": "--frames",
+             "frames": os.path.abspath(a.frames)})
 
     # ---- ANDON: this review pass is not being written into the run it is reading.
     gate_out = gate_out_directory(a.out, a.frames)
@@ -322,7 +337,10 @@ def main(argv=None):
             {"gate": "FRAMES", "frames": os.path.abspath(a.frames),
              "png_files": sorted(n for n in os.listdir(a.frames)
                                  if n.lower().endswith(".png"))[:16]})
-    ims = [Image.open(os.path.join(a.frames, n)).convert("RGB") for n in names]
+    ims = []
+    for n in names:
+        with Image.open(os.path.join(a.frames, n)) as src_im:
+            ims.append(src_im.convert("RGB"))
     # `{frame NUMBER: position in the listing}` — the stills are asked for by number and
     # were cut by position (wave 12): on a run numbered 00001..00003, `--stills=0` cut
     # `still_f000_*` out of `00001.png` and recorded `"frame": 0`, a frame the run does
@@ -342,7 +360,20 @@ def main(argv=None):
             if _stem.isdigit():
                 det_by_number[int(_stem)] = _row
 
-    idx = [int(v) for v in a.stills.split(",") if v.strip() != ""]
+    still_tokens = [v.strip() for v in str(a.stills).split(",") if v.strip() != ""]
+    if not still_tokens:
+        raise ReviewClipError(
+            f"--stills={a.stills!r} names no frame indices",
+            {"gate": "ARGS", "andon": "ReviewClipError",
+             "clause": "frame_list_is_empty", "flag": "--stills", "supplied": a.stills})
+    bad_stills = [t for t in still_tokens if not t.lstrip("-").isdigit() or t.lstrip("-") == ""]
+    if bad_stills:
+        raise ReviewClipError(
+            f"--stills={a.stills!r} carries non-integer token(s) {bad_stills}",
+            {"gate": "ARGS", "andon": "ReviewClipError",
+             "clause": "frame_index_not_an_integer", "flag": "--stills",
+             "supplied": a.stills, "unreadable": bad_stills})
+    idx = [int(v) for v in still_tokens]
     # ---- every requested still NUMBER exists. The count had no denominator, and the
     #      bound was positional.
     require_frames(idx, ims, what="clip frame(s)", where=a.frames,
@@ -350,6 +381,18 @@ def main(argv=None):
     # F-cdd95afb: resolve targets ABOVE os.makedirs so a refused --targets leaves --out
     # absent. Hands/feet AND face (nose) when --detection is present.
     targets = resolve_targets(a.targets, detection_present=bool(det))
+
+    W, H = ims[0].size
+    if a.crop is not None:
+        if a.crop > W or a.crop > H:
+            raise ReviewClipError(
+                f"--crop={a.crop} exceeds frame dimensions {W}x{H}",
+                {"gate": "ARGS", "andon": "ReviewClipError",
+                 "clause": "crop_exceeds_frame_size", "flag": "--crop",
+                 "crop": a.crop, "frame_size": [W, H]})
+        crop = a.crop
+    else:
+        crop = min(DEFAULT_CROP, W, H)
 
     # ---- the output directory is created only once every in-tool andon above has
     #      fired. A refused run that has already made its directory leaves an empty
@@ -374,8 +417,7 @@ def main(argv=None):
     ims[0].save(clip, save_all=True, append_images=ims[1:],
                 duration=int(round(1000.0 / a.fps)), loop=0, lossless=True, quality=100)
 
-    W, H = ims[0].size
-    half = a.crop // 2
+    half = crop // 2
     # A landmark the detector placed OUTSIDE the image is still cut — and the sidecar
     # records that it was outside, which is the finding rather than a missing file.
     cuts = []
@@ -387,14 +429,14 @@ def main(argv=None):
                 cx, cy = int(x * W), int(y * H)
             else:
                 outside, cx, cy = None, W // 2, H // 2
-            x0 = max(0, min(W - a.crop, cx - half))
-            y0 = max(0, min(H - a.crop, cy - half))
+            x0 = max(0, min(W - crop, cx - half))
+            y0 = max(0, min(H - crop, cy - half))
             name = f"still_f{i:03d}_{label}.png"
             ims[at[i]].crop(
-                (x0, y0, x0 + a.crop, y0 + a.crop)).save(os.path.join(a.out, name))
+                (x0, y0, x0 + crop, y0 + crop)).save(os.path.join(a.out, name))
             cuts.append({"file": name, "frame": i, "target": label,
                          "landmark_index": li, "centre_px": [cx, cy],
-                         "crop_box": [x0, y0, x0 + a.crop, y0 + a.crop],
+                         "crop_box": [x0, y0, x0 + crop, y0 + crop],
                          "landmark_outside_the_image": outside})
 
     side = os.path.join(a.out, "review_manifest.json")

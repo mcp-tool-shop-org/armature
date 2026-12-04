@@ -271,14 +271,42 @@ def glb_provenance_records(glbs, sha_fn):
             for i, g in enumerate(glbs)]
 
 
-def maybe_compose_panels(panels_json, *, compose=True, python_exe=None):
+DEFAULT_SUBPROCESS_TIMEOUT_S = 300
+
+
+def _require_child_script(script_path, *, clause, label):
+    import os as _os
+    if not _os.path.isfile(script_path):
+        raise ArmatureError(
+            f"{label} not found at {script_path}",
+            {"clause": clause, "script": script_path})
+
+
+def _run_child_script(exe, script_path, args, *, timeout_s, timeout_clause, exec_clause):
+    import subprocess as _sp
+    cmd = [exe, script_path, *args]
+    try:
+        return _sp.run(cmd, capture_output=True, text=True, timeout=timeout_s)
+    except _sp.TimeoutExpired as exc:
+        raise ArmatureError(
+            f"child script {script_path!r} timed out after {timeout_s}s",
+            {"clause": timeout_clause, "script": script_path, "python": exe,
+             "timeout_s": timeout_s}) from exc
+    except OSError as exc:
+        raise ArmatureError(
+            f"failed to launch {script_path!r} ({type(exc).__name__}: {exc})",
+            {"clause": exec_clause, "script": script_path, "python": exe,
+             "error": type(exc).__name__}) from exc
+
+
+def maybe_compose_panels(panels_json, *, compose=True, python_exe=None,
+                         timeout_s=DEFAULT_SUBPROCESS_TIMEOUT_S):
     """Optionally spawn the repo venv sheet_compose on panels.json (F-938485d6).
 
     Default compose=True. panels.json remains the compensator-friendly intermediate.
     Returns a record with sheet path / skipped reason; never launches Blender.
     """
     import os as _os
-    import subprocess as _sp
     import sys as _sys
     panels_json = _os.path.abspath(panels_json)
     if not compose:
@@ -294,8 +322,13 @@ def maybe_compose_panels(panels_json, *, compose=True, python_exe=None):
         # Sibling name used by some sheets.
         alt = _os.path.join(tools_dir, "rig_sheet_compose.py")
         compose_py = alt if _os.path.isfile(alt) else compose_py
+    _require_child_script(compose_py, clause="compose_script_missing",
+                          label="sheet_compose.py")
     exe = python_exe or _sys.executable
-    proc = _sp.run([exe, compose_py, panels_json], capture_output=True, text=True)
+    proc = _run_child_script(
+        exe, compose_py, [panels_json], timeout_s=timeout_s,
+        timeout_clause="compose_panels_timed_out",
+        exec_clause="compose_panels_exec_failed")
     sheet = _os.path.join(_os.path.dirname(panels_json), "sheet.png")
     return {
         "composed": proc.returncode == 0,
@@ -323,21 +356,25 @@ def review_clip_next(frames_dir, out_dir=None):
     }
 
 
-def maybe_run_review_clip(frames_dir, *, enabled=False, out_dir=None, python_exe=None):
+def maybe_run_review_clip(frames_dir, *, enabled=False, out_dir=None, python_exe=None,
+                          timeout_s=DEFAULT_SUBPROCESS_TIMEOUT_S):
     """Optionally shell make_review_clip after preview frames gate green (F-cee7b569)."""
     import os as _os
-    import subprocess as _sp
     import sys as _sys
     nxt = review_clip_next(frames_dir, out_dir=out_dir)
     if not enabled:
         return dict(nxt, ran=False, reason="--review-clip not set")
     tools_dir = _os.path.dirname(_os.path.abspath(__file__))
     clip_py = _os.path.join(tools_dir, "make_review_clip.py")
+    _require_child_script(clip_py, clause="review_clip_script_missing",
+                          label="make_review_clip.py")
     exe = python_exe or _sys.executable
     _os.makedirs(nxt["out"], exist_ok=True)
-    proc = _sp.run(
-        [exe, clip_py, f"--frames={nxt['frames_dir']}", f"--out={nxt['out']}"],
-        capture_output=True, text=True)
+    proc = _run_child_script(
+        exe, clip_py, [f"--frames={nxt['frames_dir']}", f"--out={nxt['out']}"],
+        timeout_s=timeout_s,
+        timeout_clause="review_clip_timed_out",
+        exec_clause="review_clip_exec_failed")
     return dict(nxt, ran=True, returncode=proc.returncode,
                 stdout_tail=(proc.stdout or "")[-500:],
                 stderr_tail=(proc.stderr or "")[-500:])

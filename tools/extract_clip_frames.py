@@ -109,9 +109,10 @@ def probe(path, out_dir=None):
     argument defect. `main` parses and resolves `--out` above this call.
     """
     gate_ffmpeg_binary()
-    proc = run_ffmpeg([FFMPEG, "-hide_banner", "-i", path],
-                      timeout_s=timeout_for_file(path), subject="stream probe",
-                      input_path=path, text=True)
+    abs_path = os.path.abspath(path)
+    proc = run_ffmpeg([FFMPEG, "-hide_banner", "-i", abs_path],
+                      timeout_s=timeout_for_file(abs_path), subject="stream probe",
+                      input_path=abs_path, text=True)
     clip_bytes = os.path.getsize(path) if os.path.isfile(path) else None
     made = os.path.abspath(out_dir) if out_dir else None
     line = next((l.strip() for l in proc.stderr.splitlines()
@@ -182,9 +183,10 @@ def main(argv=None):
     hashes = {}
     for i, f in enumerate(frames):
         name = f"{i:05d}.png"
-        Image.fromarray(f).save(os.path.join(out, name))
-        hashes[name] = hashlib.sha256(
-            open(os.path.join(out, name), "rb").read()).hexdigest()
+        frame_path = os.path.join(out, name)
+        Image.fromarray(f).save(frame_path)
+        with open(frame_path, "rb") as fh:
+            hashes[name] = hashlib.sha256(fh.read()).hexdigest()
         # The wait says it is alive (F-3dc24905, wave 28): lowercase, stderr, not a
         # sentinel — stdout carries this tool's one `EXTRACT_OK` line and nothing else.
         # F-e28656b8: same clip-derived bound as the decode line — not `bound none`.

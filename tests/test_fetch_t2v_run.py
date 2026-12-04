@@ -167,11 +167,11 @@ def test_a_source_node_this_graph_does_not_emit_halts():
     `fetch_run.plan` raises a typed FetchHalt for the same clause."""
     with pytest.raises(T.FetchHalt,
                        match=r"\[FETCH\] unexpected source node 99; this graph emits only"):
-        T.plan([{"source_node_id": 99, "filename": "a.png", "url": "u"}], "out")
+        T.plan([{"source_node_id": 99, "filename": "a.png", "url": "https://example.invalid/u"}], "out")
 
 
 def test_the_array_position_is_the_frame_index():
-    results = [{"source_node_id": 70, "filename": f"{i:064x}.png", "url": f"u{i}"}
+    results = [{"source_node_id": 70, "filename": f"{i:064x}.png", "url": f"https://example.invalid/u{i}"}
                for i in range(3)]
     jobs = T.plan(results, "out")
     assert [j["array_index"] for j in jobs] == [0, 1, 2]
@@ -183,7 +183,7 @@ def test_the_array_position_is_the_frame_index():
 
 
 def _run_main(tmp_path, monkeypatch, ev):
-    results = [{"source_node_id": 70, "filename": f"{i:064x}.png", "url": f"u{i}"}
+    results = [{"source_node_id": 70, "filename": f"{i:064x}.png", "url": f"https://example.invalid/u{i}"}
                for i in range(3)]
     dump = tmp_path / "dump.json"
     dump.write_text(json.dumps({"results": results}), encoding="utf-8")
@@ -229,7 +229,7 @@ def test_the_evidence_file_is_still_written_when_the_order_gate_fires(
 
 
 def test_a_zero_length_frame_still_halts(tmp_path, monkeypatch, capsys):
-    results = [{"source_node_id": 70, "filename": "a.png", "url": "u"}]
+    results = [{"source_node_id": 70, "filename": "a.png", "url": "https://example.invalid/u"}]
     dump = tmp_path / "dump.json"
     dump.write_text(json.dumps({"results": results}), encoding="utf-8")
 
@@ -254,10 +254,10 @@ def test_a_zero_length_frame_still_halts(tmp_path, monkeypatch, capsys):
 
 
 def _dump_of(tmp_path, n_frames=3, video=False):
-    results = [{"source_node_id": 70, "filename": f"{i:064x}.png", "url": f"u{i}"}
+    results = [{"source_node_id": 70, "filename": f"{i:064x}.png", "url": f"https://example.invalid/u{i}"}
                for i in range(n_frames)]
     if video:
-        results.append({"source_node_id": 81, "filename": "clip.mp4", "url": "uv"})
+        results.append({"source_node_id": 81, "filename": "clip.mp4", "url": "https://example.invalid/uv"})
     dump = tmp_path / "dump.json"
     dump.write_text(json.dumps({"results": results}), encoding="utf-8")
     return dump
@@ -325,8 +325,8 @@ def test_a_stale_frame_from_a_previous_run_halts_rather_than_being_counted(
     monkeypatch.setattr(T, "download", _writer())
     monkeypatch.setattr(T, "order_evidence", lambda o: _ev(E09_ARRAY, E09_HASH))
     with pytest.raises(T.FetchHalt) as exc:
-        # --force: skip output_already_exists so the stray-frame clause is the one measured
-        T.main([f"--dump={_dump_of(tmp_path, 4)}", f"--out={out}", "--force"])
+        # --resume: skip output_already_exists without deleting prior files so verify catches strays
+        T.main([f"--dump={_dump_of(tmp_path, 4)}", f"--out={out}", "--resume"])
     assert [os.path.basename(p) for p in exc.value.evidence["extra"]] == ["00009.png"]
     assert "FETCH_T2V_OK" not in capsys.readouterr().out
 
@@ -378,7 +378,7 @@ def test_an_unexpected_source_node_raises_a_typed_halt_with_evidence():
     a typed FetchHalt with an evidence dict — and a SystemExit walks straight past any
     caller catching GateFailure."""
     with pytest.raises(T.FetchHalt) as exc:
-        T.plan([{"source_node_id": 99, "filename": "a.png", "url": "u"}], "out")
+        T.plan([{"source_node_id": 99, "filename": "a.png", "url": "https://example.invalid/u"}], "out")
     assert exc.value.evidence["unexpected_node"] == "99"
     assert exc.value.evidence["known"] == [T.LOSSLESS_NODE, T.VIDEO_NODE]
 
@@ -416,7 +416,7 @@ def test_a_stale_donor_video_in_the_out_root_halts(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(T, "download", _writer())
     monkeypatch.setattr(T, "order_evidence", lambda o: _ev(E09_ARRAY, E09_HASH))
     with pytest.raises(T.FetchHalt) as exc:
-        T.main([f"--dump={_dump_of(tmp_path, 3, video=True)}", f"--out={out}", "--force"])
+        T.main([f"--dump={_dump_of(tmp_path, 3, video=True)}", f"--out={out}", "--resume"])
     assert [os.path.basename(p) for p in exc.value.evidence["extra"]] == ["donor.webm"]
     assert "FETCH_T2V_OK" not in capsys.readouterr().out
 
@@ -430,7 +430,7 @@ def test_a_stale_differently_cased_frame_halts_here_too(tmp_path, monkeypatch, c
     monkeypatch.setattr(T, "download", _writer())
     monkeypatch.setattr(T, "order_evidence", lambda o: _ev(E09_ARRAY, E09_HASH))
     with pytest.raises(T.FetchHalt) as exc:
-        T.main([f"--dump={_dump_of(tmp_path, 3)}", f"--out={out}", "--force"])
+        T.main([f"--dump={_dump_of(tmp_path, 3)}", f"--out={out}", "--resume"])
     assert [os.path.basename(p) for p in exc.value.evidence["extra"]] == ["00009.PNG"]
     assert "FETCH_T2V_OK" not in capsys.readouterr().out
 
@@ -520,7 +520,7 @@ def test_an_empty_dump_leaves_NO_run_directory(tmp_path):
 def test_the_temporary_url_file_is_removed_when_the_downloader_HALTS(tmp_path, monkeypatch):
     monkeypatch.setattr(T.subprocess, "run",
                         lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, "", "boom"))
-    jobs = T.plan([{"source_node_id": 70, "filename": "a.png", "url": "u"}],
+    jobs = T.plan([{"source_node_id": 70, "filename": "a.png", "url": "https://example.invalid/u"}],
                   str(tmp_path / "run"))
     # wave 14: the wording is the sibling's now ("the downloader process exited 1"), because
     # this fetcher calls the sibling's downloader (F-a3ba416b).
@@ -542,7 +542,7 @@ def test_the_temporary_url_file_is_removed_when_the_download_SUCCEEDS(tmp_path, 
     precisely to keep signed links off disk, and a record naming the same links would
     reopen what that fix closed."""
     _stub_pwsh(monkeypatch, {})
-    jobs = T.plan([{"source_node_id": 70, "filename": "a.png", "url": "u"}],
+    jobs = T.plan([{"source_node_id": 70, "filename": "a.png", "url": "https://example.invalid/u"}],
                   str(tmp_path / "run"))
     T.download(jobs, out=str(tmp_path / "run"))
     assert not (tmp_path / "run" / "lossless" / "_urls.json").exists()
@@ -567,7 +567,7 @@ def test_the_temporary_url_file_is_removed_when_the_downloader_RAISES(tmp_path, 
         raise OSError("pwsh is not on PATH")
 
     monkeypatch.setattr(T.subprocess, "run", boom)
-    jobs = T.plan([{"source_node_id": 70, "filename": "a.png", "url": "u"}],
+    jobs = T.plan([{"source_node_id": 70, "filename": "a.png", "url": "https://example.invalid/u"}],
                   str(tmp_path / "run"))
     with pytest.raises(T.FetchHalt) as caught:
         T.download(jobs, out=str(tmp_path / "run"))

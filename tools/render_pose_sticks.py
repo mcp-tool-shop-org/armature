@@ -357,6 +357,8 @@ def main(argv=None):
                  "strip": os.path.abspath(strip_path),
                  "every": a.strip, "n_tiles": len(idx)})
 
+    with open(a.keypoints, "rb") as fh:
+        kp_sha = _sha256_bytes(fh.read())
     manifest = {
         "tool": "render_pose_sticks",
         "tool_version": TOOL_VERSION,
@@ -366,8 +368,7 @@ def main(argv=None):
                                "the same reversal the source's own __main__ performs, which "
                                "is the evidence the in-memory canvas is RGB"),
         "source_keypoints": {"path": os.path.abspath(a.keypoints),
-                             "sha256": _sha256_bytes(
-                                 open(a.keypoints, "rb").read())},
+                             "sha256": kp_sha},
         "resolution": [width, height],
         "frames": n,
         "fps": rec.get("fps"),

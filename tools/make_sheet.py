@@ -37,6 +37,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from armature_core.errors import ArmatureError  # noqa: E402
+from armature_core.parts import single_path_segment  # noqa: E402
 from sheet_compose import SHEET_PLATE, load_rgb_over_plate  # noqa: E402
 
 
@@ -184,7 +185,15 @@ def load_dailies_manifest(path):
             f"--dailies-manifest={path} is not a file",
             {"gate": "ARGS", "andon": "MakeSheetError",
              "clause": "dailies_manifest_missing", "path": os.path.abspath(path)})
-    text = open(path, encoding="utf-8").read()
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise MakeSheetError(
+            f"--dailies-manifest={path} cannot be read: {exc}",
+            {"gate": "ARGS", "andon": "MakeSheetError",
+             "clause": "dailies_manifest_missing", "path": os.path.abspath(path),
+             "error": type(exc).__name__}) from exc
     lower = path.lower()
     if lower.endswith(".toml"):
         try:
@@ -194,7 +203,13 @@ def load_dailies_manifest(path):
                 f"tomllib unavailable for {path}: {exc}",
                 {"gate": "ARGS", "andon": "MakeSheetError",
                  "clause": "dailies_toml_unavailable", "path": os.path.abspath(path)}) from exc
-        data = tomllib.loads(text)
+        try:
+            data = tomllib.loads(text)
+        except tomllib.TOMLDecodeError as exc:
+            raise MakeSheetError(
+                f"--dailies-manifest={path} is not readable TOML: {exc}",
+                {"gate": "ARGS", "andon": "MakeSheetError",
+                 "clause": "dailies_manifest_not_toml", "path": os.path.abspath(path)}) from exc
     else:
         try:
             data = json.loads(text)
@@ -249,6 +264,26 @@ def run_dailies(manifest_path):
 
     man = load_dailies_manifest(manifest_path)
     out_dir = os.path.abspath(man["out_dir"])
+    floor_cfg = man.get("floor")
+    mode = floor_cfg.get("mode", "fixed-seed") if isinstance(floor_cfg, dict) and floor_cfg else None
+    output_names = [
+        ("gate0_name", man.get("gate0_name", "gate0_sheet.png")),
+        ("measure_clip_name", man.get("measure_clip_name", "measure_clip.json")),
+        ("measure_tracking_name", man.get("measure_tracking_name", "measure_tracking.json")),
+        ("review_dir_name", man.get("review_dir_name", "review")),
+        ("ab_clip_name", man.get("ab_clip_name", "gate0_ab.webp")),
+        ("gate0_measured_name", man.get("gate0_measured_name", "gate0_sheet_measured.png")),
+    ]
+    if isinstance(floor_cfg, dict) and floor_cfg:
+        output_names.append((
+            "floor.out_name",
+            floor_cfg.get("out_name", "seed_spread.json" if mode == "seed-spread" else "floor.json")))
+        if floor_cfg.get("sheet"):
+            output_names.append(("floor.sheet_name", floor_cfg.get("sheet_name", "floor_sheet.png")))
+    for field_name, raw_name in output_names:
+        single_path_segment(
+            raw_name if isinstance(raw_name, str) else str(raw_name),
+            f"dailies.{field_name}", MakeSheetError, extra={"out_dir": out_dir})
     os.makedirs(out_dir, exist_ok=True)
     products = {}
 

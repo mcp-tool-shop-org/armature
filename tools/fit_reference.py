@@ -166,6 +166,12 @@ def letterbox(img, width, height, pad):
     import cv2
 
     h, w = img.shape[:2]
+    if width <= 0 or height <= 0:
+        raise FitReferenceError(
+            f"target size {width}x{height} must be positive in both dimensions",
+            {"gate": "ARGS", "andon": "FitReferenceError",
+             "clause": "target_size_not_positive",
+             "width": width, "height": height})
     if h <= 0 or w <= 0:
         raise FitReferenceError(
             f"degenerate source image of shape {img.shape}",
@@ -214,6 +220,12 @@ def main(argv=None):
     a = parse_args(argv)
     import cv2
 
+    if a.width <= 0 or a.height <= 0:
+        raise FitReferenceError(
+            f"--width={a.width} and --height={a.height} must both be positive",
+            {"gate": "ARGS", "andon": "FitReferenceError",
+             "clause": "target_size_not_positive",
+             "width": a.width, "height": a.height})
     out_dir = os.path.abspath(a.out)
 
     # UNCHANGED, not COLOR: a 4th channel must reach the law below rather than being
@@ -266,7 +278,14 @@ def main(argv=None):
         #      `pad_bgr=[int(v) for v in pad]` from this tuple, which is the exact defect
         #      `composite_reference`'s own comment records as fixed THERE (`--plate=999,-5,0`
         #      clipped to [255,0,0] while the record said [999,-5,0]).
-        parts = list(parse_plate(a.pad, FitReferenceError, flag="--pad"))
+        parsed_pad = parse_plate(a.pad, FitReferenceError, flag="--pad")
+        if parsed_pad is None:
+            raise FitReferenceError(
+                f"--pad={a.pad!r} must be `auto` or R,G,B",
+                {"gate": "ARGS", "andon": "FitReferenceError",
+                 "clause": "plate_not_three_components", "flag": "--pad",
+                 "supplied": a.pad})
+        parts = list(parsed_pad)
         pad = tuple(parts[::-1])          # the caller says RGB; cv2 arrays are BGR
         pad_source = f"caller-supplied RGB {parts}"
 

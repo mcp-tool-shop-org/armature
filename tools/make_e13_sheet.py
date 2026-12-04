@@ -30,7 +30,6 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 """
 
 import argparse
-import glob
 import json
 import os
 import sys
@@ -230,6 +229,26 @@ def _sample_indices(text):
     return idx
 
 
+def _read_e13_json(path, *, flag):
+    resolved = os.path.abspath(path)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise E13SheetError(
+            f"{flag} {path!r} cannot be read ({type(exc).__name__}: {exc})",
+            {"gate": None, "andon": "E13SheetError",
+             "clause": "e13_input_unreadable", "flag": flag,
+             "path": resolved, "error": type(exc).__name__}) from exc
+    if not isinstance(doc, dict):
+        raise E13SheetError(
+            f"{flag} {path!r} must be a JSON object, got {type(doc).__name__}",
+            {"gate": None, "andon": "E13SheetError",
+             "clause": "e13_input_unreadable", "flag": flag,
+             "path": resolved, "read_as": type(doc).__name__})
+    return doc
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="E13's panel for the composed route: references | output | provenance",
@@ -264,20 +283,43 @@ def main(argv=None):
                     help="optional measure_smoothness.json (F-79c25d9e)")
     a = ap.parse_args(argv)
 
-    with open(a.payload, encoding="utf-8") as fh:
-        payload = json.load(fh)
-    fr = json.load(open(os.path.join(a.frames, "frames.json"), encoding="utf-8"))
+    payload = _read_e13_json(a.payload, flag="--payload")
+    fr = _read_e13_json(os.path.join(a.frames, "frames.json"), flag="--frames")
+    if "n_frames" not in fr or not isinstance(fr.get("stream"), dict):
+        raise E13SheetError(
+            f"{os.path.join(a.frames, 'frames.json')} lacks required n_frames/stream metadata",
+            {"gate": None, "andon": "E13SheetError",
+             "clause": "e13_input_unreadable", "flag": "--frames",
+             "path": os.path.abspath(os.path.join(a.frames, "frames.json"))})
 
     ref_images, ref_labels, ref_rows = [], [], []
     if a.refs:
-        rec = json.load(open(a.refs, encoding="utf-8"))
+        rec = _read_e13_json(a.refs, flag="--refs")
+        if not isinstance(rec.get("views"), list):
+            raise E13SheetError(
+                f"--refs {a.refs!r} must declare a `views` list",
+                {"gate": None, "andon": "E13SheetError",
+                 "clause": "e13_input_unreadable", "flag": "--refs",
+                 "path": os.path.abspath(a.refs)})
         for v in rec["views"]:
             ref_images.append(v["composited"])
             ref_labels.append(f"{v['slot']}  {v['view']}  az {v.get('azimuth_deg')}")
             ref_rows.append({"slot": v["slot"], "label": f"{v['view']} (kit)",
                              "sha": v["composited_sha256"]})
     elif a.ref_frames:
-        paths = sorted(glob.glob(os.path.join(a.ref_frames, "*.png")))
+        if not os.path.isdir(a.ref_frames):
+            raise E13SheetError(
+                f"--ref-frames {os.path.abspath(a.ref_frames)} is not a directory",
+                {"gate": None, "andon": "E13SheetError",
+                 "clause": "reference_clip_has_no_frames",
+                 "ref_frames": os.path.abspath(a.ref_frames),
+                 "png_files": []})
+        paths = [
+            os.path.join(a.ref_frames, name)
+            for name in sorted(os.listdir(a.ref_frames))
+            if name.lower().endswith(".png")
+            and os.path.isfile(os.path.join(a.ref_frames, name))
+        ]
         # ---- ANDON, before the listing is indexed and before anything is written.
         if not paths:
             raise E13SheetError(
@@ -287,8 +329,7 @@ def main(argv=None):
                 {"gate": None, "andon": "E13SheetError",
                  "clause": "reference_clip_has_no_frames",
                  "ref_frames": os.path.abspath(a.ref_frames),
-                 "png_files": sorted(os.path.basename(p) for p in
-                                     glob.glob(os.path.join(a.ref_frames, "*.png")))})
+                 "png_files": []})
         picks = reference_picks(len(paths))
         for i in picks:
             ref_images.append(paths[i])

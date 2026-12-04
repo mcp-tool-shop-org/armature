@@ -281,7 +281,8 @@ def _fetch_t2v_argv(tmp, monkeypatch):
 
     dump = tmp / "dump.json"
     dump.write_text(json.dumps({"results": [
-        {"source_node_id": 70, "filename": f"{i:064x}.png", "url": f"u{i}"}
+        {"source_node_id": 70, "filename": f"{i:064x}.png",
+         "url": f"https://example.invalid/{i}.png"}
         for i in range(3)]}), encoding="utf-8")
 
     def fake_download(jobs, out=None):

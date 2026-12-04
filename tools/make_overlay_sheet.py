@@ -34,6 +34,7 @@ import numpy as np  # noqa: E402
 
 from armature_core import aapose  # noqa: E402
 from armature_core.errors import ArmatureError  # noqa: E402
+from armature_core.parts import require_finite  # noqa: E402
 from sheet_compose import PAD as SHEET_PAD  # noqa: E402
 
 #: Gutter between overlay tiles — same PAD dailies sheets use (F-5b24109f).
@@ -134,9 +135,45 @@ def main(argv=None):
     a = parse_args(argv)
     import cv2
 
-    with open(a.keypoints, encoding="utf-8") as fh:
-        rec = json.load(fh)
-    width, height = rec["resolution"]
+    scale = require_finite(
+        "scale", a.scale, OverlaySheetError,
+        {"gate": "ARGS", "andon": "OverlaySheetError", "flag": "--scale"},
+        positive=True)
+    if a.dot < 0:
+        raise OverlaySheetError(
+            f"--dot={a.dot} cannot be negative",
+            {"gate": "ARGS", "andon": "OverlaySheetError",
+             "clause": "dot_radius_negative", "flag": "--dot", "dot": a.dot})
+    if not os.path.isdir(a.render):
+        raise OverlaySheetError(
+            f"--render {a.render!r} is not a directory",
+            {"gate": "INPUT", "andon": "OverlaySheetError",
+             "clause": "frames_dir_is_not_a_directory",
+             "flag": "--render", "render": os.path.abspath(a.render)})
+    try:
+        with open(a.keypoints, encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise OverlaySheetError(
+            f"--keypoints {a.keypoints!r} cannot be read ({type(exc).__name__}: {exc})",
+            {"gate": "INPUT", "andon": "OverlaySheetError",
+             "clause": "keypoints_unreadable", "flag": "--keypoints",
+             "path": os.path.abspath(a.keypoints), "error": type(exc).__name__}) from exc
+    if (not isinstance(rec, dict) or not isinstance(rec.get("resolution"), list)
+            or len(rec["resolution"]) != 2 or not isinstance(rec.get("body"), list)):
+        raise OverlaySheetError(
+            f"--keypoints {a.keypoints!r} lacks required resolution/body structure",
+            {"gate": "INPUT", "andon": "OverlaySheetError",
+             "clause": "keypoints_unreadable", "flag": "--keypoints",
+             "path": os.path.abspath(a.keypoints)})
+    width, height = int(rec["resolution"][0]), int(rec["resolution"][1])
+    tile_w, tile_h = int(width * scale), int(height * scale)
+    if width <= 0 or height <= 0 or tile_w <= 0 or tile_h <= 0:
+        raise OverlaySheetError(
+            f"--scale={scale} over {width}x{height} yields non-positive tile size {tile_w}x{tile_h}",
+            {"gate": "ARGS", "andon": "OverlaySheetError",
+             "clause": "scaled_tile_not_positive", "scale": scale,
+             "resolution": [width, height], "tile": [tile_w, tile_h]})
     idx = gate_frame_indices(a.frames, rec)
 
     tiles = []
@@ -192,7 +229,7 @@ def main(argv=None):
         cv2.rectangle(over, (0, 0), (over.shape[1], LABEL_BAR_H), (0, 0, 0), -1)
         cv2.putText(over, f"frame {i}", (6, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                     (255, 255, 255), 1, cv2.LINE_AA)
-        tiles.append(cv2.resize(over, (int(width * a.scale), int(height * a.scale)),
+        tiles.append(cv2.resize(over, (tile_w, tile_h),
                                 interpolation=cv2.INTER_AREA))
 
     # F-5b24109f: gutter between tiles so an edge stick does not read across frames.
@@ -221,7 +258,7 @@ def main(argv=None):
              "size": [int(sheet.shape[1]), int(sheet.shape[0])], "frames": idx})
     print("OVERLAY_SHEET_OK " + json.dumps({
         "out": os.path.abspath(a.out), "frames": idx,
-        "tile": [int(width * a.scale), int(height * a.scale)],
+        "tile": [tile_w, tile_h],
         "keypoint_names": list(aapose.KEYPOINT_NAMES)}))
     return 0
 

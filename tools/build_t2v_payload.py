@@ -632,7 +632,8 @@ def main(argv=None):
     os.makedirs(a.out, exist_ok=True)        # scripts create their own output directories
     with open(graph_path, "w", encoding="utf-8") as fh:
         json.dump(graph, fh, indent=2, ensure_ascii=False)
-    graph_sha = hashlib.sha256(open(graph_path, "rb").read()).hexdigest()
+    with open(graph_path, "rb") as fh:
+        graph_sha = hashlib.sha256(fh.read()).hexdigest()
 
     record = {
         "tool": "build_t2v_payload", "tool_version": TOOL_VERSION,

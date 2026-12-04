@@ -36,11 +36,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from armature_core.route_gates import RouteGate  # noqa: E402
 from build_assembly_payload import (  # noqa: E402
-    FRAME_KEY, frame_order, gate_output_not_overwritten)
+    FRAME_KEY, format_curl_header_config, frame_order,
+    gate_output_not_overwritten, validate_https_base_url)
 
 TOOL_VERSION = "W37.1"
 DEFAULT_BASE_URL = "https://cloud.comfy.org"
 DEFAULT_API_KEY_ENV = "COMFY_CLOUD_API_KEY"
+DEFAULT_CONNECT_TIMEOUT_S = 15
+DEFAULT_UPLOAD_TIMEOUT_S = 120
 
 ROUTES = ("i2v", "camera_i2v", "animate", "assembly", "cascade", "r2v_a2")
 
@@ -90,16 +93,48 @@ def list_frame_files(frames_dir):
     return names
 
 
-def curl_upload(path, *, base_url, api_key):
+def _require_https_base_url(base_url):
+    normalized, reason = validate_https_base_url(base_url)
+    if reason is not None:
+        raise UploadGate(
+            f"--base-url {base_url!r} rejected ({reason})",
+            {"gate": "UPLOAD", "andon": "UploadGate",
+             "clause": "base_url_not_https", "base_url": base_url,
+             "reason": reason})
+    return normalized
+
+
+def curl_upload(path, *, base_url, api_key, timeout_s=DEFAULT_UPLOAD_TIMEOUT_S):
     """Multipart upload via curl.exe. Returns the server-side name."""
-    url = base_url.rstrip("/") + "/api/upload/image"
+    clean_base = _require_https_base_url(base_url)
+    curl_cfg, reason = format_curl_header_config([("X-API-Key", api_key)])
+    if reason is not None:
+        raise UploadGate(
+            f"Comfy Cloud API key cannot be passed to curl.exe safely ({reason})",
+            {"gate": "UPLOAD", "andon": "UploadGate",
+             "clause": "api_key_invalid", "reason": reason})
+    url = clean_base + "/api/upload/image"
+    req_timeout = max(1, int(timeout_s))
     cmd = [
         "curl.exe", "-sS", "-L", "--fail-with-body",
-        "-X", "POST", url,
-        "-H", f"X-API-Key: {api_key}",
+        "--proto", "=https", "--proto-redir", "=https",
+        "--connect-timeout", str(DEFAULT_CONNECT_TIMEOUT_S),
+        "--max-time", str(req_timeout),
+        "-K", "-",
+        "-X", "POST",
         "-F", f"image=@{os.path.abspath(path)}",
+        "--", url,
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    try:
+        proc = subprocess.run(
+            cmd, input=curl_cfg, capture_output=True, text=True, check=False,
+            timeout=req_timeout + 15)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        raise UploadGate(
+            f"upload of {path!r} aborted ({type(exc).__name__}: {exc})",
+            {"gate": "UPLOAD", "andon": "UploadGate",
+             "clause": "cloud_upload_timed_out", "path": os.path.abspath(path),
+             "error": type(exc).__name__, "timeout_s": req_timeout}) from exc
     if proc.returncode != 0:
         raise UploadGate(
             f"upload of {path!r} failed (curl exit {proc.returncode}): "
@@ -117,6 +152,12 @@ def curl_upload(path, *, base_url, api_key):
             {"gate": "UPLOAD", "andon": "UploadGate",
              "clause": "cloud_upload_unreadable",
              "path": os.path.abspath(path)}) from exc
+    if not isinstance(doc, dict):
+        raise UploadGate(
+            f"upload of {path!r} returned {type(doc).__name__}, expected JSON object",
+            {"gate": "UPLOAD", "andon": "UploadGate",
+             "clause": "cloud_upload_not_a_mapping",
+             "path": os.path.abspath(path), "read_as": type(doc).__name__})
     name = doc.get("name")
     if not isinstance(name, str) or not name.strip():
         raise UploadGate(
@@ -134,6 +175,7 @@ def resolve_name(path, *, dry_run, base_url, api_key):
 
 
 def build_map(a):
+    clean_base = _require_https_base_url(a.base_url)
     dry = bool(a.dry_run)
     key_env = a.api_key_env
     api_key = (os.environ.get(key_env) or "").strip()
@@ -143,6 +185,13 @@ def build_map(a):
             f"Pass --dry-run to author the map from local sha256 names",
             {"gate": "UPLOAD", "andon": "UploadGate",
              "clause": "api_key_missing", "api_key_env": key_env})
+    if not dry:
+        _cfg, reason = format_curl_header_config([("X-API-Key", api_key)])
+        if reason is not None:
+            raise UploadGate(
+                f"env {key_env!r} cannot be passed to curl.exe safely ({reason})",
+                {"gate": "UPLOAD", "andon": "UploadGate",
+                 "clause": "api_key_invalid", "reason": reason})
 
     route = a.route
     uploads = {}
@@ -156,7 +205,7 @@ def build_map(a):
                 {"gate": "UPLOAD", "andon": "UploadGate",
                  "clause": "asset_missing", "key": local_key,
                  "path": path})
-        name = resolve_name(path, dry_run=dry, base_url=a.base_url, api_key=api_key)
+        name = resolve_name(path, dry_run=dry, base_url=clean_base, api_key=api_key)
         uploads[local_key] = name
         meta["files"][local_key] = {
             "path": os.path.abspath(path),
@@ -188,7 +237,7 @@ def build_map(a):
         for name in list_frame_files(a.frames_dir):
             path = os.path.join(a.frames_dir, name)
             server = resolve_name(
-                path, dry_run=dry, base_url=a.base_url, api_key=api_key)
+                path, dry_run=dry, base_url=clean_base, api_key=api_key)
             uploads[name] = server
             meta["files"][name] = {
                 "path": os.path.abspath(path),

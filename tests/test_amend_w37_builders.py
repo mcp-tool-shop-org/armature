@@ -152,7 +152,7 @@ def test_jobs_still_needed_skips_present_nonempty(tmp_path):
 
 def test_force_and_resume_conflict(tmp_path):
     dump = _write(tmp_path / "dump.json", {"results": [
-        {"source_node_id": "302", "data": [{"url": "http://x/a.png"}]}]})
+        {"source_node_id": "302", "data": [{"url": "https://example.invalid/a.png"}]}]})
     with pytest.raises(FR.FetchHalt) as ei:
         FR.main([f"--dump={dump}", "--run=r", f"--root={tmp_path}",
                  "--force", "--resume"])

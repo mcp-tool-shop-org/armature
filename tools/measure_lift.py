@@ -74,7 +74,7 @@ import numpy as np
 
 from armature_core import lift_solve as LS
 from armature_core import sitelist, walk
-from armature_core.errors import ArmatureError, GateFailure
+from armature_core.errors import GateFailure
 
 TOOL_VERSION = "E09.1"
 
@@ -241,7 +241,7 @@ def gate_listing_pairing(populations):
     return out
 
 
-def parse_args():
+def parse_args(argv=None):
     ap = argparse.ArgumentParser(
         description="the detector, then the solve, then the numbers — in that order, "
                     "against a motion record that IS the ground truth here",
@@ -261,7 +261,7 @@ def parse_args():
     ap.add_argument("--fps", type=int, default=16,
                     help="the render's sampling rate (default 16), written into the "
                          "solved motion record")
-    return ap.parse_args()
+    return ap.parse_args(argv)
 
 
 def _sha256(path):
@@ -555,9 +555,9 @@ def gate_detector_rate(fps):
     return fps
 
 
-def main():
+def main(argv=None):
     started = time.time()
-    a = parse_args()
+    a = parse_args(argv)
 
     # ---- ANDON, before a single frame is opened: the detector's timestamp
     #      axis divides by this rate. See `gate_detector_rate` above.
@@ -774,15 +774,7 @@ def main():
 
 
 if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except SystemExit:
-        raise
-    except BaseException as exc:  # noqa: BLE001 - the halt must be legible and loud
-        import traceback
-        traceback.print_exc()
-        detail = getattr(exc, "evidence", None)
-        print("MEASURE_LIFT_HALT " + json.dumps({
-            "error": type(exc).__name__, "message": str(exc),
-            "evidence": detail if isinstance(detail, dict) else None}, default=str))
-        sys.exit(2 if isinstance(exc, (GateFailure, ArmatureError)) else 1)
+    # Adopted run_tool_main (F-fba1fd24); prints MEASURE_LIFT_HALT on exit 2 / exit 1.
+    from armature_core.parts import run_tool_main  # noqa: E402
+
+    run_tool_main(main, "MEASURE_LIFT")

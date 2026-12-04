@@ -19,9 +19,12 @@ import fetch_run as F
 
 def test_no_map_keeps_the_default_taps():
     """E02, E08 and E10 all call this tool without the flag; their behaviour must not
-    move because a later experiment needed a different mapping."""
+    move because a later experiment needed a different mapping. Empty --node-map='' now
+    raises FetchHalt('node_map_empty') rather than falling back to E02 defaults."""
     assert F.parse_node_map(None) == F.NODE_DIR
-    assert F.parse_node_map("") == F.NODE_DIR
+    with pytest.raises(F.FetchHalt) as exc:
+        F.parse_node_map("")
+    assert exc.value.evidence["clause"] == "node_map_empty"
     assert F.parse_node_map(None) is not F.NODE_DIR, "callers must not mutate the default"
 
 
@@ -268,8 +271,8 @@ def test_a_stale_frame_in_a_mapped_directory_halts_rather_than_being_counted(
     (root / "r" / "lossless" / "00099.png").write_bytes(b"\x89PNG")
     dump = _dump(tmp_path, [_result("302", i) for i in range(3)])
     with pytest.raises(F.FetchHalt) as exc:
-        # --force: skip output_already_exists so the stray-file clause is the one measured
-        F.main([f"--dump={dump}", "--run=r", f"--root={root}", "--force"])
+        # --resume: skip output_already_exists without deleting prior files so verify catches strays
+        F.main([f"--dump={dump}", "--run=r", f"--root={root}", "--resume"])
     ev = exc.value.evidence
     assert ev["planned"] == 3
     assert [os.path.basename(p) for p in ev["extra"]] == ["00099.png"]
@@ -310,7 +313,7 @@ def test_a_stale_video_in_the_run_root_halts(tmp_path, stub_download, capsys):
     (root / "r" / "someone_elses_review_8fps.mp4").write_bytes(b"\x00\x00\x00 ftyp")
     dump = _dump(tmp_path, [_result("302", i) for i in range(2)])
     with pytest.raises(F.FetchHalt) as exc:
-        F.main([f"--dump={dump}", "--run=r", f"--root={root}", "--force"])
+        F.main([f"--dump={dump}", "--run=r", f"--root={root}", "--resume"])
     ev = exc.value.evidence
     assert [os.path.basename(p) for p in ev["extra"]] == ["someone_elses_review_8fps.mp4"]
     assert "FETCH_RUN" not in capsys.readouterr().out
@@ -330,7 +333,7 @@ def test_a_stale_differently_cased_png_in_a_mapped_directory_halts(
     (root / "r" / "lossless" / "00099.PNG").write_bytes(b"\x89PNG")
     dump = _dump(tmp_path, [_result("302", i) for i in range(2)])
     with pytest.raises(F.FetchHalt) as exc:
-        F.main([f"--dump={dump}", "--run=r", f"--root={root}", "--force"])
+        F.main([f"--dump={dump}", "--run=r", f"--root={root}", "--resume"])
     assert [os.path.basename(p) for p in exc.value.evidence["extra"]] == ["00099.PNG"]
     assert "FETCH_RUN" not in capsys.readouterr().out
 

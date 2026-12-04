@@ -129,7 +129,7 @@ def test_fetch_t2v_succeeds_from_a_fake_comfy_dump(tmp_path, monkeypatch, capsys
     raw = c.get_output(receipt["prompt_id"])
     for r in raw["results"]:
         r["source_node_id"] = 70
-        r["url"] = f"u{r['filename'][:4]}"
+        r["url"] = f"https://example.invalid/{r['filename'][:4]}"
     dump.write_text(json.dumps(raw), encoding="utf-8")
 
     def fake_download(jobs, out=None):
@@ -191,7 +191,7 @@ def test_fetch_t2v_joins_a_banked_t2v_graph_through_fake_comfy(tmp_path, monkeyp
     raw = c.get_output(receipt["prompt_id"])
     for r in raw["results"]:
         r["source_node_id"] = int(node_id) if str(node_id).isdigit() else node_id
-        r["url"] = f"u{r['filename'][:4]}"
+        r["url"] = f"https://example.invalid/{r['filename'][:4]}"
     dump.write_text(json.dumps(raw), encoding="utf-8")
 
     def fake_download(jobs, out=None):

@@ -553,28 +553,29 @@ def encode(frames, path, codec, fps=16):
     # ---- ANDON, above the subprocess: the rate, then the binary.
     gate_encode_rate(fps)
     gate_ffmpeg_binary()
+    abs_path = os.path.abspath(path)
+    os.makedirs(os.path.dirname(abs_path) or ".", exist_ok=True)
     h, w = frames[0].shape[:2]
-    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     cmd = [
         FFMPEG, "-y", "-hide_banner", "-loglevel", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps),
         "-i", "-",
         *CODECS[codec]["args"],
-        path,
+        abs_path,
     ]
     proc = run_ffmpeg(cmd, timeout_s=timeout_for_frames(len(frames)), subject="encode",
-                      input_path=f"{len(frames)} frame(s) on stdin", output_path=path,
+                      input_path=f"{len(frames)} frame(s) on stdin", output_path=abs_path,
                       input=b"".join(f.tobytes() for f in frames))
-    if proc.returncode != 0 or not os.path.isfile(path):
+    if proc.returncode != 0 or not os.path.isfile(abs_path):
         raise EncodeFailure(
             f"ffmpeg failed to encode {codec}: {proc.stderr.decode('utf-8', 'replace')[:500]}",
             {"gate": "ENCODE", "andon": "EncodeFailure",
              "clause": "ffmpeg_refused_the_encode",
-             "codec": codec, "out": path, "returncode": proc.returncode,
-             "wrote_the_file": os.path.isfile(path), "ffmpeg": FFMPEG,
+             "codec": codec, "out": abs_path, "returncode": proc.returncode,
+             "wrote_the_file": os.path.isfile(abs_path), "ffmpeg": FFMPEG,
              "stderr_tail": proc.stderr.decode("utf-8", "replace")[-800:]},
         )
-    return path
+    return abs_path
 
 
 def decode(path, width, height):
@@ -583,12 +584,13 @@ def decode(path, width, height):
     Decoded to rawvideo rather than to PNG files: a PNG intermediary would add a second
     codec to the thing being measured, and the question is what the *video* bridge did.
     """
+    abs_path = os.path.abspath(path)
     cmd = [
         FFMPEG, "-hide_banner", "-loglevel", "error",
-        "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+        "-i", abs_path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
     ]
-    proc = run_ffmpeg(cmd, timeout_s=timeout_for_file(path), subject="decode",
-                      input_path=path)
+    proc = run_ffmpeg(cmd, timeout_s=timeout_for_file(abs_path), subject="decode",
+                      input_path=abs_path)
     if proc.returncode != 0:
         raise EncodeFailure(
             f"ffmpeg failed to decode {path}: {proc.stderr.decode('utf-8', 'replace')[:500]}",

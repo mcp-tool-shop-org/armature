@@ -79,7 +79,7 @@ from armature_core.errors import ArmatureError  # noqa: E402
 from build_assembly_payload import (  # noqa: E402
     canonical_payload_digest, comfy_cloud_oss_disclosure, disclosure_lines,
     fetch_recipe, gate_create_video_fps, gate_output_not_overwritten,
-    read_seed_registration, single_path_segment)
+    read_json_doc, read_seed_registration, single_path_segment)
 
 TOOL_VERSION = "E10.1"
 EXPERIMENT = "E08"
@@ -439,7 +439,7 @@ def gate_reference_fit(fit, path, width=None, height=None):
     import build_camera_i2v_payload as CAM
 
     header = CAM.png_header(resolved)
-    digest = hashlib.sha256(open(resolved, "rb").read()).hexdigest()
+    digest = _sha256_file(resolved)
     if header is None:
         with open(resolved, "rb") as fh:
             head = fh.read(8)
@@ -733,8 +733,21 @@ def main(argv=None):
     # Compat: older call sites still read seeds_registry.
     a.seeds_registry = a.seeds
 
-    with open(a.uploads, encoding="utf-8") as fh:
-        uploads = json.load(fh)
+    uploads, err = read_json_doc(a.uploads, flag="--uploads")
+    if err is not None:
+        if err["clause"] == "input_json_not_a_mapping":
+            raise PayloadError(
+                err["message"],
+                {"gate": "PAYLOAD", "andon": "PayloadError",
+                 "clause": "input_json_not_a_mapping",
+                 "flag": "--uploads", "path": err["path"],
+                 "read_as": err["read_as"]})
+        raise PayloadError(
+            err["message"],
+            {"gate": "PAYLOAD", "andon": "PayloadError",
+             "clause": "input_json_unreadable",
+             "flag": "--uploads", "path": err["path"],
+             "error": err["error"]})
     require_uploads(uploads, a.uploads)
 
     registry = None
@@ -772,8 +785,7 @@ def main(argv=None):
         "identity_drops": drops,
         "scene_clause": SCENE_CLAUSE,
         "negative_source": os.path.abspath(neg_path),
-        "negative_source_sha256": hashlib.sha256(
-            open(neg_path, "rb").read()).hexdigest(),
+        "negative_source_sha256": _sha256_file(neg_path),
     }
 
     gpath = os.path.join(out, f"{a.experiment}-probe-animate.api.json")
@@ -820,6 +832,11 @@ def call_identity_clause():
     _LAST_LOADED_TWIN_PROMPT_JSON = None
     ident, ident_original, drops = identity_clause()
     return ident, ident_original, drops, active_identity_clause_source()
+
+
+def _sha256_file(path):
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
 
 
 def _load_twin_prompt_json(path=None):

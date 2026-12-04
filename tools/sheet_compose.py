@@ -54,6 +54,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from armature_core.errors import ArmatureError  # noqa: E402
+from armature_core.parts import single_path_segment  # noqa: E402
 from armature_core.shotdiag import (  # noqa: E402
     FOLLOWED_NO_THRESHOLD,
     FLOOR_NOTE,
@@ -534,22 +535,72 @@ def max_text_width(pairs):
 
 
 def _panel(spec):
-    im = Image.open(spec["body"]).convert("RGBA")
+    with Image.open(spec["body"]) as src:
+        im = src.convert("RGBA")
     if spec.get("overlay"):
-        ov = Image.open(spec["overlay"]).convert("RGBA")
+        with Image.open(spec["overlay"]) as ov_src:
+            ov = ov_src.convert("RGBA")
         alpha = float(spec.get("overlay_alpha", 0.92))
         ov.putalpha(ov.getchannel("A").point(lambda v: int(v * alpha)))
         im = Image.alpha_composite(im, ov)
     return im.convert("RGB")
 
 
-def main():
-    spec = json.load(open(sys.argv[1], encoding="utf-8"))
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else list(argv)
+    if not args or not args[0]:
+        raise SheetPopulationError(
+            "sheet_compose expects <panels.json> as its argument",
+            {"gate": "ARGS", "andon": "SheetPopulationError",
+             "clause": "sheet_spec_path_missing"})
+    spec_path = args[0]
+    try:
+        with open(spec_path, encoding="utf-8") as fh:
+            spec = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise SheetPopulationError(
+            f"spec {spec_path!r} cannot be read ({type(exc).__name__}: {exc})",
+            {"gate": "INPUT", "andon": "SheetPopulationError",
+             "clause": "sheet_spec_unreadable",
+             "path": os.path.abspath(spec_path), "error": type(exc).__name__}) from exc
+    if not isinstance(spec, dict):
+        raise SheetPopulationError(
+            f"spec {spec_path!r} must be a JSON object, got {type(spec).__name__}",
+            {"gate": "INPUT", "andon": "SheetPopulationError",
+             "clause": "sheet_spec_not_a_mapping",
+             "path": os.path.abspath(spec_path), "read_as": type(spec).__name__})
+    raw_rows = spec.get("rows")
+    if not isinstance(raw_rows, list) or not raw_rows:
+        raise SheetPopulationError(
+            f"spec {spec_path!r} has no rows to compose",
+            {"gate": "INPUT", "andon": "SheetPopulationError",
+             "clause": "sheet_rows_empty", "path": os.path.abspath(spec_path)})
+    for idx, r in enumerate(raw_rows):
+        if not isinstance(r, dict) or not isinstance(r.get("panels"), list) or not r["panels"]:
+            raise SheetPopulationError(
+                f"spec {spec_path!r} row[{idx}] must carry a non-empty `panels` list",
+                {"gate": "INPUT", "andon": "SheetPopulationError",
+                 "clause": "sheet_rows_empty", "path": os.path.abspath(spec_path),
+                 "row_index": idx})
+    if not isinstance(spec.get("title"), str) or not isinstance(spec.get("out"), str):
+        raise SheetPopulationError(
+            f"spec {spec_path!r} must declare string `title` and `out` fields",
+            {"gate": "INPUT", "andon": "SheetPopulationError",
+             "clause": "sheet_spec_missing_keys", "path": os.path.abspath(spec_path)})
+
+    out_dir = spec["out"]
+    raw_filename = spec.get("filename")
+    filename = "sheet.png" if raw_filename is None else raw_filename
+    single_path_segment(
+        filename if isinstance(filename, str) else str(filename),
+        "spec.filename", SheetPopulationError,
+        extra={"out": out_dir})
+
     f_title, f_row, f_lab = (_font("arialbd.ttf", 44), _font("arialbd.ttf", 30),
                              _font("arial.ttf", 26))
 
-    rows = [(r["title"], [(_panel(p), p.get("label", "")) for p in r["panels"]])
-            for r in spec["rows"]]
+    rows = [(r.get("title", ""), [(_panel(p), p.get("label", "")) for p in r["panels"]])
+            for r in raw_rows]
 
     # The sheet is as wide as its widest ROW **or its longest line of text**. Sizing to the
     # panels alone silently crops every title and label that overruns them, which on a sheet
@@ -588,10 +639,9 @@ def main():
 
     # Scripts create their own output directories — two facet runs died on this, and a
     # compose step should not depend on whichever renderer happened to run first.
-    out_dir = spec["out"]
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, spec.get("filename", "sheet.png"))
+    path = os.path.join(out_dir, filename)
     sheet.save(path)
     # Its OWN token -- see make_cast_sheet for the four-way collision this retires.
     print(f"SHEET_COMPOSE_OK {path} font={f_lab.path}")

@@ -69,8 +69,8 @@ from armature_core import route_gates as RG  # noqa: E402
 from build_assembly_payload import (  # noqa: E402
     FRAME_KEY, assembly_leave_disclosure, canonical_payload_digest, disclosure_lines,
     fetch_recipe, frame_order, frame_source_ids, gate_create_video_fps,
-    gate_output_not_overwritten, gate_slot_frame_index, route_report_lines,
-    subject_provenance)
+    gate_output_not_overwritten, gate_slot_frame_index, read_json_doc,
+    route_report_lines, subject_provenance)
 
 TOOL_VERSION = "E13.2"
 
@@ -199,8 +199,13 @@ def build_and_write(argv=None):
     # opens, and neither could say whose frames it held.
     subject_block = subject_provenance(a.subject)
 
-    with open(a.uploads, encoding="utf-8") as fh:
-        uploads = json.load(fh)
+    uploads, err = read_json_doc(a.uploads, flag="--uploads", expect_dict=False)
+    if err is not None:
+        raise AS.AssemblyGate(
+            err["message"],
+            {"gate": "ASSEMBLY", "andon": "AssemblyGate",
+             "clause": "input_json_unreadable",
+             "flag": err["flag"], "path": err["path"], "error": err["error"]})
     order = frame_order(uploads)             # LOCAL names: 00000.png .. 00080.png
     names = [uploads[k] for k in order]
     if len(set(names)) != len(names):

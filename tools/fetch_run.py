@@ -228,6 +228,96 @@ RESULT_ROW_KEYS = {
 }
 
 
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]"})
+_RESULT_HOST_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_RESULT_IPV6_RE = re.compile(r"^\[[0-9A-Fa-f:.]+\]$")
+
+
+def validate_result_url(url):
+    """Return `(True, None)` if `url` is `https://` or explicit loopback `http://`, else `(False, reason)`."""
+    if not isinstance(url, str) or not url:
+        return False, "url must be a non-empty string"
+    if url.startswith("-"):
+        return False, "url must not start with '-'"
+    if any(ord(c) <= 32 or ord(c) == 127 for c in url):
+        return False, "url contains whitespace or control characters"
+    if url.startswith("https://"):
+        scheme = "https"
+        rest = url[len("https://"):]
+    elif url.startswith("http://"):
+        scheme = "http"
+        rest = url[len("http://"):]
+    else:
+        return False, "url scheme must be https:// (or loopback http://)"
+    authority = rest.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+    if not authority or "@" in authority:
+        return False, "url must name a host without userinfo"
+    host = authority
+    if authority.startswith("["):
+        end = authority.find("]")
+        if end < 0:
+            return False, "unclosed IPv6 host bracket"
+        host = authority[: end + 1]
+        tail = authority[end + 1 :]
+        if not _RESULT_IPV6_RE.match(host):
+            return False, f"invalid IPv6 host {host!r}"
+        if tail:
+            if not tail.startswith(":") or not tail[1:].isdigit():
+                return False, "invalid port specification"
+            port = int(tail[1:])
+            if not (1 <= port <= 65535):
+                return False, f"port {port} outside 1..65535"
+    else:
+        if ":" in authority:
+            host, port_text = authority.rsplit(":", 1)
+            if not port_text.isdigit():
+                return False, "invalid port specification"
+            port = int(port_text)
+            if not (1 <= port <= 65535):
+                return False, f"port {port} outside 1..65535"
+        if not host or not _RESULT_HOST_RE.match(host) or host in (".", ".."):
+            return False, f"invalid host {host!r}"
+    if scheme == "http" and host.lower() not in _LOOPBACK_HOSTS:
+        return False, "plain http:// is restricted to loopback hosts"
+    return True, None
+
+
+def validate_result_entry_fields(row, *, index=None, exc=None, flag="--dump", path=None):
+    """Validate `url` and `filename` fields of one result entry before planning or curl."""
+    exc = FetchHalt if exc is None else exc
+    resolved = os.path.abspath(path) if path else None
+    url = row.get("url")
+    ok, reason = validate_result_url(url)
+    if not ok:
+        raise exc(
+            f"{flag} result[{index}] has invalid or disallowed `url` {url!r} ({reason})",
+            {"gate": "FETCH", "andon": exc.__name__,
+             "clause": "result_url_invalid",
+             "flag": flag, "path": resolved, "index": index,
+             "url": repr(url), "reason": reason})
+    fn = row.get("filename")
+    if not isinstance(fn, str) or not fn.strip() or "\x00" in fn:
+        raise exc(
+            f"{flag} result[{index}] has invalid `filename` {fn!r}; expected a "
+            f"non-empty string with no NUL bytes",
+            {"gate": "FETCH", "andon": exc.__name__,
+             "clause": "result_filename_invalid",
+             "flag": flag, "path": resolved, "index": index,
+             "filename": repr(fn)})
+
+
+def clear_run_dir_contents(path):
+    """Remove pre-existing entries inside `path` when `--force` replaces a prior run."""
+    if not os.path.isdir(path):
+        return
+    for name in os.listdir(path):
+        target = os.path.join(path, name)
+        if os.path.islink(target) or not os.path.isdir(target):
+            os.unlink(target)
+        else:
+            shutil.rmtree(target)
+
+
 def read_results_dump(path, *, flag="--dump", exc=None):
     """The pasted `get_output` dump, READ through clauses rather than indexed. · ANDON
 
@@ -324,6 +414,8 @@ def read_results_dump(path, *, flag="--dump", exc=None):
               "path nothing planned",
             dict(ev, clause="dump_result_row_missing_a_key", n_results=len(results),
                  required_keys=sorted(RESULT_ROW_KEYS), offending=missing))
+    for i, r in enumerate(results):
+        validate_result_entry_fields(r, index=i, exc=exc, flag=flag, path=path)
     return results
 
 
@@ -353,8 +445,6 @@ def parse_node_map(text):
         return dict(NODE_DIR)
     if str(text).strip().lower() == "none":
         return {}
-    if not text:
-        return dict(NODE_DIR)
     out = {}
     for part in text.split(","):
         part = part.strip()
@@ -373,6 +463,8 @@ def parse_node_map(text):
                 f"--node-map entry {part!r} has an empty side",
                 {"gate": "FETCH", "andon": "FetchHalt", "clause": "node_map_entry_empty_side",
                  "entry": part, "text": text, "node_id": nid, "directory": sub})
+        single_path_segment(sub, "--node-map", FetchHalt,
+                            extra={"node_id": nid, "entry": part})
         # ---- ANDON, wave 12 (F-a72178c2). `out[nid] = sub` was last-write-wins with no
         # clause, in the function whose docstring states that a malformed map must not fall
         # back silently. Measured: `parse_node_map("301=batchprobe,301=lossless")` returned
@@ -454,8 +546,12 @@ def plan(results, base, run, node_dir, video_nodes):
              "unmapped": unmapped, "node_map": dict(node_dir),
              "video_nodes": list(video_nodes)})
 
+    base_abs = os.path.abspath(base)
+    for nid, sub in dict(node_dir).items():
+        single_path_segment(sub, "--node-map", FetchHalt, extra={"node_id": str(nid)})
     jobs, counts = [], {}
-    for r in results:
+    for i_row, r in enumerate(results):
+        validate_result_entry_fields(r, index=i_row, exc=FetchHalt, flag="--dump")
         nid = str(r["source_node_id"])
         i = counts.get(nid, 0)
         counts[nid] = i + 1
@@ -464,6 +560,13 @@ def plan(results, base, run, node_dir, video_nodes):
         else:
             ext = os.path.splitext(r["filename"])[1] or ".bin"
             out = os.path.join(base, f"{run}_{i:05d}{ext}")
+        out_abs = os.path.abspath(out)
+        if os.path.commonpath([base_abs, out_abs]) != base_abs:
+            raise FetchHalt(
+                f"planned output path {out_abs!r} escapes run root {base_abs!r}",
+                {"gate": "FETCH", "andon": "FetchHalt",
+                 "clause": "plan_path_escapes_base",
+                 "out": out_abs, "base": base_abs, "node_id": nid})
         jobs.append((r["url"], out))
 
     outs = [o for _, o in jobs]
@@ -525,6 +628,7 @@ DOWNLOAD_PS = (
     f"$j = Get-Content -LiteralPath $env:{MANIFEST_ENV} -Raw | ConvertFrom-Json; "
     "$r = $j | ForEach-Object -Parallel "
     f"{{ $o = & curl.exe -sS -L --fail-with-body "
+    f"--proto '=https,http' --proto-redir '=https' "
     f"--connect-timeout {CURL_CONNECT_TIMEOUT_S} --max-time {CURL_MAX_TIME_S} "
     "-o $_.out -- $_.url 2>&1; "
     "[pscustomobject]@{ out = $_.out; url = $_.url; code = $LASTEXITCODE; "
@@ -541,6 +645,7 @@ DOWNLOAD_PS_NO_URLS = (
     f"$j = Get-Content -LiteralPath $env:{MANIFEST_ENV} -Raw | ConvertFrom-Json; "
     "$r = $j | ForEach-Object -Parallel "
     f"{{ $o = & curl.exe -sS -L --fail-with-body "
+    f"--proto '=https,http' --proto-redir '=https' "
     f"--connect-timeout {CURL_CONNECT_TIMEOUT_S} --max-time {CURL_MAX_TIME_S} "
     "-o $_.out -- $_.url 2>&1; "
     "[pscustomobject]@{ out = $_.out; code = $LASTEXITCODE; "
@@ -1378,6 +1483,8 @@ def main(argv=None):
     jobs, counts = plan(results, base, a.run, node_dir, video_nodes)
     planned_docs = [{"url": u, "out": os.path.abspath(o)} for u, o in jobs]
     manifest = os.path.join(base, "urls.json")
+    if a.force:
+        clear_run_dir_contents(base)
 
     if a.resume and os.path.isfile(manifest):
         try:
