@@ -46,43 +46,54 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 6,
       "assigned": 0,
-      "changed": 1,
+      "changed": 101,
       "moved": 0,
-      "parts": 1,
+      "parts": 5,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "sequence",
+        "sentence": "In tools/armature_core/cli.py, `main` gained a step, `emit_halt`, after `known_hosted_tiers`.",
+        "subjects": [
+          "tools/armature_core/cli.py"
+        ]
+      },
+      {
+        "kind": "sequence",
+        "sentence": "In tools/armature_core/cli.py, `main` lost a step, `halt_outcome`.",
+        "subjects": [
+          "tools/armature_core/cli.py"
+        ]
+      },
+      {
+        "kind": "sequence",
+        "sentence": "In tools/armature_core/cli.py, `main` lost a step, `halt_keysafe`.",
+        "subjects": [
+          "tools/armature_core/cli.py"
+        ]
+      },
+      {
+        "kind": "sequence",
+        "sentence": "And 5 more changes to the order of work.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-04; 1 file changed content.",
+        "sentence": "6 files added and 101 changed content, across 5 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "5616c78680fe38ea71eca2d66573c1fc1eee35f1",
-      "generatedAt": "2026-12-04T09:02:24.206Z"
+      "commit": "c56e0069eaa21b47c08a66debbf2bb39d5586b12",
+      "generatedAt": "2026-12-04T09:18:40.130Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
-    {
-      "a": "tools/author_walk.py",
-      "b": "tools/lift_solve.py",
-      "either": 20,
-      "partLabels": [
-        "tools",
-        "tools"
-      ],
-      "parts": [
-        "tools",
-        "tools"
-      ],
-      "relation": "inside",
-      "shared": 16
-    },
     {
       "a": "tools/make_binding_sheet.py",
       "b": "tools/make_parts_sheet.py",
@@ -114,9 +125,9 @@
       "shared": 23
     },
     {
-      "a": "tools/preview_walk.py",
-      "b": "tools/render_performer.py",
-      "either": 23,
+      "a": "tools/author_walk.py",
+      "b": "tools/lift_solve.py",
+      "either": 21,
       "partLabels": [
         "tools",
         "tools"
@@ -142,15 +153,30 @@
       ],
       "relation": "inside",
       "shared": 13
+    },
+    {
+      "a": "tools/preview_walk.py",
+      "b": "tools/render_performer.py",
+      "either": 24,
+      "partLabels": [
+        "tools",
+        "tools"
+      ],
+      "parts": [
+        "tools",
+        "tools"
+      ],
+      "relation": "inside",
+      "shared": 16
     }
   ],
   "changesTogetherNote": [
-    "Window: 180 days; a pair counts from 10 shared commits, since 110 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
+    "Window: 180 days; a pair counts from 10 shared commits, since 115 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "c56e0069eaa21b47c08a66debbf2bb39d5586b12",
+  "commit": "93e903e1cf790c6568f9a47190a859f0838a93af",
   "defaultBranch": "main",
-  "derived": "8 parts, mostly Python (329 files), CSS (2), JavaScript (2), TypeScript (2), Astro (1) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "8 parts, mostly Python (331 files), Astro (3), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -172,12 +198,12 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 5
+          "files": 7
         },
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 209
+          "files": 211
         },
         {
           "boundary": "tools",
@@ -217,7 +243,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 209
+          "files": 211
         },
         {
           "boundary": "tools",
@@ -253,7 +279,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 5
+          "files": 7
         }
       ],
       "runs": [
@@ -336,10 +362,10 @@
   ],
   "engine": "1.27.0",
   "generated": [],
-  "generatedAt": "2026-12-04T09:18:40.130Z",
+  "generatedAt": "2026-12-04T10:38:07.346Z",
   "limits": [
-    "43 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 40 more.",
-    "117 writes and 60 reads use paths built at run time and are not named here.",
+    "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
+    "114 writes and 58 reads use paths built at run time and are not named here.",
     "80 writes and 164 reads go to a path their caller passes, not to this repository.",
     "3 writes go to the directory the command is run in, not to this repository.",
     "3 commands are built at run time and not followed."
@@ -539,13 +565,13 @@
         {
           "steps": [
             {
-              "name": "RouteGate",
+              "name": "emit_halt",
               "part": "tools",
               "partLabel": "tools",
-              "phrase": "`RouteGate`"
+              "phrase": "`emit_halt`"
             }
           ],
-          "when": "parsed is None"
+          "when": "a.cmd == \"canon\""
         }
       ],
       "entry": "main",
@@ -566,20 +592,6 @@
           "part": "tools",
           "partLabel": "tools",
           "phrase": "`known_hosted_tiers`"
-        },
-        {
-          "count": 3,
-          "name": null,
-          "part": "tools",
-          "partLabel": "tools",
-          "phrase": "`parts.py`"
-        },
-        {
-          "count": 3,
-          "name": null,
-          "part": "tools",
-          "partLabel": "tools",
-          "phrase": "`__init__.py`"
         }
       ]
     }
@@ -603,16 +615,16 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 229,
+  "testFiles": 231,
   "testedBy": {
     "npm": 1,
-    "tools": 197
+    "tools": 199
   },
   "testedByScript": [
     "npm"
   ],
   "testedCodeParts": 2,
-  "unnamedWrites": 117,
+  "unnamedWrites": 114,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],

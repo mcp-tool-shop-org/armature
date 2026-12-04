@@ -382,6 +382,7 @@ def append_ledger(path, entry, *, dry_run):
     doc.setdefault("submissions", []).append(row)
     doc["tool"] = "submit_comfy_cloud"
     doc["tool_version"] = TOOL_VERSION
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     _write_json_atomic(path, doc, indent=2)
     return doc
 
@@ -584,6 +585,7 @@ def default_spend_receipt_path(record_path, ledger_path, prompt_id):
 
 def write_spend_receipt(path, receipt):
     """Write the post-credit spend receipt (prompt_id + dump hint) to disk."""
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     return _write_json_atomic(path, receipt, indent=2)
 
 
@@ -609,6 +611,7 @@ def merge_spend_into_record(record_path, spend_block):
              "read_as": type(doc).__name__})
     doc = dict(doc)
     doc["spend"] = dict(spend_block)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     return _write_json_atomic(path, doc, indent=2)
 
 

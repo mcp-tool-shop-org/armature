@@ -397,7 +397,7 @@ def main(argv=None):
 
     try:
         rest = rest_landmarks(rig)
-    except (KeyError, TypeError, ValueError) as exc:
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ProjectGate(
             f"--manifest {a.manifest!r} missing valid landmarks: {exc}",
             {"gate": "PROJECT", "andon": "ProjectGate",
@@ -426,7 +426,7 @@ def main(argv=None):
     n_frames = len(frames_raw)
     try:
         placed = placed_frames(rest, motion)
-    except (KeyError, TypeError, ValueError) as exc:
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ProjectGate(
             f"--motion {a.motion!r} has malformed frame data: {exc}",
             {"gate": "PROJECT", "andon": "ProjectGate",

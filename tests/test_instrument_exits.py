@@ -1467,6 +1467,7 @@ def test_the_one_handlers_adopters_are_derived_and_carry_the_six_key_record():
         "compare_runs.py", "composite_reference.py", "encode_control.py",
         "extract_clip_frames.py", "fetch_run.py", "fetch_t2v_run.py",
         "fit_reference.py", "gate_b_frames.py", "gate_saved_graph.py", "invert_frames.py",
+        "lift_clip.py",
         "make_ab_clip.py", "make_cast_sheet.py", "make_crop_strip.py",
         "make_e08_sheet.py", "make_e13_sheet.py", "make_gate0_sheet.py",
         "make_hole_survey.py", "make_identity_sheet.py", "make_lift_sheet.py",
@@ -1476,7 +1477,7 @@ def test_the_one_handlers_adopters_are_derived_and_carry_the_six_key_record():
         "measure_arm.py", "measure_cascade_clip.py", "measure_clip.py",
         "measure_floor.py", "measure_lift.py", "measure_shot.py", "measure_smoothness.py",
         "measure_tracking.py",
-        "pack_pose_pack.py", "render_pose_sticks.py", "resample_motion.py",
+        "pack_pose_pack.py", "project_pose_keypoints.py", "render_pose_sticks.py", "resample_motion.py",
         "rig_sheet_compose.py", "sheet_compose.py",
     ], adopters
     skipped_for_a_sibling_repo = [f for f in adopters if _sibling_repo_absent(f)]

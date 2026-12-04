@@ -918,7 +918,7 @@ def gate_b_batching(expected_frames, observed_batch_images, evidence=None):
     # argument for the SURPLUS direction ("a batch larger than submitted is as wrong as a
     # smaller one") and never put it under the population itself; `g2_completeness` on
     # this page raises on an empty expectation for exactly that reason, in these words.
-    # The single call site is `gate_b_frames.py:119`,
+    # The single call site is `gate_b_frames.py::main`,
     # `gates.gate_b_batching(len(src_paths), len(got_paths))` over two `frame_paths()`
     # listings, so two empty or mistyped directories give 0 == 0.
     #

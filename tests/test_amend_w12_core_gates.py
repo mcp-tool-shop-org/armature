@@ -690,7 +690,7 @@ def test_gate_b_refuses_an_expectation_of_zero():
     """RED on base: `gate_b_batching(0, 0)` returned
     `{'gate': 'B', 'andon': 'GateBBatching', 'expected_frames': 0,
       'observed_batch_images': 0, 'verdict': 'batch intact'}`. The single call site is
-    `gate_b_frames.py:119` over two `frame_paths()` listings, so two empty or mistyped
+    `gate_b_frames.py::main` over two `frame_paths()` listings, so two empty or mistyped
     directories give 0 == 0 — and the operator then read Gate B reporting the batch intact
     immediately above Gate R saying there were no frames at all."""
     with pytest.raises(GateBBatching) as exc:

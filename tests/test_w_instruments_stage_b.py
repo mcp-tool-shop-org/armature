@@ -1342,3 +1342,110 @@ def test_preview_walk_check_relift_glb_and_rig_parts_stubbed_functional(tmp_path
         rgp.main()
     assert (parts_out / "parts_manifest.json").is_file()
     assert "RIG_PARTS_OK" in capsys.readouterr().out
+
+
+def test_stage_b_additional_manifest_and_motion_refusal_clauses(tmp_path):
+    import lift_clip as LC
+    import measure_arm as MA
+    import project_pose_keypoints as PPK
+
+    # lift_clip: manifest_no_landmarks & manifest_missing_bbox_diagonal
+    bad_man = tmp_path / "no_landmarks.json"
+    bad_man.write_text('{"bbox": {"diagonal": 1.0}}', encoding="utf-8")
+    with pytest.raises(LC.DetectionGate) as ei_nl:
+        LC.read_rest(str(bad_man))
+    assert ei_nl.value.evidence["clause"] == "manifest_no_landmarks"
+
+    no_diag_man = tmp_path / "no_diag.json"
+    no_diag_man.write_text('{"landmarks": {"hips": [0, 0, 0]}}', encoding="utf-8")
+    with pytest.raises(LC.DetectionGate) as ei_nd:
+        LC.main([
+            f"--frames={tmp_path}",
+            f"--manifest={no_diag_man}",
+            f"--model={tmp_path / 'm.task'}",
+            f"--out={tmp_path / 'out_lc'}",
+            "--fps=24",
+        ])
+    assert ei_nd.value.evidence["clause"] == "manifest_missing_bbox_diagonal"
+
+    # measure_arm: joints_missing_pose_arc, manifest_frames_short, manifest_or_joints_frame_malformed
+    run_dir = tmp_path / "arm_run"
+    run_dir.mkdir()
+    man_path = run_dir / "manifest.json"
+    joints_no_arc = tmp_path / "joints_no_arc.json"
+    man_path.write_text(
+        json.dumps({
+            "resolution": [64, 64],
+            "spec": {"camera": {"lens_mm": 50.0, "sensor_mm": 36.0}},
+            "frames": [],
+        }),
+        encoding="utf-8",
+    )
+    joints_no_arc.write_text("{}", encoding="utf-8")
+    with pytest.raises(MA.MeasureError) as ei_arc:
+        MA.run(str(run_dir), str(joints_no_arc))
+    assert ei_arc.value.evidence["clause"] == "joints_missing_pose_arc"
+
+    joints_short = tmp_path / "joints_short.json"
+    base_arc = {
+        "name": "test_arc",
+        "start_deg": 0.0,
+        "end_deg": 45.0,
+        "frames": 1,
+        "readout": {
+            "readout_deg": 20.0,
+            "crossing_frame_exact": 0.5,
+            "crossing_frame_nearest": 0,
+        },
+    }
+    joints_short.write_text(
+        json.dumps({"pose_arc": base_arc, "frames": [{"angle_deg": 0.0}]}),
+        encoding="utf-8",
+    )
+    with pytest.raises(MA.MeasureError) as ei_short:
+        MA.run(str(run_dir), str(joints_short))
+    assert ei_short.value.evidence["clause"] == "manifest_frames_short"
+
+    man_path.write_text(
+        json.dumps({
+            "resolution": [64, 64],
+            "spec": {"camera": {"lens_mm": 50.0, "sensor_mm": 36.0}},
+            "frames": [{"not_camera_matrix": []}],
+        }),
+        encoding="utf-8",
+    )
+    with pytest.raises(MA.MeasureError) as ei_mal:
+        MA.run(str(run_dir), str(joints_short))
+    assert ei_mal.value.evidence["clause"] == "manifest_or_joints_frame_malformed"
+
+    # project_pose_keypoints: motion_malformed
+    ppk_man = tmp_path / "ppk_man.json"
+    ppk_landmarks = {
+        k: [0.0, 0.0, 0.0]
+        for k in (
+            "ankle_L", "ankle_R", "ear_L", "ear_R", "elbow_L", "elbow_R",
+            "eye_L", "eye_R", "hand_end_L", "hand_end_R", "hip_L", "hip_R",
+            "hips", "knee_L", "knee_R", "neck_base", "nose", "shoulder_L",
+            "shoulder_R", "toe_L", "toe_R", "wrist_L", "wrist_R",
+        )
+    }
+    ppk_man.write_text(
+        json.dumps({
+            "landmarks": ppk_landmarks,
+            "bbox": {"lo": [-1.0, -1.0, 0.0], "hi": [1.0, 1.0, 2.0]},
+        }),
+        encoding="utf-8",
+    )
+    ppk_mot = tmp_path / "ppk_mot.json"
+    ppk_mot.write_text(
+        json.dumps({"frames": [{"local": "not-a-dict", "root": [0, 0, 0]}]}),
+        encoding="utf-8",
+    )
+    with pytest.raises(PPK.ProjectGate) as ei_mot:
+        PPK.main([
+            f"--motion={ppk_mot}",
+            f"--manifest={ppk_man}",
+            f"--out={tmp_path / 'out_ppk'}",
+        ])
+    assert ei_mot.value.evidence["clause"] == "motion_malformed"
+

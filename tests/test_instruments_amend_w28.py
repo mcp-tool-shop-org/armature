@@ -434,7 +434,7 @@ def test_the_help_census_reports_a_parser_that_says_nothing(tmp_path):
 #
 # MEASURED on `3380ae2` over the 21: 36 `os.makedirs` call sites, every one
 # `exist_ok=True`, no refusal, no numbering, and no line in any record saying "this
-# directory already existed". `render_performer.py:511` and `preview_walk.py:365` DO
+# directory already existed". `render_performer.py::main` and `preview_walk.py:365` DO
 # derive `unexpected_files_in_out_dir` and say in their own comments why; the three
 # renderers whose output feeds a submission had no such sweep at all
 # (`grep -n 'stray\\|unplanned\\|listdir'` returned zero hits in each).

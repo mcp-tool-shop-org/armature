@@ -84,7 +84,8 @@ def frame_paths(directory):
     names = [
         n for n in listing
         if n.lower().endswith(".png")
-        and (lambda s: s.isascii() and s.isdigit())(os.path.splitext(n)[0])
+        and os.path.splitext(n)[0].isascii()
+        and os.path.splitext(n)[0].isdigit()
     ]
     if not names:
         raise ArmatureError(

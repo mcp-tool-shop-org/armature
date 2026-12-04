@@ -529,7 +529,7 @@ REFUSALS_BELOW_THE_FIRST_WRITE = {
     # backlog. `preview_glb` reaches the same call inside `gate_previews_written`, which
     # is already listed.
     "preview_walk": ["raise PreviewWalkGate", "require_render_target_moved"],
-    "render_performer": ["gate_coverage", "raise RenderGate",
+    "render_performer": ["gate_coverage", "maybe_run_review_clip", "raise RenderGate",
                          "require_render_target_moved"],
     "render_pose_sticks": ["raise SticksGate"],
     # WAVE 34: `require_render_target_moved` LEFT — the nested `_render_still` helper
@@ -596,6 +596,10 @@ READBACK_REASONS = {
                               "reads back the four renders (F-13bd448d)"),
     "gate_r_round_trip": ("read_pack",
                           "Gate R re-decodes, with `read_pack(dst)`, the pack this tool wrote"),
+    "maybe_run_review_clip": (
+        "maybe_run_review_clip",
+        "shells make_review_clip over the rendered frames in --out after render_performer "
+        "wrote and gated them (Stage B); cannot run before the frames exist on disk"),
     "order_evidence": ("order_evidence",
                        "reads back the downloaded manifest (fetch_t2v_run)"),
     "poll_history": (
@@ -969,8 +973,9 @@ def test_the_exemption_is_a_per_refusal_ratchet_and_not_a_module_wide_skip():
     # motion_out write; render_start_frame loses `require_render_target_moved` (-1).
     # WAVE 37: 58 -> 60. merge_spend_into_record + write_diff_sheet join.
     # Stage A: 60 -> 61. poll_history read-back joins below append_ledger.
-    assert names == 61, (
-        f"{names} distinct stranded refusal NAMES; this pin asserts 61 (one unit = one "
+    # Stage B: 61 -> 62. maybe_run_review_clip read-back joins in render_performer.
+    assert names == 62, (
+        f"{names} distinct stranded refusal NAMES; this pin asserts 62 (one unit = one "
         f"refusal spelling under a tool, collapsed per tool). Re-derive with the suite "
         f"interpreter named in tests/conftest.py via the command in the comment block above. "
         f"Record the wave that moved it BRANCH-LOCAL, never summed. Dump: {sorted(derived.items())}")
@@ -1006,9 +1011,10 @@ def test_the_exemption_is_a_per_refusal_ratchet_and_not_a_module_wide_skip():
     # pack_pose_pack's from_motion stick-drift raise MOVED above makedirs (sites fall
     # relative to an unmoved strand). Measured 29/60/75.
     # Stage A: 75 -> 76. poll_history read-back site below append_ledger.
-    assert sites == 76, (
-        f"{sites} refusal SITES below a first write; this pin asserts 76, re-derived on the "
-        f"merged tree after Stage A poll_history ledger ordering "
+    # Stage B: 76 -> 77. maybe_run_review_clip read-back site in render_performer.
+    assert sites == 77, (
+        f"{sites} refusal SITES below a first write; this pin asserts 77, re-derived on the "
+        f"merged tree after Stage B render_performer review_clip read-back "
         f"(see the comments above for the measurements it overturned), and the number "
         f"falls as the moves land")
 
@@ -1149,7 +1155,8 @@ def test_the_read_back_table_is_read_and_says_what_it_means():
     # different branches; the merged table holds what the merged tree holds.
     # WAVE 25 (instruments, F-19d4e0f7): 12 -> 13, `require_import_status`.
     # Stage A: 13 -> 14, `poll_history`.
-    assert len(READBACK_REASONS) == 14, sorted(READBACK_REASONS)
+    # Stage B: 14 -> 15, `maybe_run_review_clip`.
+    assert len(READBACK_REASONS) == 15, sorted(READBACK_REASONS)
     # WAVE 16, F-9b4d01ef: the message named 35, which the wave-14 merge overturned when it
     # re-derived 12 / 29 on the merged tree. Same correction as the sites message above.
     # WAVE 34: 29 -> 32 (`author`, `gate_objects_registered`, `gate_space_is_identity`).

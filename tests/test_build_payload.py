@@ -627,7 +627,7 @@ def test_the_success_line_is_the_halt_sentinels_prefix_with_OK(tmp_path, capsys)
 #
 # family: keyed on the SECOND-ARTIFACT path derivation (a sidecar path computed from an
 # `--out`), via grep over `tools/*.py` for `splitext(<out>)[0] + <suffix>` and
-# `<out>.replace(` → 7 sites: author_walk.py::main, lift_solve.py:345, make_ab_clip.py:181,
+# `<out>.replace(` → 7 sites: author_walk.py::main, lift_solve.py::main, make_ab_clip.py:181,
 # make_crop_strip.py:244, make_lift_sheet.py::main, make_pick_sheet.py:311 all derive from the
 # STEM; build_payload.py:739 was the only `str.replace`. The sibling's implementation is
 # carried, not a seventh spelling.
