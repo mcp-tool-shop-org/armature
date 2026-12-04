@@ -30474,7 +30474,7 @@
               "line": 1007
             }
           ],
-          "hash": "b9c28a279cd9523b1c677cf63a4f59e97343bab6687cc002255e35ed134b7e1e",
+          "hash": "f5fd4193b0081b3387ae3b76b7ffeb4be6316730793958a65e32039c2d5cde28",
           "importsFiles": [
             "tools/armature_core/errors.py",
             "tools/armature_core/parts.py"
@@ -47805,7 +47805,7 @@
   ],
   "engine": "1.27.0",
   "generatedFrom": {
-    "commit": "aa33dcfbf3969922c195d97fed9a2d7d1adf981f",
+    "commit": "25adeee32e6aa7dea5a7d17f68973790415a9f32",
     "tracked": 519
   },
   "landings": [

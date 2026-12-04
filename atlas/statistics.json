@@ -113,7 +113,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tests",
-      "qualifyingSourceCommits": 517,
+      "qualifyingSourceCommits": 518,
       "rebaseline": null
     },
     {
@@ -132,7 +132,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tools",
-      "qualifyingSourceCommits": 375,
+      "qualifyingSourceCommits": 376,
       "rebaseline": null
     }
   ],
@@ -285,8 +285,8 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 7,
-        "lines": 315,
+        "commits": 8,
+        "lines": 325,
         "path": "atlas/README.md"
       },
       {
@@ -295,18 +295,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 7,
-        "lines": 1547,
+        "commits": 8,
+        "lines": 1595,
         "path": "atlas/page.json"
       },
       {
-        "commits": 7,
-        "lines": 6150,
+        "commits": 8,
+        "lines": 6202,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 7,
-        "lines": 126514,
+        "commits": 8,
+        "lines": 126757,
         "path": "atlas/structure.json"
       },
       {
@@ -1265,8 +1265,8 @@
         "path": "specs/E14-seeds.json"
       },
       {
-        "commits": 8,
-        "lines": 50,
+        "commits": 9,
+        "lines": 52,
         "path": "specs/ceiling-why-machine-readable.md"
       },
       {
@@ -1520,8 +1520,8 @@
         "path": "tests/test_amend_w16_core_gates.py"
       },
       {
-        "commits": 45,
-        "lines": 3454,
+        "commits": 46,
+        "lines": 3465,
         "path": "tests/test_amend_w16_core_solvers.py"
       },
       {
@@ -1580,8 +1580,8 @@
         "path": "tests/test_amend_w25_core_gates.py"
       },
       {
-        "commits": 5,
-        "lines": 1948,
+        "commits": 6,
+        "lines": 1950,
         "path": "tests/test_amend_w25_core_solvers.py"
       },
       {
@@ -1955,8 +1955,8 @@
         "path": "tests/test_instruments_amend_w18_optics.py"
       },
       {
-        "commits": 14,
-        "lines": 3240,
+        "commits": 15,
+        "lines": 3244,
         "path": "tests/test_instruments_amend_w22.py"
       },
       {
@@ -2025,8 +2025,8 @@
         "path": "tests/test_instruments_measure_amend_w16.py"
       },
       {
-        "commits": 12,
-        "lines": 1607,
+        "commits": 13,
+        "lines": 1610,
         "path": "tests/test_instruments_measure_amend_w18.py"
       },
       {
@@ -2035,8 +2035,8 @@
         "path": "tests/test_instruments_measure_amend_w22.py"
       },
       {
-        "commits": 12,
-        "lines": 2347,
+        "commits": 13,
+        "lines": 2354,
         "path": "tests/test_instruments_measure_amend_w25.py"
       },
       {
@@ -2410,8 +2410,8 @@
         "path": "tests/test_subject.py"
       },
       {
-        "commits": 21,
-        "lines": 1429,
+        "commits": 22,
+        "lines": 1431,
         "path": "tests/test_turnaround.py"
       },
       {
@@ -2440,8 +2440,8 @@
         "path": "tests/test_w_core_solvers_stage_a.py"
       },
       {
-        "commits": 1,
-        "lines": 918,
+        "commits": 2,
+        "lines": 929,
         "path": "tests/test_w_instruments_stage_a.py"
       },
       {
@@ -2525,8 +2525,8 @@
         "path": "tools/armature_core/errors.py"
       },
       {
-        "commits": 30,
-        "lines": 2140,
+        "commits": 31,
+        "lines": 2144,
         "path": "tools/armature_core/framing.py"
       },
       {
@@ -2600,8 +2600,8 @@
         "path": "tools/armature_core/shotdiag.py"
       },
       {
-        "commits": 25,
-        "lines": 1940,
+        "commits": 26,
+        "lines": 1945,
         "path": "tools/armature_core/shotspec.py"
       },
       {
@@ -2645,8 +2645,8 @@
         "path": "tools/build_animate_payload.py"
       },
       {
-        "commits": 44,
-        "lines": 3462,
+        "commits": 45,
+        "lines": 3472,
         "path": "tools/build_assembly_payload.py"
       },
       {
@@ -2800,8 +2800,8 @@
         "path": "tools/make_e08_sheet.py"
       },
       {
-        "commits": 20,
-        "lines": 919,
+        "commits": 21,
+        "lines": 930,
         "path": "tools/make_e13_sheet.py"
       },
       {
@@ -2895,8 +2895,8 @@
         "path": "tools/measure_arm.py"
       },
       {
-        "commits": 21,
-        "lines": 1027,
+        "commits": 22,
+        "lines": 1038,
         "path": "tools/measure_cascade_clip.py"
       },
       {
@@ -3020,8 +3020,8 @@
         "path": "tools/sheet_compose.py"
       },
       {
-        "commits": 28,
-        "lines": 2781,
+        "commits": 29,
+        "lines": 2787,
         "path": "tools/stage_render.py"
       },
       {
@@ -3085,9 +3085,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-04T08:05:16.623Z",
+  "generatedAt": "2026-12-04T08:21:37.898Z",
   "generatedFrom": {
-    "commit": "aa33dcfbf3969922c195d97fed9a2d7d1adf981f"
+    "commit": "25adeee32e6aa7dea5a7d17f68973790415a9f32"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3346,9 +3346,9 @@
     {
       "a": "tools/build_assembly_payload.py",
       "b": "tools/build_cascade_payload.py",
-      "either": 28,
+      "either": 29,
       "shared": 16,
-      "strength": 0.571429
+      "strength": 0.551724
     },
     {
       "a": "tools/build_camera_i2v_payload.py",
@@ -3529,16 +3529,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-04T02:27:45-05:00",
+    "headDate": "2026-12-04T03:05:26-05:00",
     "inScopeFiles": 524,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 780,
+    "qualifyingCommits": 781,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-07T07:27:45.000Z",
+    "since": "2026-06-07T08:05:26.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",
@@ -3554,7 +3554,7 @@
     ],
     "sourceFileReach": 20,
     "sourceFileRise": 25,
-    "sourceFilesReachingStrongFloor": 106,
+    "sourceFilesReachingStrongFloor": 109,
     "strength": 0.5,
     "windowDays": 180
   },

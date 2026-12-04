@@ -286,7 +286,7 @@ def camera_basis(target, position):
     up_hint = WORLD_UP
     proj = _sub(up_hint, _scale(back, _dot(up_hint, back)))
     pn = math.sqrt(_dot(proj, proj))
-    if not math.isfinite(pn) or pn < 1e-9:
+    if not _finite(pn) or pn < 1e-9:
         raise FramingError(
             f"the camera is looking straight up or down from "
             f"{[float(v) for v in position]} to {[float(v) for v in target]}; the up "
