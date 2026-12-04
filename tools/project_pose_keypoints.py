@@ -110,8 +110,8 @@ def parse_args(argv=None):
                     help="a motion record: {frames: [{local: {bone: 3x3}, root: [x,y,z]}]}")
     ap.add_argument("--manifest", required=True, help="the rig manifest (rest landmarks)")
     ap.add_argument("--out", required=True,
-                    help="the keypoints JSON to write; the camera it solved (or reused) "
-                         "rides the same record")
+                    help="output directory for keypoints.json; the camera it solved "
+                         "(or reused) rides the same record")
     # WAVE 28 (F-01f7eda9): the identical pair of silent defaults on the CONTROL side of
     # the same frame the reference is fitted into. Same table, same rule.
     ap.add_argument("--width", type=int, default=832,

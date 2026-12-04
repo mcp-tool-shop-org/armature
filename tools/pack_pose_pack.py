@@ -132,7 +132,7 @@ def from_motion_pipeline(motion, manifest, out_dir, fps, width, height):
     sticks_dir = os.path.join(out_dir, "sticks")
     os.makedirs(out_dir, exist_ok=True)
     PPK.main([
-        f"--motion={motion}", f"--manifest={manifest}", f"--out={kp_path}",
+        f"--motion={motion}", f"--manifest={manifest}", f"--out={out_dir}",
         f"--width={width}", f"--height={height}", f"--fps={fps}",
     ])
     with open(kp_path, encoding="utf-8") as fh:

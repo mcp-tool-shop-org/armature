@@ -1452,3 +1452,82 @@ def test_stage_b_additional_manifest_and_motion_refusal_clauses(tmp_path):
         ])
     assert ei_mot.value.evidence["clause"] == "motion_malformed"
 
+
+def test_pack_pose_pack_from_motion_pipeline_end_to_end_and_out_help(tmp_path, capsys):
+    import pack_pose_pack as PPP
+
+    man_path = _minimal_rig_manifest(tmp_path / "rig.json")
+    motion_path = _write_json(tmp_path / "motion.json", {
+        "frames": _identity_motion_frames(n=3, move=True),
+    })
+
+    # Direct in-process from_motion_pipeline writes <stage_dir>/keypoints.json as a file.
+    stage_dir = tmp_path / "stage_direct"
+    res = PPP.from_motion_pipeline(
+        str(motion_path), str(man_path), str(stage_dir), fps=16, width=320, height=240
+    )
+    assert res["keypoints"] == str(stage_dir / "keypoints.json")
+    assert (stage_dir / "keypoints.json").is_file()
+    assert (stage_dir / "sticks" / "00000.png").is_file()
+    capsys.readouterr()
+
+    # Unmocked pack_pose_pack.main(--from-motion=...) through project -> render -> pack.
+    out_dir = tmp_path / "packed_from_motion"
+    rc = PPP.main([
+        f"--from-motion={motion_path}",
+        f"--manifest={man_path}",
+        f"--out={out_dir}",
+        "--width=320",
+        "--height=240",
+        "--fps=16",
+    ])
+    assert rc == 0
+    stdout = capsys.readouterr().out
+    proj_ok = load_ok_payload(stdout, "PROJECT_POSE_OK")
+    pack_ok = load_ok_payload(stdout, "PACK_POSE_PACK_OK")
+    assert proj_ok["frames"] == 3
+    assert pack_ok["frames"] == 3
+    assert pack_ok["gate_R"] == "identical"
+
+    kp_file = out_dir / "keypoints.json"
+    assert kp_file.is_file()
+    assert (out_dir / "sticks" / "00002.png").is_file()
+    pack_file = out_dir / "E08_pose_sticks.apng.png"
+    assert pack_file.is_file()
+    assert len(PPP.read_pack(str(pack_file))) == 3
+
+    manifest = json.loads((out_dir / "pose_pack_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["frames"] == 3
+    assert manifest["resolution"] == [320, 240]
+    assert manifest["fps"] == 16
+    assert manifest["gates"]["R"]["verdict"] == "identical"
+    assert manifest["from_motion"]["keypoints"] == str(kp_file)
+
+    # F-a1c57ac2: project_pose_keypoints --out help names an output directory for keypoints.json.
+    help_proc = _run_tool_subprocess("project_pose_keypoints.py", ["--help"], tmp_path)
+    assert help_proc.returncode == 0, help_proc.stderr
+    assert "directory" in help_proc.stdout and "keypoints.json" in help_proc.stdout
+    assert "the keypoints JSON to write" not in help_proc.stdout
+
+    # CLI subprocess entrypoint proof for pack_pose_pack.py --from-motion.
+    cli_out = tmp_path / "packed_cli"
+    cli_proc = _run_tool_subprocess(
+        "pack_pose_pack.py",
+        [
+            f"--from-motion={motion_path}",
+            f"--manifest={man_path}",
+            f"--out={cli_out}",
+            "--width=320",
+            "--height=240",
+            "--fps=16",
+        ],
+        tmp_path,
+    )
+    assert cli_proc.returncode == 0, cli_proc.stderr
+    cli_ok = load_ok_payload(cli_proc.stdout, "PACK_POSE_PACK_OK")
+    assert cli_ok["frames"] == 3
+    assert cli_ok["gate_R"] == "identical"
+    assert (cli_out / "keypoints.json").is_file()
+    assert (cli_out / "E08_pose_sticks.apng.png").is_file()
+
+
