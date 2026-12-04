@@ -606,7 +606,7 @@ def silhouette_extent(points, target, radius, azimuth_deg, elevation_deg,
     never occupied. Any point behind the lens is itself a framing failure, so the count is
     reported and the caller's gate raises on it.
 
-    `ortho_scale` is passed straight through to `framing.project`: `None` is the
+    `ortho_scale` is passed straight through to `framing.project_points`: `None` is the
     perspective path this function has always taken, and a scale selects parallel
     projection (S04). The bounds are still measured in pixels of the same frame, so Gate
     WHOLE reads an ortho extent exactly as it reads a perspective one.
@@ -615,33 +615,47 @@ def silhouette_extent(points, target, radius, azimuth_deg, elevation_deg,
     decimated to `framing_cloud`'s cap, so this is a lower bound on the true silhouette and
     Gate CROP — which measures rendered alpha — is what binds the gap.
     """
-    pts = list(points)
-    if not pts:
+    if isinstance(points, np.ndarray):
+        if points.ndim == 0:
+            pts_raw = [points]
+        elif len(points) == 0:
+            pts_raw = []
+        elif (points.ndim == 2 and points.shape[1] >= 3
+              and points.dtype.kind in ("f", "i", "u")
+              and np.isfinite(points[:, :3]).all()):
+            pts_raw = None
+            pts_arr = np.asarray(points[:, :3], dtype=np.float64)
+        else:
+            pts_raw = points
+    else:
+        pts_raw = list(points)
+    if pts_raw is not None:
+        if len(pts_raw) == 0:
+            raise StartFrameGate(
+                f"no points were given (n_points=0, n_behind=0), so "
+                f"there is no silhouette to measure. This is the subject selection "
+                f"returning nothing, not a camera pointed the wrong way",
+                {"gate": "WHOLE", "andon": "StartFrameGate",
+                 "clause": "no_points_given",
+                 "n_points": 0, "n_behind": 0})
+        pts_arr = np.asarray(_require_finite_cloud(pts_raw, "silhouette_extent"),
+                             dtype=np.float64)
+    n_points = int(pts_arr.shape[0])
+    fx, fy, ok = framing.project_points(
+        pts_arr, target, radius, azimuth_deg, elevation_deg,
+        lens_mm, sensor_mm, width, height, ortho_scale=ortho_scale)
+    behind = int(n_points - np.count_nonzero(ok))
+    if behind == n_points:
         raise StartFrameGate(
-            f"no points were given (n_points={len(pts)}, n_behind=0), so "
-            f"there is no silhouette to measure. This is the subject selection "
-            f"returning nothing, not a camera pointed the wrong way",
-            {"gate": "WHOLE", "andon": "StartFrameGate",
-             "clause": "no_points_given",
-             "n_points": 0, "n_behind": 0})
-    pts = _require_finite_cloud(pts, "silhouette_extent")
-    xs, ys, behind = [], [], 0
-    for p in pts:
-        fx, fy, ok = framing.project(p, target, radius, azimuth_deg, elevation_deg,
-                                     lens_mm, sensor_mm, width, height, ortho_scale)
-        if not ok:
-            behind += 1
-            continue
-        xs.append(fx * width)
-        ys.append(fy * height)
-    if not xs:
-        raise StartFrameGate(
-            f"every one of {len(pts)} points is behind the camera; there is no "
+            f"every one of {n_points} points is behind the camera; there is no "
             f"silhouette to measure", {"gate": "WHOLE", "andon": "StartFrameGate",
              "clause": "every_point_behind_the_camera",
-             "n_points": len(pts), "n_behind": behind})
-    return {"x0": min(xs), "x1": max(xs), "y0": min(ys), "y1": max(ys),
-            "n_behind": behind, "n_points": len(pts)}
+             "n_points": n_points, "n_behind": behind})
+    xs_px = fx[ok] * float(width)
+    ys_px = fy[ok] * float(height)
+    return {"x0": float(np.min(xs_px)), "x1": float(np.max(xs_px)),
+            "y0": float(np.min(ys_px)), "y1": float(np.max(ys_px)),
+            "n_behind": behind, "n_points": n_points}
 
 
 def gate_whole(extent, width, height, margin_px):

@@ -12,6 +12,7 @@ wrote.
 Pure stdlib. No bpy, no numpy, no image decoding — it never has to understand PNG to hash it.
 """
 
+import bisect
 import hashlib
 import json
 import math
@@ -633,21 +634,61 @@ def _slerp_quat(a, b, t):
     return [wa * ax + wb * bx, wa * ay + wb * by, wa * az + wb * bz, wa * aw + wb * bw]
 
 
+def _normalize_quat(q):
+    """Normalize quaternion (x, y, z, w) to unit length; identity on near-zero norm."""
+    x, y, z, w = q
+    n = math.sqrt(x * x + y * y + z * z + w * w)
+    if not math.isfinite(n) or n <= 1e-12:
+        return [0.0, 0.0, 0.0, 1.0]
+    inv = 1.0 / n
+    return [float(x * inv), float(y * inv), float(z * inv), float(w * inv)]
+
+
 def _sample_channel(times, values, t, path_kind, interpolation):
+    if interpolation == "CUBICSPLINE":
+        if t <= times[0]:
+            v0 = list(values[1])
+            return _normalize_quat(v0) if path_kind == "rotation" else v0
+        if t >= times[-1]:
+            vn = list(values[(len(times) - 1) * 3 + 1])
+            return _normalize_quat(vn) if path_kind == "rotation" else vn
+        i = bisect.bisect_right(times, t) - 1
+        t0, t1 = times[i], times[i + 1]
+        dt = t1 - t0
+        v0 = values[i * 3 + 1]
+        if dt <= 1e-12:
+            out = list(v0)
+            return _normalize_quat(out) if path_kind == "rotation" else out
+        b0 = values[i * 3 + 2]
+        a1 = values[(i + 1) * 3]
+        v1 = values[(i + 1) * 3 + 1]
+        s = (t - t0) / dt
+        s2 = s * s
+        s3 = s2 * s
+        h00 = 2.0 * s3 - 3.0 * s2 + 1.0
+        h10 = s3 - 2.0 * s2 + s
+        h01 = -2.0 * s3 + 3.0 * s2
+        h11 = s3 - s2
+        out = [
+            h00 * v0[k] + dt * h10 * b0[k] + h01 * v1[k] + dt * h11 * a1[k]
+            for k in range(len(v0))
+        ]
+        if path_kind == "rotation":
+            return _normalize_quat(out)
+        return out
+
     if t <= times[0]:
         return list(values[0])
     if t >= times[-1]:
         return list(values[-1])
-    for i in range(len(times) - 1):
-        t0, t1 = times[i], times[i + 1]
-        if t0 <= t <= t1:
-            if interpolation == "STEP" or t1 == t0:
-                return list(values[i])
-            u = (t - t0) / (t1 - t0)
-            if path_kind == "rotation":
-                return _slerp_quat(values[i], values[i + 1], u)
-            return _lerp_vec(values[i], values[i + 1], u)
-    return list(values[-1])
+    i = bisect.bisect_right(times, t) - 1
+    t0, t1 = times[i], times[i + 1]
+    if interpolation == "STEP" or t1 == t0:
+        return list(values[i])
+    u = (t - t0) / (t1 - t0)
+    if path_kind == "rotation":
+        return _slerp_quat(values[i], values[i + 1], u)
+    return _lerp_vec(values[i], values[i + 1], u)
 
 
 def _default_retarget(node_names, sitelist_names):
@@ -671,10 +712,10 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
 
     Interpolation and channel rules:
       * `'LINEAR'` and `'STEP'` are evaluated directly (`_slerp_quat` for rotations,
-        linear blend for translations). `'CUBICSPLINE'` samplers strip `[in-tangent,
-        value, out-tangent]` tangents to keep key values and evaluate piecewise
-        `'LINEAR'` / `_slerp_quat` as a linearised approximation (recorded in
-        `source["cubicspline_samplers"]`).
+        linear blend for translations). `'CUBICSPLINE'` samplers preserve `[in-tangent,
+        value, out-tangent]` triplets and evaluate glTF 2.0 Appendix C cubic Hermite
+        spline interpolation with quaternion normalization on `'rotation'` tracks
+        (provenance recorded in `source["cubicspline_samplers"]`).
       * Non-TRS target paths (such as morph-target `'weights'`) are skipped and recorded
         in `source["skipped_channel_paths"]`; `'scale'` channels are refused by name.
 
@@ -829,7 +870,7 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
                  "sampler": samp_i, "interpolation": interp,
                  "supported": list(valid_interps), "path": str(path)})
         if interp == "CUBICSPLINE":
-            # glTF packs [in-tangent, value, out-tangent] per key; take the middle.
+            # glTF packs [in-tangent, value, out-tangent] triplets per key.
             if len(values_raw) != len(times) * 3:
                 raise MalformedGLB(
                     f"{path}: CUBICSPLINE sampler {samp_i} expected {len(times) * 3} "
@@ -837,10 +878,11 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
                     {"gate": None, "andon": "MalformedGLB",
                      "clause": "animation_cubicspline_length_mismatch",
                      "sampler": samp_i, "path": str(path)})
-            values_raw = [values_raw[i * 3 + 1] for i in range(len(times))]
             if samp_i not in cubicspline_samplers:
                 cubicspline_samplers.append(samp_i)
-            interp = "LINEAR"
+            track_values = values_raw
+        else:
+            track_values = values_raw[:len(times)]
         duration = max(duration, times[-1] if times else 0.0)
         target_key = (bone, path_kind)
         if target_key in seen_targets:
@@ -859,7 +901,7 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
             "bone": bone,
             "path": path_kind,
             "times": times,
-            "values": values_raw[:len(times)],
+            "values": track_values,
             "interpolation": interp,
             "node_name": node_name,
         })

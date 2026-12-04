@@ -512,3 +512,202 @@ def test_every_refusal_this_reader_makes_is_one_named_class(tmp_path):
                      for n in ast.walk(tree)
                      if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call)})
     assert raised == ["GateAtlasUntouched", "MalformedGLB", "ReliftMismatch"], raised
+
+
+# ---------------------------------------------------------------------------
+# F-f32fb954: true glTF 2.0 Appendix C Hermite CUBICSPLINE + O(log K) bisect
+# ---------------------------------------------------------------------------
+
+
+def _cubicspline_glb(path, times, rot_triplets, trans_triplets=None,
+                     extra_samplers=None, extra_channels=None):
+    """Build a valid GLB with CUBICSPLINE animation samplers (float32)."""
+    parts = [struct.pack("<" + "f" * len(times), *times)]
+    views = [{"buffer": 0, "byteOffset": 0, "byteLength": len(parts[0])}]
+    accessors = [
+        {"bufferView": 0, "componentType": 5126, "count": len(times), "type": "SCALAR",
+         "min": [float(min(times))], "max": [float(max(times))]}
+    ]
+
+    def _add_vec_acc(rows, vtype):
+        offset = sum(len(p) for p in parts)
+        flat = [float(c) for r in rows for c in r]
+        blob = struct.pack("<" + "f" * len(flat), *flat)
+        parts.append(blob)
+        vi = len(views)
+        views.append({"buffer": 0, "byteOffset": offset, "byteLength": len(blob)})
+        accessors.append({
+            "bufferView": vi, "componentType": 5126, "count": len(rows), "type": vtype
+        })
+        return len(accessors) - 1
+
+    rot_acc = _add_vec_acc(rot_triplets, "VEC4")
+    samplers = [{"input": 0, "output": rot_acc, "interpolation": "CUBICSPLINE"}]
+    channels = [{"sampler": 0, "target": {"node": 0, "path": "rotation"}}]
+    if trans_triplets is not None:
+        trans_acc = _add_vec_acc(trans_triplets, "VEC3")
+        samplers.append({"input": 0, "output": trans_acc, "interpolation": "CUBICSPLINE"})
+        channels.append({"sampler": 1, "target": {"node": 0, "path": "translation"}})
+    if extra_samplers:
+        samplers.extend(extra_samplers)
+    if extra_channels:
+        channels.extend(extra_channels)
+
+    binary = b"".join(parts)
+    doc = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": len(binary)}],
+        "bufferViews": views,
+        "accessors": accessors,
+        "nodes": [{"name": "hips"}],
+        "animations": [{
+            "name": "cubic_clip",
+            "samplers": samplers,
+            "channels": channels,
+        }],
+    }
+    return _write(path, _glb_bytes(doc, binary))
+
+
+def _hermite_ref(v0, b0, v1, a1, s, dt):
+    s2 = s * s
+    s3 = s2 * s
+    h00 = 2.0 * s3 - 3.0 * s2 + 1.0
+    h10 = s3 - 2.0 * s2 + s
+    h01 = -2.0 * s3 + 3.0 * s2
+    h11 = s3 - s2
+    return [
+        h00 * v0[k] + dt * h10 * b0[k] + h01 * v1[k] + dt * h11 * a1[k]
+        for k in range(len(v0))
+    ]
+
+
+def test_cubicspline_translation_matches_analytical_hermite_and_curvature(tmp_path):
+    """Non-zero tangents drive genuine cubic Hermite curvature instead of linear blend."""
+    times = [0.0, 1.0, 2.0]
+    rot_triplets = [
+        [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1],
+        [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1],
+        [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 1],
+    ]
+    # Segment 0 (t in [0, 1]): v0=[0,0,0], b0=[4,0,0], v1=[1,0,0], a1=[0,0,0]
+    # At t=0.5 (s=0.5, dt=1.0): p(0.5) = 0.5*[0,0,0] + 0.125*[4,0,0] + 0.5*[1,0,0] = [1.0, 0, 0]
+    # (whereas LINEAR would give [0.5, 0, 0]).
+    # Segment 1 (t in [1, 2]): v1=[1,0,0], b1=[0,-2,0], v2=[3,2,0], a2=[2,0,0]
+    trans_triplets = [
+        [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [4.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, -2.0, 0.0],
+        [2.0, 0.0, 0.0], [3.0, 2.0, 0.0], [0.0, 0.0, 0.0],
+    ]
+    p = _cubicspline_glb(tmp_path / "cubic_trans.glb", times, rot_triplets, trans_triplets)
+    motion = glb.read_animation(p, fps=4.0)  # t = 0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0
+    assert motion["source"]["cubicspline_samplers"] == [0, 1]
+    assert "cubic Hermite" in glb.read_animation.__doc__
+
+    # Verify every frame matches exact glTF 2.0 Appendix C Hermite evaluation.
+    for fr in motion["frames"]:
+        t = fr["t"]
+        if t <= 1.0:
+            want = _hermite_ref([0.0, 0.0, 0.0], [4.0, 0.0, 0.0],
+                                [1.0, 0.0, 0.0], [0.0, 0.0, 0.0], t, 1.0)
+        else:
+            want = _hermite_ref([1.0, 0.0, 0.0], [0.0, -2.0, 0.0],
+                                [3.0, 2.0, 0.0], [2.0, 0.0, 0.0], t - 1.0, 1.0)
+        assert fr["root"] == pytest.approx(want, abs=1e-6)
+
+    # Midpoint of segment 0 must be [1.0, 0, 0], clearly distinct from LINEAR [0.5, 0, 0].
+    mid_root = motion["frames"][2]["root"]
+    assert mid_root == pytest.approx([1.0, 0.0, 0.0], abs=1e-6)
+    assert abs(mid_root[0] - 0.5) > 0.4
+
+
+def test_cubicspline_rotation_normalizes_quaternion_and_handles_zero_norm_and_dt(tmp_path):
+    """CUBICSPLINE rotation normalizes unnormalized Hermite results, falls back to identity
+    on near-zero norm, and handles dt <= 1e-12 safely."""
+    import math
+
+    # Non-zero tangents pull the unnormalized Hermite quaternion away from unit length,
+    # and read_animation must match _quat_to_mat3(normalized_hermite_quat).
+    times = [0.0, 1.0]
+    v0 = [0.0, 0.0, 0.0, 1.0]
+    b0 = [0.0, 0.0, 1.2, 0.4]
+    a1 = [0.0, 0.0, -0.6, 0.2]
+    v1 = [0.0, 0.0, math.sin(0.3), math.cos(0.3)]
+    rot_triplets = [
+        [0.0, 0.0, 0.0, 0.0], v0, b0,
+        a1, v1, [0.0, 0.0, 0.0, 0.0],
+    ]
+    p = _cubicspline_glb(tmp_path / "cubic_rot.glb", times, rot_triplets)
+    motion = glb.read_animation(p, fps=4.0)
+    assert motion["source"]["cubicspline_samplers"] == [0]
+
+    # Sample at t=0.5 via _sample_channel and read_animation: unit quaternion & exact mat3.
+    q_mid = glb._sample_channel(times, rot_triplets, 0.5, "rotation", "CUBICSPLINE")
+    norm = math.sqrt(sum(c * c for c in q_mid))
+    assert norm == pytest.approx(1.0, abs=1e-12)
+    raw = _hermite_ref(v0, b0, v1, a1, 0.5, 1.0)
+    raw_norm = math.sqrt(sum(c * c for c in raw))
+    assert abs(raw_norm - 1.0) > 0.05  # fixture tangents genuinely unnormalize the spline
+    assert q_mid == pytest.approx([c / raw_norm for c in raw], abs=1e-12)
+    want_mat = glb._quat_to_mat3(q_mid)
+    got_mat = motion["frames"][2]["local"]["hips"]
+    for row_got, row_want in zip(got_mat, want_mat):
+        assert row_got == pytest.approx(row_want, abs=1e-6)
+
+    # Opposing quaternions with zero tangents collapse to [0, 0, 0, 0] at s=0.5 -> fallback.
+    zero_norm_vals = [
+        [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, -1.0], [0.0, 0.0, 0.0, 0.0],
+    ]
+    q_zero = glb._sample_channel([0.0, 1.0], zero_norm_vals, 0.5, "rotation", "CUBICSPLINE")
+    assert q_zero == [0.0, 0.0, 0.0, 1.0]
+
+    # Degenerate dt <= 1e-12 returns v0 safely without division by zero.
+    dt_vals = [
+        [0.0, 0.0, 0.0], [1.5, -2.0, 0.25], [99.0, 99.0, 99.0],
+        [99.0, 99.0, 99.0], [5.0, 5.0, 5.0], [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0], [9.0, 9.0, 9.0], [0.0, 0.0, 0.0],
+    ]
+    got_dt = glb._sample_channel([0.0, 1e-13, 1.0], dt_vals, 5e-14, "translation", "CUBICSPLINE")
+    assert got_dt == [1.5, -2.0, 0.25]
+
+    got_rot_dt = glb._sample_channel(
+        [0.0, 1e-13, 1.0],
+        [
+            [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 2.0], [0.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 0.0],
+        ],
+        5e-14, "rotation", "CUBICSPLINE",
+    )
+    assert got_rot_dt == [0.0, 0.0, 0.0, 1.0]
+
+
+def test_sample_channel_uses_bisect_keyframe_lookup():
+    """`_sample_channel` uses bisect.bisect_right for O(log K) keyframe lookup."""
+    import ast
+    import inspect
+
+    tree = ast.parse(inspect.getsource(glb._sample_channel))
+    calls = [
+        getattr(n.func, "attr", None) or getattr(n.func, "id", None)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call)
+    ]
+    assert "bisect_right" in calls
+
+    k = 1000
+    times = [float(i) for i in range(k)]
+    # Duplicate key timestamp at index 500/501 to verify rightmost interval selection.
+    times[501] = times[500]
+    linear_vals = [[float(i), 0.0, 0.0] for i in range(k)]
+    assert glb._sample_channel(times, linear_vals, -1.0, "translation", "LINEAR") == [0.0, 0.0, 0.0]
+    assert glb._sample_channel(times, linear_vals, 2000.0, "translation", "LINEAR") == [999.0, 0.0, 0.0]
+    assert glb._sample_channel(times, linear_vals, 250.25, "translation", "LINEAR") == pytest.approx([250.25, 0.0, 0.0])
+    assert glb._sample_channel(times, linear_vals, 500.0, "translation", "STEP") == [501.0, 0.0, 0.0]
+
+    cubic_vals = []
+    for i in range(k):
+        cubic_vals.extend([[0.0, 0.0, 0.0], [float(i), 0.0, 0.0], [0.0, 0.0, 0.0]])
+    got = glb._sample_channel(times, cubic_vals, 742.5, "translation", "CUBICSPLINE")
+    assert got == pytest.approx([742.5, 0.0, 0.0], abs=1e-12)

@@ -20,6 +20,8 @@ trade is in `solve_camera`'s signature, not buried in it.
 import json
 import math
 
+import numpy as np
+
 from .errors import ArmatureError, GateFailure
 from .parts import require_finite
 
@@ -155,6 +157,9 @@ def _finite(value):
         return math.isfinite(float(value))
     except (TypeError, ValueError):
         return False
+
+
+_DEFAULT_FINITE = _finite
 
 
 def _finite_positive(value):
@@ -370,6 +375,175 @@ def camera_basis(target, position):
     return right, up, back
 
 
+def _require_points_array(points):
+    """Validate `points` into a finite `(N, 3)` float64 NumPy array."""
+    if isinstance(points, np.ndarray):
+        if (points.dtype.kind not in ("f", "i", "u")
+                or points.ndim != 2 or points.shape[1] != 3):
+            raise FramingError(
+                f"points array must have shape (N, 3) with finite numeric dtype, "
+                f"got shape={points.shape} dtype={points.dtype}",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "point_cloud_not_finite",
+                 "shape": list(points.shape), "dtype": str(points.dtype)})
+        pts = np.asarray(points, dtype=np.float64)
+        if _finite is _DEFAULT_FINITE:
+            if pts.size and not np.isfinite(pts).all():
+                bad_rows = np.flatnonzero(~np.all(np.isfinite(pts), axis=1))
+                first = int(bad_rows[0])
+                raise FramingError(
+                    f"points[{first}]={pts[first].tolist()!r} is not a finite 3-vector",
+                    {"gate": None, "andon": "FramingError",
+                     "clause": "point_cloud_not_finite",
+                     "first_non_finite_index": first})
+        else:
+            for idx, row in enumerate(pts):
+                if not all(_finite(float(c)) for c in row):
+                    raise FramingError(
+                        f"points[{idx}]={row.tolist()!r} is not a finite 3-vector",
+                        {"gate": None, "andon": "FramingError",
+                         "clause": "point_cloud_not_finite",
+                         "first_non_finite_index": idx})
+        return pts
+
+    if (points is None or isinstance(points, (str, bytes, dict))
+            or not hasattr(points, "__iter__")):
+        raise FramingError(
+            f"points={points!r} is not an iterable of 3-vectors",
+            {"gate": None, "andon": "FramingError",
+             "clause": "point_cloud_not_finite", "value": repr(points)})
+
+    raw = list(points)
+    if not raw:
+        return np.empty((0, 3), dtype=np.float64)
+
+    rows = []
+    for idx, p in enumerate(raw):
+        if isinstance(p, np.ndarray):
+            if (p.dtype.kind not in ("f", "i", "u")
+                    or p.ndim != 1 or p.shape[0] != 3):
+                raise FramingError(
+                    f"points[{idx}]={p!r} is not a finite 3-vector",
+                    {"gate": None, "andon": "FramingError",
+                     "clause": "point_cloud_not_finite",
+                     "first_non_finite_index": idx})
+            c0, c1, c2 = float(p[0]), float(p[1]), float(p[2])
+            if not (_finite(c0) and _finite(c1) and _finite(c2)):
+                raise FramingError(
+                    f"points[{idx}]={[c0, c1, c2]!r} is not a finite 3-vector",
+                    {"gate": None, "andon": "FramingError",
+                     "clause": "point_cloud_not_finite",
+                     "first_non_finite_index": idx})
+            rows.append((c0, c1, c2))
+            continue
+        if isinstance(p, (str, bytes, dict, set, frozenset)):
+            raise FramingError(
+                f"points[{idx}]={p!r} is not a finite 3-vector",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "point_cloud_not_finite",
+                 "first_non_finite_index": idx})
+        try:
+            items = tuple(p)
+        except TypeError:
+            items = None
+        if (items is None or len(items) != 3
+                or any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in items)):
+            raise FramingError(
+                f"points[{idx}]={p!r} is not a finite 3-vector",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "point_cloud_not_finite",
+                 "first_non_finite_index": idx})
+        try:
+            vals = (float(items[0]), float(items[1]), float(items[2]))
+        except (TypeError, ValueError, OverflowError):
+            raise FramingError(
+                f"points[{idx}]={p!r} is not a finite 3-vector",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "point_cloud_not_finite",
+                 "first_non_finite_index": idx}) from None
+        if not all(_finite(c) for c in vals):
+            raise FramingError(
+                f"points[{idx}]={p!r} is not a finite 3-vector",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "point_cloud_not_finite",
+                 "first_non_finite_index": idx})
+        rows.append(vals)
+    return np.asarray(rows, dtype=np.float64)
+
+
+def project_points(points, target, radius, azimuth_deg, elevation_deg,
+                   lens_mm, sensor_mm, width, height, ortho_scale=None):
+    """Vectorized batch projection matching `project` across perspective and ortho cameras.
+
+    Validates camera inputs and computes `camera_position`, `camera_basis`, and
+    FOV/ortho spans once per call before projecting an `(N, 3)` `float64` matrix.
+    Returns `(u, v, in_front)` as three 1D NumPy arrays of length `N` (`float64`,
+    `float64`, `bool`), with `np.nan` in `(u, v)` wherever `in_front` is `False`
+    (`z >= -1e-9` or non-finite depth).
+    """
+    t = _require_vec3(target, "target", "camera_position_target_not_finite")
+    pos = camera_position(t, radius, elevation_deg, azimuth_deg)
+    right, up, back = camera_basis(t, pos)
+    if ortho_scale is not None:
+        hx, hy = ortho_half_spans(ortho_scale, width, height)
+        if not (_finite(hx) and _finite(hy)) or hx <= 0.0 or hy <= 0.0:
+            raise FramingError(
+                f"projection ortho span is not positive (hx={hx!r}, hy={hy!r})",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "projection_span_not_positive", "hx": hx, "hy": hy})
+    else:
+        hx, hy = half_fovs(lens_mm, sensor_mm, width, height)
+        tx, ty = math.tan(hx), math.tan(hy)
+        if not (_finite(tx) and _finite(ty)) or tx <= 0.0 or ty <= 0.0:
+            raise FramingError(
+                f"camera projection tangent is not positive (tan(hx)={tx!r}, tan(hy)={ty!r})",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "projection_tan_not_positive", "hx": hx, "hy": hy})
+
+    pts = _require_points_array(points)
+    n = pts.shape[0]
+    if n == 0:
+        return (np.empty(0, dtype=np.float64),
+                np.empty(0, dtype=np.float64),
+                np.empty(0, dtype=bool))
+
+    pos_arr = np.asarray(pos, dtype=np.float64)
+    basis = np.column_stack((
+        np.asarray(right, dtype=np.float64),
+        np.asarray(up, dtype=np.float64),
+        np.asarray(back, dtype=np.float64),
+    ))
+    cam = (pts - pos_arr) @ basis
+    rx = cam[:, 0]
+    ry = cam[:, 1]
+    z = cam[:, 2]
+
+    if _finite is _DEFAULT_FINITE:
+        in_front = np.isfinite(z) & (z < -1e-9)
+    else:
+        in_front = np.array(
+            [bool(_finite(float(zv))) and not (float(zv) >= -1e-9) for zv in z],
+            dtype=bool,
+        )
+
+    u = np.full(n, np.nan, dtype=np.float64)
+    v = np.full(n, np.nan, dtype=np.float64)
+    if np.any(in_front):
+        if ortho_scale is not None:
+            u[in_front] = 0.5 + 0.5 * (rx[in_front] / hx)
+            v[in_front] = 0.5 - 0.5 * (ry[in_front] / hy)
+        else:
+            neg_z = -z[in_front]
+            if _finite is _DEFAULT_FINITE:
+                u[in_front] = 0.5 + 0.5 * ((rx[in_front] / neg_z) / tx)
+                v[in_front] = 0.5 - 0.5 * ((ry[in_front] / neg_z) / ty)
+            else:
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    u[in_front] = 0.5 + 0.5 * ((rx[in_front] / neg_z) / tx)
+                    v[in_front] = 0.5 - 0.5 * ((ry[in_front] / neg_z) / ty)
+    return u, v, in_front
+
+
 def project(point, target, radius, azimuth_deg, elevation_deg,
             lens_mm, sensor_mm, width, height, ortho_scale=None):
     """Screen fractions (x right, y down) of a world point, plus whether it is in front.
@@ -550,14 +724,10 @@ def load_pinned_camera(path, expect):
 
 def _extent(points, target, radius, az, el, lens, sensor, width, height):
     """(x0, x1, y0, y1) screen bounds of a point cloud, or None if any point is behind."""
-    xs, ys = [], []
-    for p in points:
-        x, y, ok = project(p, target, radius, az, el, lens, sensor, width, height)
-        if not ok:
-            return None
-        xs.append(x)
-        ys.append(y)
-    return min(xs), max(xs), min(ys), max(ys)
+    xs, ys, ok = project_points(points, target, radius, az, el, lens, sensor, width, height)
+    if len(ok) == 0 or not bool(np.all(ok)):
+        return None
+    return float(np.min(xs)), float(np.max(xs)), float(np.min(ys)), float(np.max(ys))
 
 
 def _bisect(f, lo, hi, want, iters=80):
@@ -623,10 +793,12 @@ def _bisect(f, lo, hi, want, iters=80):
              "search_bounds": [lo, hi], "value_range": [flo, fhi], "wanted": want})
     for _ in range(iters):
         mid = 0.5 * (lo + hi)
-        if (f(lo) - want) * (f(mid) - want) <= 0:
+        fmid = f(mid)
+        if (flo - want) * (fmid - want) <= 0:
             hi = mid
         else:
             lo = mid
+            flo = fmid
     return 0.5 * (lo + hi)
 
 
@@ -727,12 +899,14 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
             {"gate": None, "andon": "FramingError", "who": _who, "flag": "radius_bounds",
              "clause": "radius_bounds_not_an_interval",
              "radius_bounds": [float(_bounds[0]), float(_bounds[1])]})
-    if not all_points or not end_points:
+    if all_points is None or len(all_points) == 0 or end_points is None or len(end_points) == 0:
+        n_all = 0 if all_points is None else len(all_points)
+        n_end = 0 if end_points is None else len(end_points)
         raise FramingError(
-            f"no points to frame: {len(all_points)} point(s) in the cloud and "
-            f"{len(end_points)} end point(s)",
+            f"no points to frame: {n_all} point(s) in the cloud and "
+            f"{n_end} end point(s)",
             {"gate": None, "andon": "FramingError", "clause": "empty_point_cloud",
-             "n_all_points": len(all_points), "n_end_points": len(end_points)})
+             "n_all_points": n_all, "n_end_points": n_end})
     # THE POINT CLOUD'S CLAUSE (F-526e9069, wave 25). Wave 22 bounded every SCALAR request
     # above — `height_frac`, `end_x_frac`, `target_y_frac`, `radius_bounds` — on the stated
     # ground that `(flo - want) * (fhi - want) > 0` is False for a NaN, so "the search
@@ -761,7 +935,13 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
     # was not a number. This is the census `channels._non_finite_census` already uses,
     # spelled over a list of triples, and it runs on BOTH clouds because `end_points` is
     # the cloud `x_of` solves against and it is not always a subset of `all_points`.
+    _converted = {}
     for _name, _cloud in (("all_points", all_points), ("end_points", end_points)):
+        if (isinstance(_cloud, np.ndarray) and _cloud.ndim == 2 and _cloud.shape[1] >= 3
+                and _cloud.dtype.kind in ("f", "i", "u")
+                and _finite is _DEFAULT_FINITE and np.isfinite(_cloud[:, :3]).all()):
+            _converted[_name] = np.asarray(_cloud[:, :3], dtype=np.float64)
+            continue
         _bad = [i for i, p in enumerate(_cloud)
                 if (isinstance(p, (str, bytes, dict)) or not hasattr(p, "__len__")
                     or len(p) < 3 or not all(_finite(c) for c in tuple(p)[:3]))]
@@ -787,9 +967,15 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
                  "first_non_finite_index": _first,
                  "first_non_finite_point": _pt_repr,
                  "non_finite_indices": _bad[:12]})
-    cx = sum(p[0] for p in all_points) / len(all_points)
-    cy = sum(p[1] for p in all_points) / len(all_points)
-    cz = sum(p[2] for p in all_points) / len(all_points)
+        _converted[_name] = np.asarray(
+            [tuple(float(c) for c in tuple(p)[:3]) for p in _cloud],
+            dtype=np.float64,
+        )
+    all_pts = _converted["all_points"]
+    end_pts = _converted["end_points"]
+    cx = float(all_pts[:, 0].sum() / len(all_pts))
+    cy = float(all_pts[:, 1].sum() / len(all_pts))
+    cz = float(all_pts[:, 2].sum() / len(all_pts))
     base = (cx, cy, cz)
 
     az, el = azimuth_deg, elevation_deg
@@ -806,7 +992,7 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
 
     for _ in range(passes):
         def h_of(rad):
-            e = _extent(all_points, target_of(offset_r, offset_u), rad, az, el,
+            e = _extent(all_pts, target_of(offset_r, offset_u), rad, az, el,
                         lens_mm, sensor_mm, width, height)
             if e is None:
                 return 99.0
@@ -814,7 +1000,7 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
         radius = _bisect(h_of, radius_bounds[0], radius_bounds[1], height_frac)
 
         def x_of(r_off):
-            e = _extent(end_points, target_of(r_off, offset_u), radius, az, el,
+            e = _extent(end_pts, target_of(r_off, offset_u), radius, az, el,
                         lens_mm, sensor_mm, width, height)
             if e is None:
                 return 99.0
@@ -824,7 +1010,7 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
         offset_r = _bisect(x_of, -6.0, 6.0, end_x_frac)
 
         def y_of(u_off):
-            e = _extent(all_points, target_of(offset_r, u_off), radius, az, el,
+            e = _extent(all_pts, target_of(offset_r, u_off), radius, az, el,
                         lens_mm, sensor_mm, width, height)
             if e is None:
                 return 99.0
@@ -832,8 +1018,8 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
         offset_u = _bisect(y_of, -6.0, 6.0, target_y_frac)
 
     target = target_of(offset_r, offset_u)
-    union = _extent(all_points, target, radius, az, el, lens_mm, sensor_mm, width, height)
-    end = _extent(end_points, target, radius, az, el, lens_mm, sensor_mm, width, height)
+    union = _extent(all_pts, target, radius, az, el, lens_mm, sensor_mm, width, height)
+    end = _extent(end_pts, target, radius, az, el, lens_mm, sensor_mm, width, height)
     # `_extent` returns None as soon as ANY point projects behind the camera, and the three
     # bisection closures above each handle that by substituting the 99.0 sentinel. These
     # two final calls did not (F-6a8edff0): they were indexed unguarded inside the dict
@@ -1117,18 +1303,27 @@ def solve_path(all_points, keys, lens_mm, sensor_mm, width, height,
     lens/sensor/resolution the single-orbit solver already consumes.
     """
     keys = normalize_camera_keys(keys)
-    if not all_points:
+    if all_points is None or len(all_points) == 0:
         raise FramingError(
             "no points to frame along the camera path",
             {"gate": None, "andon": "FramingError", "clause": "empty_point_cloud",
              "n_all_points": 0})
-    for i, p in enumerate(all_points):
-        if (isinstance(p, (str, bytes, dict)) or not hasattr(p, "__len__")
-                or len(p) < 3 or not all(_finite(c) for c in tuple(p)[:3])):
-            raise FramingError(
-                f"all_points[{i}] is not a finite 3-vector: {p!r}",
-                {"gate": None, "andon": "FramingError",
-                 "clause": "point_cloud_not_finite", "index": i})
+    if (isinstance(all_points, np.ndarray) and all_points.ndim == 2
+            and all_points.shape[1] >= 3 and all_points.dtype.kind in ("f", "i", "u")
+            and _finite is _DEFAULT_FINITE and np.isfinite(all_points[:, :3]).all()):
+        all_pts = np.asarray(all_points[:, :3], dtype=np.float64)
+    else:
+        for i, p in enumerate(all_points):
+            if (isinstance(p, (str, bytes, dict)) or not hasattr(p, "__len__")
+                    or len(p) < 3 or not all(_finite(c) for c in tuple(p)[:3])):
+                raise FramingError(
+                    f"all_points[{i}] is not a finite 3-vector: {p!r}",
+                    {"gate": None, "andon": "FramingError",
+                     "clause": "point_cloud_not_finite", "index": i})
+        all_pts = np.asarray(
+            [tuple(float(c) for c in tuple(p)[:3]) for p in all_points],
+            dtype=np.float64,
+        )
     last = keys[-1]["frame"]
     if n_frames is not None:
         n = (None if (isinstance(n_frames, bool) or type(n_frames).__name__ == "bool_"
@@ -1145,7 +1340,7 @@ def solve_path(all_points, keys, lens_mm, sensor_mm, width, height,
     out_of_frame = []
     for f in range(n):
         sample = sample_camera_at(keys, f)
-        extent = _extent(all_points, tuple(sample["target"]), sample["radius"],
+        extent = _extent(all_pts, tuple(sample["target"]), sample["radius"],
                          sample["azimuth_deg"], sample["elevation_deg"],
                          lens_mm, sensor_mm, width, height)
         if extent is None:
