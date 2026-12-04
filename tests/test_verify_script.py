@@ -2025,3 +2025,42 @@ def test_invoke_leg_and_receipt_preserve_per_leg_failure_detail(tmp_path):
     assert proc_prev.returncode == 0, proc_prev.stderr
     prev_out = json.loads(proc_prev.stdout.splitlines()[-1])["failure"]
     assert "(first line: " in prev_out and prev_out.endswith("...)"), prev_out
+
+
+@needs_pwsh
+def test_verify_console_wraps_detail_formats_tenths_and_keeps_receipt_full(tmp_path):
+    """F-cc50d058: console strips At-location & wraps <= 90 cols, prints F1 seconds, wraps footer <= 88 cols, and keeps Get-Help."""
+    root = _scratch_verify(tmp_path)
+    got = _run_verify(root, "-NoSite", "-NoPackage")
+    assert got.returncode == 1, got.stdout + got.stderr
+    out = got.stdout
+    # Summary elapsed column uses F1 tenths (e.g. `0.0s` / `0.1s`, never ragged `0s`).
+    summary_rows = [
+        ln for ln in out.splitlines()
+        if re.search(r"\bFAIL\s*\(", ln)
+    ]
+    assert len(summary_rows) == 2, summary_rows
+    for row in summary_rows:
+        assert re.search(r"\b\d+\.\ds\s+FAIL", row), row
+    # Console output strips PowerShell's `At <path>:<line> char:<col>` clause and wraps lines.
+    assert not re.search(r"At .+?:\d+ char:\d+", out), out
+    for ln in out.splitlines():
+        if ln.startswith("  leg raised:") or (ln.startswith("    ") and "command in the leg" in ln):
+            assert len(ln) <= 90, f"detail line > 90 cols ({len(ln)}): {ln!r}"
+        if "pinned dependencies" in ln or "python dep audit" in ln or "(-PipAudit;" in ln or "(pass -PipAudit;" in ln:
+            assert len(ln) <= 88, f"footer line > 88 cols ({len(ln)}): {ln!r}"
+    # JSON receipt preserves full untruncated Detail (including At <path>:<line> char:<col>).
+    receipts = list((root / "outputs" / "verify").glob("*.json"))
+    assert len(receipts) == 1, receipts
+    receipt = json.loads(receipts[0].read_text(encoding="utf-8-sig"))
+    assert all("At " in leg["Detail"] and "char:" in leg["Detail"] for leg in receipt["legs"]), receipt["legs"]
+
+    # Get-Help .\verify.ps1 -Full still parses cleanly.
+    help_got = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-Command",
+         f"$h = Get-Help '{VERIFY_PATH}' -Full; if (-not $h.Synopsis) {{ exit 1 }}; Write-Output $h.Name"],
+        capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+    )
+    assert help_got.returncode == 0, help_got.stdout + help_got.stderr
+    assert "verify.ps1" in help_got.stdout, help_got.stdout
+

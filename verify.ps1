@@ -230,7 +230,18 @@ function Invoke-Leg {
         Write-Host "  command exited $code : $($_.Exception.Message)" -ForegroundColor Red
     } catch {
         $failureMessage = ($_.Exception.Message -split '\r?\n')[0].Trim()
-        Write-Host "  leg raised: $($_.Exception.Message)" -ForegroundColor Red
+        $msgLine = ($failureMessage -creplace '\s*At (?:line|(?:[A-Za-z]:)?[^\r\n:]+):\d+ char:\d+', '').Trim()
+        $line = '  leg raised:'
+        foreach ($word in ($msgLine -split '\s+')) {
+            if (-not $word) { continue }
+            if (($line.Length + 1 + $word.Length) -gt 90 -and $line.Trim().Length -gt 0) {
+                Write-Host $line -ForegroundColor Red
+                $line = '    ' + $word
+            } else {
+                $line = if ($line -eq '    ') { '    ' + $word } else { $line + ' ' + $word }
+            }
+        }
+        if ($line.Trim()) { Write-Host $line -ForegroundColor Red }
         $raised = $true
     }
     $established = (-not $raised) -and ($null -ne $code)
@@ -826,7 +837,8 @@ except Exception as exc:
         $pinReport = $pinOut
     }
 } catch { }
-Write-Host '  pinned dependencies (ci.yml + leg-3 toolchain, bounded specifiers, resolved on this venv):'
+Write-Host '  pinned dependencies (ci.yml + leg-3 toolchain, bounded specifiers,'
+Write-Host '    resolved on this venv):'
 foreach ($line in @($pinReport)) { Write-Host ("    {0}" -f $line) }
 
 # WHICH FONT FACE THE CLAIM WAS MADE ON — the FOURTH runtime axis. CI installs Liberation
@@ -878,9 +890,11 @@ Write-Host '  (the legs and their order are ci.yml''s; the runtimes are this rig
 Write-Host '  release gates: NOT exercised here (tag/ref, visibility, pre-release — release.yml only)'
 Write-Host '    rehearse: gh workflow run release.yml --ref <tag-carrying-actions> -f rehearse=true'
 if ($PipAudit) {
-    Write-Host '  python dep audit (pip-audit): exercised in tests leg (-PipAudit; same pin as ci.yml / release.yml)'
+    Write-Host '  python dep audit (pip-audit): exercised in tests leg'
+    Write-Host '    (-PipAudit; same pin as ci.yml / release.yml)'
 } else {
-    Write-Host '  python dep audit (pip-audit): NOT exercised here — pass -PipAudit (ci.yml / release.yml always run it)'
+    Write-Host '  python dep audit (pip-audit): NOT exercised here'
+    Write-Host '    (pass -PipAudit; ci.yml / release.yml always run it)'
 }
 Write-Host ''
 
@@ -915,9 +929,24 @@ foreach ($r in $results) {
         if ($r.Failure) { $r.Failure } else { "command exited $($r.ExitCode)" }
     }
     $colour = if ($r.Outcome -eq 'PASS') { 'Green' } else { 'Red' }
-    Write-Host ("  {0,-52} {1,7}s  {2}" -f $r.Leg, $r.Seconds, $verdict) -ForegroundColor $colour
+    Write-Host ("  {0,-52} {1,7:F1}s  {2}" -f $r.Leg, $r.Seconds, $verdict) -ForegroundColor $colour
     if ($detail) {
-        Write-Host ("    {0}" -f $detail) -ForegroundColor $colour
+        $displayDetail = ($detail -creplace '\s*At (?:line|(?:[A-Za-z]:)?[^\r\n:]+):\d+ char:\d+', '').Trim()
+        $line = '   '
+        foreach ($word in ($displayDetail -split '\s+')) {
+            if (-not $word) { continue }
+            if ($line -eq '   ') {
+                $line = '    ' + $word
+            } elseif (($line.Length + 1 + $word.Length) -le 90) {
+                $line = $line + ' ' + $word
+            } else {
+                Write-Host $line -ForegroundColor $colour
+                $line = '    ' + $word
+            }
+        }
+        if ($line -ne '   ') {
+            Write-Host $line -ForegroundColor $colour
+        }
     }
     $legRows += [pscustomobject]@{
         Leg         = $r.Leg

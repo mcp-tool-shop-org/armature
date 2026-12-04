@@ -343,6 +343,14 @@ function locate(opts = {}) {
   };
 }
 
+function diagnosticFooter(triedLine = "") {
+  return (
+    `\n${triedLine}` +
+    `  Launcher diagnostics:  armature --node-selftest\n` +
+    `  Docs:                  ${DOCS}\n`
+  );
+}
+
 /**
  * The refusal. `err` is present only when an interpreter was FOUND and then would not start.
  *
@@ -357,21 +365,30 @@ function fail(found, err) {
   if (err) {
     process.stderr.write(
       `armature: could not start ${found.exe}: ${err.code ?? err.message}\n\n` +
-        `  That interpreter WAS found and it imports the ${PYPI} toolkit — the probe ran and\n` +
-        `  succeeded. Something stopped this process from launching it: a security or policy\n` +
-        `  hook, a file that moved between the probe and the launch, or a process limit.\n` +
-        `  Reinstalling ${PYPI} will not change this.\n\n` +
-        `  Launcher diagnostics:  armature --node-selftest\n` +
-        `  Docs: ${DOCS}\n`
+        `  That interpreter WAS found and it imports the ${PYPI} toolkit —\n` +
+        `  the probe ran and succeeded. Something stopped this process from\n` +
+        `  launching it: a security or policy hook, a file that moved\n` +
+        `  between the probe and the launch, or a process limit.\n` +
+        `  Reinstalling ${PYPI} will not change this.\n` +
+        diagnosticFooter()
     );
     process.exit(127);
   }
-  const triedLine =
-    Array.isArray(found.attempts) && found.attempts.length > 0
-      ? `  Candidates probed:     ${found.attempts
-          .map((a) => `${formatCandidate(a.exe, a.pre)} (${a.status})`)
-          .join(", ")}\n`
-      : "";
+  let triedLine = "";
+  if (Array.isArray(found.attempts) && found.attempts.length > 0) {
+    const entries = found.attempts.map(
+      (a) => `${formatCandidate(a.exe, a.pre)} (${a.status})`
+    );
+    const single = `  Candidates probed:     ${entries[0]}`;
+    if (entries.length === 1 && single.length <= 80) {
+      triedLine = `${single}\n`;
+    } else {
+      triedLine =
+        `  Candidates probed:\n` +
+        entries.map((entry) => `    ${entry}`).join("\n") +
+        `\n`;
+    }
+  }
   const pinCheck = pinned ? inspectPinnedPath(pinned) : null;
   if (pinned && !found.sawInterpreter && pinCheck?.state === "directory") {
     process.stderr.write(
@@ -380,9 +397,7 @@ function fail(found, err) {
         `  Point ARMATURE_PYTHON at the Python executable inside that directory, e.g.:\n\n` +
         `      ${pinCheck.suggestedBinary}\n\n` +
         `  Or unset ARMATURE_PYTHON to search PATH again.\n` +
-        triedLine +
-        `  Launcher diagnostics:  armature --node-selftest\n` +
-        `  Docs: ${DOCS}\n`
+        diagnosticFooter(triedLine)
     );
     process.exit(127);
   }
@@ -437,12 +452,7 @@ function fail(found, err) {
           ? `armature: interpreter probe failed (${found.reason}).\n  pin: ${pinned}\n\n`
           : `armature: interpreter probe failed (${found.reason}).\n  candidate: ${target}\n\n`;
     process.stderr.write(
-      headline +
-        detail +
-        "\n" +
-        triedLine +
-        `  Launcher diagnostics:  armature --node-selftest\n` +
-        `  Docs: ${DOCS}\n`
+      headline + detail + diagnosticFooter(triedLine)
     );
     process.exit(127);
   }
@@ -460,17 +470,17 @@ function fail(found, err) {
       ? `armature: ARMATURE_PYTHON is Python ${ver} (requires ${PYTHON_RANGE_LABEL}).\n  pin: ${pinned}\n\n`
       : `armature: Found Python ${ver}, outside supported ${PYTHON_RANGE_LABEL}.\n  probed: ${candLabel} (Python ${ver})\n\n`;
     const hint = pinned
-      ? `  Point ARMATURE_PYTHON at a ${PYTHON_RANGE_LABEL} interpreter, or unset it to search PATH.\n`
-      : `  Point at a ${PYTHON_RANGE_LABEL} interpreter with ARMATURE_PYTHON if you already have one.\n`;
+      ? `  Point ARMATURE_PYTHON at a ${PYTHON_RANGE_LABEL} interpreter, or unset it\n` +
+        `  to search PATH.\n`
+      : `  Point at a ${PYTHON_RANGE_LABEL} interpreter with ARMATURE_PYTHON if you\n` +
+        `  already have one.\n`;
     process.stderr.write(
       headline +
         `  ${PYPI} requires ${PYTHON_RANGE_LABEL} (${PYTHON_BOUNDS}).\n` +
         `  Install ${PYTHON_RANGE_LABEL} from https://www.python.org/downloads/, then:\n\n` +
         `      python -m pip install ${PYPI}\n\n` +
         hint +
-        triedLine +
-        `  Launcher diagnostics:  armature --node-selftest\n` +
-        `  Docs: ${DOCS}\n`
+        diagnosticFooter(triedLine)
     );
     process.exit(127);
   }
@@ -534,12 +544,7 @@ function fail(found, err) {
     headline = `armature: ${what}\n\n`;
   }
   process.stderr.write(
-    headline +
-      remedy +
-      hint +
-      triedLine +
-      `  Launcher diagnostics:  armature --node-selftest\n` +
-      `  Docs: ${DOCS}\n`
+    headline + remedy + hint + diagnosticFooter(triedLine)
   );
   process.exit(127);
 }
@@ -895,8 +900,12 @@ if (argv[0] === "--node-selftest") {
       : probe.reason;
     return `${formatCandidate(exe, pre)} [${status}]`;
   });
+  const candidateLines = liveCandidates.map((line) => `    ${line}`).join("\n");
   process.stdout.write(
-    `armature launcher ok — candidates: ${liveCandidates.join(", ")}; signal exits: ${reported}\n`
+    `armature launcher ok\n` +
+      `  candidates:\n` +
+      `${candidateLines}\n` +
+      `  signal exits: ${reported}\n`
   );
   process.exit(0);
 }

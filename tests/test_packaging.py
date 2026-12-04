@@ -2419,3 +2419,26 @@ def test_pyproject_sdist_inventory_prose_matches_manifest_and_package_data():
         assert f"`{d}`" in sdist_block, f"MANIFEST.in prunes {d!r} but pyproject.toml sdist block omits it"
     for token in ("canon/*.json", "*.py[cod]", "__pycache__"):
         assert token in sdist_block, (token, sdist_block)
+
+
+def test_npm_readme_uses_scoped_title_badges_command_table_and_titled_links():
+    """F-4c864d13: npm/README.md carries scoped title + badges, Markdown command table, and titled bottom links."""
+    with open(os.path.join(REPO, "npm/README.md"), encoding="utf-8") as fh:
+        readme = fh.read()
+    lines = readme.splitlines()
+    assert lines[0] == "# @mcptoolshop/armature-studio", lines[0]
+    top = "\n".join(lines[:10])
+    assert "img.shields.io/npm/" in top and "img.shields.io/pypi/" in top and "license-MIT" in top, top
+
+    commands_sec = readme.split("## Commands", 1)[1].split("## ", 1)[0]
+    assert "| Command | Purpose |" in commands_sec, commands_sec
+    for ln in commands_sec.splitlines():
+        if "#" in ln:
+            assert len(ln) <= 100, f"wide #-commented command line ({len(ln)}): {ln!r}"
+
+    tail = readme.split("## The rendering scripts", 1)[1]
+    assert "[Docs and handbook](https://mcp-tool-shop-org.github.io/armature/)" in tail, tail
+    assert "[Repository and the full record](https://github.com/mcp-tool-shop-org/armature)" in tail, tail
+    for ln in tail.splitlines():
+        assert not re.search(r"(?<![(\"])https?://", ln), f"bare URL in tail: {ln!r}"
+

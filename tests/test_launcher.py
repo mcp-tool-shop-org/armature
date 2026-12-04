@@ -762,3 +762,90 @@ def test_subcommand_help_and_launcher_help_anywhere_before_double_dash(tmp_path)
             cwd=REPO, capture_output=True, text=True, env=no_py_env, timeout=30,
         )
         assert got_after.returncode == 127, (post_flag, got_after.stdout, got_after.stderr)
+
+
+@requires_node
+def test_selftest_formats_multiline_block_under_80_columns():
+    """F-c69a1fa5: --node-selftest prints structured multi-line output <= 80 cols per line."""
+    got = _launch(["--node-selftest"])
+    assert got.returncode == 0, got.stderr
+    lines = got.stdout.splitlines()
+    assert lines[0] == "armature launcher ok", lines
+    assert lines[1] == "  candidates:", lines
+    assert lines[-1] == "  signal exits: SIGKILL=137, SIGTERM=143, SIGINT=130", lines
+    cand_lines = lines[2:-1]
+    assert len(cand_lines) >= 2, lines
+    for ln in cand_lines:
+        assert ln.startswith("    ") and "[" in ln and "]" in ln, ln
+    for ln in lines:
+        assert len(ln) <= 80, f"selftest line exceeded 80 cols ({len(ln)}): {ln!r}"
+
+
+@requires_node
+def test_fail_layout_aligns_footer_splits_candidates_and_wraps_prose(tmp_path):
+    """F-4bc1ce14: fail() splits multi/long candidates, aligns Docs: at col 25, separates footer, and wraps <= 80 cols."""
+    cases = [
+        (
+            "err",
+            'fail({ exe: "python", pre: [], sawInterpreter: true }, '
+            'Object.assign(new Error("spawn EACCES"), { code: "EACCES" }));\n',
+            {},
+        ),
+        (
+            "directory",
+            'fail({ exe: null, pre: null, sawInterpreter: false, reason: "not-found", '
+            'attempts: [{ exe: process.env.ARMATURE_PYTHON, pre: [], status: "not-found" }] });\n',
+            {"ARMATURE_PYTHON": str(tmp_path)},
+        ),
+        (
+            "probeAbnormal",
+            'fail({ exe: null, pre: null, sawInterpreter: false, reason: "timed-out", '
+            'error: { code: "ETIMEDOUT" }, failedExe: "python", '
+            'attempts: [{ exe: "python", pre: [], status: "timed-out" }, '
+            '{ exe: "py", pre: ["-3"], status: "not-found" }] });\n',
+            {},
+        ),
+        (
+            "unsupportedPython",
+            'fail({ exe: null, pre: null, sawInterpreter: true, reason: "unsupported-python", '
+            'failedExe: "python", failedPre: [], failedVersion: "3.15.2", '
+            'attempts: [{ exe: "python", pre: [], status: "Python 3.15.2 (unsupported)" }, '
+            '{ exe: "py", pre: ["-3"], status: "not-found" }] });\n',
+            {"ARMATURE_PYTHON": "python"},
+        ),
+        (
+            "mainRefusal",
+            'fail({ exe: null, pre: null, sawInterpreter: false, reason: "not-found", '
+            'attempts: [{ exe: "python", pre: [], status: "not-found" }, '
+            '{ exe: "python3", pre: [], status: "not-found" }] });\n',
+            {},
+        ),
+    ]
+    for label, driver, extra_env in cases:
+        mod = tmp_path / f"fail_{label}.mjs"
+        mod.write_text(launcher_head() + "\n" + driver, encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k != "ARMATURE_PYTHON"}
+        env.update(extra_env)
+        got = subprocess.run(
+            [NODE, str(mod)], cwd=REPO, capture_output=True, text=True, env=env, timeout=30,
+        )
+        assert got.returncode == 127, (label, got.stdout, got.stderr)
+        err_text = got.stderr
+        lines = err_text.splitlines()
+        docs_line = next((ln for ln in lines if ln.startswith("  Docs:")), None)
+        diag_line = next((ln for ln in lines if ln.startswith("  Launcher diagnostics:")), None)
+        assert docs_line is not None and diag_line is not None, (label, err_text)
+        assert docs_line.index("https://") == 25, (label, docs_line)
+        assert diag_line.index("armature --node-selftest") == 25, (label, diag_line)
+        footer_anchor = "  Candidates probed:" if "  Candidates probed:" in err_text else "  Launcher diagnostics:"
+        idx = lines.index(footer_anchor) if footer_anchor in lines else next(
+            i for i, ln in enumerate(lines) if ln.startswith(footer_anchor)
+        )
+        assert idx > 0 and lines[idx - 1] == "", (label, lines[: idx + 1])
+        if label in ("probeAbnormal", "unsupportedPython", "mainRefusal"):
+            assert "  Candidates probed:\n    " in err_text, (label, err_text)
+        if label in ("err", "unsupportedPython"):
+            for ln in lines:
+                if not ln.startswith("  pin: "):
+                    assert len(ln) <= 80, (label, len(ln), ln)
+

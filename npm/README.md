@@ -1,4 +1,8 @@
-# armature-studio
+# @mcptoolshop/armature-studio
+
+[![npm](https://img.shields.io/npm/v/@mcptoolshop/armature-studio)](https://www.npmjs.com/package/@mcptoolshop/armature-studio)
+[![PyPI](https://img.shields.io/pypi/v/armature-studio)](https://pypi.org/project/armature-studio/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/mcp-tool-shop-org/armature/blob/main/LICENSE)
 
 **You block the shot. The model shoots it.**
 
@@ -67,23 +71,23 @@ happens to have it.
 
 ## Commands
 
-```bash
-armature check                              # resolve every module AND its function-local imports (--json for machine output)
-armature modules                            # list installed modules, purposes, and carried gates (--json for machine output)
-armature where                              # print where the docs and the Blender render scripts live
-armature canon {resolve,coverage,check,spend,subjects}  # Gate CANON: resolve subjects, measure coverage, check prompts, or gate spend
-armature gates [--gate ID] [--json]         # map a halt receipt gate id back to its SURFACE module
-armature verify <graph> [--family wan]      # Gate ROUTE/PAIR: admit a saved or API graph before spend
-armature spec check <spec> [--g1]           # shot-spec schema preflight (+ optional Gate G1)
-armature donor check --frames <dir> --detection <json>  # Gate DONOR: grade a clip for baseline fitness before lift
-```
+| Command | Purpose |
+|---|---|
+| `armature check` | Resolve every module and its function-local imports (`--json` for machine output) |
+| `armature modules` | List installed modules, purposes, and carried gates (`--json` for machine output) |
+| `armature where` | Print where the docs and Blender render scripts live |
+| `armature canon {resolve,coverage,check,spend,subjects}` | Gate CANON: resolve subjects, measure coverage, check prompts, or gate spend |
+| `armature gates [--gate ID] [--json]` | Map a halt receipt gate ID back to its SURFACE module |
+| `armature verify <graph> [--family wan]` | Gate ROUTE/PAIR: admit a saved or API graph before spend |
+| `armature spec check <spec> [--g1]` | Shot-spec schema preflight (+ optional Gate G1) |
+| `armature donor check --frames <dir> --detection <json>` | Gate DONOR: grade a clip for baseline fitness before lift |
 
 Launcher-only flags (run directly in Node without forwarding to Python):
 
-```bash
-armature --launcher-help                    # print launcher usage, runtime bounds, and forwarded command overview
-armature --node-selftest                    # verify candidate resolution, pin handling, and signal exit mapping
-```
+| Flag | Purpose |
+|---|---|
+| `armature --launcher-help` | Print launcher usage, runtime bounds, and forwarded command overview |
+| `armature --node-selftest` | Verify candidate resolution, pin handling, and signal exit mapping |
 
 `armature --node-selftest` needs no Python at all: it proves this file parses, probes the interpreter candidate list,
 verifies that the Windows launcher keeps its `-3` and that `ARMATURE_PYTHON` replaces the search order rather than
@@ -99,8 +103,8 @@ blender -b -P tools/render_turnaround.py -- --glb subject.glb --out renders --or
 
 They live in the repository, where the invocation that works is the one written down.
 
-- **Docs and handbook:** https://mcp-tool-shop-org.github.io/armature/
-- **Repository and the full record:** https://github.com/mcp-tool-shop-org/armature
+- [Docs and handbook](https://mcp-tool-shop-org.github.io/armature/)
+- [Repository and the full record](https://github.com/mcp-tool-shop-org/armature)
 
 ## License
 
