@@ -15,18 +15,38 @@ persistent main character whose position and pose are known every frame.
 
 ## Install
 
+Requires **Node `>=18`** and **Python `>=3.11,<3.15`** (Python 3.11–3.14).
+
 ```bash
 npm install -g @mcptoolshop/armature-studio
 ```
 
-The toolkit itself is Python, so install that too:
+The toolkit itself is Python, so install that into your target interpreter too:
 
 ```bash
-pip install armature-studio
+python -m pip install armature-studio
 ```
 
 ```bash
 armature check
+```
+
+If you keep multiple Python environments, point the launcher at a specific interpreter binary
+with `ARMATURE_PYTHON` (surrounding quotes are stripped if present):
+
+```bash
+# POSIX (sh / bash / zsh)
+export ARMATURE_PYTHON=.venv/bin/python
+```
+
+```powershell
+# PowerShell
+$env:ARMATURE_PYTHON = '.venv\Scripts\python.exe'
+```
+
+```bat
+:: Windows cmd.exe
+set "ARMATURE_PYTHON=.venv\Scripts\python.exe"
 ```
 
 ## Why a launcher and not a port
@@ -48,14 +68,26 @@ happens to have it.
 ## Commands
 
 ```bash
-armature check      # resolve every module AND its function-local imports; a failing row prints the exception type and message; exit 1 on any needs-*
-armature modules    # what each module is for  (--json for machine output)
-armature where      # where the docs and the Blender-side scripts live
+armature check                              # resolve every module AND its function-local imports (--json for machine output)
+armature modules                            # list installed modules, purposes, and carried gates (--json for machine output)
+armature where                              # print where the docs and the Blender render scripts live
+armature canon {resolve,coverage,check,spend,subjects}  # Gate CANON: resolve subjects, measure coverage, check prompts, or gate spend
+armature gates [--gate ID] [--json]         # map a halt receipt gate id back to its SURFACE module
+armature verify <graph> [--family wan]      # Gate ROUTE/PAIR: admit a saved or API graph before spend
+armature spec check <spec> [--g1]           # shot-spec schema preflight (+ optional Gate G1)
+armature donor check --frames <dir> --detection <json>  # Gate DONOR: grade a clip for baseline fitness before lift
 ```
 
-`armature --node-selftest` needs no Python at all: it proves this file parses, that the interpreter candidate list
-is non-empty, that the Windows launcher keeps its `-3`, and that `ARMATURE_PYTHON` replaces the search order rather
-than joining it — exit 1 with the reason on any of those. `npm test` runs it in CI, where Python may be absent.
+Launcher-only flags (run directly in Node without forwarding to Python):
+
+```bash
+armature --launcher-help                    # print launcher usage, runtime bounds, and forwarded command overview
+armature --node-selftest                    # verify candidate resolution, pin handling, and signal exit mapping
+```
+
+`armature --node-selftest` needs no Python at all: it proves this file parses, probes the interpreter candidate list,
+verifies that the Windows launcher keeps its `-3` and that `ARMATURE_PYTHON` replaces the search order rather than
+joining it, and exits 1 with the reason on any mismatch. `npm test` runs it in CI, where Python may be absent.
 
 ## The rendering scripts are not here, deliberately
 

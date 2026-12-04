@@ -213,12 +213,12 @@ Issues = "https://github.com/mcp-tool-shop-org/armature/issues"
 [project.scripts]
 armature = "armature_core.cli:main"
 
-# WHAT THE SDIST CARRIES — DECIDED, LANDED, AND PINNED. Re-measured 2026-09-05 on `63191ee`
-# by building both artifacts from a `git archive` scratch copy with the repo venv:
-# `armature_studio-0.3.0.tar.gz` is 357,553 bytes and 40 files — 32 `armature_core` modules
-# plus LICENSE, MANIFEST.in, PKG-INFO, README.md, README.pypi.md, pyproject.toml, setup.cfg
-# and `tools/armature_studio.egg-info/SOURCES.txt` — and ZERO test files. The archive ships
-# no tests at all.
+# WHAT THE SDIST CARRIES — DECIDED, LANDED, AND PINNED. `armature_studio-<version>.tar.gz`
+# ships the `tools/armature_core/*.py` package modules plus any `tools/armature_core/canon/*.json`
+# data declared in `[tool.setuptools.package-data]`, the root documents (`LICENSE`, `MANIFEST.in`,
+# `PKG-INFO`, `README.md`, `README.pypi.md`, `pyproject.toml`, `setup.cfg`), and setuptools'
+# generated sdist metadata (`tools/armature_studio.egg-info/SOURCES.txt`, etc.) — and ZERO test
+# files. The archive ships no tests at all.
 #
 # THE BEFORE-STATE this answered, kept as the dated measurement it was (2026-09-04, before
 # MANIFEST.in existed): the sdist was 609,406 bytes and 156 files — 112 `tests/test_*.py`
@@ -229,11 +229,13 @@ armature = "armature_core.cli:main"
 # that reads as self-verifying and cannot collect is a false record.
 #
 # THE DECISION, and where it lives. `MANIFEST.in` in this tree prunes `tests`, `specs`,
-# `docs`, `site`, `npm` and `outputs`, excludes a stale checked-out egg-info directory and
-# `*.pyc`; the sdist ships the package and the root documents, and the suite is run from the
-# repository (`verify.ps1`, `ci.yml`) where its fixtures and the rig's assets exist.
-# `tests/test_packaging.py` unpacks the BUILT sdist and asserts that choice, so the archive
-# cannot quietly regain a partial suite.
+# `docs`, `site`, `npm`, `outputs`, `scratch`, and `atlas`, excludes any stale checked-out
+# `tools/armature_studio.egg-info` directory (`recursive-exclude`), and globally excludes
+# `*.py[cod]` and `__pycache__`; meanwhile `[tool.setuptools.package-data]` includes
+# `canon/*.json` under `armature_core`. The sdist ships the package and the root documents,
+# and the suite is run from the repository (`verify.ps1`, `ci.yml`) where its fixtures and
+# the rig's assets exist. `tests/test_packaging.py` unpacks the BUILT sdist and asserts that
+# choice, so the archive cannot quietly regain a partial suite or stale bytecode/scratch trees.
 #
 # This block said the opposite until wave 23 — it described the 156-file archive in the
 # present tense, called the outcome undecided, and said "the fix is a file this domain does

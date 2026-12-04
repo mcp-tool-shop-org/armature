@@ -1,4 +1,5 @@
 #requires -Version 7.4
+
 <#
 .SYNOPSIS
   One command that runs everything CI runs, plus the site build, and refuses on any leg.
@@ -105,7 +106,11 @@
 
 .EXAMPLE
   pwsh -NoProfile -File .\verify.ps1
+
+.EXAMPLE
   pwsh -NoProfile -File .\verify.ps1 -NoSite
+
+.EXAMPLE
   pwsh -NoProfile -File .\verify.ps1 -PipAudit
 #>
 [CmdletBinding()]
@@ -192,17 +197,39 @@ function Invoke-Leg {
     # command that failed, which is the claim a leg makes about all of its commands.
     $NO_OUTCOME = 253
     $global:LASTEXITCODE = $null
+    $script:lastLegFailure = $null
     $code = $null
     $raised = $false
+    $failureMessage = $null
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $true
     try {
         & $Body
         $code = $global:LASTEXITCODE
+        if (($null -ne $code) -and ($code -ne 0) -and (-not $failureMessage)) {
+            $failureMessage = if ($script:lastLegFailure) {
+                $script:lastLegFailure
+            } else {
+                "command exited $code"
+            }
+        }
     } catch [System.Management.Automation.NativeCommandExitException] {
         $code = $_.Exception.ExitCode
+        $loc = if ($_.InvocationInfo -and $_.InvocationInfo.Line) {
+            ($_.InvocationInfo.Line -split '\r?\n')[0].Trim()
+        } elseif ($_.ScriptStackTrace) {
+            ($_.ScriptStackTrace -split '\r?\n')[0].Trim()
+        } else {
+            ''
+        }
+        $failureMessage = if ($loc) {
+            "$($_.Exception.Message) [$loc]"
+        } else {
+            $_.Exception.Message
+        }
         Write-Host "  command exited $code : $($_.Exception.Message)" -ForegroundColor Red
     } catch {
+        $failureMessage = ($_.Exception.Message -split '\r?\n')[0].Trim()
         Write-Host "  leg raised: $($_.Exception.Message)" -ForegroundColor Red
         $raised = $true
     }
@@ -216,13 +243,16 @@ function Invoke-Leg {
         Outcome     = if ($code -eq 0) { 'PASS' } else { 'FAIL' }
         Established = $established
         Raised      = $raised
+        Failure     = $failureMessage
         Seconds     = [math]::Round($sw.Elapsed.TotalSeconds, 1)
     })
 }
 
 if (-not (Test-Path $python)) {
     Write-Host "ANDON: no interpreter at $python" -ForegroundColor Red
-    Write-Host "The suite runs on the repo venv. Create it, or point CI's python at this tree."
+    Write-Host 'The suite runs on the repo venv (.venv\Scripts\python.exe). Create and populate it first:'
+    Write-Host ('  py -3 -m {0} .venv' -f 'venv')
+    Write-Host '  .\.venv\Scripts\python.exe -m pip install -e ".[dev,media]"'
     exit 2
 }
 
@@ -341,6 +371,7 @@ if ($NoPackage) {
                 Remove-Item (Join-Path $dist '*') -Recurse -Force -ErrorAction SilentlyContinue
                 $left = @(Get-ChildItem $dist -Force -ErrorAction SilentlyContinue)
                 if ($left.Count -gt 0) {
+                    $script:lastLegFailure = "dist/ could not be cleared; $($left.Count) item(s) remain"
                     Write-Host "  dist/ could not be cleared; $($left.Count) item(s) remain:" -ForegroundColor Red
                     $left | ForEach-Object { Write-Host "    $($_.Name)" -ForegroundColor Red }
                     Write-Host '  every verdict below is a claim about what THIS run built; refusing.' -ForegroundColor Red
@@ -375,6 +406,7 @@ if ($NoPackage) {
             $sdistPath = Join-Path $dist "$distName-$version.tar.gz"
             foreach ($expected in @($wheelPath, $sdistPath)) {
                 if (-not (Test-Path $expected)) {
+                    $script:lastLegFailure = "the build produced no $(Split-Path $expected -Leaf)"
                     Write-Host "  the build produced no $(Split-Path $expected -Leaf); dist/ holds:" -ForegroundColor Red
                     Get-ChildItem $dist -ErrorAction SilentlyContinue |
                         ForEach-Object { Write-Host "    $($_.Name)" -ForegroundColor Red }
@@ -437,7 +469,9 @@ if ($NoPackage) {
             $assertModulesJson = {
                 param([string]$Label, [string]$Raw)
                 if ([string]::IsNullOrWhiteSpace($Raw)) {
-                    Write-Host "  $Label armature modules --json produced empty output" -ForegroundColor Red
+                    $msg = "$Label armature modules --json produced empty output"
+                    Write-Host "  $msg" -ForegroundColor Red
+                    $script:lastLegFailure = $msg
                     $global:LASTEXITCODE = 1
                     return $false
                 }
@@ -445,7 +479,16 @@ if ($NoPackage) {
                     $null = $Raw | ConvertFrom-Json -ErrorAction Stop
                     return $true
                 } catch {
-                    Write-Host "  $Label armature modules --json returned invalid JSON: $($_.Exception.Message)" -ForegroundColor Red
+                    $nonEmptyLines = @($Raw -split '\r?\n' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                    $firstLine = if ($nonEmptyLines.Count -gt 0) { $nonEmptyLines[0].Trim() } else { '' }
+                    $preview = if ($firstLine.Length -gt 120) {
+                        $firstLine.Substring(0, 117) + '...'
+                    } else {
+                        $firstLine
+                    }
+                    $msg = "$Label armature modules --json returned invalid JSON: $($_.Exception.Message) (first line: $preview)"
+                    Write-Host "  $msg" -ForegroundColor Red
+                    $script:lastLegFailure = $msg
                     $global:LASTEXITCODE = 1
                     return $false
                 }
@@ -462,6 +505,7 @@ if ($NoPackage) {
                 & $sdistPython -m pip freeze
                 if ($LASTEXITCODE -ne 0) { return }
                 if (-not (Test-Path $sdistArmature)) {
+                    $script:lastLegFailure = "the sdist install provides no armature command at $sdistArmature"
                     Write-Host "  the sdist install provides no armature command at $sdistArmature" -ForegroundColor Red
                     $global:LASTEXITCODE = 1
                     return
@@ -548,6 +592,7 @@ if ($NoPackage) {
                     Remove-Item -Force -ErrorAction SilentlyContinue
                 $staleTarballs = @(Get-ChildItem -Path . -Filter '*.tgz' -Force -ErrorAction SilentlyContinue)
                 if ($staleTarballs.Count -gt 0) {
+                    $script:lastLegFailure = "npm/ could not be cleared of stale tarballs; $($staleTarballs.Count) item(s) remain"
                     Write-Host "  npm/ could not be cleared of stale tarballs; $($staleTarballs.Count) item(s) remain:" -ForegroundColor Red
                     $staleTarballs | ForEach-Object { Write-Host "    $($_.Name)" -ForegroundColor Red }
                     $global:LASTEXITCODE = 1
@@ -561,6 +606,7 @@ if ($NoPackage) {
                     npm pack --silent
                     if ($LASTEXITCODE -ne 0) { return }
                     if (-not (Test-Path $expectedTarball)) {
+                        $script:lastLegFailure = "npm pack produced no $(Split-Path $expectedTarball -Leaf)"
                         Write-Host "  npm pack produced no $(Split-Path $expectedTarball -Leaf); npm/ holds:" -ForegroundColor Red
                         Get-ChildItem -Path . -Filter '*.tgz' -Force -ErrorAction SilentlyContinue |
                             ForEach-Object { Write-Host "    $($_.Name)" -ForegroundColor Red }
@@ -576,6 +622,7 @@ if ($NoPackage) {
                         # other arm would be the right one.
                         $shim = Join-Path $npmroom (Join-Path 'node_modules/.bin' 'armature.cmd')
                         if (-not (Test-Path $shim)) {
+                            $script:lastLegFailure = "the installed package provides no armature command at $shim"
                             Write-Host "  the installed package provides no armature command at $shim" -ForegroundColor Red
                             Write-Host '  check bin/ and files/ in npm/package.json' -ForegroundColor Red
                             $global:LASTEXITCODE = 1
@@ -853,11 +900,19 @@ foreach ($r in $results) {
     $detail = if ($r.Outcome -eq 'PASS') {
         $null
     } elseif ($r.Raised) {
-        'a command in the leg raised — the commands after it never ran, so the leg established no outcome'
+        if ($r.Failure) {
+            "a command in the leg raised ($($r.Failure)) — the commands after it never ran, so the leg established no outcome"
+        } else {
+            'a command in the leg raised — the commands after it never ran, so the leg established no outcome'
+        }
     } elseif (-not $r.Established) {
-        'the leg established no outcome — nothing it shells out to ran'
+        if ($r.Failure) {
+            "the leg established no outcome — $($r.Failure)"
+        } else {
+            'the leg established no outcome — nothing it shells out to ran'
+        }
     } else {
-        $null
+        if ($r.Failure) { $r.Failure } else { "command exited $($r.ExitCode)" }
     }
     $colour = if ($r.Outcome -eq 'PASS') { 'Green' } else { 'Red' }
     Write-Host ("  {0,-52} {1,7}s  {2}" -f $r.Leg, $r.Seconds, $verdict) -ForegroundColor $colour

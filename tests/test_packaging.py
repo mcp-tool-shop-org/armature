@@ -2384,3 +2384,38 @@ def test_the_container_backstop_is_measured_against_git_itself(tmp_path):
         assert got.returncode == 0, (
             f"`git check-ignore {probe}` says NOT IGNORED; the encoder writes {ext} and its "
             "destination is an operator-supplied path with no directory constraint")
+
+
+def test_npm_readme_documents_runtime_bounds_cross_shell_pin_and_all_cli_commands():
+    """F-db5957c9 (1): npm/README.md states Node/Python bounds, cross-shell ARMATURE_PYTHON, all 8 subcommands, and --launcher-help."""
+    with open(os.path.join(REPO, "npm/README.md"), encoding="utf-8") as fh:
+        readme = fh.read()
+    install_sec = readme.split("## Install", 1)[1].split("## ", 1)[0]
+    assert ">=18" in install_sec, install_sec
+    assert ">=3.11,<3.15" in install_sec, install_sec
+    assert "export ARMATURE_PYTHON=" in install_sec, install_sec
+    assert "$env:ARMATURE_PYTHON" in install_sec, install_sec
+
+    commands_sec = readme.split("## Commands", 1)[1].split("## ", 1)[0]
+    for cmd in ("check", "modules", "where", "canon", "gates", "verify", "spec", "donor"):
+        assert re.search(rf"\barmature\s+{cmd}\b", commands_sec), (cmd, commands_sec)
+    assert "--launcher-help" in commands_sec, commands_sec
+    assert "--node-selftest" in commands_sec, commands_sec
+
+
+def test_pyproject_sdist_inventory_prose_matches_manifest_and_package_data():
+    """F-db5957c9 (2): pyproject.toml sdist block names MANIFEST.in prunes/excludes and canon/*.json without stale 0.3.0 prose."""
+    with open(os.path.join(REPO, "pyproject.toml"), encoding="utf-8") as fh:
+        pyproject_text = fh.read()
+    with open(os.path.join(REPO, "MANIFEST.in"), encoding="utf-8") as fh:
+        manifest_text = fh.read()
+    sdist_block = pyproject_text[
+        pyproject_text.index("# WHAT THE SDIST CARRIES"):pyproject_text.index("[tool.setuptools]")
+    ]
+    assert "armature_studio-0.3.0.tar.gz" not in sdist_block, sdist_block
+    pruned_dirs = re.findall(r"(?m)^prune\s+(\S+)\s*$", manifest_text)
+    assert len(pruned_dirs) >= 8, pruned_dirs
+    for d in pruned_dirs:
+        assert f"`{d}`" in sdist_block, f"MANIFEST.in prunes {d!r} but pyproject.toml sdist block omits it"
+    for token in ("canon/*.json", "*.py[cod]", "__pycache__"):
+        assert token in sdist_block, (token, sdist_block)

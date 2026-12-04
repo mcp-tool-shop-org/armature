@@ -1921,3 +1921,107 @@ def test_npm_clean_room_verifies_clear_derives_tarball_and_cleans_in_outer_final
     assert npm_section.index("try {") < npm_section.index("npm pack") < npm_section.index("Remove-Item $expectedTarball"), (
         "npm pack is not wrapped by the outer try/finally tarball cleanup"
     )
+
+
+@needs_pwsh
+def test_verify_comment_based_help_parses_synopsis_description_parameters_and_examples(tmp_path):
+    """F-ed354be4: ScriptBlockAst.GetHelpContent() resolves Synopsis, Description, 3 Examples, and 3 Parameters."""
+    path_lit = VERIFY_PATH.replace("'", "''")
+    script = (
+        f"$ast = [System.Management.Automation.Language.Parser]::ParseFile('{path_lit}', [ref]$null, [ref]$null)\n"
+        "$help = $ast.GetHelpContent()\n"
+        "if ($null -eq $help) { Write-Output 'null'; exit 0 }\n"
+        "$params = @{}\n"
+        "foreach ($k in $help.Parameters.Keys) { $params[[string]$k] = [string]$help.Parameters[$k] }\n"
+        "[pscustomobject]@{\n"
+        "  synopsis = [string]$help.Synopsis\n"
+        "  description = [string]$help.Description\n"
+        "  examples = @($help.Examples | ForEach-Object { [string]$_ })\n"
+        "  parameters = $params\n"
+        "} | ConvertTo-Json -Depth 5 -Compress\n"
+    )
+    parsed = _pwsh_json(script)
+    assert parsed is not None, "ScriptBlockAst.GetHelpContent() returned $null on verify.ps1"
+    assert parsed["synopsis"].strip(), parsed
+    assert "clean" in parsed["description"].lower() and "audit" in parsed["description"].lower(), parsed
+    assert len(parsed["examples"]) == 3, parsed["examples"]
+    params_upper = {k.upper(): v.strip() for k, v in parsed["parameters"].items()}
+    for name in ("NOSITE", "NOPACKAGE", "PIPAUDIT"):
+        assert params_upper.get(name), f"missing parameter help for {name}: {params_upper}"
+
+    # Reverted-red proof: without the blank line after `#requires -Version 7.4`, GetHelpContent() is $null.
+    broken_src = VERIFY.replace("#requires -Version 7.4\n\n<#", "#requires -Version 7.4\n<#", 1)
+    assert broken_src != VERIFY, "expected blank line between #requires and <# in verify.ps1"
+    broken = tmp_path / "broken_help.ps1"
+    broken.write_text(broken_src, encoding="utf-8")
+    broken_lit = str(broken).replace("'", "''")
+    broken_help = _pwsh_json(
+        f"$ast = [System.Management.Automation.Language.Parser]::ParseFile('{broken_lit}', [ref]$null, [ref]$null); "
+        "ConvertTo-Json -InputObject ($null -ne $ast.GetHelpContent()) -Compress"
+    )
+    assert broken_help is False, "Parser resolved help even without blank line after #requires"
+
+
+@needs_pwsh
+def test_missing_interpreter_andon_prints_concrete_setup_commands(tmp_path):
+    """F-250e292c (1): missing-venv ANDON prints concrete venv + editable install commands."""
+    root = _scratch_verify(tmp_path, interpreter=False)
+    got = _run_verify(root)
+    assert got.returncode == 2, f"exit {got.returncode}\n{got.stdout}\n{got.stderr}"
+    assert "ANDON: no interpreter at" in got.stdout, got.stdout
+    assert "py -3 -m venv .venv" in got.stdout, got.stdout
+    assert 'pip install -e ".[dev,media]"' in got.stdout, got.stdout
+    assert "point CI's python" not in got.stdout, got.stdout
+
+
+@needs_pwsh
+def test_invoke_leg_and_receipt_preserve_per_leg_failure_detail(tmp_path):
+    """F-250e292c (2-3): Invoke-Leg records failure cause, receipt Detail is non-null, and $assertModulesJson previews $Raw."""
+    py = sys.executable.replace("\\", "/")
+    harness = (
+        "$ErrorActionPreference = 'Continue'\n"
+        "$results = [System.Collections.Generic.List[object]]::new()\n"
+        f"$PY = '{py}'\n"
+        f"{invoke_leg_source()}\n"
+        "Invoke-Leg -Name 'pass-leg' -Body { & $PY -c 'raise SystemExit(0)' }\n"
+        "Invoke-Leg -Name 'native-fail' -Body { & $PY -c 'raise SystemExit(7)' }\n"
+        f"Invoke-Leg -Name 'raised-fail' -Body {{ {ABSENT} }}\n"
+        "Invoke-Leg -Name 'hand-refusal' -Body { $script:lastLegFailure = 'custom hand refusal'; $global:LASTEXITCODE = 1; return }\n"
+        "ConvertTo-Json -InputObject @($results) -Depth 4 -Compress\n"
+    )
+    h_path = tmp_path / "detail_harness.ps1"
+    h_path.write_text(harness, encoding="utf-8")
+    proc = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(h_path)],
+        capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+    )
+    assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
+    rows = {r["Leg"]: r for r in json.loads(proc.stdout.splitlines()[-1])}
+    assert rows["pass-leg"]["Failure"] is None, rows["pass-leg"]
+    assert "non-zero exit code: 7" in rows["native-fail"]["Failure"], rows["native-fail"]
+    assert "armature-no-such-binary-8481819" in rows["raised-fail"]["Failure"], rows["raised-fail"]
+    assert rows["hand-refusal"]["Failure"] == "custom hand refusal", rows["hand-refusal"]
+
+    # End-to-end receipt Detail on a failing verify.ps1 partial run.
+    root = _scratch_verify(tmp_path)
+    got_verify = _run_verify(root, "-NoSite", "-NoPackage")
+    assert got_verify.returncode == 1, got_verify.stdout + got_verify.stderr
+    receipts = list((root / "outputs" / "verify").glob("*.json"))
+    assert len(receipts) == 1, receipts
+    receipt = json.loads(receipts[0].read_text(encoding="utf-8-sig"))
+    assert all(leg["Detail"] for leg in receipt["legs"]), receipt["legs"]
+
+    # $assertModulesJson previews truncated first non-empty line of $Raw.
+    long_line = "X" * 150
+    preview_script = (
+        _assert_modules_json_source()
+        + f"\n$null = & $assertModulesJson 'wheel' \"`n  {long_line}`n{{}}\"\n"
+        + "[pscustomobject]@{ failure = $script:lastLegFailure } | ConvertTo-Json -Compress\n"
+    )
+    proc_prev = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-Command", preview_script],
+        capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+    )
+    assert proc_prev.returncode == 0, proc_prev.stderr
+    prev_out = json.loads(proc_prev.stdout.splitlines()[-1])["failure"]
+    assert "(first line: " in prev_out and prev_out.endswith("...)"), prev_out

@@ -622,3 +622,143 @@ def test_launcher_help_with_working_armature_python(tmp_path):
     assert "Node launcher for the armature-studio Python toolkit" in got.stdout, got.stdout
     assert "--node-selftest" in got.stdout, got.stdout
     assert "--launcher-help" in got.stdout, got.stdout
+
+
+@requires_node
+def test_locate_and_fail_report_candidate_version_pip_m_and_unsupported_bounds(tmp_path):
+    """F-bd5aeb05: locate()/fail() preserve failedExe/failedVersion, check >=3.11,<3.15, and emit <exe> -m pip install."""
+    # 1. Supported Python where armature_core is blocked -> names candidate, version, and `<exe> -m pip install`.
+    blocked_site = tmp_path / "blocked_site"
+    blocked_site.mkdir()
+    (blocked_site / "sitecustomize.py").write_text(
+        'import sys\nsys.modules["armature_core"] = None\n',
+        encoding="utf-8",
+    )
+    got_loc = _drive_head(
+        tmp_path,
+        "const found = locate();\nprocess.stdout.write(JSON.stringify(found));\n",
+        ARMATURE_PYTHON=sys.executable,
+        PYTHONPATH=str(blocked_site),
+    )
+    assert got_loc.returncode == 0, got_loc.stderr
+    loc_payload = json.loads(got_loc.stdout)
+    expected_ver = "%d.%d.%d" % sys.version_info[:3]
+    assert loc_payload["exe"] is None
+    assert loc_payload["reason"] == "not-importable", loc_payload
+    assert loc_payload["failedExe"] == sys.executable, loc_payload
+    assert loc_payload["failedVersion"] == expected_ver, loc_payload
+
+    # Unpinned fail() with failedExe + failedVersion includes probed candidate/version and `<exe> -m pip install`.
+    unpinned_mod = tmp_path / "unpinned_cand.mjs"
+    unpinned_mod.write_text(
+        launcher_head()
+        + '\nfail({ exe: null, pre: null, sawInterpreter: true, reason: "not-importable", '
+        'failedExe: "py", failedPre: ["-3"], failedVersion: "3.13.2", '
+        'attempts: [{ exe: "python", pre: [], status: "not-found" }, '
+        '{ exe: "py", pre: ["-3"], status: "Python 3.13.2 [not-importable]" }] });\n',
+        encoding="utf-8",
+    )
+    clean_env = {k: v for k, v in os.environ.items() if k != "ARMATURE_PYTHON"}
+    got_unpinned = subprocess.run(
+        [NODE, str(unpinned_mod)],
+        cwd=REPO, capture_output=True, text=True, env=clean_env, timeout=30,
+    )
+    assert got_unpinned.returncode == 127
+    assert "probed: py -3 (Python 3.13.2)" in got_unpinned.stderr, got_unpinned.stderr
+    assert "py -3 -m pip install armature-studio" in got_unpinned.stderr, got_unpinned.stderr
+    assert "Candidates probed:" in got_unpinned.stderr, got_unpinned.stderr
+
+    # 2. Unsupported Python versions (<3.11 and >=3.15) are caught before Question 2 and point to Python 3.11-3.14.
+    for fake_tuple, fake_str in (((3, 10, 14), "3.10.14"), ((3, 15, 0), "3.15.0")):
+        ver_site = tmp_path / f"ver_{fake_str}"
+        ver_site.mkdir()
+        (ver_site / "sitecustomize.py").write_text(
+            f"import sys\nsys.version_info = ({fake_tuple[0]}, {fake_tuple[1]}, {fake_tuple[2]}, 'final', 0)\n",
+            encoding="utf-8",
+        )
+        got_unsup = _launch(
+            ["--version"],
+            ARMATURE_PYTHON=sys.executable,
+            PYTHONPATH=f"{ver_site}{os.pathsep}{os.path.join(REPO, 'tools')}",
+        )
+        assert got_unsup.returncode == 127, f"{fake_str}: {got_unsup.stdout}\n{got_unsup.stderr}"
+        assert fake_str in got_unsup.stderr, got_unsup.stderr
+        assert "Python 3.11-3.14" in got_unsup.stderr, got_unsup.stderr
+        assert "python.org/downloads" in got_unsup.stderr, got_unsup.stderr
+
+    # 3. --node-selftest prints live bracketed status per candidate.
+    got_self = _launch(["--node-selftest"])
+    assert got_self.returncode == 0, got_self.stderr
+    assert "[" in got_self.stdout and "]" in got_self.stdout, got_self.stdout
+
+
+@requires_node
+def test_quoted_directory_and_missing_armature_python_pins(tmp_path):
+    """F-d84d3786: pinnedPython() strips outer quotes; directory/missing pins get targeted remedies without python.org."""
+    tools_path = os.path.join(REPO, "tools")
+    for quoted in (f'"{sys.executable}"', f"'{sys.executable}'"):
+        got_q = _launch(["--version"], ARMATURE_PYTHON=quoted, PYTHONPATH=tools_path)
+        assert got_q.returncode == 0, f"{quoted}: {got_q.stdout}\n{got_q.stderr}"
+        assert "armature-studio" in got_q.stdout, got_q.stdout
+
+    # Directory pin (e.g. .venv/Scripts or .venv/bin) points at the binary inside it.
+    scripts_dir = tmp_path / ".venv" / "Scripts"
+    scripts_dir.mkdir(parents=True)
+    expected_bin = scripts_dir / ("python.exe" if os.name == "nt" else "python")
+    expected_bin.write_bytes(b"")
+    got_dir = _launch(["--version"], ARMATURE_PYTHON=str(scripts_dir))
+    assert got_dir.returncode == 127, got_dir.stdout + got_dir.stderr
+    assert "points to a directory" in got_dir.stderr, got_dir.stderr
+    assert str(expected_bin) in got_dir.stderr, got_dir.stderr
+    assert "python.org/downloads" not in got_dir.stderr, got_dir.stderr
+
+    # Missing explicit pin path does NOT tell the user to download Python from python.org.
+    missing_pin = str(tmp_path / "mistyped-python-exe")
+    got_missing = _launch(["--version"], ARMATURE_PYTHON=missing_pin)
+    assert got_missing.returncode == 127
+    assert missing_pin in got_missing.stderr, got_missing.stderr
+    assert "No executable was found at that ARMATURE_PYTHON path" in got_missing.stderr, got_missing.stderr
+    assert "python.org/downloads" not in got_missing.stderr, got_missing.stderr
+
+
+@requires_node
+def test_subcommand_help_and_launcher_help_anywhere_before_double_dash(tmp_path):
+    """F-ebf2e779: --launcher-help and absent-toolkit <subcommand> --help/-h work anywhere before `--`."""
+    empty_bin = tmp_path / "empty_bin"
+    empty_bin.mkdir()
+    no_py_env = {k: v for k, v in os.environ.items() if k.upper() != "PATH" and k != "ARMATURE_PYTHON"}
+    no_py_env["PATH"] = str(empty_bin)
+
+    for argv in (["check", "--help"], ["canon", "-h"], ["-h", "verify"]):
+        got = subprocess.run(
+            [NODE, LAUNCHER, *argv],
+            cwd=REPO, capture_output=True, text=True, env=no_py_env, timeout=30,
+        )
+        assert got.returncode == 0, f"{argv}: exit {got.returncode}\n{got.stderr}"
+        out = got.stdout
+        assert "usage: armature" in out, out
+        assert "Node >=18" in out and "Python >=3.11,<3.15" in out, out
+        assert "export ARMATURE_PYTHON=" in out and "$env:ARMATURE_PYTHON" in out, out
+        assert "set ARMATURE_PYTHON=<python>" not in out, out
+        for sub in ("check", "modules", "where", "canon", "gates", "verify", "spec", "donor"):
+            assert sub in out, (sub, out)
+        assert "needs the Python toolkit installed" in out, out
+
+    # With a working Python toolkit, `armature check --launcher-help` still intercepts in Node,
+    # while `armature check --help` forwards to Python's argparse subcommand help.
+    got_lh = _launch(["check", "--launcher-help"], **_real_success_shape_env(tmp_path))
+    assert got_lh.returncode == 0, got_lh.stderr
+    assert "Node launcher for the armature-studio Python toolkit" in got_lh.stdout, got_lh.stdout
+
+    got_py_help = _launch(["check", "--help"], **_real_success_shape_env(tmp_path))
+    assert got_py_help.returncode == 0, got_py_help.stderr
+    assert "armature check" in got_py_help.stdout and "--json" in got_py_help.stdout, got_py_help.stdout
+    assert "Node launcher for the armature-studio Python toolkit" not in got_py_help.stdout
+
+    # Flags after `--` are NOT intercepted as launcher help.
+    for post_flag in ("--help", "--launcher-help"):
+        got_after = subprocess.run(
+            [NODE, LAUNCHER, "verify", "graph.json", "--", post_flag],
+            cwd=REPO, capture_output=True, text=True, env=no_py_env, timeout=30,
+        )
+        assert got_after.returncode == 127, (post_flag, got_after.stdout, got_after.stderr)

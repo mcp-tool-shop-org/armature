@@ -2374,6 +2374,8 @@ def _install_tokens(script):
     tokens = []
     for line in _code_only(script).splitlines():
         stripped = line.strip()
+        if re.match(r"^(?:Write-Host|Write-Output)\b", stripped):
+            continue
         if "pip install" not in stripped and "npm install" not in stripped:
             continue
         after = stripped.split("install", 1)[1]
@@ -2381,9 +2383,9 @@ def _install_tokens(script):
             token = raw.strip("'").strip('"')
             if token.startswith("-"):
                 continue
-            # A local artifact path is not a registry resolution: `dist/*.whl` IS the thing
-            # the constraint exists to protect, and pinning a filename would be nonsense.
-            if "/" in token or token.endswith((".whl", ".tar.gz")):
+            # A local artifact path or editable root is not a registry resolution: `dist/*.whl`
+            # IS the thing the constraint exists to protect, and pinning a filename would be nonsense.
+            if "/" in token or token == "." or token.startswith(".[") or token.endswith((".whl", ".tar.gz")):
                 continue
             # Nor is a runner-side variable. `npm install --prefix "$PREFIX" "$TARBALL"` in
             # `.github/actions/npm-clean-room` expands to a scratch directory and to the
@@ -2874,6 +2876,7 @@ GUARDED_TODAY = [
     # `./package.json`, so the harness that drives it with a stubbed registry runs from
     # `npm/`. Covered by ci.yml's existing `npm/**` filter on both triggers.
     "npm",
+    "npm/README.md",
     "npm/bin/armature.mjs",
     "npm/package.json",
     "pyproject.toml",
