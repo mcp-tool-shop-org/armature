@@ -1926,8 +1926,16 @@ def test_the_sdist_ships_no_tests_and_says_so_in_manifest(tmp_path):
     assert shipped_tests == [], (
         "the sdist carries test files it cannot collect (they import tools/*.py and fixtures "
         f"the archive does not ship): {shipped_tests[:8]}")
-    for sub in ("specs", "docs", "site", "npm", "outputs"):
+    for sub in ("specs", "docs", "site", "npm", "outputs", "scratch", "atlas"):
         assert not (root / sub).exists(), f"{sub}/ is not part of the distribution"
+    excluded = [
+        n for n in names
+        if "/__pycache__/" in n or n.endswith("/__pycache__")
+        or n.endswith((".pyc", ".pyo", ".pyd"))
+        or "/scratch/" in n or n.endswith("/scratch")
+        or "/atlas/" in n or n.endswith("/atlas")
+    ]
+    assert excluded == [], f"sdist shipped excluded cache or directory entries: {excluded[:8]}"
     # Measured at the merge: with `package-dir = {"" = "tools"}` setuptools GENERATES the
     # sdist's own `tools/armature_studio.egg-info/SOURCES.txt` during the build, so an
     # egg-info under tools/ is the archive's metadata, not a stale copy. The
@@ -1944,6 +1952,36 @@ def test_the_sdist_still_carries_the_package_the_wheel_installs(tmp_path):
     on_disk = {p for p in os.listdir(CORE) if p.endswith(".py")}
     assert shipped == on_disk, (f"modules on disk but not in the sdist: {sorted(on_disk - shipped)}; "
                                f"in the sdist but not on disk: {sorted(shipped - on_disk)}")
+    canon_disk = os.path.join(CORE, "canon")
+    on_disk_canon = (
+        {p for p in os.listdir(canon_disk) if p.endswith(".json")}
+        if os.path.isdir(canon_disk)
+        else set()
+    )
+    canon_sdist = core / "canon"
+    shipped_canon = (
+        {p.name for p in canon_sdist.glob("*.json")}
+        if canon_sdist.is_dir()
+        else set()
+    )
+    assert shipped_canon == on_disk_canon, (
+        f"canon JSON on disk but not in the sdist: {sorted(on_disk_canon - shipped_canon)}; "
+        f"in the sdist but not on disk: {sorted(shipped_canon - on_disk_canon)}"
+    )
+    excluded = [
+        n for n in names
+        if "/__pycache__/" in n or n.endswith("/__pycache__")
+        or n.endswith((".pyc", ".pyo", ".pyd"))
+        or "/scratch/" in n or n.endswith("/scratch")
+        or "/atlas/" in n or n.endswith("/atlas")
+    ]
+    assert excluded == [], f"sdist shipped excluded cache or directory entries: {excluded[:8]}"
+    with open(os.path.join(REPO, "pyproject.toml"), "rb") as fh:
+        cfg = tomllib.load(fh)
+    pkg_data = cfg.get("tool", {}).get("setuptools", {}).get("package-data", {})
+    assert "canon/*.json" in pkg_data.get("armature_core", []), (
+        "pyproject.toml [tool.setuptools.package-data] must declare canon/*.json for wheels"
+    )
     for doc in ("pyproject.toml", "README.pypi.md", "LICENSE"):
         assert (root / doc).exists(), f"{doc} is named by pyproject and must ship"
 

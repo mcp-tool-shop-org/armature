@@ -69,6 +69,8 @@ const IDENT = "armature-python";
 const IDENT_PROGRAM =
   'import sys;sys.stdout.write("' + IDENT + ' %d.%d.%d" % sys.version_info[:3])';
 const IDENT_SHAPE = new RegExp("(?:^|\\n)" + IDENT + " (\\d+\\.\\d+\\.\\d+)");
+const PROBE_IDENTITY_TIMEOUT_MS = 10_000;
+const PROBE_IMPORT_TIMEOUT_MS = 15_000;
 
 /**
  * QUESTION ONE: is this candidate a Python at all?
@@ -100,12 +102,25 @@ const IDENT_SHAPE = new RegExp("(?:^|\\n)" + IDENT + " (\\d+\\.\\d+\\.\\d+)");
  * Python fails to run a `write`. The stdout is matched against the sentinel as well, because
  * an exit code of 0 is also something an unrelated program can produce.
  */
-function pythonVersion(exe, pre) {
+function pythonVersion(exe, pre, timeoutMs = PROBE_IDENTITY_TIMEOUT_MS) {
   const probe = spawnSync(exe, [...pre, "-c", IDENT_PROGRAM], {
     encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: timeoutMs,
     shell: false,
   });
-  if (probe.error) return { reason: "not-found" };
+  if (probe.error) {
+    if (probe.error.code === "ETIMEDOUT") {
+      return { reason: "timed-out", error: probe.error };
+    }
+    if (probe.error.code === "ENOENT") {
+      return { reason: "not-found", error: probe.error };
+    }
+    return { reason: "spawn-error", error: probe.error };
+  }
+  if (probe.signal) {
+    return { reason: "signaled", signal: probe.signal };
+  }
   if (probe.status !== 0) return { reason: "not-a-python" };
   const match = `${probe.stdout ?? ""}`.match(IDENT_SHAPE);
   return match ? { version: match[1] } : { reason: "no-sentinel" };
@@ -123,25 +138,42 @@ function pythonVersion(exe, pre) {
  * `import armature_core` spawn could only ever answer the second one — see `pythonVersion`
  * above for what it was reading as "Python is installed".
  */
-function locate() {
+function locate(opts = {}) {
+  const versionTimeoutMs = opts.versionTimeoutMs ?? PROBE_IDENTITY_TIMEOUT_MS;
+  const importTimeoutMs = opts.importTimeoutMs ?? PROBE_IMPORT_TIMEOUT_MS;
   let sawInterpreter = false;
   let probeReason = null;
+  let probeError = null;
+  let probeSignal = null;
+  let failedExe = null;
   for (const exe of candidates()) {
     const pre = argsFor(exe);
     // QUESTION ONE. A candidate that is not a Python leaves `sawInterpreter` alone, so the
     // refusal below stays "no interpreter was found" rather than becoming a claim about a
     // toolkit missing from something that could never have imported it. The reason rides
-    // so `fail()` can distinguish "not on PATH" from "ran, and is not a Python".
-    const identity = pythonVersion(exe, pre);
+    // so `fail()` can distinguish "not on PATH" from "ran, and is not a Python" or timeout.
+    const identity = pythonVersion(exe, pre, versionTimeoutMs);
     if (!identity.version) {
-      probeReason = identity.reason;
+      if (
+        !sawInterpreter &&
+        (probeReason === null || probeReason === "not-found" || identity.reason !== "not-found")
+      ) {
+        probeReason = identity.reason;
+        probeError = identity.error ?? null;
+        probeSignal = identity.signal ?? null;
+        failedExe = exe;
+      }
       continue;
     }
     sawInterpreter = true;
     probeReason = null;
+    probeError = null;
+    probeSignal = null;
+    failedExe = null;
     // QUESTION TWO.
     const probe = spawnSync(exe, [...pre, "-c", "import armature_core"], {
       stdio: "ignore",
+      timeout: importTimeoutMs,
       shell: false,
     });
     // `sawInterpreter` rides the SUCCESS shape too. It used to be on the failure shape only,
@@ -152,8 +184,26 @@ function locate() {
     if (!probe.error && probe.status === 0) {
       return { exe, pre, sawInterpreter: true, reason: null };
     }
+    failedExe = exe;
+    if (probe.error) {
+      probeError = probe.error;
+      probeReason = probe.error.code === "ETIMEDOUT" ? "import-timed-out" : "import-error";
+    } else if (probe.signal) {
+      probeSignal = probe.signal;
+      probeReason = "import-signaled";
+    } else {
+      probeReason = "not-importable";
+    }
   }
-  return { exe: null, pre: null, sawInterpreter, reason: probeReason };
+  return {
+    exe: null,
+    pre: null,
+    sawInterpreter,
+    reason: probeReason,
+    error: probeError,
+    signal: probeSignal,
+    failedExe,
+  };
 }
 
 /**
@@ -174,6 +224,65 @@ function fail(found, err) {
         `  succeeded. Something stopped this process from launching it: a security or policy\n` +
         `  hook, a file that moved between the probe and the launch, or a process limit.\n` +
         `  Reinstalling ${PYPI} will not change this.\n\n` +
+        `  Docs: ${DOCS}\n`
+    );
+    process.exit(127);
+  }
+  const probeAbnormal =
+    found.reason === "timed-out" ||
+    found.reason === "signaled" ||
+    found.reason === "spawn-error" ||
+    found.reason === "import-timed-out" ||
+    found.reason === "import-signaled" ||
+    found.reason === "import-error";
+  if (probeAbnormal) {
+    const target = pinned ?? found.failedExe ?? "Python";
+    let detail;
+    if (found.reason === "timed-out") {
+      detail =
+        `  Timed out probing interpreter candidate (${found.error?.code ?? "ETIMEDOUT"}).\n` +
+        `  A hung shim, slow network-mounted environment, or blocked binary stalled the probe.\n`;
+    } else if (found.reason === "signaled") {
+      detail = `  The interpreter probe was terminated by ${found.signal}.\n`;
+    } else if (found.reason === "spawn-error") {
+      detail =
+        `  Failed to launch interpreter candidate: ` +
+        `${found.error?.code ?? found.error?.message ?? "unknown error"}.\n`;
+    } else if (found.reason === "import-timed-out") {
+      detail =
+        `  The interpreter started, but \`import armature_core\` timed out ` +
+        `(${found.error?.code ?? "ETIMEDOUT"}).\n` +
+        `  Check for a stalled filesystem, slow network site-packages, or hung import hook.\n`;
+    } else if (found.reason === "import-signaled") {
+      detail =
+        `  The interpreter started, but \`import armature_core\` was killed by ${found.signal}.\n` +
+        `  Something terminated the interpreter during import; reinstalling ${PYPI} may not fix this.\n`;
+    } else {
+      detail =
+        `  Failed while probing \`import armature_core\`: ` +
+        `${found.error?.code ?? found.error?.message ?? "unknown error"}.\n`;
+    }
+    const headlineText =
+      found.reason === "import-timed-out"
+        ? `${target} timed out probing ${PYPI}.`
+        : found.reason === "import-signaled"
+          ? `${target} was killed by ${found.signal} probing ${PYPI}.`
+          : found.reason === "timed-out"
+            ? `probe timed out waiting for ${target}.`
+            : found.reason === "signaled"
+              ? `probe for ${target} was killed by ${found.signal}.`
+              : `could not probe ${target}.`;
+    const headline =
+      headlineText.length <= 72
+        ? `armature: ${headlineText}\n\n`
+        : pinned
+          ? `armature: interpreter probe failed (${found.reason}).\n  pin: ${pinned}\n\n`
+          : `armature: interpreter probe failed (${found.reason}).\n  candidate: ${target}\n\n`;
+    process.stderr.write(
+      headline +
+        detail +
+        "\n" +
+        `  What this launcher tried: armature --node-selftest\n` +
         `  Docs: ${DOCS}\n`
     );
     process.exit(127);

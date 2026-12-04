@@ -1802,3 +1802,122 @@ def test_receipt_flags_include_pip_audit():
         )
         got = _pwsh_json(script)
         assert got == {"NoSite": False, "NoPackage": False, "PipAudit": expected}, got
+
+
+def font_report_source():
+    """The summary block that resolves CI vs rig fonts, lifted by its own marker."""
+    start = VERIFY.index("$fontReport = @(")
+    end = VERIFY.index("foreach ($line in @($fontReport))")
+    return VERIFY[start:VERIFY.index("\n", end) + 1]
+
+
+def _assert_modules_json_source():
+    """`$assertModulesJson = { ... }` lifted verbatim by brace depth."""
+    start = VERIFY.index("$assertModulesJson = {")
+    depth, i = 0, VERIFY.index("{", start)
+    for j in range(i, len(VERIFY)):
+        if VERIFY[j] == "{":
+            depth += 1
+        elif VERIFY[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return VERIFY[start : j + 1]
+    raise AssertionError("$assertModulesJson is unbalanced")
+
+
+@needs_pwsh
+def test_summary_pin_and_font_reports_fall_back_to_unreadable_on_empty_or_nonzero(tmp_path):
+    """F-5e917889: empty stdout or non-zero exit must keep @('(unreadable)'), never [null]."""
+    empty_repo = tmp_path / "empty_repo"
+    empty_repo.mkdir()
+    py = sys.executable.replace("\\", "/")
+
+    # Case 1: ci.yml missing -> Python exits 0 with empty stdout; $pinReport must stay readable fallback.
+    pin_empty_script = (
+        f"$repo = '{str(empty_repo).replace(chr(92), '/')}'\n"
+        f"$python = '{py}'\n"
+        + pin_report_source()
+        + "\nConvertTo-Json -InputObject @($pinReport) -Compress\n"
+    )
+    pin_path = tmp_path / "pin_empty.ps1"
+    pin_path.write_text(pin_empty_script, encoding="utf-8")
+    proc_empty = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(pin_path)],
+        capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+    )
+    assert proc_empty.returncode == 0, proc_empty.stderr
+    assert json.loads(proc_empty.stdout.splitlines()[-1]) == ["(unreadable)"], proc_empty.stdout
+
+    # Case 2: non-zero exit from native probe -> both reports stay @('(unreadable)').
+    fail_probe = shutil.which("node") or shutil.which("git")
+    if fail_probe is not None:
+        fail_exe = fail_probe.replace("\\", "/")
+        for label, block in (("pin", pin_report_source()), ("font", font_report_source())):
+            var = "$pinReport" if label == "pin" else "$fontReport"
+            fail_script = (
+                f"$repo = '{REPO.replace(chr(92), '/')}'\n"
+                f"$python = '{fail_exe}'\n"
+                + block
+                + f"\nConvertTo-Json -InputObject @({var}) -Compress\n"
+            )
+            p = tmp_path / f"{label}_fail.ps1"
+            p.write_text(fail_script, encoding="utf-8")
+            got = subprocess.run(
+                [PWSH, "-NoProfile", "-NonInteractive", "-File", str(p)],
+                capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+            )
+            assert got.returncode == 0, got.stderr
+            assert json.loads(got.stdout.splitlines()[-1]) == ["(unreadable)"], (label, got.stdout)
+
+
+@needs_pwsh
+def test_clean_room_modules_json_is_captured_and_validated(tmp_path):
+    """F-a9298c2d: both clean rooms validate `modules --json` instead of discarding stdout."""
+    code = _code_only(VERIFY)
+    assert re.search(r"modules --json\s*>\s*\$null", code) is None, (
+        "verify.ps1 still discards `modules --json` stdout to $null"
+    )
+    assert "ConvertFrom-Json" in _assert_modules_json_source()
+
+    script = (
+        _assert_modules_json_source()
+        + "\n$global:LASTEXITCODE = 0\n"
+        + "$okEmpty = & $assertModulesJson 'sdist' ''\n"
+        + "$codeEmpty = $global:LASTEXITCODE\n"
+        + "$global:LASTEXITCODE = 0\n"
+        + "$okBad = & $assertModulesJson 'wheel' 'WARNING: stray\n{}'\n"
+        + "$codeBad = $global:LASTEXITCODE\n"
+        + "$global:LASTEXITCODE = 0\n"
+        + "$okGood = & $assertModulesJson 'wheel' '{\"modules\":[\"a\"]}'\n"
+        + "$codeGood = $global:LASTEXITCODE\n"
+        + "[pscustomobject]@{ okEmpty=$okEmpty; codeEmpty=$codeEmpty; "
+        + "okBad=$okBad; codeBad=$codeBad; okGood=$okGood; codeGood=$codeGood } | ConvertTo-Json -Compress\n"
+    )
+    proc = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+    )
+    assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
+    assert "produced empty output" in proc.stdout, proc.stdout
+    assert "returned invalid JSON" in proc.stdout, proc.stdout
+    got = json.loads(proc.stdout.splitlines()[-1])
+    assert got["okEmpty"] is False and got["codeEmpty"] == 1, got
+    assert got["okBad"] is False and got["codeBad"] == 1, got
+    assert got["okGood"] is True and got["codeGood"] == 0, got
+
+
+def test_npm_clean_room_verifies_clear_derives_tarball_and_cleans_in_outer_finally():
+    """F-f9ceea63: npm clean room checks zero stale .tgz, derives name from package.json, and wraps npm pack."""
+    code = _code_only(VERIFY)
+    assert "Sort-Object LastWriteTime" not in code, (
+        "npm clean room still picks tarball by LastWriteTime instead of deriving from package.json"
+    )
+    assert "$staleTarballs" in code, "npm clean room does not verify zero *.tgz remain after clean"
+    assert "package.json" in code and "$expectedTarball" in code, (
+        "npm clean room does not derive expected tarball name from npm/package.json"
+    )
+    # Outer try/finally must wrap `npm pack` before cleanup.
+    npm_section = code[code.index("Push-Location (Join-Path $repo 'npm')"):]
+    assert npm_section.index("try {") < npm_section.index("npm pack") < npm_section.index("Remove-Item $expectedTarball"), (
+        "npm pack is not wrapped by the outer try/finally tarball cleanup"
+    )

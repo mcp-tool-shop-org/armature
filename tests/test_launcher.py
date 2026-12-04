@@ -448,3 +448,177 @@ def test_launcher_forwards_sigterm_to_running_child(tmp_path):
         if proc.poll() is None:
             proc.kill()
             proc.wait(timeout=5)
+
+
+def _zero_exit_non_python(tmp_path):
+    """Return an executable that ignores `-c ...` and exits 0 without printing the sentinel."""
+    if os.name != "nt":
+        stub = tmp_path / "zero_non_python.sh"
+        stub.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        stub.chmod(0o755)
+        return str(stub)
+    found = shutil.which("true")
+    if found:
+        return found
+    git_exe = shutil.which("git")
+    if git_exe:
+        candidate = os.path.normpath(
+            os.path.join(os.path.dirname(git_exe), "..", "usr", "bin", "true.exe")
+        )
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+@requires_node
+def test_hung_interpreter_probe_times_out_and_stdin_is_ignored(tmp_path):
+    """F-a05ab25d: a hung probe hits timeout (ETIMEDOUT) and stdin-reading binaries see EOF."""
+    # First prove stdin is ignored in pythonVersion(): reading stdin returns EOF immediately.
+    eof_site = tmp_path / "eof_site"
+    eof_site.mkdir()
+    (eof_site / "sitecustomize.py").write_text(
+        "import sys\n"
+        "if len(sys.argv) >= 2 and 'armature-python' in sys.argv[1]:\n"
+        "    sys.stdin.read()\n",
+        encoding="utf-8",
+    )
+    got_eof = _launch(
+        ["--version"],
+        ARMATURE_PYTHON=sys.executable,
+        PYTHONPATH=f"{eof_site}{os.pathsep}{os.path.join(REPO, 'tools')}",
+    )
+    assert got_eof.returncode == 0, f"stdout: {got_eof.stdout}\nstderr: {got_eof.stderr}"
+
+    # Next drive the real default 10s timeout end-to-end with a sleeping sitecustomize hook.
+    hang_site = tmp_path / "hang_site"
+    hang_site.mkdir()
+    (hang_site / "sitecustomize.py").write_text("import time; time.sleep(30)\n", encoding="utf-8")
+    got_timeout = _launch(
+        ["--version"],
+        ARMATURE_PYTHON=sys.executable,
+        PYTHONPATH=str(hang_site),
+    )
+    assert got_timeout.returncode == 127, f"stdout: {got_timeout.stdout}\nstderr: {got_timeout.stderr}"
+    assert "timed out" in got_timeout.stderr.lower(), got_timeout.stderr
+    assert "which this shell could not run" not in got_timeout.stderr, got_timeout.stderr
+    assert "pip install" not in got_timeout.stderr, got_timeout.stderr
+
+
+@requires_node
+def test_import_probe_timeout_and_signal_do_not_prescribe_pip_install(tmp_path):
+    """F-a05ab25d: locate()/fail() distinguish ETIMEDOUT and signal/spawn errors on Question 2."""
+    import_hang = tmp_path / "import_hang"
+    pkg = import_hang / "armature_core"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("import time; time.sleep(30)\n", encoding="utf-8")
+    got_imp = _drive_head(
+        tmp_path,
+        'const found = locate({ importTimeoutMs: 400 });\n'
+        'process.stderr.write("REASON=" + found.reason + "\\n");\n'
+        'fail(found);\n',
+        ARMATURE_PYTHON=sys.executable,
+        PYTHONPATH=str(import_hang),
+    )
+    assert got_imp.returncode == 127, got_imp.stdout + got_imp.stderr
+    assert "REASON=import-timed-out" in got_imp.stderr, got_imp.stderr
+    assert "timed out" in got_imp.stderr.lower(), got_imp.stderr
+    assert "pip install" not in got_imp.stderr, got_imp.stderr
+
+    # Signaled Question 2 probe and non-ENOENT Question 1 spawn error must also avoid pip install.
+    got_sig = _drive_head(
+        tmp_path,
+        'fail({ exe: null, pre: null, sawInterpreter: true, reason: "import-signaled", '
+        'signal: "SIGKILL", failedExe: process.execPath });\n',
+        ARMATURE_PYTHON=sys.executable,
+    )
+    assert got_sig.returncode == 127
+    assert "SIGKILL" in got_sig.stderr, got_sig.stderr
+    assert "pip install" not in got_sig.stderr, got_sig.stderr
+
+    got_eacces = _drive_head(
+        tmp_path,
+        'const err = new Error("spawn EACCES"); err.code = "EACCES";\n'
+        'fail({ exe: null, pre: null, sawInterpreter: false, reason: "spawn-error", '
+        'error: err, failedExe: process.execPath });\n',
+        ARMATURE_PYTHON=sys.executable,
+    )
+    assert got_eacces.returncode == 127
+    assert "EACCES" in got_eacces.stderr, got_eacces.stderr
+    assert "pip install" not in got_eacces.stderr, got_eacces.stderr
+
+
+@requires_node
+def test_no_sentinel_branch_in_python_version_and_fail(tmp_path):
+    """F-c659b69b (1): pythonVersion returns 'no-sentinel' on exit 0 without sentinel; fail formats it."""
+    non_py = _zero_exit_non_python(tmp_path)
+    if non_py is not None:
+        got_probe = _drive_head(
+            tmp_path,
+            f'const res = pythonVersion({json.dumps(non_py)}, []);\n'
+            'process.stdout.write(JSON.stringify(res));\n',
+        )
+        assert got_probe.returncode == 0, got_probe.stderr
+        assert json.loads(got_probe.stdout) == {"reason": "no-sentinel"}, got_probe.stdout
+
+    got_fail = _drive_head(
+        tmp_path,
+        'fail({ exe: null, pre: null, sawInterpreter: false, reason: "no-sentinel" });\n',
+        ARMATURE_PYTHON=str(tmp_path / "stub-zero"),
+    )
+    assert got_fail.returncode == 127
+    assert "it ran, and it is not a Python interpreter" in got_fail.stderr, got_fail.stderr
+    assert "python.org/downloads" in got_fail.stderr, got_fail.stderr
+
+
+@requires_node
+def test_unpinned_fail_when_saw_interpreter_is_true(tmp_path):
+    """F-c659b69b (2): unpinned fail() with sawInterpreter=true names Python on PATH lacking toolkit."""
+    module = tmp_path / "head_unpinned.mjs"
+    module.write_text(
+        launcher_head()
+        + '\nfail({ exe: null, pre: null, sawInterpreter: true, reason: "not-importable" });\n',
+        encoding="utf-8",
+    )
+    env = {k: v for k, v in os.environ.items() if k != "ARMATURE_PYTHON"}
+    got = subprocess.run(
+        [NODE, str(module)],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+    )
+    assert got.returncode == 127
+    assert "Python is installed, but the armature-studio toolkit is not importable from it." in got.stderr, got.stderr
+    assert "pip install armature-studio" in got.stderr, got.stderr
+    assert "Point at a specific interpreter with ARMATURE_PYTHON" in got.stderr, got.stderr
+
+
+@requires_node
+def test_exit_code_and_err_message_fallbacks(tmp_path):
+    """F-c659b69b (3): exitCodeFor(null, unknownSignal) -> 1; fail(found, err) falls back to err.message."""
+    got_sig = _drive_head(
+        tmp_path,
+        'process.stdout.write(JSON.stringify({ code: exitCodeFor(null, "SIG_ARMATURE_UNKNOWN") }));\n',
+    )
+    assert got_sig.returncode == 0, got_sig.stderr
+    assert json.loads(got_sig.stdout)["code"] == 1, got_sig.stdout
+
+    got_err = _drive_head(
+        tmp_path,
+        'fail({ exe: "/fake/python", pre: [], sawInterpreter: true, reason: null }, '
+        'new Error("synthetic launch error without code"));\n',
+    )
+    assert got_err.returncode == 127
+    assert "synthetic launch error without code" in got_err.stderr, got_err.stderr
+    assert ": undefined" not in got_err.stderr, got_err.stderr
+
+
+@requires_node
+def test_launcher_help_with_working_armature_python(tmp_path):
+    """F-c659b69b (4): --launcher-help prints launcher blurb even with a valid ARMATURE_PYTHON."""
+    got = _launch(["--launcher-help"], **_real_success_shape_env(tmp_path))
+    assert got.returncode == 0, f"stdout: {got.stdout}\nstderr: {got.stderr}"
+    assert "Node launcher for the armature-studio Python toolkit" in got.stdout, got.stdout
+    assert "--node-selftest" in got.stdout, got.stdout
+    assert "--launcher-help" in got.stdout, got.stdout

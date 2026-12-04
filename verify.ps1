@@ -434,6 +434,23 @@ if ($NoPackage) {
             # wheel room's full probe, for the action's stated reason: the question here is
             # whether the ARCHIVE builds and the command it installs runs, and the room below
             # already resolves and exercises the runtime dependency set.
+            $assertModulesJson = {
+                param([string]$Label, [string]$Raw)
+                if ([string]::IsNullOrWhiteSpace($Raw)) {
+                    Write-Host "  $Label armature modules --json produced empty output" -ForegroundColor Red
+                    $global:LASTEXITCODE = 1
+                    return $false
+                }
+                try {
+                    $null = $Raw | ConvertFrom-Json -ErrorAction Stop
+                    return $true
+                } catch {
+                    Write-Host "  $Label armature modules --json returned invalid JSON: $($_.Exception.Message)" -ForegroundColor Red
+                    $global:LASTEXITCODE = 1
+                    return $false
+                }
+            }
+
             $sdistRoom = Join-Path ([System.IO.Path]::GetTempPath()) "armature-cleanroom-sdist-$([guid]::NewGuid().ToString('N').Substring(0,8))"
             try {
                 & $python -m venv $sdistRoom
@@ -449,8 +466,9 @@ if ($NoPackage) {
                     $global:LASTEXITCODE = 1
                     return
                 }
-                & $sdistArmature modules --json > $null
+                $sdistModulesJson = (& $sdistArmature modules --json | Out-String).Trim()
                 if ($LASTEXITCODE -ne 0) { return }
+                if (-not (& $assertModulesJson 'sdist' $sdistModulesJson)) { return }
             } finally {
                 if (Test-Path $sdistRoom) {
                     Remove-Item $sdistRoom -Recurse -Force -ErrorAction SilentlyContinue
@@ -488,8 +506,9 @@ if ($NoPackage) {
                 if ($LASTEXITCODE -ne 0) { return }
                 & $cleanArmature check
                 if ($LASTEXITCODE -ne 0) { return }
-                & $cleanArmature modules --json > $null
+                $cleanModulesJson = (& $cleanArmature modules --json | Out-String).Trim()
                 if ($LASTEXITCODE -ne 0) { return }
+                if (-not (& $assertModulesJson 'wheel' $cleanModulesJson)) { return }
 
                 # THE PROBE IS THE SAME FILE THE RELEASE GATE RUNS, not a here-string
                 # copy of it. It was a copy: `.github/actions/clean-room/action.yml`'s
@@ -525,56 +544,71 @@ if ($NoPackage) {
                 # self-test passed, `npm pack` passed, the install reported `added 1 package`,
                 # and no `armature` command existed anywhere. The package is published
                 # irreversibly, so the command it installs is what has to be run.
-                Get-ChildItem -Path . -Filter '*.tgz' -ErrorAction SilentlyContinue |
+                Get-ChildItem -Path . -Filter '*.tgz' -Force -ErrorAction SilentlyContinue |
                     Remove-Item -Force -ErrorAction SilentlyContinue
-                npm pack --silent
-                if ($LASTEXITCODE -ne 0) { return }
-                $tarball = Get-ChildItem -Path . -Filter '*.tgz' |
-                    Sort-Object LastWriteTime | Select-Object -Last 1
-                if (-not $tarball) {
-                    Write-Host '  npm pack produced no tarball' -ForegroundColor Red
+                $staleTarballs = @(Get-ChildItem -Path . -Filter '*.tgz' -Force -ErrorAction SilentlyContinue)
+                if ($staleTarballs.Count -gt 0) {
+                    Write-Host "  npm/ could not be cleared of stale tarballs; $($staleTarballs.Count) item(s) remain:" -ForegroundColor Red
+                    $staleTarballs | ForEach-Object { Write-Host "    $($_.Name)" -ForegroundColor Red }
                     $global:LASTEXITCODE = 1
                     return
                 }
+                $npmPkg = Get-Content -Path 'package.json' -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop
+                $npmTarballSlug = ($npmPkg.name -replace '^@', '' -replace '/', '-')
+                $expectedTarball = Join-Path (Get-Location) "$npmTarballSlug-$($npmPkg.version).tgz"
                 $npmroom = Join-Path ([System.IO.Path]::GetTempPath()) "armature-npmroom-$([guid]::NewGuid().ToString('N').Substring(0,8))"
                 try {
-                    New-Item -ItemType Directory -Path $npmroom -Force | Out-Null
-                    npm install --prefix $npmroom $tarball.FullName
+                    npm pack --silent
                     if ($LASTEXITCODE -ne 0) { return }
-                    # The sixth platform branch, deleted with the other five and for the
-                    # same measured reason: this script cannot start on a host where the
-                    # other arm would be the right one.
-                    $shim = Join-Path $npmroom (Join-Path 'node_modules/.bin' 'armature.cmd')
-                    if (-not (Test-Path $shim)) {
-                        Write-Host "  the installed package provides no armature command at $shim" -ForegroundColor Red
-                        Write-Host '  check bin/ and files/ in npm/package.json' -ForegroundColor Red
+                    if (-not (Test-Path $expectedTarball)) {
+                        Write-Host "  npm pack produced no $(Split-Path $expectedTarball -Leaf); npm/ holds:" -ForegroundColor Red
+                        Get-ChildItem -Path . -Filter '*.tgz' -Force -ErrorAction SilentlyContinue |
+                            ForEach-Object { Write-Host "    $($_.Name)" -ForegroundColor Red }
                         $global:LASTEXITCODE = 1
                         return
                     }
-                    & $shim --node-selftest
-                    if ($LASTEXITCODE -ne 0) { return }
-                    # Handoff mirror of `.github/actions/npm-clean-room`'s optional python
-                    # input: the packed shim must reach a real CLI through ARMATURE_PYTHON
-                    # (the repo venv here; the wheel room on CI), not only --node-selftest.
-                    $priorPin = $env:ARMATURE_PYTHON
                     try {
-                        $env:ARMATURE_PYTHON = $python
-                        & $shim --version
+                        New-Item -ItemType Directory -Path $npmroom -Force | Out-Null
+                        npm install --prefix $npmroom $expectedTarball
                         if ($LASTEXITCODE -ne 0) { return }
-                        & $shim check
+                        # The sixth platform branch, deleted with the other five and for the
+                        # same measured reason: this script cannot start on a host where the
+                        # other arm would be the right one.
+                        $shim = Join-Path $npmroom (Join-Path 'node_modules/.bin' 'armature.cmd')
+                        if (-not (Test-Path $shim)) {
+                            Write-Host "  the installed package provides no armature command at $shim" -ForegroundColor Red
+                            Write-Host '  check bin/ and files/ in npm/package.json' -ForegroundColor Red
+                            $global:LASTEXITCODE = 1
+                            return
+                        }
+                        & $shim --node-selftest
                         if ($LASTEXITCODE -ne 0) { return }
+                        # Handoff mirror of `.github/actions/npm-clean-room`'s optional python
+                        # input: the packed shim must reach a real CLI through ARMATURE_PYTHON
+                        # (the repo venv here; the wheel room on CI), not only --node-selftest.
+                        $priorPin = $env:ARMATURE_PYTHON
+                        try {
+                            $env:ARMATURE_PYTHON = $python
+                            & $shim --version
+                            if ($LASTEXITCODE -ne 0) { return }
+                            & $shim check
+                            if ($LASTEXITCODE -ne 0) { return }
+                        } finally {
+                            if ($null -eq $priorPin) {
+                                Remove-Item Env:ARMATURE_PYTHON -ErrorAction SilentlyContinue
+                            } else {
+                                $env:ARMATURE_PYTHON = $priorPin
+                            }
+                        }
                     } finally {
-                        if ($null -eq $priorPin) {
-                            Remove-Item Env:ARMATURE_PYTHON -ErrorAction SilentlyContinue
-                        } else {
-                            $env:ARMATURE_PYTHON = $priorPin
+                        if (Test-Path $npmroom) {
+                            Remove-Item $npmroom -Recurse -Force -ErrorAction SilentlyContinue
                         }
                     }
                 } finally {
-                    if (Test-Path $npmroom) {
-                        Remove-Item $npmroom -Recurse -Force -ErrorAction SilentlyContinue
-                    }
-                    Remove-Item $tarball.FullName -Force -ErrorAction SilentlyContinue
+                    Remove-Item $expectedTarball -Force -ErrorAction SilentlyContinue
+                    Get-ChildItem -Path . -Filter '*.tgz' -Force -ErrorAction SilentlyContinue |
+                        Remove-Item -Force -ErrorAction SilentlyContinue
                 }
             } finally { Pop-Location }
         } finally { Pop-Location }
@@ -681,7 +715,7 @@ Write-Host ("  npm:         {0}" -f $npmReport)
 $pinReport = @('(unreadable)')
 try {
     $ciYml = Join-Path $repo '.github/workflows/ci.yml'
-    $pinReport = & $python -c @'
+    $pinOut = @(& $python -c @'
 import io, os, re, sys
 try:
     from importlib.metadata import PackageNotFoundError, version
@@ -740,7 +774,10 @@ try:
     print("cv2 %s is provided by %s" % (cv2.__version__, provider))
 except Exception as exc:
     print("cv2 could not be imported: %s" % exc)
-'@ $ciYml (Join-Path $repo 'verify.ps1')
+'@ $ciYml (Join-Path $repo 'verify.ps1') | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($LASTEXITCODE -eq 0 -and $pinOut.Count -gt 0) {
+        $pinReport = $pinOut
+    }
 } catch { }
 Write-Host '  pinned dependencies (ci.yml + leg-3 toolchain, bounded specifiers, resolved on this venv):'
 foreach ($line in @($pinReport)) { Write-Host ("    {0}" -f $line) }
@@ -752,7 +789,7 @@ $fontReport = @('(unreadable)')
 try {
     $sheetFonts = Join-Path $repo '.github/actions/sheet-fonts/action.yml'
     $composePy = Join-Path $repo 'tools/sheet_compose.py'
-    $fontReport = & $python -c @'
+    $fontOut = @(& $python -c @'
 import io, os, re, sys
 action = sys.argv[1]
 compose = sys.argv[2]
@@ -780,7 +817,10 @@ for requested, aliases in FONT_ALIASES.items():
         print("rig %s -> %s (aliases %s)" % (requested, path, ", ".join(aliases)))
     except Exception:
         print("rig %s -> (unresolved) (aliases %s)" % (requested, ", ".join(aliases)))
-'@ $sheetFonts $composePy
+'@ $sheetFonts $composePy | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($LASTEXITCODE -eq 0 -and $fontOut.Count -gt 0) {
+        $fontReport = $fontOut
+    }
 } catch { }
 Write-Host '  fonts (rig vs CI):'
 foreach ($line in @($fontReport)) { Write-Host ("    {0}" -f $line) }
