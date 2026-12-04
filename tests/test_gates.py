@@ -1285,11 +1285,10 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # 2026-12-04 Stage A merged (Wave 2 + Wave 4): 575 -> 677, MEASURED on merged tree.
     # 2026-12-04 Stage B merged (Wave 7): 677 -> 793, MEASURED on merged tree.
     # 2026-12-04 Stage C merged (Wave 12): 793 -> 803, MEASURED on merged tree.
-    # 2026-12-04 Wave 18 core-gates-cli (v0.6.0): 803 -> 819, MEASURED on branch
-    # (`shotdiag.py` shared preflight/summary raises migrated from `measure_shot.py` plus
-    # `measure_weights.py` / `route_gates.py` / `cli.py` v0.6.0 CLI gates).
-    assert total == 819, (
-        f"{total} family raises in armature_core; this pin asserts 819, MEASURED on Wave 18 branch. "
+    # 2026-12-04 Wave 18 merged (v0.6.0): 803 -> 829, MEASURED on merged tree
+    # (+16 core-gates-cli in shotdiag/measure_weights/route_gates/cli, +10 core-solvers in framing).
+    assert total == 829, (
+        f"{total} family raises in armature_core; this pin asserts 829, MEASURED on Wave 18 merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 

@@ -303,7 +303,8 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
         # Stage B (core-solvers): assembly 26 -> 39, blender_scene 8 -> 9, lift_solve 13 -> 16,
         # startframe 21 -> 23, turnaround 17 -> 24.
         # Stage C merged (Wave 12): startframe 23 -> 24, cli 4 -> 6, donor_gate 18 -> 21, route_gates 57 -> 58.
-        "assembly": 39, "blender_scene": 9, "canon": 1, "cli": 6, "donor_gate": 21, "framing": 9,
+        # Wave 18 feature-execute (v0.6.0): cli 6 -> 9, route_gates 58 -> 59, measure_weights 14 -> 16.
+        "assembly": 39, "blender_scene": 9, "canon": 1, "cli": 9, "donor_gate": 21, "framing": 9,
         # WAVE 34 pin-fix: gates 28 -> 29 (measured); cli 0 -> 2 GateCanon raises via
         # function-local imports, now visible to `_gate_raises` after the errors fallback.
         # WAVE 35 pin-fix: donor_gate 15 -> 17, lift_solve 5 -> 8, turnaround 16 -> 17
@@ -335,13 +336,13 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
 
         # WAVE-22 MERGE (coordinator, 2026-09-05): every row on this line MEASURED on the merged tree by this walk (core-solvers and core-gates
         # each moved different rows branch-local; neither line was a merged measurement).
-        "resample": 8, "rig_gates": 17, "route_gates": 58, "startframe": 24, "turnaround": 24,
+        "resample": 8, "rig_gates": 17, "route_gates": 59, "startframe": 24, "turnaround": 24,
         "walk": 3,
         # WAVE 22 (core-gates, F-682ce228): `canon_census` joins the population with its
         # first gate raise — `gate_census_table`'s `_refuse`, six clauses through one site.
         # RE-DERIVED with `==` in this worktree against `e8263a3`; BRANCH-LOCAL.
         "canon_census": 1,
-        "measure_weights": 14,
+        "measure_weights": 16,
     }, with_gates
     # WAVE-10 MERGE (coordinator, 2026-09-04): core-gates' branch moved rig_gates 12 -> 15 and
     # route_gates 34 -> 35 in the same wave; merged = 155 + 3 + 1 = 159, MEASURED on the merged tree.
@@ -388,7 +389,8 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
     # Stage A merged (core-solvers + core-gates-cli): 242 -> 256; Wave 4 core-solvers F-9c921c7c: 256 -> 260.
     # Stage B (core-solvers): 260 -> 286 (+13 assembly, +1 blender_scene, +3 lift_solve, +2 startframe, +7 turnaround).
     # Stage C merged (Wave 12): 286 -> 293 (+1 startframe, +2 cli, +3 donor_gate, +1 route_gates).
-    assert sum(with_gates.values()) == 293
+    # Wave 18 feature-execute (v0.6.0): 293 -> 299 (+3 cli, +1 route_gates, +2 measure_weights).
+    assert sum(with_gates.values()) == 299
 
 
 def test_the_exemptions_are_real_members_and_outside_this_domain():

@@ -471,6 +471,26 @@ def _require_points_array(points):
     return np.asarray(rows, dtype=np.float64)
 
 
+def _projection_spans(lens_mm, sensor_mm, width, height, ortho_scale):
+    """Return `(hx, hy)` for ortho or `(tan(hx), tan(hy))` for perspective."""
+    if ortho_scale is not None:
+        hx, hy = ortho_half_spans(ortho_scale, width, height)
+        if not (_finite(hx) and _finite(hy)) or hx <= 0.0 or hy <= 0.0:
+            raise FramingError(
+                f"projection ortho span is not positive (hx={hx!r}, hy={hy!r})",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "projection_span_not_positive", "hx": hx, "hy": hy})
+        return hx, hy
+    hx, hy = half_fovs(lens_mm, sensor_mm, width, height)
+    tx, ty = math.tan(hx), math.tan(hy)
+    if not (_finite(tx) and _finite(ty)) or tx <= 0.0 or ty <= 0.0:
+        raise FramingError(
+            f"camera projection tangent is not positive (tan(hx)={tx!r}, tan(hy)={ty!r})",
+            {"gate": None, "andon": "FramingError",
+             "clause": "projection_tan_not_positive", "hx": hx, "hy": hy})
+    return tx, ty
+
+
 def project_points(points, target, radius, azimuth_deg, elevation_deg,
                    lens_mm, sensor_mm, width, height, ortho_scale=None):
     """Vectorized batch projection matching `project` across perspective and ortho cameras.
@@ -484,21 +504,7 @@ def project_points(points, target, radius, azimuth_deg, elevation_deg,
     t = _require_vec3(target, "target", "camera_position_target_not_finite")
     pos = camera_position(t, radius, elevation_deg, azimuth_deg)
     right, up, back = camera_basis(t, pos)
-    if ortho_scale is not None:
-        hx, hy = ortho_half_spans(ortho_scale, width, height)
-        if not (_finite(hx) and _finite(hy)) or hx <= 0.0 or hy <= 0.0:
-            raise FramingError(
-                f"projection ortho span is not positive (hx={hx!r}, hy={hy!r})",
-                {"gate": None, "andon": "FramingError",
-                 "clause": "projection_span_not_positive", "hx": hx, "hy": hy})
-    else:
-        hx, hy = half_fovs(lens_mm, sensor_mm, width, height)
-        tx, ty = math.tan(hx), math.tan(hy)
-        if not (_finite(tx) and _finite(ty)) or tx <= 0.0 or ty <= 0.0:
-            raise FramingError(
-                f"camera projection tangent is not positive (tan(hx)={tx!r}, tan(hy)={ty!r})",
-                {"gate": None, "andon": "FramingError",
-                 "clause": "projection_tan_not_positive", "hx": hx, "hy": hy})
+    sx, sy = _projection_spans(lens_mm, sensor_mm, width, height, ortho_scale)
 
     pts = _require_points_array(points)
     n = pts.shape[0]
@@ -530,17 +536,17 @@ def project_points(points, target, radius, azimuth_deg, elevation_deg,
     v = np.full(n, np.nan, dtype=np.float64)
     if np.any(in_front):
         if ortho_scale is not None:
-            u[in_front] = 0.5 + 0.5 * (rx[in_front] / hx)
-            v[in_front] = 0.5 - 0.5 * (ry[in_front] / hy)
+            u[in_front] = 0.5 + 0.5 * (rx[in_front] / sx)
+            v[in_front] = 0.5 - 0.5 * (ry[in_front] / sy)
         else:
             neg_z = -z[in_front]
             if _finite is _DEFAULT_FINITE:
-                u[in_front] = 0.5 + 0.5 * ((rx[in_front] / neg_z) / tx)
-                v[in_front] = 0.5 - 0.5 * ((ry[in_front] / neg_z) / ty)
+                u[in_front] = 0.5 + 0.5 * ((rx[in_front] / neg_z) / sx)
+                v[in_front] = 0.5 - 0.5 * ((ry[in_front] / neg_z) / sy)
             else:
                 with np.errstate(divide="ignore", invalid="ignore"):
-                    u[in_front] = 0.5 + 0.5 * ((rx[in_front] / neg_z) / tx)
-                    v[in_front] = 0.5 - 0.5 * ((ry[in_front] / neg_z) / ty)
+                    u[in_front] = 0.5 + 0.5 * ((rx[in_front] / neg_z) / sx)
+                    v[in_front] = 0.5 - 0.5 * ((ry[in_front] / neg_z) / sy)
     return u, v, in_front
 
 
@@ -572,23 +578,11 @@ def project(point, target, radius, azimuth_deg, elevation_deg,
     z = _dot(v, back)          # positive means behind the camera
     if not _finite(z) or z >= -1e-9:
         return None, None, False
+    sx, sy = _projection_spans(lens_mm, sensor_mm, width, height, ortho_scale)
     if ortho_scale is not None:
-        hx, hy = ortho_half_spans(ortho_scale, width, height)
-        if not (_finite(hx) and _finite(hy)) or hx <= 0.0 or hy <= 0.0:
-            raise FramingError(
-                f"projection ortho span is not positive (hx={hx!r}, hy={hy!r})",
-                {"gate": None, "andon": "FramingError",
-                 "clause": "projection_span_not_positive", "hx": hx, "hy": hy})
-        return 0.5 + 0.5 * (_dot(v, right) / hx), 0.5 - 0.5 * (_dot(v, up) / hy), True
-    hx, hy = half_fovs(lens_mm, sensor_mm, width, height)
-    tx, ty = math.tan(hx), math.tan(hy)
-    if not (_finite(tx) and _finite(ty)) or tx <= 0.0 or ty <= 0.0:
-        raise FramingError(
-            f"camera projection tangent is not positive (tan(hx)={tx!r}, tan(hy)={ty!r})",
-            {"gate": None, "andon": "FramingError",
-             "clause": "projection_tan_not_positive", "hx": hx, "hy": hy})
-    ndc_x = (_dot(v, right) / -z) / tx
-    ndc_y = (_dot(v, up) / -z) / ty
+        return 0.5 + 0.5 * (_dot(v, right) / sx), 0.5 - 0.5 * (_dot(v, up) / sy), True
+    ndc_x = (_dot(v, right) / -z) / sx
+    ndc_y = (_dot(v, up) / -z) / sy
     return 0.5 + 0.5 * ndc_x, 0.5 - 0.5 * ndc_y, True
 
 

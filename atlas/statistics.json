@@ -49,7 +49,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "npm",
-      "qualifyingSourceCommits": 13,
+      "qualifyingSourceCommits": 14,
       "rebaseline": null
     },
     {
@@ -81,7 +81,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "site",
-      "qualifyingSourceCommits": 15,
+      "qualifyingSourceCommits": 16,
       "rebaseline": null
     },
     {
@@ -113,7 +113,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tests",
-      "qualifyingSourceCommits": 538,
+      "qualifyingSourceCommits": 543,
       "rebaseline": null
     },
     {
@@ -132,7 +132,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tools",
-      "qualifyingSourceCommits": 391,
+      "qualifyingSourceCommits": 395,
       "rebaseline": null
     }
   ],
@@ -285,8 +285,8 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 17,
-        "lines": 439,
+        "commits": 18,
+        "lines": 451,
         "path": "atlas/README.md"
       },
       {
@@ -295,18 +295,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 17,
-        "lines": 1979,
+        "commits": 18,
+        "lines": 2013,
         "path": "atlas/page.json"
       },
       {
-        "commits": 17,
-        "lines": 7829,
+        "commits": 18,
+        "lines": 8064,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 17,
-        "lines": 134228,
+        "commits": 18,
+        "lines": 135525,
         "path": "atlas/structure.json"
       },
       {
@@ -1060,13 +1060,13 @@
         "path": "npm/LICENSE"
       },
       {
-        "commits": 7,
-        "lines": 175,
+        "commits": 8,
+        "lines": 179,
         "path": "npm/README.md"
       },
       {
-        "commits": 20,
-        "lines": 1685,
+        "commits": 21,
+        "lines": 1813,
         "path": "npm/bin/armature.mjs"
       },
       {
@@ -1085,8 +1085,8 @@
         "path": "release.yml}"
       },
       {
-        "commits": 6,
-        "lines": 111,
+        "commits": 7,
+        "lines": 116,
         "path": "site/astro.config.mjs"
       },
       {
@@ -1170,13 +1170,18 @@
         "path": "site/src/content.config.ts"
       },
       {
-        "commits": 19,
-        "lines": 423,
+        "commits": 1,
+        "lines": 202,
+        "path": "site/src/content/docs/handbook/cli-and-workflow.md"
+      },
+      {
+        "commits": 20,
+        "lines": 442,
         "path": "site/src/content/docs/handbook/index.md"
       },
       {
-        "commits": 9,
-        "lines": 205,
+        "commits": 10,
+        "lines": 321,
         "path": "site/src/content/docs/handbook/license-gate.md"
       },
       {
@@ -1185,8 +1190,8 @@
         "path": "site/src/content/docs/handbook/method.md"
       },
       {
-        "commits": 3,
-        "lines": 198,
+        "commits": 4,
+        "lines": 252,
         "path": "site/src/content/docs/handbook/reading-a-halt.md"
       },
       {
@@ -1205,13 +1210,13 @@
         "path": "site/src/content/i18n/en.json"
       },
       {
-        "commits": 3,
-        "lines": 143,
+        "commits": 4,
+        "lines": 155,
         "path": "site/src/pages/404.astro"
       },
       {
-        "commits": 4,
-        "lines": 126,
+        "commits": 5,
+        "lines": 190,
         "path": "site/src/pages/index.astro"
       },
       {
@@ -1690,8 +1695,8 @@
         "path": "tests/test_amend_w35_core_solvers.py"
       },
       {
-        "commits": 3,
-        "lines": 335,
+        "commits": 4,
+        "lines": 499,
         "path": "tests/test_amend_w37_builders.py"
       },
       {
@@ -1710,8 +1715,8 @@
         "path": "tests/test_amend_w6_andons.py"
       },
       {
-        "commits": 28,
-        "lines": 1050,
+        "commits": 29,
+        "lines": 1059,
         "path": "tests/test_amend_w8_core_gates.py"
       },
       {
@@ -1815,8 +1820,8 @@
         "path": "tests/test_clipcompare.py"
       },
       {
-        "commits": 8,
-        "lines": 512,
+        "commits": 9,
+        "lines": 514,
         "path": "tests/test_clipstats.py"
       },
       {
@@ -1895,8 +1900,8 @@
         "path": "tests/test_font_resolution.py"
       },
       {
-        "commits": 12,
-        "lines": 760,
+        "commits": 13,
+        "lines": 915,
         "path": "tests/test_framing.py"
       },
       {
@@ -1940,13 +1945,13 @@
         "path": "tests/test_gate_survives_optimize.py"
       },
       {
-        "commits": 92,
-        "lines": 6004,
+        "commits": 93,
+        "lines": 6011,
         "path": "tests/test_gates.py"
       },
       {
-        "commits": 14,
-        "lines": 1062,
+        "commits": 15,
+        "lines": 1261,
         "path": "tests/test_glb.py"
       },
       {
@@ -2120,8 +2125,8 @@
         "path": "tests/test_landmarks.py"
       },
       {
-        "commits": 14,
-        "lines": 1194,
+        "commits": 15,
+        "lines": 1337,
         "path": "tests/test_launcher.py"
       },
       {
@@ -2270,8 +2275,8 @@
         "path": "tests/test_pack_pose_pack.py"
       },
       {
-        "commits": 52,
-        "lines": 5686,
+        "commits": 53,
+        "lines": 5701,
         "path": "tests/test_packaging.py"
       },
       {
@@ -2340,8 +2345,8 @@
         "path": "tests/test_record_index_binding.py"
       },
       {
-        "commits": 121,
-        "lines": 8365,
+        "commits": 122,
+        "lines": 8370,
         "path": "tests/test_refusal_clauses.py"
       },
       {
@@ -2440,8 +2445,8 @@
         "path": "tests/test_skip_lever_census.py"
       },
       {
-        "commits": 16,
-        "lines": 1266,
+        "commits": 17,
+        "lines": 1326,
         "path": "tests/test_startframe.py"
       },
       {
@@ -2465,8 +2470,8 @@
         "path": "tests/test_turnaround_pin.py"
       },
       {
-        "commits": 37,
-        "lines": 3998,
+        "commits": 38,
+        "lines": 4139,
         "path": "tests/test_verify_script.py"
       },
       {
@@ -2478,6 +2483,11 @@
         "commits": 1,
         "lines": 287,
         "path": "tests/test_w_core_gates_stage_d.py"
+      },
+      {
+        "commits": 1,
+        "lines": 696,
+        "path": "tests/test_w_core_gates_v060.py"
       },
       {
         "commits": 2,
@@ -2518,6 +2528,11 @@
         "commits": 1,
         "lines": 648,
         "path": "tests/test_w_instruments_stage_d.py"
+      },
+      {
+        "commits": 1,
+        "lines": 398,
+        "path": "tests/test_w_instruments_v060.py"
       },
       {
         "commits": 19,
@@ -2575,8 +2590,8 @@
         "path": "tools/armature_core/channels.py"
       },
       {
-        "commits": 23,
-        "lines": 2218,
+        "commits": 25,
+        "lines": 2918,
         "path": "tools/armature_core/cli.py"
       },
       {
@@ -2600,8 +2615,8 @@
         "path": "tools/armature_core/errors.py"
       },
       {
-        "commits": 34,
-        "lines": 2432,
+        "commits": 35,
+        "lines": 2687,
         "path": "tools/armature_core/framing.py"
       },
       {
@@ -2610,8 +2625,8 @@
         "path": "tools/armature_core/gates.py"
       },
       {
-        "commits": 28,
-        "lines": 2267,
+        "commits": 29,
+        "lines": 2345,
         "path": "tools/armature_core/glb.py"
       },
       {
@@ -2630,8 +2645,8 @@
         "path": "tools/armature_core/lift_solve.py"
       },
       {
-        "commits": 6,
-        "lines": 1102,
+        "commits": 7,
+        "lines": 1239,
         "path": "tools/armature_core/measure_weights.py"
       },
       {
@@ -2665,13 +2680,13 @@
         "path": "tools/armature_core/rig_gates.py"
       },
       {
-        "commits": 66,
-        "lines": 9940,
+        "commits": 67,
+        "lines": 10014,
         "path": "tools/armature_core/route_gates.py"
       },
       {
-        "commits": 6,
-        "lines": 3065,
+        "commits": 7,
+        "lines": 3433,
         "path": "tools/armature_core/shotdiag.py"
       },
       {
@@ -2685,8 +2700,8 @@
         "path": "tools/armature_core/sitelist.py"
       },
       {
-        "commits": 33,
-        "lines": 1831,
+        "commits": 34,
+        "lines": 1895,
         "path": "tools/armature_core/startframe.py"
       },
       {
@@ -2755,8 +2770,8 @@
         "path": "tools/build_r2v_payload.py"
       },
       {
-        "commits": 5,
-        "lines": 735,
+        "commits": 6,
+        "lines": 946,
         "path": "tools/build_routes_payload.py"
       },
       {
@@ -2775,8 +2790,8 @@
         "path": "tools/build_uploads_payload.py"
       },
       {
-        "commits": 20,
-        "lines": 836,
+        "commits": 21,
+        "lines": 838,
         "path": "tools/canon_gate.py"
       },
       {
@@ -2785,8 +2800,8 @@
         "path": "tools/check_relift.py"
       },
       {
-        "commits": 22,
-        "lines": 1338,
+        "commits": 23,
+        "lines": 1373,
         "path": "tools/compare_runs.py"
       },
       {
@@ -2830,8 +2845,8 @@
         "path": "tools/gate_b_frames.py"
       },
       {
-        "commits": 52,
-        "lines": 3883,
+        "commits": 53,
+        "lines": 3885,
         "path": "tools/gate_saved_graph.py"
       },
       {
@@ -2870,18 +2885,18 @@
         "path": "tools/make_crop_strip.py"
       },
       {
-        "commits": 22,
-        "lines": 853,
+        "commits": 23,
+        "lines": 868,
         "path": "tools/make_e08_sheet.py"
       },
       {
-        "commits": 23,
-        "lines": 957,
+        "commits": 24,
+        "lines": 972,
         "path": "tools/make_e13_sheet.py"
       },
       {
-        "commits": 26,
-        "lines": 1293,
+        "commits": 27,
+        "lines": 1364,
         "path": "tools/make_gate0_sheet.py"
       },
       {
@@ -2930,8 +2945,8 @@
         "path": "tools/make_rig_sheet.py"
       },
       {
-        "commits": 20,
-        "lines": 1106,
+        "commits": 21,
+        "lines": 1361,
         "path": "tools/make_sheet.py"
       },
       {
@@ -2945,8 +2960,8 @@
         "path": "tools/make_skeleton_sheet.py"
       },
       {
-        "commits": 22,
-        "lines": 861,
+        "commits": 23,
+        "lines": 928,
         "path": "tools/make_startframe_sheet.py"
       },
       {
@@ -2955,8 +2970,8 @@
         "path": "tools/make_test_armature.py"
       },
       {
-        "commits": 27,
-        "lines": 949,
+        "commits": 29,
+        "lines": 962,
         "path": "tools/make_thesis_sheet.py"
       },
       {
@@ -2975,8 +2990,8 @@
         "path": "tools/measure_cascade_clip.py"
       },
       {
-        "commits": 13,
-        "lines": 551,
+        "commits": 14,
+        "lines": 617,
         "path": "tools/measure_clip.py"
       },
       {
@@ -2990,8 +3005,8 @@
         "path": "tools/measure_lift.py"
       },
       {
-        "commits": 7,
-        "lines": 506,
+        "commits": 8,
+        "lines": 833,
         "path": "tools/measure_shot.py"
       },
       {
@@ -3095,8 +3110,8 @@
         "path": "tools/sheet_compose.py"
       },
       {
-        "commits": 30,
-        "lines": 2811,
+        "commits": 31,
+        "lines": 2887,
         "path": "tools/stage_render.py"
       },
       {
@@ -3150,8 +3165,8 @@
         "path": "tools/upload_assets.py"
       },
       {
-        "commits": 38,
-        "lines": 2396,
+        "commits": 39,
+        "lines": 2602,
         "path": "verify.ps1"
       }
     ]
@@ -3160,59 +3175,59 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-04T15:42:49.964Z",
+  "generatedAt": "2026-12-04T17:39:10.184Z",
   "generatedFrom": {
-    "commit": "fc92da42900b0564f407bfca3328f7d248c18645"
+    "commit": "aa1d4d999c8b7a53f6bbb49d52d2f0c00a330c56"
   },
   "pairs": [
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 14,
-      "shared": 14,
+      "either": 15,
+      "shared": 15,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 14,
-      "shared": 14,
+      "either": 15,
+      "shared": 15,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 14,
-      "shared": 14,
+      "either": 15,
+      "shared": 15,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 14,
-      "shared": 14,
+      "either": 15,
+      "shared": 15,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 14,
-      "shared": 14,
+      "either": 15,
+      "shared": 15,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 14,
-      "shared": 14,
+      "either": 15,
+      "shared": 15,
       "strength": 1
     },
     {
       "a": "site/src/content/docs/handbook/index.md",
       "b": "site/src/site-config.ts",
-      "either": 18,
+      "either": 19,
       "shared": 13,
-      "strength": 0.722222
+      "strength": 0.684211
     },
     {
       "a": "specs/E08-seeds.json",
@@ -3617,16 +3632,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-04T10:28:13-05:00",
-    "inScopeFiles": 539,
+    "headDate": "2026-12-04T12:25:03-05:00",
+    "inScopeFiles": 542,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 807,
+    "qualifyingCommits": 813,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-07T15:28:13.000Z",
+    "since": "2026-06-07T17:25:03.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",
@@ -3642,7 +3657,7 @@
     ],
     "sourceFileReach": 20,
     "sourceFileRise": 25,
-    "sourceFilesReachingStrongFloor": 123,
+    "sourceFilesReachingStrongFloor": 125,
     "strength": 0.5,
     "windowDays": 180
   },
