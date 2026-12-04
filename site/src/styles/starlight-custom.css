@@ -1,18 +1,63 @@
-/* Align Starlight with the @mcptoolshop/site-theme dark palette. */
-/* Accent #06b6d4 (cyan) — armature. anchor is emerald, facet is amber. */
-:root {
+/* Align Starlight with @mcptoolshop/site-theme in dark mode and provide a
+ * full WCAG 2.1 AA high-contrast light mode (>= 4.5:1 text, >= 3:1 UI borders/icons).
+ * Accent #06b6d4 (cyan) in dark mode; #0e7490 (cyan-700) in light mode.
+ */
+:root,
+:root[data-theme='dark'],
+[data-theme='dark'] ::backdrop {
+  color-scheme: dark;
   --sl-color-accent-low: #164e63;
   --sl-color-accent: #06b6d4;
   --sl-color-accent-high: #67e8f9;
+  --sl-color-white: #fafafa;
+  --sl-color-gray-1: #f4f4f5;
+  --sl-color-gray-2: #d4d4d8;
+  --sl-color-gray-3: #a1a1aa;
+  --sl-color-gray-4: #71717a;
+  --sl-color-gray-5: #71717a;
+  --sl-color-gray-6: #18181b;
+  --sl-color-black: #09090b;
+  --sl-color-bg: #09090b;
   --sl-color-bg-nav: #09090b;
   --sl-color-bg-sidebar: #09090b;
-  --sl-color-bg: #09090b;
-  --sl-color-black: #09090b;
-  --sl-color-hairline-light: #27272a;
+  --sl-color-bg-inline-code: #27272a;
+  --sl-color-bg-accent: #67e8f9;
+  --sl-color-hairline-light: #3f3f46;
   --sl-color-hairline: #27272a;
-  --sl-color-gray-6: #18181b;
-  --sl-color-gray-5: #27272a;
-  --sl-color-white: #fafafa;
+  --sl-color-hairline-shade: #27272a;
   --sl-color-text: #e4e4e7;
   --sl-color-text-accent: #67e8f9;
+  --sl-color-text-invert: #09090b;
+}
+
+:root[data-theme='light'],
+[data-theme='light'] ::backdrop {
+  color-scheme: light;
+  --sl-color-accent-low: #cffafe;
+  --sl-color-accent: #0e7490;
+  --sl-color-accent-high: #155e75;
+  --sl-color-white: #09090b;
+  --sl-color-gray-1: #18181b;
+  --sl-color-gray-2: #27272a;
+  --sl-color-gray-3: #52525b;
+  --sl-color-gray-4: #71717a;
+  --sl-color-gray-5: #71717a;
+  --sl-color-gray-6: #f4f4f5;
+  --sl-color-gray-7: #fafafa;
+  --sl-color-black: #ffffff;
+  --sl-color-bg: #ffffff;
+  --sl-color-bg-nav: #fafafa;
+  --sl-color-bg-sidebar: #fafafa;
+  --sl-color-bg-inline-code: #f4f4f5;
+  --sl-color-bg-accent: #0e7490;
+  --sl-color-hairline-light: #d4d4d8;
+  --sl-color-hairline: #d4d4d8;
+  --sl-color-hairline-shade: #d4d4d8;
+  --sl-color-text: #27272a;
+  --sl-color-text-accent: #0e7490;
+  --sl-color-text-invert: #ffffff;
+}
+
+:root:not([data-theme='light']) #starlight__search {
+  --pagefind-ui-tag: #27272a;
 }

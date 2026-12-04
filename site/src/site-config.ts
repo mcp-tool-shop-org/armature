@@ -27,7 +27,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.5.0 · fourteen experiments closed · identity holds on a hosted tier · Stage D + feature pass · 8,051 tests',
+    badge: 'v0.5.0+ · fourteen experiments closed · identity holds on a hosted tier · Stage D + feature pass · 8,440+ tests',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
@@ -37,7 +37,7 @@ export const config: DefaultSiteConfig = {
     previews: [
       { label: 'PyPI · armature-studio', code: 'pip install armature-studio' },
       { label: 'npm launcher', code: 'npm install -g @mcptoolshop/armature-studio' },
-      { label: 'Verify install & gates', code: 'armature check && armature gates' },
+      { label: 'Verify install', code: 'armature check' },
     ],
   },
 
@@ -118,11 +118,11 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'What exists today',
-          'v0.5.0+ — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a launcher forwarding to Python), the installed CLI (check, modules, where, gates, canon, verify, spec check, donor check), the three measured routes, the 80-tool tools/ shelf (59 CPython tools — five using hand-parsed --key=value flags without --help — and 21 Blender-side bpy tools plus stage_render), shotdiag / measure_shot / measure_weights diagnostics, structured CONDITIONAL rulings, the spend gate (Gate CANON + build_submit_payload.py dry-run / ceiling-gated submitter), the licence map, the experiment record E01–E14, and this page',
+          'v0.5.0+ — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a launcher forwarding to Python), the installed CLI (check, modules, where, gates, canon, verify, spec check, donor check), the three measured routes, the 80-tool tools/ shelf (58 plain-CPython tools — 58/58 on run_tool_main, including 54 argparse tools and four hand-parsed --key=value tools — plus 22 Blender-reaching tools: 21 top-level bpy scripts and stage_render.py, making 59 run_tool_main callers in tools/*.py), shotdiag / measure_shot / measure_weights diagnostics (Gate MEASURE_WEIGHT), structured CONDITIONAL rulings, the spend and routing gates (Gate CANON via canon_spend, Gate SUBMIT via build_submit_payload.py, Gate UPLOAD via build_uploads_payload.py, and Gate ROUTES via build_routes_payload.py), the licence map, the experiment record E01–E14, and this page',
         ],
         [
           'Health & feature passes',
-          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass, growing the suite to 8,051 passed / 59 skipped, identical under -O, followed by post-v0.5.0 shot diagnostics (shotdiag, measure_shot, measure_weights), structured CONDITIONAL rulings, and licence-gate hardening',
+          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag), followed by post-v0.5.0 shot diagnostics (shotdiag, measure_shot, measure_weights), structured CONDITIONAL rulings, upload and route dispatchers (build_uploads_payload.py, build_routes_payload.py), and licence-gate hardening — growing the live suite to 8,440+ passing tests (8,440 passed, 8,523 collected), identical under -O',
         ],
       ],
     },

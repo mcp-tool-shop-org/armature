@@ -71,7 +71,7 @@ and the table has not been retrieved. It is not used as a design constraint here
 depth, normal and semantic maps rendered from a posed parametric body — against a 2D skeleton
 alone:
 
-| | Skeleton-only | Dense 3D-parametric |
+| Metric | Skeleton-only | Dense 3D-parametric |
 |---|---|---|
 | FVD (lower better) | 192.34 | **170.20** |
 | SSIM (higher better) | 0.672 | **0.773** |
@@ -88,9 +88,11 @@ renders those maps from a 3D parametric body and **explicitly bypasses video-bas
 detection**. No 2D estimator in the loop. That is the same architectural decision, taken for the
 same reason, and it is why armature is not a wrapper around a pose extractor.
 
-What none of this establishes: Champ's subject matter is not stylized game characters, and its
-generator is not the one armature will probe. Whether the result transfers is the question the
-repo's first generation experiment exists to ask, not something this page can answer.
+What none of that published literature established on day one: Champ's subject matter was not
+stylized game characters, and its generator was not the Wan 2.x or hosted partner stack armature
+went on to probe. Whether the result transferred was the founding question E02 opened — and E02–E14
+subsequently measured that transfer across the driven, free, and composed routes (summarized at the
+top of this page).
 
 ## Where the risk actually sits
 

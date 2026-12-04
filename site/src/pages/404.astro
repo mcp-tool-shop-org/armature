@@ -12,6 +12,29 @@ const nav = [
   { href: handbookUrl, label: 'Handbook' },
 ];
 
+const recoveryLinks = [
+  {
+    href: withBase('handbook/reading-a-halt/'),
+    label: 'Reading a halt',
+    desc: 'Exit codes, the six-key halt JSON record, registered clauses, and CLI flags.',
+  },
+  {
+    href: withBase('handbook/license-gate/'),
+    label: 'The license gate',
+    desc: 'Commercial-use verification, Gate MEASURE_WEIGHT, structured CONDITIONAL rulings, and the three traps.',
+  },
+  {
+    href: withBase('handbook/roadmap/'),
+    label: 'Roadmap',
+    desc: 'Fourteen closed experiments, built vs filled, drift tripwires, and what remains open.',
+  },
+  {
+    href: `${config.repoUrl}/tree/main/docs`,
+    label: 'GitHub docs/',
+    desc: 'Looking for a raw docs/ file (such as ROADMAP.md or license-map.md)? Browse the repository tree directly.',
+  },
+];
+
 const title = `404 — ${config.brandName}`;
 const description = 'Page not found.';
 ---
@@ -31,20 +54,23 @@ const description = 'Page not found.';
     <PageHead title={title} description={description} noindex={true} />
   </Fragment>
 
-  <section class="relative overflow-hidden rounded-3xl border border-edge bg-gradient-to-b from-surface-raised/60 to-surface px-6 py-16 md:px-12">
+  <section
+    aria-labelledby="not-found-heading"
+    class="relative overflow-hidden rounded-3xl border border-edge bg-gradient-to-b from-surface-raised/60 to-surface px-6 py-16 md:px-12"
+  >
     <div class="relative">
       <div class="inline-flex items-center gap-2 rounded-full border border-edge bg-surface/60 px-3 py-1 text-xs text-muted">
-        <span class="h-2 w-2 rounded-full bg-accent"></span>
+        <span class="h-2 w-2 rounded-full bg-accent" aria-hidden="true"></span>
         <span>404 · Not found</span>
       </div>
 
-      <h1 class="mt-6 text-4xl font-semibold tracking-tight md:text-6xl">
+      <h1 id="not-found-heading" class="mt-6 text-4xl font-semibold tracking-tight md:text-6xl">
         Page not found.
         <span class="text-muted"> This route is not in the shot list.</span>
       </h1>
 
       <p class="mt-4 max-w-2xl text-lg text-muted">
-        The URL you requested does not match a page on this site. Return to the overview or open the handbook.
+        The URL you requested does not match a page on this site. Return to the overview, open and search the handbook, or jump straight to a reference page below.
       </p>
 
       <div class="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -58,9 +84,21 @@ const description = 'Page not found.';
           href={handbookUrl}
           class="inline-flex items-center justify-center rounded-xl border border-edge px-5 py-3 text-sm text-body hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
-          Read the handbook
+          Search &amp; read the handbook
         </a>
       </div>
+
+      <nav aria-label="Direct reference destinations" class="mt-10 grid gap-4 md:grid-cols-2">
+        {recoveryLinks.map((item) => (
+          <a
+            href={item.href}
+            class="rounded-2xl border border-edge bg-surface/60 p-5 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
+            <h2 class="text-base font-semibold text-heading">{item.label}</h2>
+            <p class="mt-1 text-sm text-dim">{item.desc}</p>
+          </a>
+        ))}
+      </nav>
     </div>
   </section>
 </BaseLayout>

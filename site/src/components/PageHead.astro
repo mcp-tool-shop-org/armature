@@ -26,3 +26,91 @@ const ogImage = Astro.site ? new URL(withBase('logo-wide.png'), Astro.site).href
 <link rel="icon" type="image/png" sizes="64x64" href={withBase('favicon-64.png')} />
 <link rel="apple-touch-icon" href={withBase('apple-touch-icon.png')} />
 <link rel="manifest" href={withBase('site.webmanifest')} />
+<script is:inline>
+  (() => {
+    document.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest('header details[open] a[href]');
+      if (anchor) {
+        const menu = anchor.closest('details');
+        if (menu) menu.open = false;
+        return;
+      }
+      document.querySelectorAll('header details[open]').forEach((details) => {
+        if (!details.contains(target)) {
+          details.open = false;
+        }
+      });
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      document.querySelectorAll('header details[open]').forEach((details) => {
+        const hadFocus = details.contains(document.activeElement);
+        details.open = false;
+        if (hadFocus) {
+          const summary = details.querySelector('summary');
+          if (summary instanceof HTMLElement) summary.focus();
+        }
+      });
+    });
+
+    const enhancePreviewCopy = () => {
+      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') return;
+      const cards = document.querySelectorAll('main > section:first-of-type .grid > div');
+      if (!cards.length) return;
+      const main = document.getElementById('main');
+      if (!main) return;
+
+      const live = document.createElement('p');
+      live.className = 'sr-only';
+      live.setAttribute('role', 'status');
+      live.setAttribute('aria-live', 'polite');
+      live.setAttribute('aria-atomic', 'true');
+      main.appendChild(live);
+
+      cards.forEach((card) => {
+        const labelEl = card.querySelector('p:first-child');
+        const codeEl = card.querySelector('p code');
+        if (!labelEl || !codeEl || card.querySelector('.copy-snippet-btn')) return;
+        const cmd = (codeEl.textContent || '').trim();
+        if (!cmd) return;
+
+        const row = document.createElement('div');
+        row.className = 'snippet-card-header';
+        labelEl.parentNode.insertBefore(row, labelEl);
+        row.appendChild(labelEl);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'copy-snippet-btn';
+        btn.textContent = 'Copy';
+        btn.setAttribute('aria-label', `Copy command: ${cmd}`);
+        let resetTimer = 0;
+
+        btn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(cmd);
+            btn.textContent = 'Copied';
+            live.textContent = `Copied ${cmd} to clipboard.`;
+            window.clearTimeout(resetTimer);
+            resetTimer = window.setTimeout(() => {
+              btn.textContent = 'Copy';
+            }, 2000);
+          } catch {
+            live.textContent = 'Copy failed; select the command text directly.';
+          }
+        });
+
+        row.appendChild(btn);
+      });
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', enhancePreviewCopy, { once: true });
+    } else {
+      enhancePreviewCopy();
+    }
+  })();
+</script>

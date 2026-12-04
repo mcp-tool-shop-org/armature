@@ -27,9 +27,9 @@ A test count is not the second bar. A demo reel is not the second bar. Until a s
 and used in a real project, armature is `built`, and the roadmap says so out loud. The studio has
 a name for the failure this prevents: tools that get built and never filled.
 
-As of 2026-08-13, armature is **built** by the first bar's own terms — public, hard gates green
-(`shipcheck audit` exit 0), v0.1.0 released. **`filled` remains open**, and this page keeps
-saying so out loud.
+At **v0.5.0+**, armature is **built** by the first bar's own terms — public, hard gates green
+(`shipcheck audit` exit 0), published to PyPI and npm from v0.2.1 onward, 14 experiments closed,
+and 8,440+ passing tests. **`filled` remains open**, and this page keeps saying so out loud.
 
 ## The arc as run — recorded 2026-08-11, after the audit
 
@@ -46,17 +46,19 @@ advances toward the full GLB→video scope — with the same force as its licenc
 current line: the first performer built fresh through facet's route (F01/E33) → the named-bone
 rig (E07) → **the first authored performance of a real character (E08)**.
 
-## The arc as it stands — recorded 2026-08-13
+## The arc as it stands — v0.5.0+ (14 experiments closed)
 
-Twelve experiments closed (E05 withdrawn un-run), and **v0.1.0 — the first marked state of
-the record — released 2026-08-13**. The phase letters below map loosely onto what actually
+**Fourteen experiments have closed** (E01–E14, with E05 withdrawn un-run on a falsified premise),
+and the toolkit has progressed from **v0.1.0** (2026-08-13, the first marked state of the record,
+cut at twelve closed experiments before E13 and E14 closed later the same day) through **v0.5.0+**.
+The phase letters below map loosely onto what actually
 ran: foundation, the exporter and first contact (A–C) held; control (D) became the control
 arc and the **driven route**, proven at shot level and parked for AI-animation buildout;
-identity (E) is measured at the maintainer's eye three ways — driven (E08), unanchored (E11
-wave 1), and through a held world (E12) — with reference-view mechanics now **E13's probe**
+identity (E) was measured at the maintainer's eye three ways — driven (E08), unanchored (E11
+wave 1), and through a held world (E12) — before reference-view mechanics ran as **E13's probe**
 on a hosted identity-lock tier: dispatched, halted at zero spend on two structural premise
 failures, repaired by a support arc that rebuilt the reference kit with true alpha, and
-re-armed, all on 2026-08-13. Continuity (F) waits on the narration shelf. The posture since
+re-armed on 2026-08-13. Continuity (F) waits on the narration shelf. The posture since
 2026-08-12 is a **learning monorepo**: experiments prove paths, no route is canon by
 momentum, and three routes now stand where the plan imagined one.
 
@@ -115,13 +117,20 @@ Named in advance so they can be caught **by name**. Any session may call one; th
 
 ## What is deliberately still open
 
-These are architecture decisions that evidence should settle rather than taste:
+The founding day-one questions (initial exporter control channels, first probe route, shot-as-unit,
+and reference stack vs adapter) were answered across E01–E14. What remains open in `README.md` at
+v0.5.0+ is concrete and evidence-gated:
 
-- Which control channels the exporter emits first, and their exact format conventions.
-- Which generation route the first probe uses — open weights on cloud GPU, or a partner API —
-  gated by the licence map rather than by convenience.
-- Whether the shot or the cut is the tool's output unit.
-- Whether reference views or a trained adapter is the identity mechanism.
+- **`filled` (the second bar of done)** — an accepted armature-produced shot used in a real film,
+  cutscene, or game project.
+- **Arms and hands at speed** — still failing at frame 80 on both seeds and settings (E12);
+  re-scoped presentation-first (wrist and camera staging from the GLB diagnosis before any mesh
+  surgery).
+- **A seam-free camera instrument on photographic worlds** — 0/81 horizon detections across all four
+  E12 room clips reflects a detector expecting a seam the room does not have; a seam-free camera
+  instrument is owed before reading camera numbers on real rooms.
+- **The narration shelf** — beat endpoints, per-chunk prompts, video-time area conditioning, and
+  camera embeddings: adopted and licence-checked where needed, still untested.
 
 **Nothing above is a prediction.** Where the roadmap states a number or a mechanism later, it
 carries the measurement that produced it, or it is marked provisional.
@@ -137,9 +146,12 @@ closed a 28-wave health run — 832 findings fixed, one halt contract for every 
 7,538 tests; and **v0.5.0 (2026-09-07)** landed Stage D visual polish plus the feature pass — the
 sanctioned dry-run / ceiling-gated submitter (`tools/build_submit_payload.py`), installed CLI
 commands (`check`, `modules`, `where`, `gates`, `canon`, `verify`, `spec check`, `donor check`), and
-8,051 passing tests (59 skipped). Subsequent post-v0.5.0 work added Tier A camera / gated DINOv2
-shot diagnostics (`shotdiag`, `tools/measure_shot.py`, `measure_weights`), structured `CONDITIONAL`
-rulings (`by`, `date`, `scope`, `licence_clause`), and licence-gate hardening. *(This section read
+8,051 passing tests (59 skipped) at the v0.5.0 tag. Subsequent post-v0.5.0 work added owned asset
+upload (`tools/build_uploads_payload.py`, `Gate UPLOAD`) and route catalog / dispatch
+(`tools/build_routes_payload.py`, `Gate ROUTES`), Tier A camera and `Gate MEASURE_WEIGHT`-gated
+DINOv2 shot diagnostics (`shotdiag`, `tools/measure_shot.py`, `measure_weights`), structured
+`CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), and licence-gate hardening, growing
+the live suite to **8,440+ passing tests** (8,440 passed / 8,523 collected). *(This section read
 "nothing ships to a package registry" until v0.2.1; re-measured against the registries and release
 list.)* The details, including a
 load-bearing constraint about which workflow filename the release path authenticates, are in

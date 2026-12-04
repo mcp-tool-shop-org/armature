@@ -24,11 +24,29 @@ export default defineConfig({
       // hard config error, not a deprecation warning. The autogenerate config
       // now has to sit inside an `items` array.
       sidebar: [
+        { label: 'Overview', link: '/' },
         {
           label: 'Handbook',
           items: [{ autogenerate: { directory: 'handbook' } }],
         },
+        {
+          label: 'Packages',
+          items: [
+            {
+              label: 'PyPI · armature-studio',
+              link: 'https://pypi.org/project/armature-studio/',
+            },
+            {
+              label: 'npm · @mcptoolshop/armature-studio',
+              link: 'https://www.npmjs.com/package/@mcptoolshop/armature-studio',
+            },
+          ],
+        },
       ],
+      components: {
+        PageTitle: './src/components/PageTitle.astro',
+        TwoColumnContent: './src/components/TwoColumnContent.astro',
+      },
       // The org-wide /favicon.svg 404 has a single cause, found 2026-08-10:
       // site-theme's BaseLayout.astro HARDCODES `<link rel="icon" href="{base}favicon.svg">`
       // with no prop and no head slot, so every repo on the theme points at a file

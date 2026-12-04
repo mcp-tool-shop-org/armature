@@ -1,6 +1,6 @@
 ---
 title: The license gate
-description: No non-commercially licensed model, weight, adapter, preprocessor or dependency — including in experiments — and the two traps that stance caught on day one.
+description: No non-commercially licensed model, weight, adapter, preprocessor or dependency — including in experiments — and the three traps that stance caught in the founding arc.
 sidebar:
   order: 5
 ---
@@ -32,18 +32,23 @@ clause, and the date it was fetched.
 The check is recorded in the spec that introduces the dependency, and the row lands in the map.
 **Entries older than 90 days are advisory until re-fetched** — licences in this space change.
 The same window is mechanical in code: `assembly.MEASURED_FREE_CLASSES` refuses a receipt
-dated in the future (`measurement_dated_in_the_future`), and a CONDITIONAL credit on the
-spend path is load-bearing — a spend that names no loaded component is refused as
-`orphan_attribution`. Partner (hosted API) node classes are ruled by no licence-map row;
-that table is the population a local gate can see.
+dated in the future (`measurement_dated_in_the_future`) and surfaces `measurement_is_advisory`
+past 90 days; **Gate MEASURE_WEIGHT** (`armature_core.measure_weights`) hashes local measurement
+weights on disk (such as `facebook/dinov2-base` `model.safetensors`) against pinned
+`(repo_id, revision, filename, sha256)` rows before any model loader opens them; and every
+accepted **structured `CONDITIONAL` ruling** carries four required fields (`by`, `date`, `scope`,
+`licence_clause`) while a CONDITIONAL credit on the spend path refuses unattributed spends
+(`uncredited_conditional_components`) and spends naming no loaded component (`orphan_attribution`).
+Partner (hosted API) node classes are ruled by no licence-map row; that table is the population a
+local gate can see.
 
 And the rule that catches the most people: **the same family can split across variants.** Check
 the exact variant and version you are about to run, not the family name.
 
-## Two traps this caught immediately
+## Three traps this caught early
 
-Both are the kind of thing the gate exists for, and both are worth knowing whether or not you
-ever touch armature.
+All three are the kind of thing the gate exists for, and all three are worth knowing whether or not
+you ever touch armature.
 
 **1. OpenPose is non-commercial.** The most widely used pose extractor in the entire ControlNet
 ecosystem is under a CMU academic licence permitting use *for your own noncommercial internal
@@ -80,7 +85,9 @@ their own licence. Any pose or depth ControlNet checkpoint gets its own row befo
 
 ## What the map says today
 
-Fetched 2026-08-10.
+Founding rows fetched 2026-08-10–2026-08-13 (now past the 90-day window and therefore flagged
+advisory until re-fetched on next adoption), alongside later dated pins such as `LTX-Video 2B
+v0.9.5` (2026-11-25) and `Gate MEASURE_WEIGHT` stems (2026-11-11).
 
 **Generation models.** **Wan 2.x is the default route** — the only family that is
 unconditionally Apache 2.0 across base, VACE and Fun-Control, and it explicitly disclaims rights

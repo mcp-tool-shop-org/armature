@@ -20,8 +20,9 @@ from it fails a test by name.
 | **1** | a crash: an error the tool did not anticipate | one `<TOOL>_HALT {json}` line, a traceback on stderr |
 
 Never key on the exit code alone under `blender -b -P`: Blender exits 0 when a script's exception
-propagates, which is why the 21 Blender-side tools print the same halt line through a local handler and
-five of the rig tools also write a `halt.json` beside the outputs they did not produce.
+propagates, which is why the 21 top-level `bpy` tools print the same halt line through a local handler
+(`stage_render.py`, the 22nd Blender-reaching tool, prints it through `run_tool_main`) and five of the
+rig tools also write a `halt.json` beside the outputs they did not produce.
 
 ## The halt line
 
@@ -40,16 +41,19 @@ keys:
 - `message` is the refusal's own prose, written for a person: what was measured (the value, the path,
   the frame, the file), which clause fired, and what to change (a flag, a file, a value).
 - `evidence.clause` is the machine-readable word a caller branches on. The clause vocabulary —
-  698 words at v0.4.0, expanded with subsequent Stage D and post-v0.5.0 gates — is held by
-  `tests/test_refusal_clauses.py`; an unregistered clause fails the suite.
+  **1,263** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
+  698 words at v0.4.0 across Stage D and post-v0.5.0 gates) — is pinned by equality; an unregistered
+  clause fails the suite.
 - The record is strict JSON with the tool's prose left as prose; where the terminal's encoding cannot
   carry a character, that character falls back to a `\uXXXX` escape rather than the line failing to
   print, and the exit code is unaffected either way.
 
 The one implementation of the CPython contract is `armature_core.parts.run_tool_main`; its docstring
-is the specification, and CPython instruments adopt it across `tools/` (`run_tool_main` is used in
-60 tool modules). The recorded exceptions are the Blender-side handlers above and the clean-room
-classifier gate, which runs where the package cannot be imported.
+is the specification, and **59 `tools/*.py` modules** call `run_tool_main` (all **58** plain-CPython
+tools — 58/58 — plus `stage_render.py`). The recorded exceptions are the 21 top-level `bpy` scripts
+under `tools/` (which run local Blender-side halt handlers) and the three standalone clean-room
+scripts under `.github/actions/clean-room/` (`classifier_gate.py`, `lazy_import_probe.py`, and
+`sbom_emit.py`), which run where `armature_core` cannot be imported.
 
 ## Three refusals you will meet
 
@@ -86,18 +90,23 @@ The installed `armature` CLI (`armature_core.cli`) exposes eight top-level comma
 `--help`: `check`, `modules`, `where`, `gates`, `canon` (`resolve`, `coverage`, `check`, `spend`,
 `subjects`), `verify`, `spec check`, and `donor check`.
 
-Under `tools/` (80 scripts total: 59 plain-CPython tools and 21 Blender-side `bpy` tools, plus
-`stage_render` driving Blender lazily), every argparse-based CPython instrument answers
-`python tools/<name>.py --help` with one sentence saying what it does
-and to whom, text on every flag that reaches an operator, `choices=` where a value set exists, and the
-default named where a default matters. The four spend/gate tools (`build_r2v_payload`,
-`build_lora_arm_payload`, `gate_saved_graph`, `canon_gate`) plus the sanctioned submitter
-(`build_submit_payload`, dry-run and ceiling-gated) carry an epilogue naming the route and
-what a refusal costs. Five instruments parse `--key=value` by hand rather than through argparse —
+Under `tools/` (**80 scripts total**: **58** plain-CPython tools — 58/58 on `run_tool_main` — and
+**22** Blender-reaching tools comprising **21** top-level `bpy` scripts plus `stage_render.py`, which
+drives Blender lazily and also calls `run_tool_main`), all **54** argparse-based CPython instruments
+answer `python tools/<name>.py --help` with one sentence saying what it does and to whom, text on
+every flag that reaches an operator, `choices=` where a value set exists, the default named where a
+default matters, and an `--help` epilogue (`epilog=`) naming the route, gate, or refusal contract.
+On the spend and network boundary, `canon_gate` and the seven `canon_spend` payload builders sit
+beside `gate_saved_graph`, `build_submit_payload.py` (`Gate SUBMIT` / `Gate CEILING_BUDGET`, the one
+dry-run / ceiling-gated Comfy Cloud submitter), `build_uploads_payload.py` (`Gate UPLOAD`, the only
+other network writer in the repo, authoring the `--uploads` maps six builders require via `--dry-run`
+SHA-256 names or live `curl.exe` multipart upload), and `build_routes_payload.py` (`Gate ROUTES`,
+the `specs/routes.json` route catalog and dispatcher across all nine graph builders,
+`gate_saved_graph`, `fetch_run`, `build_submit_payload`, and `build_uploads_payload`). Five instruments parse `--key=value` by hand rather than through argparse —
 `stage_render`, `make_sheet`, `analyze_p3`, `rig_sheet_compose`, `sheet_compose` — so `--help` is not
 a route they serve; each refuses an unknown token by name and prints its own flag set in the refusal.
-The 21 Blender-side `bpy` tools run only as `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py`
-on one of those fails with `No module named 'bpy'`. The snapshot inventory is in
+The 21 top-level `bpy` tools (and `stage_render.py` when rendering) run under `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py`
+on a top-level `bpy` script fails with `No module named 'bpy'`. The snapshot inventory is in
 [docs/tools.md](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/tools.md), generated
 from the docstrings.
 
@@ -113,8 +122,9 @@ Blender-driving fixtures run; without it those tests skip visibly), and `ARMATUR
 packaging test invokes). CI's exact recipe is the `python-tests` job in `.github/workflows/ci.yml`,
 on Python 3.11 and 3.13; `verify.ps1` runs the suite twice (once under `-O`, because a gate that an
 optimiser flag can delete is not a gate) and then builds the package and installs it into two clean
-rooms. At v0.5.0 the suite reads 8,051 passed and 59 skipped on the rig (up from 7,538 passed / 64
-skipped at v0.4.0 and 7,811 / 66 after Stage D), identical under `-O`.
+rooms. The live suite runs **8,440+ passing tests** (8,440 passed / 8,523 collected on the rig; up
+from 7,538 passed / 64 skipped at v0.4.0, 7,811 / 66 after Stage D, and 8,051 / 59 at v0.5.0),
+identical under `-O`.
 
 Two things the suite holds that are easy to break from outside: every `<TOOL>_HALT` line must be
 strict JSON, and a tool's success token must be the one its halt token pairs with — a second all-caps

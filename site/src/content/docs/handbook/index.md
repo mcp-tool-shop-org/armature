@@ -1,6 +1,6 @@
 ---
 title: The armature handbook
-description: What armature is, the thesis under test, and the honest measured state of the repo.
+description: What armature is, the measured thesis, and the honest measured state of the repo.
 sidebar:
   order: 1
 ---
@@ -43,13 +43,18 @@ a refusal that names what it measured and what to change, a progress line for ev
 waits, `--help` on every instrument, a suite that grew from 1,359 tests to 7,538. What an
 operator now reads on screen is on its own page — [Reading a halt](./reading-a-halt/).
 
-**v0.5.0 is Stage D plus the feature pass.** A sanctioned in-repo submitter sits on the spend
-(`tools/build_submit_payload.py`, dry-run / ceiling-gated, no live credits in the suite). The
-installed CLI includes `check`, `modules`, `where`, `gates`, `canon`, `verify`, `spec check`, and
-`donor check`. The suite is **8,051 passed / 59 skipped** (2026-09-07; identical under `-O`). Post-v0.5.0
-additions landed `shotdiag` / `tools/measure_shot.py` / `measure_weights` (Tier A camera diagnostics and
-gated DINOv2 masked identity measurement), structured `CONDITIONAL` rulings (`by`, `date`, `scope`,
-`licence_clause`), and licence-gate hardening. Not 1.0.0: `filled` is still open.
+**v0.5.0+ is Stage D, the feature pass, and post-v0.5.0 diagnostics and routing.** Sanctioned
+in-repo spend, upload, and routing tools sit on the cloud boundary (`tools/build_submit_payload.py`
+for dry-run / ceiling-gated submission, `tools/build_uploads_payload.py` for content-addressed or
+`curl.exe` asset uploads under `Gate UPLOAD`, and `tools/build_routes_payload.py` for the
+`specs/routes.json` route catalog and dispatcher under `Gate ROUTES` — no live credits in the
+suite). The installed CLI includes `check`, `modules`, `where`, `gates`, `canon`, `verify`,
+`spec check`, and `donor check`. Post-v0.5.0 additions landed `shotdiag` / `tools/measure_shot.py` /
+`measure_weights` (Tier A camera diagnostics and `Gate MEASURE_WEIGHT`-gated DINOv2 masked identity
+measurement), structured `CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), and
+licence-gate hardening, growing the live suite to **8,440+ passing tests** (8,440 passed / 8,523
+collected; up from 8,051 passed / 59 skipped at the 2026-09-07 v0.5.0 tag; identical under `-O`).
+Not 1.0.0: `filled` is still open.
 
 ## Install
 
@@ -57,15 +62,24 @@ gated DINOv2 masked identity measurement), structured `CONDITIONAL` rulings (`by
 pip install armature-studio
 ```
 
+Or install the npm launcher, which forwards the same `armature` command to your Python environment:
+
 ```bash
-npm install -g @mcptoolshop/armature-studio   # the same command, as a launcher
+npm install -g @mcptoolshop/armature-studio
 ```
+
+Quick verification commands:
 
 ```bash
 armature check
 armature modules
 armature where
 armature gates
+```
+
+Inspect individual gate and verification subcommands:
+
+```bash
 armature canon --help
 armature verify --help
 armature spec check --help
@@ -80,7 +94,7 @@ where a script on your Python could not import `bpy` at all, and shipping one wo
 promise the package cannot keep. The npm package is a launcher, not a port — a second copy of
 a threshold in a second language is how a threshold drifts.
 
-| | Measured, as of v0.5.0+ |
+| Counter | Measured, as of v0.5.0+ |
 |---|---|
 | Experiments closed | **14** (one more withdrawn un-run on a falsified premise) — the control arc · rig repair and skeleton approval · **the first painted shot** · the clean-chain baseline · densified driving · the no-control route's instructive hard fail · **the free route's first held world** · **the composed route's identity verdict** (E13, its whole dispatch–halt–repair–run arc inside one date) · **the LoRA scene-lever priced live** (E14 — the character holds on `technically_color`, fails on the photo-real pair; zero partner credits) |
 | Routes | the **driven route** (rig-rendered pose → Animate; proven at shot level, parked — licence-clear for its unpark) · the **free route** (authored start frame → camera tier at the 6.0 / uni_pc baseline; LoRA scene-lever measured live — E14) · the **composed route**, graduated by E13: identity-locked, model-decided cinematography from authored references, worlds steered by what the references carry |
@@ -108,17 +122,25 @@ payload is written, the gate checks it **both ways**: that the submission covers
 that everything in the submission *is* canon. The second direction is the one that catches
 things — a prompt naming a garment the character does not own reads perfectly well to a human.
 
-Three details matter more than the feature:
+Four details matter more than the feature:
 
-- **It fires before the output directory exists.** Gate CANON lives inside the seven payload
-  builders that call `gate_spend` (`build_animate_payload`, `build_assembly_payload`,
-  `build_camera_i2v_payload`, `build_i2v_payload`, `build_lora_arm_payload`, `build_payload`,
-  `build_r2v_payload`), as well as `canon_gate.py` and `armature canon spend` — so a refusal
-  leaves no output directory behind to be mistaken later for work that happened.
-- **Submission itself is gated by `tools/build_submit_payload.py`.** Since v0.5.0, the one
-  in-repo submitter verifies digest-matched admission records, re-runs `verify` and Gate S/L
-  in-process, checks the ceiling ledger (`ceiling.submissions`), and gates live `curl.exe`
-  submission behind `--dry-run` (which tests and CI always use so no live credits are spent).
+- **It fires before the output directory exists.** Gate CANON lives inside the seven spend payload
+  builders that call `canon_spend` (`build_animate_payload`, `build_camera_i2v_payload`,
+  `build_i2v_payload`, `build_lora_arm_payload`, `build_payload`, `build_r2v_payload`, and
+  `build_t2v_payload` — wrapping `armature_core.canon.gate_write` in `tools/canon_gate.py`; by
+  contrast, `build_assembly_payload` and `build_cascade_payload` assemble authored frames without
+  arming Gate CANON), as well as `canon_gate.py` and `armature canon spend` — so a refusal leaves
+  no output directory behind to be mistaken later for work that happened.
+- **Submission, uploads, and route dispatch have owned gates.** Since v0.5.0+,
+  `tools/build_submit_payload.py` (`Gate SUBMIT` / `Gate CEILING_BUDGET`) is the one in-repo credit
+  submitter — verifying digest-matched admission records, re-running `verify` and Gate S/L
+  in-process, checking the ceiling ledger (`ceiling.submissions`), and gating live `curl.exe`
+  submission behind `--dry-run`. Beside it sit `tools/build_uploads_payload.py` (`Gate UPLOAD` —
+  the only other network writer in the repo, authoring the `--uploads` maps six builders require via
+  `--dry-run` SHA-256 content-addressed names or live `curl.exe` multipart upload) and
+  `tools/build_routes_payload.py` (`Gate ROUTES` — the `specs/routes.json` route catalog and
+  dispatcher across all nine graph builders, `gate_saved_graph`, `fetch_run`,
+  `build_submit_payload`, and `build_uploads_payload`).
 - **It raises; it is not an `assert`.** `assert` is deleted by `-O`, so the suite runs a second
   time under `-O` in CI to prove the gate still fires.
 - **The escape cannot be worn by a subject that has canon.** `--no-canon` on a character with a
