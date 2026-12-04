@@ -818,3 +818,43 @@ def test_determinism_still_passes_and_still_fires_on_a_real_displacement():
     b["neck"]["positions"][3, 1] += 1e-3
     with pytest.raises(parts.GatePartsDeterminism, match=r"vertices differ by up to"):
         parts.gate_parts_determinism(a, b, 1.069)
+
+
+@pytest.mark.parametrize("bad_diag", [None, "wide", []])
+def test_rigid_arrival_and_determinism_refuse_non_numeric_bbox_diagonal_cleanly(bad_diag):
+    """F-7f18db1f: require_finite runs before float() in both gates and observations coerce cleanly."""
+    with pytest.raises(parts.GateRigidArrival, match=r"not a number"):
+        parts.gate_rigid_arrival([_obs("a")], bad_diag)
+    with pytest.raises(parts.GatePartsDeterminism, match=r"not a number"):
+        parts.gate_parts_determinism(_fp(), _fp(), bad_diag)
+
+
+def test_rigid_arrival_uses_coerced_floats_from_string_observations():
+    """F-7f18db1f: numeric strings in observations are coerced once before numeric comparison."""
+    ok_obs = [{"name": "chest", "max_transform_error": "0.0",
+               "max_pair_distance_change": "0.0", "max_displacement": "0.5"}]
+    ev = parts.gate_rigid_arrival(ok_obs, 1.0)
+    assert ev["gate"] == "RIGID"
+
+    bad_obs = [{"name": "chest", "max_transform_error": "0.5",
+                "max_pair_distance_change": "0.0", "max_displacement": "0.5"}]
+    with pytest.raises(parts.GateRigidArrival, match=r"did not arrive whole"):
+        parts.gate_rigid_arrival(bad_obs, 1.0)
+
+
+def test_gate_out_writable_refuses_directory_empty_and_file_parent(tmp_path):
+    """F-a32c914f: gate_out_writable refuses directory collisions and invalid/unwritable paths upfront."""
+    from armature_core.errors import ArmatureError
+
+    out_dir = tmp_path / "existing_dir"
+    out_dir.mkdir()
+    with pytest.raises(ArmatureError) as dir_exc:
+        parts.gate_out_writable(str(out_dir), exc=ArmatureError)
+    assert dir_exc.value.evidence["clause"] == "out_path_is_a_directory"
+
+    parent_file = tmp_path / "not_a_dir"
+    parent_file.write_text("file", encoding="utf-8")
+    for bad in ("", "   ", None, True, str(parent_file / "child.json")):
+        with pytest.raises(ArmatureError) as bad_exc:
+            parts.gate_out_writable(bad, exc=ArmatureError)
+        assert bad_exc.value.evidence["clause"] == "out_path_not_writable"

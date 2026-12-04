@@ -297,9 +297,27 @@ def licence_advisory_after(fetched):
     return (when + datetime.timedelta(days=LICENCE_ADVISORY_DAYS)).isoformat()
 
 
+def _resolve_today_or_raise(today):
+    """Normalize optional `today` against UTC today, or raise `MeasureWeightGate`."""
+    resolved_today, today_err = _inspect_today(today)
+    if today_err is not None:
+        msg, hint, extra = today_err
+        ev = {
+            "gate": "MEASURE_WEIGHT",
+            "andon": "MeasureWeightGate",
+            "clause": "invalid_conditional_ruling",
+            "code": "invalid_conditional_ruling",
+            "message": msg,
+            "hint": hint,
+        }
+        ev.update(extra)
+        raise MeasureWeightGate(f"{msg} (hint: {hint})", ev)
+    return resolved_today
+
+
 def licence_age_reading(row, today=None):
     """Advisory-age metadata for one applied measurement-weight ruling."""
-    today_iso = today or datetime.date.today().isoformat()
+    today_iso = _resolve_today_or_raise(today).isoformat()
     fetched = row.get("fetched")
     advisory_after = licence_advisory_after(fetched)
     past_advisory = bool(advisory_after and today_iso > advisory_after)
@@ -627,63 +645,81 @@ def gate_measurement_weight(
             },
         )
 
-    resolved_today, today_err = _inspect_today(today)
-    if today_err is not None:
-        msg, hint, extra = today_err
-        ev = {
-            "gate": "MEASURE_WEIGHT",
-            "andon": "MeasureWeightGate",
-            "clause": "invalid_conditional_ruling",
-            "code": "invalid_conditional_ruling",
-            "message": msg,
-            "hint": hint,
-        }
-        ev.update(extra)
-        raise MeasureWeightGate(f"{msg} (hint: {hint})", ev)
+    resolved_today = _resolve_today_or_raise(today)
     today_iso = resolved_today.isoformat()
 
-    if not path or not os.path.isfile(path):
+    try:
+        path_raw = os.fspath(path) if isinstance(path, os.PathLike) else path
+    except TypeError:
+        path_raw = None
+    if not isinstance(path_raw, str) or not path_raw or not os.path.isfile(path_raw):
+        path_ev = (
+            str(path)
+            if isinstance(path_raw, str)
+            else (repr(path) if path is not None else None)
+        )
         raise MeasureWeightGate(
             f"measurement weight path {path!r} is not an existing file on disk",
             {
                 "gate": "MEASURE_WEIGHT",
                 "andon": "MeasureWeightGate",
                 "clause": "weight_path_not_a_file",
-                "path": str(path) if path is not None else None,
+                "path": path_ev,
             },
         )
 
-    size_bytes = os.path.getsize(path)
+    try:
+        size_bytes = os.path.getsize(path_raw)
+        digest = sha256_file_bytes(path_raw) if size_bytes > 0 else None
+    except OSError as err:
+        raise MeasureWeightGate(
+            f"measurement weight file {path_raw!r} could not be read: {err}",
+            {
+                "gate": "MEASURE_WEIGHT",
+                "andon": "MeasureWeightGate",
+                "clause": "weight_file_unreadable",
+                "path": os.path.abspath(path_raw),
+                "error": str(err),
+            },
+        ) from None
     if size_bytes <= 0:
         raise MeasureWeightGate(
-            f"measurement weight file {path!r} is zero bytes",
+            f"measurement weight file {path_raw!r} is zero bytes",
             {
                 "gate": "MEASURE_WEIGHT",
                 "andon": "MeasureWeightGate",
                 "clause": "weight_file_empty",
-                "path": os.path.abspath(path),
+                "path": os.path.abspath(path_raw),
                 "size_bytes": int(size_bytes),
             },
         )
 
-    basename = os.path.basename(path)
-    digest = sha256_file_bytes(path)
-    stem_hit = classify_weight_stem(basename, stems=stems)
+    basename = os.path.basename(path_raw)
+    resolved_basename = os.path.basename(os.path.realpath(path_raw))
+    stem_names = [basename] if resolved_basename == basename else [basename, resolved_basename]
+    stem_hit = None
+    for cand_name in stem_names:
+        stem_hit = classify_weight_stem(cand_name, stems=stems)
+        if stem_hit is not None:
+            break
     if stem_hit is not None:
         stem, stem_row = stem_hit
+        ev_banned = {
+            "gate": "MEASURE_WEIGHT",
+            "andon": "MeasureWeightGate",
+            "clause": "weight_banned",
+            "matched_stem": stem,
+            "filename": basename,
+            "sha256": digest,
+            "licence": stem_row.get("licence"),
+            "licence_age": licence_age_reading(stem_row, today=today_iso),
+        }
+        if resolved_basename != basename:
+            ev_banned["resolved_filename"] = resolved_basename
         raise MeasureWeightGate(
             f"measurement weight {basename!r} matches banned model stem {stem!r} "
             f"({stem_row.get('licence')}); non-commercial weights are forbidden",
-            {
-                "gate": "MEASURE_WEIGHT",
-                "andon": "MeasureWeightGate",
-                "clause": "weight_banned",
-                "matched_stem": stem,
-                "filename": basename,
-                "sha256": digest,
-                "licence": stem_row.get("licence"),
-                "licence_age": licence_age_reading(stem_row, today=today_iso),
-            },
+            ev_banned,
         )
 
     rows = MEASUREMENT_WEIGHTS if table is None else table
@@ -772,7 +808,7 @@ def gate_measurement_weight(
                         "filename": basename,
                         "sha256": digest,
                         "licence": row.get("licence"),
-                        "licence_age": licence_age_reading(row, today=today),
+                        "licence_age": licence_age_reading(row, today=today_iso),
                     },
                 )
             if not _ruling_covers_row(validated_ruling, row):
@@ -797,7 +833,7 @@ def gate_measurement_weight(
                         "filename": basename,
                         "sha256": digest,
                         "licence": row.get("licence"),
-                        "licence_age": licence_age_reading(row, today=today),
+                        "licence_age": licence_age_reading(row, today=today_iso),
                     },
                 )
 

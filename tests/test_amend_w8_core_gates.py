@@ -100,10 +100,13 @@ RECORDED_GATE_RAISES = {
     # WAVE 34 (feature-execute → pin-fix): cli gained Gate CANON subcommands
     # (`unknown_subject`, `gated_text_is_not_shipped_text`). RE-DERIVED on merged main.
     ("cli.py", "GateCanon"): 2,
+    # 2026-12-04 core-gates-cli Stage A: cli +2 RouteGate (`frame_triple`, `unreadable_attribution`).
+    ("cli.py", "RouteGate"): 2,
     # WAVE 35 (feature-execute → pin-fix): 15 -> 17. `load_detection_rows` /
     # `check_donor_clip` (`unreadable_gate_input`) — the `armature donor check` CLI
     # surface. RE-DERIVED on merged main @ d932ebc.
-    ("donor_gate.py", "DonorGate"): 17,
+    # 2026-12-04 core-gates-cli Stage A: 17 -> 18 (`_unreadable_input` helper).
+    ("donor_gate.py", "DonorGate"): 18,
     # WAVE 34: G1 gained `frame_exceeds_trained_horizon` (max_frames=81 on wan-* profiles).
     # RE-DERIVED on merged main — was 2 (unknown profile + frame-not-legal).
     ("gates.py", "G1GeneratorLegality"): 3,
@@ -175,7 +178,9 @@ RECORDED_GATE_RAISES = {
     # `generator_family_contradicted` (F-f1234354 — Gate L's family is now reconciled
     # against the loaded weights). RE-DERIVED with `==` in this worktree; BRANCH-LOCAL.
     # post-#26 licence-gate gaps: 50 -> 51 (`unclassified_in_gated_family` in verify).
-    ("route_gates.py", "RouteGate"): 51,  # +3 w12: unreadable_node,
+    # 2026-12-04 core-gates-cli Stage A: 51 -> 54 (`invalid_allow_argument`,
+    # `non_finite_graph_value`, `unparseable_file`).
+    ("route_gates.py", "RouteGate"): 54,  # +3 w12: unreadable_node,
                                           # uncredited_conditional_component,
                                           # attribution_for_unconditional_row
                                           # +1 w14: orphan_attribution (F-74787978) — the
@@ -329,7 +334,8 @@ def test_the_derived_population_is_the_one_this_file_records():
     # WAVE 34 pin-fix: 115 → 118 (+1 G1 horizon, +2 cli GateCanon).
     # WAVE 35 pin-fix: 118 → 120 (+2 DonorGate on donor-check CLI surface).
     # post-#26 licence-gate gaps: 120 -> 121 (+1 RouteGate unclassified_in_gated_family).
-    assert sum(counted.values()) == sum(RECORDED_GATE_RAISES.values()) == 121
+    # 2026-12-04 core-gates-cli Stage A: 121 -> 127 (+2 cli RouteGate, +1 donor_gate DonorGate, +3 route_gates RouteGate).
+    assert sum(counted.values()) == sum(RECORDED_GATE_RAISES.values()) == 127
 
 
 def test_every_gate_raise_carries_evidence_naming_its_own_andon():

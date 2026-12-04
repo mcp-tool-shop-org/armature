@@ -472,3 +472,22 @@ def test_the_defaults_camera_block_still_parses_unchanged(tmp_path):
         azimuth_start_deg=0, azimuth_sweep_deg=-360.0, lens_mm=35, sensor_mm=36.0,
         fit_margin=1.15, clip_start=0.05, clip_end=1000.0))
     assert ok["camera"]["elevation_deg"] == -8.0 and ok["camera"]["radius"] == 3.0
+
+
+def test_load_spec_refuses_missing_non_utf8_and_invalid_json_with_spec_error(tmp_path):
+    """F-53847d45: shotspec.load_spec raises SpecError(clause='unreadable_spec') on IO/decode errors."""
+    with pytest.raises(SpecError) as miss_exc:
+        shotspec.load_spec(str(tmp_path / "missing_spec.json"))
+    assert miss_exc.value.evidence["clause"] == "unreadable_spec"
+
+    bad_utf8 = tmp_path / "bad_utf8_spec.json"
+    bad_utf8.write_bytes(b"\xff\xfe")
+    with pytest.raises(SpecError) as utf_exc:
+        shotspec.load_spec(str(bad_utf8))
+    assert utf_exc.value.evidence["clause"] == "unreadable_spec"
+
+    bad_json = tmp_path / "bad_json_spec.json"
+    bad_json.write_text("{corrupt", encoding="utf-8")
+    with pytest.raises(SpecError) as json_exc:
+        shotspec.load_spec(str(bad_json))
+    assert json_exc.value.evidence["clause"] == "unreadable_spec"

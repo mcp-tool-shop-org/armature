@@ -221,6 +221,23 @@ def row(subject, census=None):
     return table.get(subject)
 
 
+def load_census(path):
+    """Read and validate an override canon census JSON file, or return None if omitted."""
+    if not path:
+        return None
+    import json
+
+    try:
+        with open(path, encoding="utf-8") as fh:
+            loaded = json.load(fh)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
+        _refuse(
+            f"could not read canon census {path}: {err}",
+            {"clause": "unreadable_census", "path": str(path), "error": str(err)},
+        )
+    return gate_census_table(loaded)
+
+
 # · ANDON at IMPORT — the half a run-time-only check does not have, and the shape
 # `route_gates.gate_alias_table()` already uses one file over: a hand-edited table that
 # mirrors a ratification decision drifts when the decision is re-taken, and the cheapest

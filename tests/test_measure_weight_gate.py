@@ -669,3 +669,69 @@ def test_m1_every_measurement_weight_row_carries_dated_fetch_and_mirrors_license
     for stem, row in MW.DISTINCTIVE_BANNED_STEMS.items():
         datetime.date.fromisoformat(row["fetched"])
         assert row["source"].startswith("https://"), stem
+
+
+def test_conditional_refusals_and_licence_age_accept_datetime_date_today(tmp_path):
+    """F-5c01670b: datetime.date today works across conditional refusals and licence_age_reading."""
+    w, table = _conditional_table_row(tmp_path)
+    d_today = datetime.date(2026, 11, 25)
+
+    with pytest.raises(MeasureWeightGate) as exc_unaccepted:
+        MW.gate_measurement_weight(str(w), table=table, today=d_today)
+    assert exc_unaccepted.value.evidence["clause"] == "weight_conditional_unaccepted"
+
+    with pytest.raises(MeasureWeightGate) as exc_scope:
+        MW.gate_measurement_weight(
+            str(w),
+            ruling={
+                "by": "release-signoff",
+                "date": "2026-11-25",
+                "scope": "different-org/other-model",
+                "licence_clause": "Custom §2.1",
+            },
+            table=table,
+            today=d_today,
+        )
+    assert exc_scope.value.evidence["clause"] == "ruling_out_of_scope"
+
+    reading = MW.licence_age_reading(table[0], today=d_today)
+    assert reading["past_advisory_days"] is False
+    utc_reading = MW.licence_age_reading(table[0], today=None)
+    assert isinstance(utc_reading["past_advisory_days"], bool)
+
+    with pytest.raises(MeasureWeightGate) as exc_bad_today:
+        MW.licence_age_reading(table[0], today=True)
+    assert exc_bad_today.value.evidence["clause"] == "invalid_conditional_ruling"
+
+
+def test_non_pathlike_unreadable_file_and_realpath_banned_stem(tmp_path, monkeypatch):
+    """F-64346251: non-pathlikes, OSError on size/hash, and realpath stem classification refuse cleanly."""
+    w, table = _conditional_table_row(tmp_path)
+
+    for bad_path in ([str(w)], 123, True, None):
+        with pytest.raises(MeasureWeightGate) as path_exc:
+            MW.gate_measurement_weight(bad_path, table=table)
+        assert path_exc.value.evidence["clause"] == "weight_path_not_a_file", repr(bad_path)
+
+    def _boom_hash(_path):
+        raise PermissionError("simulated read denial")
+
+    monkeypatch.setattr(MW, "sha256_file_bytes", _boom_hash)
+    with pytest.raises(MeasureWeightGate) as hash_exc:
+        MW.gate_measurement_weight(str(w), table=table)
+    assert hash_exc.value.evidence["clause"] == "weight_file_unreadable"
+    monkeypatch.undo()
+
+    alias = tmp_path / "alias.safetensors"
+    alias.write_bytes(b"unknown-alias-bytes")
+    real_realpath = os.path.realpath
+    monkeypatch.setattr(
+        os.path,
+        "realpath",
+        lambda p: str(tmp_path / "monst3r_model.safetensors") if os.path.abspath(str(p)) == str(alias) else real_realpath(p),
+    )
+    with pytest.raises(MeasureWeightGate) as banned_exc:
+        MW.gate_measurement_weight(str(alias), table=table)
+    assert banned_exc.value.evidence["clause"] == "weight_banned"
+    assert banned_exc.value.evidence["matched_stem"] == "monst3r"
+    assert banned_exc.value.evidence["resolved_filename"] == "monst3r_model.safetensors"

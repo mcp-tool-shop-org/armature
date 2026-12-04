@@ -673,3 +673,38 @@ def test_canon_does_not_carry_its_own_unwrap_loop_any_more():
     body = src.split('"""', 2)[-1]
     assert "for key in GRAPH_WRAPPER_KEYS" not in body
     assert "normalise_graph" in body
+
+
+def test_canon_load_refuses_non_utf8_and_non_string_or_empty_phrases(tmp_path):
+    """F-f035f4b8: canon.load catches UnicodeDecodeError and validates occupant/legal_clauses phrases."""
+    bad_utf8 = tmp_path / "bad_canon.json"
+    bad_utf8.write_bytes(b"\xff\xfe\x80")
+    with pytest.raises(GateCanon) as utf_exc:
+        C.load(str(bad_utf8))
+    assert utf_exc.value.evidence["clause"] == "unreadable"
+
+    base = json.loads(open(os.path.join(FIXTURES, "probe.surfaces.json"), encoding="utf-8").read())
+
+    bad_legal = json.loads(json.dumps(base))
+    bad_legal["legal_clauses"] = [{"id": "c1", "phrase": 456}]
+    bad_legal_path = tmp_path / "bad_legal.json"
+    bad_legal_path.write_text(json.dumps(bad_legal), encoding="utf-8")
+    with pytest.raises(GateCanon) as legal_exc:
+        C.load(str(bad_legal_path))
+    assert legal_exc.value.evidence["clause"] == "legal_clause_needs_id_and_phrase"
+
+    for bad_phrase in (789, "   "):
+        bad_occ = json.loads(json.dumps(base))
+        bad_occ["surfaces"][0]["occupant"] = {"kind": "prompt", "phrase": bad_phrase, "ratified": True}
+        bad_occ_path = tmp_path / "bad_occ.json"
+        bad_occ_path.write_text(json.dumps(bad_occ), encoding="utf-8")
+        with pytest.raises(GateCanon) as occ_exc:
+            C.load(str(bad_occ_path))
+        assert occ_exc.value.evidence["clause"] == "occupant_phrase_invalid"
+
+    bare_occ = json.loads(json.dumps(base))
+    bare_occ["surfaces"][0]["occupant"] = {"kind": "bare"}
+    bare_path = tmp_path / "bare_occ.json"
+    bare_path.write_text(json.dumps(bare_occ), encoding="utf-8")
+    loaded = C.load(str(bare_path))
+    assert loaded["surfaces"][0]["occupant"]["kind"] == "bare"

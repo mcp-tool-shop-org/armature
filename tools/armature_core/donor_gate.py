@@ -67,6 +67,16 @@ class DonorGate(GateFailure):
     gate = "DONOR"
 
 
+def _unreadable_input(message, path, err):
+    """Refuse an unreadable directory, image, or detection JSON as DonorGate."""
+    raise DonorGate(
+        message,
+        {"gate": "DONOR", "andon": "DonorGate",
+         "clause": "unreadable_gate_input",
+         "path": str(path), "error": str(err)},
+    ) from None
+
+
 def frame_paths(frames_dir):
     """The lossless frames, in temporal order.
 
@@ -94,7 +104,13 @@ def frame_paths(frames_dir):
     all, so it reads the population the same way — and the RAW directory count rides in
     the evidence beside `n_total`, so a dropped file is visible rather than inferred.
     """
-    listing = os.listdir(frames_dir)
+    try:
+        listing = os.listdir(frames_dir)
+    except OSError as err:
+        _unreadable_input(
+            f"could not list frames directory {frames_dir!r}: {err}",
+            frames_dir, err,
+        )
     names = [f for f in listing if f.lower().endswith(".png")]
     bad = [n for n in names if not os.path.splitext(n)[0].isdigit()]
     if bad:
@@ -132,7 +148,13 @@ def mean_consecutive_frame_difference(paths):
     per_pair = []
     prev = None
     for p in paths:
-        arr = np.asarray(Image.open(p).convert("RGB"), dtype=np.float64)
+        try:
+            with Image.open(p) as im:
+                arr = np.asarray(im.convert("RGB"), dtype=np.float64)
+        except (OSError, ValueError) as err:
+            _unreadable_input(
+                f"could not decode frame image {p!r}: {err}", p, err,
+            )
         if prev is not None:
             if arr.shape != prev.shape:
                 raise DonorGate(
@@ -559,8 +581,13 @@ def load_detection_rows(path):
     """
     import json
 
-    with open(path, encoding="utf-8") as fh:
-        raw = json.load(fh)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
+        _unreadable_input(
+            f"could not read detection JSON {path!r}: {err}", path, err,
+        )
     if isinstance(raw, list):
         return raw
     if isinstance(raw, dict) and isinstance(raw.get("rows"), list):

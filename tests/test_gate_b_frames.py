@@ -94,3 +94,48 @@ def test_the_distinct_frame_diagnostic_counts_pixels_not_names(tmp_path):
 def test_the_frame_delta_diagnostic_is_zero_on_a_still_sequence(tmp_path):
     d = write_frames(tmp_path / "still", 4, mutate=lambda i, a: a * 0)
     assert GBF.mean_abs_frame_deltas(GBF.frame_paths(d)) == [0.0, 0.0, 0.0]
+
+
+def test_frame_paths_and_load_rgb_refuse_missing_empty_and_corrupt_with_clauses(tmp_path):
+    """F-7ff5df5b: structured ArmatureError evidence clauses on missing dir, empty dir, corrupt PNG."""
+    with pytest.raises(ArmatureError) as miss_exc:
+        GBF.frame_paths(tmp_path / "does_not_exist")
+    assert miss_exc.value.evidence["clause"] == "missing_frames_dir"
+
+    empty_dir = tmp_path / "empty_dir"
+    empty_dir.mkdir()
+    with pytest.raises(ArmatureError) as empty_exc:
+        GBF.frame_paths(empty_dir)
+    assert empty_exc.value.evidence["clause"] == "empty_frames"
+
+    bad_png = tmp_path / "00000.png"
+    bad_png.write_bytes(b"not-a-valid-png")
+    with pytest.raises(ArmatureError) as img_exc:
+        GBF.load_rgb(str(bad_png))
+    assert img_exc.value.evidence["clause"] == "unreadable_frame_image"
+
+
+def test_gate_b_cli_emits_six_key_halt_on_exit_2_without_traceback(tmp_path):
+    """F-7ff5df5b: run_tool_main emits six-key GATE_B_HALT JSON at exit 2 with zero stderr traceback."""
+    import json
+    import subprocess
+    import sys
+
+    repo = os.path.dirname(TOOLS)
+    env = dict(os.environ, PYTHONPATH=TOOLS)
+    proc = subprocess.run(
+        [sys.executable, os.path.join(TOOLS, "gate_b_frames.py"),
+         "--sticks", str(tmp_path / "missing_sticks"),
+         "--batchprobe", str(tmp_path / "missing_batch"),
+         "--out", str(tmp_path / "gate_b.json")],
+        capture_output=True, text=True, env=env, cwd=repo,
+    )
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert "Traceback" not in proc.stderr
+    halts = [ln for ln in proc.stdout.splitlines() if ln.startswith("GATE_B_HALT ")]
+    assert len(halts) == 1, proc.stdout
+    payload = json.loads(halts[0][len("GATE_B_HALT "):], parse_constant=lambda x: (_ for _ in ()).throw(ValueError(x)))
+    assert set(payload) == {"tool", "outcome", "gate", "error", "message", "evidence"}
+    assert payload["tool"] == "gate_b"
+    assert payload["error"] == "ArmatureError"
+    assert payload["evidence"]["clause"] == "missing_frames_dir"

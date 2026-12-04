@@ -476,3 +476,36 @@ def test_the_png_population_rule_is_the_one_its_producer_and_consumers_use():
     # both landed in wave 10, so the ratchet reads EMPTY and a new case-sensitive site fails here.
     assert sorted(case_sensitive) == [], case_sensitive
     assert len(case_insensitive) >= 25, len(case_insensitive)
+
+
+def test_donor_gate_wraps_missing_dirs_corrupt_pngs_and_bad_detection_files(tmp_path):
+    """F-53847d45: frame_paths, mean_consecutive_frame_difference, and load_detection_rows raise DonorGate."""
+    with pytest.raises(DG.DonorGate) as missing_dir:
+        DG.frame_paths(str(tmp_path / "no_frames_dir"))
+    assert missing_dir.value.evidence["clause"] == "unreadable_gate_input"
+
+    bad_frames = tmp_path / "bad_frames"
+    bad_frames.mkdir()
+    p0 = bad_frames / "00000.png"
+    p1 = bad_frames / "00001.png"
+    _png(p0, 0)
+    p1.write_bytes(b"not-a-png")
+    with pytest.raises(DG.DonorGate) as bad_img:
+        DG.mean_consecutive_frame_difference([str(p0), str(p1)])
+    assert bad_img.value.evidence["clause"] == "unreadable_gate_input"
+
+    with pytest.raises(DG.DonorGate) as miss_det:
+        DG.load_detection_rows(str(tmp_path / "missing_det.json"))
+    assert miss_det.value.evidence["clause"] == "unreadable_gate_input"
+
+    bad_utf8 = tmp_path / "bad_utf8.json"
+    bad_utf8.write_bytes(b"\xff\xfe")
+    with pytest.raises(DG.DonorGate) as utf_det:
+        DG.load_detection_rows(str(bad_utf8))
+    assert utf_det.value.evidence["clause"] == "unreadable_gate_input"
+
+    bad_json = tmp_path / "bad_json.json"
+    bad_json.write_text("{corrupt", encoding="utf-8")
+    with pytest.raises(DG.DonorGate) as json_det:
+        DG.load_detection_rows(str(bad_json))
+    assert json_det.value.evidence["clause"] == "unreadable_gate_input"

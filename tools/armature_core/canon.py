@@ -169,7 +169,7 @@ def load(path):
         try:
             with open(path, encoding="utf-8") as fh:
                 doc = json.load(fh)
-        except (OSError, json.JSONDecodeError) as err:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
             _raise(f"could not read canon {path}: {err}",
                    {"path": path, "clause": "unreadable"})
     if not isinstance(doc, dict):
@@ -216,6 +216,12 @@ def load(path):
                        {"path": path, "id": s["id"], "kind": kind,
                         "known": list(OCCUPANT_KINDS),
                         "clause": "unknown_occupant_kind"})
+            if "phrase" in occ and (not isinstance(occ["phrase"], str)
+                                    or not occ["phrase"].strip()):
+                _raise(f"{path}: surface {s['id']} occupant.phrase must be a non-empty "
+                       f"string, got {occ['phrase']!r}",
+                       {"path": path, "id": s["id"],
+                        "clause": "occupant_phrase_invalid"})
             _check_forbidden(s["id"], occ, path)
         spatial = s.get("spatial")
         if spatial is not None:
@@ -241,6 +247,11 @@ def load(path):
         if not isinstance(c, dict) or "id" not in c or "phrase" not in c:
             _raise(f"{path}: legal_clause {i} needs id and phrase",
                    {"path": path, "index": i,
+                    "clause": "legal_clause_needs_id_and_phrase"})
+        if not isinstance(c["phrase"], str) or not c["phrase"].strip():
+            _raise(f"{path}: legal_clause {i} (id {c['id']!r}) phrase must be a non-empty "
+                   f"string, got {c['phrase']!r}",
+                   {"path": path, "index": i, "id": c["id"],
                     "clause": "legal_clause_needs_id_and_phrase"})
         if c["id"] in cids:
             _raise(f"{path}: duplicate legal_clause id {c['id']}",

@@ -782,3 +782,20 @@ def test_main_runs_the_value_check_before_the_topology_check():
     assert _owner(equality[0]) == _owner(topology[0]), (
         "the two comparisons no longer sit in one statement list; the ordering above is "
         "then satisfiable with one of them inside a branch the other is not")
+
+
+def test_link_table_and_link_round_trip_refuse_malformed_containers():
+    """F-91a732a2: non-list links, non-list node inputs, and non-dict input slots raise SavedAdmission."""
+    with pytest.raises(GSG.SavedAdmission) as links_exc:
+        GSG.link_table({"nodes": [], "links": 123})
+    assert links_exc.value.evidence["clause"] == "link_table_not_a_list"
+
+    api_min = {"1": {"class_type": "CLIPTextEncode", "inputs": {}}}
+    with pytest.raises(RG.RouteGate) as inputs_exc:
+        GSG.link_round_trip(api_min, {"nodes": [{"id": 1, "type": "CLIPTextEncode", "inputs": 123}], "links": []})
+    assert inputs_exc.value.evidence["clause"] == "unreadable_node"
+
+    for bad_inputs in ([None], [{"name": "a"}, {"name": "a"}, None]):
+        with pytest.raises(GSG.SavedAdmission) as slot_exc:
+            GSG.link_round_trip(api_min, {"nodes": [{"id": 1, "type": "CLIPTextEncode", "inputs": bad_inputs}], "links": []})
+        assert slot_exc.value.evidence["clause"] == "unreadable_input_slot"

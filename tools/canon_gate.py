@@ -114,10 +114,7 @@ def _roots(args):
 
 
 def _census(args):
-    if not args.census:
-        return None
-    with open(args.census, encoding="utf-8") as fh:
-        return json.load(fh)
+    return canon_census.load_census(args.census)
 
 
 def cmd_resolve(args):
@@ -139,13 +136,13 @@ def cmd_resolve(args):
         return 0
     doc = C.resolve(args.subject, census=_census(args), search_roots=_roots(args))
     print(f"RESOLVED {args.subject} {doc['_path']}")
-    print(json.dumps(C.coverage(doc), indent=2))
+    print(json.dumps(C.coverage(doc), indent=2, allow_nan=False))
     return 0
 
 
 def cmd_coverage(args):
     doc = C.load(args.canon)
-    print(json.dumps(C.coverage(doc), indent=2))
+    print(json.dumps(C.coverage(doc), indent=2, allow_nan=False))
     return 0
 
 
@@ -155,7 +152,7 @@ def cmd_check(args):
     else:
         doc = C.resolve(args.subject, census=_census(args), search_roots=_roots(args))
     ev = C.cover(doc, args.prompt)
-    print(json.dumps({k: ev[k] for k in ev if k != "prompt"}, indent=2))
+    print(json.dumps({k: ev[k] for k in ev if k != "prompt"}, indent=2, allow_nan=False))
     return 0
 
 
@@ -170,7 +167,7 @@ def cmd_spend(args):
         search_roots=_roots(args),
     )
     print(canon_line(ev))
-    print(json.dumps(ev, indent=2))
+    print(json.dumps(ev, indent=2, allow_nan=False))
     return 0
 
 
@@ -259,7 +256,7 @@ def main(argv=None):
         # The SUCCESS half of the exit convention (wave 10): `<PREFIX>_OK `, the same
         # prefix the `__main__` block prints on a halt. This tool printed no success
         # sentinel at all.
-        print("CANON_GATE_OK " + json.dumps({"cmd": args.cmd, "code": code}))
+        print("CANON_GATE_OK " + json.dumps({"cmd": args.cmd, "code": code}, allow_nan=False))
     return code
 
 

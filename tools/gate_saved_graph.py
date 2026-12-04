@@ -479,6 +479,13 @@ def link_table(saved_graph):
     raw = saved_graph.get("links")
     if raw is None:
         return None
+    if not isinstance(raw, list):
+        raise SavedAdmission(
+            f"the saved file's `links` field is a {type(raw).__name__} ({raw!r}), "
+            f"expected a list of link entries",
+            {"gate": "SAVED_ADMISSION", "andon": "SavedAdmission",
+             "clause": "link_table_not_a_list",
+             "links_type": type(raw).__name__, "links": repr(raw)})
     table = {}
     for entry in raw:
         if isinstance(entry, dict):
@@ -628,8 +635,17 @@ def link_round_trip(api_graph, saved_graph):
         # declared twice from one origin resolves to that origin either way; a node input
         # slot declared twice is a shape no converter emits, and the receipt's own
         # `n_links` counts fewer sockets than the file declares whatever the links say.
+        raw_inputs = s.get("inputs") or []
+        for idx, slot in enumerate(raw_inputs):
+            if not isinstance(slot, dict):
+                raise SavedAdmission(
+                    f"the saved file's node {node_id} input slot {idx} is a "
+                    f"{type(slot).__name__} ({slot!r}), expected a socket object",
+                    {"gate": "SAVED_ADMISSION", "andon": "SavedAdmission",
+                     "clause": "unreadable_input_slot", "node": str(node_id),
+                     "index": idx, "entry_type": type(slot).__name__})
         saved_slots = {}
-        for slot in (s.get("inputs") or []):
+        for slot in raw_inputs:
             slot_name = slot.get("name")
             if slot_name in saved_slots:
                 raise SavedAdmission(
@@ -643,8 +659,8 @@ def link_round_trip(api_graph, saved_graph):
                      "clause": "duplicate_socket_name", "node": str(node_id),
                      "name": slot_name,
                      "links": [saved_slots[slot_name].get("link"), slot.get("link")],
-                     "n_sockets_declared": len(s.get("inputs") or []),
-                     "declared_names": [x.get("name") for x in (s.get("inputs") or [])]})
+                     "n_sockets_declared": len(raw_inputs),
+                     "declared_names": [x.get("name") for x in raw_inputs]})
             saved_slots[slot_name] = slot
         names = list(saved_slots) + [n for n in node["inputs"] if n not in saved_slots]
         for name in names:
@@ -800,7 +816,7 @@ def payload_digests(doc):
 
 def _attribution_key(entry):
     """One canonical string per attribution entry, so two lists compare as SETS."""
-    return json.dumps(entry, sort_keys=True, default=str)
+    return json.dumps(entry, sort_keys=True, default=str, allow_nan=False)
 
 
 def route_facts(record_path, api_graph=None):
@@ -1479,13 +1495,17 @@ def main(argv=None):
     gate_out = gate_out_writable(a.out, flag="--out",
                                  what="the admission record this gate writes")
 
+    with open(a.saved, "rb") as _fh_saved:
+        saved_sha256 = hashlib.sha256(_fh_saved.read()).hexdigest()
+    with open(a.api, "rb") as _fh_api:
+        api_sha256 = hashlib.sha256(_fh_api.read()).hexdigest()
     record = {
         "tool": "gate_saved_graph", "tool_version": TOOL_VERSION,
         "experiment": a.experiment, "stage": a.stage,
         "saved_file": {"path": os.path.abspath(a.saved),
-                       "sha256": hashlib.sha256(open(a.saved, "rb").read()).hexdigest()},
+                       "sha256": saved_sha256},
         "api_file": {"path": os.path.abspath(a.api),
-                     "sha256": hashlib.sha256(open(a.api, "rb").read()).hexdigest()},
+                     "sha256": api_sha256},
         "round_trip": equality,
         "topology_round_trip": topology,
         "route_facts": facts,
@@ -1512,7 +1532,7 @@ def main(argv=None):
     # ones, to be read later as a run that happened.
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as fh:
-        json.dump(record, fh, indent=2, ensure_ascii=False)
+        json.dump(record, fh, indent=2, ensure_ascii=False, allow_nan=False)
 
     # Wave 32, F-32072072 / F-402fd2b8 — sentinel alone; pretty body; ASCII dash; path key.
     print("SAVED_ADMISSION_OK")
@@ -1536,7 +1556,7 @@ def main(argv=None):
                                 "hosted tier: pixel clause inapplicable"
                                 if a.hosted_tier else
                                 "graph alone, no independent frame supplied"),
-        "record": a.out}, indent=2, ensure_ascii=False))
+        "record": a.out}, indent=2, ensure_ascii=False, allow_nan=False))
     return 0
 
 

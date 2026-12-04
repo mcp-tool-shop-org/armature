@@ -60,10 +60,9 @@ def _ok(prefix, payload):
 
 
 def _load_census(path):
-    if not path:
-        return None
-    with open(path, encoding="utf-8") as fh:
-        return json.load(fh)
+    from . import canon_census
+
+    return canon_census.load_census(path)
 
 
 def _cmd_canon_resolve(args):
@@ -87,7 +86,7 @@ def _cmd_canon_resolve(args):
                              "verdict": "IDENTITY_ONLY"})
     doc = C.resolve(args.subject, census=census, search_roots=args.roots)
     print(f"RESOLVED {args.subject} {doc['_path']}")
-    print(json.dumps(C.coverage(doc), indent=2))
+    print(json.dumps(C.coverage(doc), indent=2, allow_nan=False))
     return _ok("CANON", {"cmd": "resolve", "subject": args.subject,
                          "path": doc["_path"], "verdict": "RESOLVED"})
 
@@ -97,7 +96,7 @@ def _cmd_canon_coverage(args):
 
     doc = C.load(args.canon)
     cov = C.coverage(doc)
-    print(json.dumps(cov, indent=2))
+    print(json.dumps(cov, indent=2, allow_nan=False))
     return _ok("CANON", {"cmd": "coverage", "path": args.canon, **{
         k: cov[k] for k in ("ratified", "holes") if k in cov}})
 
@@ -111,7 +110,7 @@ def _cmd_canon_check(args):
         doc = C.resolve(args.subject, census=_load_census(args.census),
                         search_roots=args.roots)
     ev = C.cover(doc, args.prompt)
-    print(json.dumps({k: ev[k] for k in ev if k != "prompt"}, indent=2))
+    print(json.dumps({k: ev[k] for k in ev if k != "prompt"}, indent=2, allow_nan=False))
     return _ok("CANON", {"cmd": "check", "verdict": ev.get("verdict")})
 
 
@@ -136,7 +135,7 @@ def _cmd_canon_spend(args):
     )
     line = ev.get("announcement") or f"[canon] {ev.get('verdict')}: {ev.get('subject')}"
     print(line)
-    print(json.dumps(ev, indent=2, default=str))
+    print(json.dumps(ev, indent=2, default=str, allow_nan=False))
     return _ok("CANON", {"cmd": "spend", "verdict": ev.get("verdict"),
                          "subject": ev.get("subject")})
 
@@ -158,7 +157,7 @@ def _cmd_canon_subjects(args):
             "reason": rec.get("reason"),
         })
     if args.json:
-        print(json.dumps(rows, indent=2, default=str))
+        print(json.dumps(rows, indent=2, default=str, allow_nan=False))
     else:
         for row in rows:
             print(f"{row['subject']:<16} {row['verdict']:<14} "
@@ -189,13 +188,13 @@ def _cmd_gates(args):
             return 2
         payload = {"gate": args.gate, "module": mod}
         if args.json:
-            print(json.dumps(payload, indent=2))
+            print(json.dumps(payload, indent=2, allow_nan=False))
         else:
             print(f"{args.gate}  {mod}")
         return 0
     rows = [{"gate": g, "module": index[g]} for g in sorted(index)]
     if args.json:
-        print(json.dumps(rows, indent=2))
+        print(json.dumps(rows, indent=2, allow_nan=False))
     else:
         for row in rows:
             print(f"  {row['gate']:<8} {row['module']}")
@@ -205,13 +204,22 @@ def _cmd_gates(args):
 def _parse_frame(text):
     """`W,H,L` → (width, height, length). argparse eats leading minus signs — pass
     `--frame=-16,480,81` if a signed probe is ever needed."""
+    from .route_gates import RouteGate
+
     parts = [p.strip() for p in text.split(",")]
-    if len(parts) != 3:
-        raise SystemExit(f"--frame needs width,height,length; got {text!r}")
-    try:
-        return tuple(int(p) for p in parts)
-    except ValueError as exc:
-        raise SystemExit(f"--frame values must be ints: {text!r}") from exc
+    parsed = None
+    if len(parts) == 3:
+        try:
+            parsed = tuple(int(p) for p in parts)
+        except ValueError:
+            parsed = None
+    if parsed is None:
+        raise RouteGate(
+            f"--frame needs width,height,length as 3 integers; got {text!r}",
+            {"gate": "ROUTE", "andon": "RouteGate", "clause": "frame_triple",
+             "frame": text},
+        )
+    return parsed
 
 
 def _cmd_verify(args):
@@ -221,7 +229,14 @@ def _cmd_verify(args):
     frame = _parse_frame(args.frame) if args.frame else None
     attribution = ()
     if args.attribution:
-        raw = json.loads(args.attribution)
+        try:
+            raw = json.loads(args.attribution)
+        except json.JSONDecodeError as err:
+            raise RG.RouteGate(
+                f"--attribution is not valid JSON: {err}",
+                {"gate": "ROUTE", "andon": "RouteGate",
+                 "clause": "unreadable_attribution", "error": str(err)},
+            ) from None
         attribution = tuple(raw) if isinstance(raw, list) else (raw,)
     ev = RG.verify(
         graph,
@@ -232,7 +247,7 @@ def _cmd_verify(args):
         carries_no_sampler=args.carries_no_sampler,
         attribution=attribution,
     )
-    print(json.dumps(ev, indent=2, default=str))
+    print(json.dumps(ev, indent=2, default=str, allow_nan=False))
     return _ok("VERIFY", {"cmd": "verify", "graph": args.graph,
                           "family": args.family,
                           "frame_legality_verdict": ev.get("frame_legality_verdict")})
@@ -263,7 +278,7 @@ def _cmd_spec_check(args):
         payload["g1"] = True
         payload["g1_profile"] = profile.name if hasattr(profile, "name") else spec["generator"]
     print(json.dumps({k: v for k, v in payload.items()
-                      if k not in ("cmd",)}, indent=2, default=str))
+                      if k not in ("cmd",)}, indent=2, default=str, allow_nan=False))
     return _ok("SPEC", payload)
 
 
@@ -272,7 +287,7 @@ def _cmd_donor_check(args):
     from . import donor_gate as DG
 
     ev = DG.check_donor_clip(args.frames, args.detection)
-    print(json.dumps(ev, indent=2, default=str))
+    print(json.dumps(ev, indent=2, default=str, allow_nan=False))
     return _ok("DONOR", {"cmd": "check",
                          "frames": os.path.abspath(args.frames),
                          "detection": os.path.abspath(args.detection),
@@ -733,7 +748,7 @@ def main(argv=None):
     if a.cmd == "modules":
         if a.json:
             print(json.dumps([{"module": m, "purpose": d, "gates": _gates_carried(m)}
-                              for m, d in SURFACE], indent=2))
+                              for m, d in SURFACE], indent=2, allow_nan=False))
         else:
             print(f"armature_core — {len(SURFACE)} modules\n")
             for m, d in SURFACE:
@@ -759,7 +774,7 @@ def main(argv=None):
             print(json.dumps({"version": _version(),
                               "modules": {r["module"]: r["status"] for r in rows},
                               "module_rows": rows,
-                              "missing": missing}, indent=2))
+                              "missing": missing}, indent=2, allow_nan=False))
         else:
             print(f"armature-studio {_version()}\n")
             for r in rows:

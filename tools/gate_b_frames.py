@@ -48,7 +48,7 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 from armature_core import gates  # noqa: E402
-from armature_core.errors import ArmatureError, GateFailure  # noqa: E402
+from armature_core.errors import ArmatureError  # noqa: E402
 
 TOOL_VERSION = "E10.1"
 
@@ -65,21 +65,45 @@ def frame_paths(directory):
     message about batching that has nothing to do with what went wrong. Caught by this
     gate on its own first run, 2026-08-12, which is the cheap place to catch it.
     """
-    if not os.path.isdir(directory):
-        raise ArmatureError(f"{directory} is not a directory of frames")
-    names = [n for n in os.listdir(directory)
+    if not directory or not os.path.isdir(directory):
+        raise ArmatureError(
+            f"{directory} is not a directory of frames",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "missing_frames_dir", "directory": str(directory)},
+        )
+    try:
+        listing = os.listdir(directory)
+    except OSError as err:
+        raise ArmatureError(
+            f"{directory} could not be listed: {err}",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "missing_frames_dir", "directory": str(directory),
+             "error": str(err)},
+        ) from None
+    names = [n for n in listing
              if n.lower().endswith(".png") and os.path.splitext(n)[0].isdigit()]
     if not names:
         raise ArmatureError(
             f"{directory} carries no NNNNN.png frames; a comparison over zero frames "
-            f"proves nothing and would report a passing gate")
+            f"proves nothing and would report a passing gate",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "empty_frames", "directory": str(directory)},
+        )
     return [os.path.join(directory, n)
             for n in sorted(names, key=lambda n: int(os.path.splitext(n)[0]))]
 
 
 def load_rgb(path):
-    with Image.open(path) as im:
-        return np.asarray(im.convert("RGB"), dtype=np.uint8)
+    try:
+        with Image.open(path) as im:
+            return np.asarray(im.convert("RGB"), dtype=np.uint8)
+    except (OSError, ValueError) as err:
+        raise ArmatureError(
+            f"frame image {path!r} could not be decoded: {err}",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "unreadable_frame_image", "path": str(path),
+             "error": str(err)},
+        ) from None
 
 
 def distinct_count(paths):
@@ -159,25 +183,17 @@ def main(argv=None):
 
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as fh:
-        json.dump(record, fh, indent=2)
+        json.dump(record, fh, indent=2, allow_nan=False)
 
     print("GATE_B_OK " + json.dumps({
         "out": os.path.abspath(a.out),
         "count": gate_count["verdict"], "pixels": gate_px["verdict"],
-        "painted": record.get("painted", {}).get("distinct_frames")}))
+        "painted": record.get("painted", {}).get("distinct_frames")},
+        allow_nan=False))
     return 0
 
 
 if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except SystemExit:
-        raise
-    except BaseException as exc:  # noqa: BLE001 - the halt must be legible and loud
-        import traceback
-        traceback.print_exc()
-        detail = getattr(exc, "evidence", None)
-        print("GATE_B_HALT " + json.dumps({
-            "error": type(exc).__name__, "message": str(exc),
-            "evidence": detail if isinstance(detail, dict) else None}, default=str))
-        sys.exit(2 if isinstance(exc, (GateFailure, ArmatureError)) else 1)
+    from armature_core.parts import run_tool_main  # noqa: E402
+
+    run_tool_main(main, "GATE_B")

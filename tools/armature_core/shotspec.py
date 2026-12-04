@@ -358,8 +358,14 @@ def _refuse_unknown_keys(spec):
 
 
 def load_spec(path):
-    with open(path, "r", encoding="utf-8") as fh:
-        raw = json.load(fh)
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
+        _refuse(
+            f"could not read spec {path}: {err}",
+            {"clause": "unreadable_spec", "path": str(path), "error": str(err)},
+        )
     return normalise_spec(raw, spec_path=path)
 
 

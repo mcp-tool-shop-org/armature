@@ -45,6 +45,7 @@ from encode_control import runtime_provenance  # noqa: E402
 from measure_clip import round_or_none  # noqa: E402
 
 from armature_core import shotdiag as SD  # noqa: E402
+from armature_core.parts import gate_out_writable  # noqa: E402
 from armature_core.shotdiag import ShotDiagError  # noqa: E402
 
 HALT_EPILOG = 'Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSON line; evidence.clause is the branch word), 1 on a crash. See README §"Reading a halt".'
@@ -179,6 +180,13 @@ def main(argv=None):
             },
         )
 
+    gate_out_writable(
+        a.out,
+        exc=ShotDiagError,
+        flag="--out",
+        what="the shot diagnostics JSON record",
+    )
+
     frames, frame_indices = SD.load_numbered_rgb_frames(a.frames)
 
     cam_matrices = None
@@ -187,11 +195,31 @@ def main(argv=None):
     spec_width = None
     spec_height = None
     masks = None
+    render_index_map = None
 
     if a.render_run:
         run_info = SD.load_stage_render_run(
             a.render_run, require_camera_matrices=not bool(a.static)
         )
+        run_frame_nums = run_info["frame_numbers"]
+        pos_by_num = {}
+        for pos, fnum in enumerate(run_frame_nums):
+            pos_by_num.setdefault(fnum, pos)
+        missing_in_run = [fx for fx in frame_indices if fx not in pos_by_num]
+        if missing_in_run:
+            raise ShotDiagError(
+                f"generated frame index/indices {missing_in_run} are not present in "
+                f"stage_render manifest frame list {run_frame_nums}",
+                {
+                    "gate": None,
+                    "andon": "ShotDiagError",
+                    "clause": "frame_absent_from_manifest",
+                    "missing_frames": missing_in_run,
+                    "frame_indices": frame_indices,
+                    "manifest_frames": run_frame_nums,
+                },
+            )
+        render_index_map = [pos_by_num[fx] for fx in frame_indices]
         if not a.static:
             cam_matrices = run_info["camera_matrices"]
         lens_mm = run_info["lens_mm"]
@@ -199,6 +227,15 @@ def main(argv=None):
         spec_width = run_info["spec_width"]
         spec_height = run_info["spec_height"]
         masks = run_info["masks"]
+        if masks is None and run_info.get("masks_by_frame"):
+            by_frame = run_info["masks_by_frame"]
+            if all(fx in by_frame for fx in frame_indices):
+                # Subsampled/sparse mask files aligned directly to `frame_indices`; if we
+                # also carry un-sliced `cam_matrices`, align them below so shapes match.
+                masks = [by_frame[fx] for fx in frame_indices]
+                if cam_matrices is not None:
+                    cam_matrices = [cam_matrices[ix] for ix in render_index_map]
+                render_index_map = None
 
     if a.lens_mm is not None:
         lens_mm = a.lens_mm
@@ -206,8 +243,22 @@ def main(argv=None):
         sensor_mm = a.sensor_mm
 
     if a.masks:
-        mask_rgb_frames, _ = SD.load_numbered_rgb_frames(a.masks)
+        mask_rgb_frames, mask_indices = SD.load_numbered_rgb_frames(a.masks)
+        if mask_indices != frame_indices:
+            raise ShotDiagError(
+                f"--masks frame indices {mask_indices} do not match --frames indices {frame_indices}",
+                {
+                    "gate": None,
+                    "andon": "ShotDiagError",
+                    "clause": "frame_count_mismatch",
+                    "frame_indices": frame_indices,
+                    "mask_indices": mask_indices,
+                },
+            )
         masks = [f[:, :, 0] > 127 for f in mask_rgb_frames]
+        if cam_matrices is not None and render_index_map is not None:
+            cam_matrices = [cam_matrices[ix] for ix in render_index_map]
+            render_index_map = None
 
     if a.reference and masks is None:
         raise ShotDiagError(
@@ -229,10 +280,22 @@ def main(argv=None):
         spec_height=spec_height,
         masks=masks,
         is_static=bool(a.static),
+        index_map=render_index_map,
     )
 
     if a.floor_frames:
-        floor_rgb, _ = SD.load_numbered_rgb_frames(a.floor_frames)
+        floor_rgb, floor_indices = SD.load_numbered_rgb_frames(a.floor_frames)
+        if floor_indices != frame_indices:
+            raise ShotDiagError(
+                f"--floor-frames indices {floor_indices} do not match --frames indices {frame_indices}",
+                {
+                    "gate": None,
+                    "andon": "ShotDiagError",
+                    "clause": "frame_count_mismatch",
+                    "frame_indices": frame_indices,
+                    "floor_indices": floor_indices,
+                },
+            )
         floor_cam = SD.measure_camera_from_frames(
             floor_rgb,
             cam_matrices,
@@ -242,6 +305,7 @@ def main(argv=None):
             spec_height=spec_height,
             masks=masks,
             is_static=bool(a.static),
+            index_map=render_index_map,
         )
         cam_block["instrument_floor"] = {
             "n_pairs": floor_cam["n_pairs"],
@@ -263,12 +327,15 @@ def main(argv=None):
             decoy_refs,
             dinov2_weights_path=a.dinov2_weights,
             decoy_label=a.decoy_label,
+            index_map=render_index_map,
         )
 
     source_meta = {
         "frames": os.path.abspath(a.frames),
         "frame_indices": frame_indices,
     }
+    if render_index_map is not None:
+        source_meta["render_index_map"] = render_index_map
     if a.render_run:
         source_meta["render_run"] = os.path.abspath(a.render_run)
     if a.masks:

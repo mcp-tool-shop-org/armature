@@ -874,7 +874,10 @@ def test_route_gate_is_the_member_the_typed_census_could_not_see():
     # core-gates 77 (+3 new refusals) branch-local; the merged set is what the walk returns.
     # 2026-11-25 licence-gate gap closure: 71 -> 72 — `verify()` gains
     # `unclassified_in_gated_family` (+1 in `armature_core/route_gates.py`).
-    assert len(RAISE_SITES["RouteGate"]) == 72, sorted(RAISE_SITES["RouteGate"])
+    # 2026-12-04 core-gates-cli Stage A: 72 -> 77 (+3 in `route_gates.py`:
+    # `invalid_allow_argument`, `non_finite_graph_value`, `unparseable_file`;
+    # +2 in `cli.py`: `frame_triple`, `unreadable_attribution`).
+    assert len(RAISE_SITES["RouteGate"]) == 77, sorted(RAISE_SITES["RouteGate"])
     # WAVE 12 (core-gates, 2026-09-04): +3 = 57, itemised rather than replaced —
     #   +1  `_iter_nodes`' save-format branch: `unreadable_node`, the guard the API branch
     #       and `_iter_definitions` already carried and this one did not (a `None` inside
@@ -888,9 +891,12 @@ def test_route_gate_is_the_member_the_typed_census_could_not_see():
     # raises RouteGate on a banned node class in the operator's baseline graph.
     # `build_assembly_payload.py` joined in wave 10: `gate_create_video_fps` lives there and
     # the other four `--fps` builders import it rather than carrying a copy.
-    assert files == {"armature_core/route_gates.py", "gate_saved_graph.py",
-                     "build_t2v_payload.py", "build_r2v_payload.py",
-                     "build_lora_arm_payload.py", "build_assembly_payload.py"}, sorted(files)
+    # 2026-12-04 core-gates-cli Stage A: `armature_core/cli.py` joined (`_parse_frame`,
+    # `_cmd_verify` attribution parsing).
+    assert files == {"armature_core/cli.py", "armature_core/route_gates.py",
+                     "gate_saved_graph.py", "build_t2v_payload.py",
+                     "build_r2v_payload.py", "build_lora_arm_payload.py",
+                     "build_assembly_payload.py"}, sorted(files)
 
 
 def test_the_exemption_set_is_empty_and_sits_inside_the_population():
@@ -2125,9 +2131,11 @@ RECORDED_CLAUSES = [
     'inserted_node_id_already_exists',
     'insertions_are_not_the_named_ones',
     'interior_sample_past_the_span',
+    'invalid_allow_argument',
     'invalid_camera_intrinsics',
     'invalid_camera_matrix',
     'invalid_conditional_ruling',
+    'invalid_crop_size',
     'invalid_dilation_fraction',
     'joint_is_not_an_object',
     'joint_names_unknown_surface',
@@ -2152,11 +2160,13 @@ RECORDED_CLAUSES = [
     'limb_column_is_discontinuous',
     'limb_trace_too_short',
     'link_table_entry_names_no_origin',
+    'link_table_not_a_list',
     'liveness_probe_shape_changed',
     'manifest_glb_count_mismatch',
     'manifest_required',
     'mask_bbox_is_empty',
     'mask_disagrees_with_projection',
+    'mask_shape_invalid',
     'masked_geometry_is_all_background_depth',
     'master_carries_no_transparent_pixel',
     'master_carries_no_transparent_region_for_a_plate',
@@ -2169,6 +2179,7 @@ RECORDED_CLAUSES = [
     'missing_arm_input',
     'missing_decoy_reference',
     'missing_file',
+    'missing_frames_dir',
     'missing_or_empty',
     'missing_prompt',
     'missing_required',
@@ -2262,9 +2273,11 @@ RECORDED_CLAUSES = [
     'noise_adding_sampler_carries_another_seed',
     'non_finite_depth_window',
     'non_finite_direction',
+    'non_finite_embedding',
     'non_finite_encoder_input',
     'non_finite_geometry_depth',
     'non_finite_geometry_normal',
+    'non_finite_graph_value',
     'non_finite_pair_distance',
     'normal_angle_deg_not_finite',
     'normal_angle_deg_outside_domain',
@@ -2282,6 +2295,7 @@ RECORDED_CLAUSES = [
     'numpy_unavailable',
     'observed_sites_missing',
     'occupant_is_not_an_object',
+    'occupant_phrase_invalid',
     'one_build_carries_no_parts',
     'one_clip_carries_no_frames',
     'openpose_convention_mismatch',
@@ -2623,11 +2637,16 @@ RECORDED_CLAUSES = [
     'unparseable_file',
     'unratified_only',
     'unreadable',
+    'unreadable_attribution',
+    'unreadable_census',
+    'unreadable_frame_image',
     'unreadable_gate_input',
+    'unreadable_input_slot',
     'unreadable_landmark_row',
     'unreadable_link_table_entry',
     'unreadable_node',
     'unreadable_shape',
+    'unreadable_spec',
     'unrecorded_seed_source',
     'unsupported_bit_depth',
     'unsupported_shape',
@@ -2659,6 +2678,7 @@ RECORDED_CLAUSES = [
     'weight_banned',
     'weight_conditional_unaccepted',
     'weight_file_empty',
+    'weight_file_unreadable',
     'weight_hash_unverified',
     'weight_path_not_a_file',
     'weight_unverified',

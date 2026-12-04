@@ -1282,8 +1282,10 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # measure_weights.py, +45 ShotDiagError in shotdiag.py).
     # post-#26 licence-gate gaps: 558 -> 559 (+1 RouteGate unclassified_in_gated_family in route_gates.py).
     # conditional rulings and review lows: 559 -> 575 (measured across armature_core).
-    assert total == 575, (
-        f"{total} family raises in armature_core; this pin asserts 575, MEASURED on fix/conditional-rulings-and-review-lows. "
+    # 2026-12-04 core-gates-cli Stage A: 575 -> 613 (cli +2, donor_gate +1,
+    # measure_weights +1, route_gates +3, shotdiag +31; branch-local).
+    assert total == 613, (
+        f"{total} family raises in armature_core; this pin asserts 613, MEASURED on core-gates-cli Stage A amend. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 

@@ -341,3 +341,86 @@ def test_the_plain_summary_line_names_the_unresolved_rows(block, capsys):
     assert "all modules resolved" not in out
     assert "UNRESOLVED:" in out and "aapose" in out
     assert rc == 1
+
+
+def _parse_halt(output, prefix):
+    marker = f"{prefix}_HALT "
+    halts = [ln for ln in output.splitlines() if ln.startswith(marker)]
+    assert len(halts) == 1, output
+    return json.loads(halts[0][len(marker):], parse_constant=lambda x: (_ for _ in ()).throw(ValueError(x)))
+
+
+def test_cli_verify_canon_spec_donor_and_canon_gate_halt_cleanly_at_exit_2(tmp_path, capsys):
+    """F-1c8a3b18, F-3ee2a31c, F-53847d45: malformed CLI inputs exit 2 with structured *_HALT JSON."""
+    from armature_core.errors import GateCanon
+    import canon_gate
+
+    # 1. NaN literal seed refuses cleanly without printing bare NaN to stdout.
+    nan_graph = tmp_path / "nan_seed.json"
+    nan_graph.write_text(
+        '{"10": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.1_t2v_14b_bf16.safetensors"}}, '
+        '"49": {"class_type": "EmptyHunyuanLatentVideo", "inputs": {"width": 832, "height": 480, "length": 81, "batch_size": 1}}, '
+        '"3": {"class_type": "KSampler", "inputs": {"seed": NaN, "control_after_generate": "fixed"}}}',
+        encoding="utf-8",
+    )
+    rc_nan = cli.main(["verify", str(nan_graph), "--frame", "832,480,81"])
+    out_nan = capsys.readouterr().out
+    assert rc_nan == 2
+    assert "NaN" not in out_nan
+    halt_nan = _parse_halt(out_nan, "VERIFY")
+    assert halt_nan["evidence"]["clause"] == "non_finite_graph_value"
+
+    str_seed_graph = tmp_path / "str_seed.json"
+    str_seed_graph.write_text(
+        json.dumps({
+            "10": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.1_t2v_14b_bf16.safetensors"}},
+            "49": {"class_type": "EmptyHunyuanLatentVideo",
+                   "inputs": {"width": 832, "height": 480, "length": 81, "batch_size": 1}},
+            "3": {"class_type": "KSampler", "inputs": {"seed": "bad", "control_after_generate": "fixed"}},
+        }),
+        encoding="utf-8",
+    )
+    assert cli.main(["verify", str(str_seed_graph), "--frame", "832,480,81"]) == 2
+    assert _parse_halt(capsys.readouterr().out, "VERIFY")["evidence"]["clause"] == "seed_not_pinned"
+
+    # 2. Missing graph, bad --frame, and bad --attribution halt at exit 2 with typed RouteGate clauses.
+    assert cli.main(["verify", str(tmp_path / "missing_graph.json"), "--frame", "832,480,81"]) == 2
+    assert _parse_halt(capsys.readouterr().out, "VERIFY")["evidence"]["clause"] == "unparseable_file"
+
+    valid_graph = tmp_path / "valid.json"
+    valid_graph.write_text(
+        json.dumps({
+            "10": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.1_t2v_14b_bf16.safetensors"}},
+            "49": {"class_type": "EmptyHunyuanLatentVideo",
+                   "inputs": {"width": 832, "height": 480, "length": 81, "batch_size": 1}},
+            "3": {"class_type": "KSampler", "inputs": {"seed": 42, "control_after_generate": "fixed"}},
+        }),
+        encoding="utf-8",
+    )
+    assert cli.main(["verify", str(valid_graph), "--frame", "bad"]) == 2
+    assert _parse_halt(capsys.readouterr().out, "VERIFY")["evidence"]["clause"] == "frame_triple"
+
+    assert cli.main(["verify", str(valid_graph), "--frame", "832,480,81", "--attribution", "{bad"]) == 2
+    assert _parse_halt(capsys.readouterr().out, "VERIFY")["evidence"]["clause"] == "unreadable_attribution"
+
+    # 3. Missing/corrupt --census refuses in both armature canon and canon_gate.py.
+    missing_census = tmp_path / "missing_census.json"
+    assert cli.main(["canon", "--census", str(missing_census), "subjects"]) == 2
+    assert _parse_halt(capsys.readouterr().out, "CANON")["evidence"]["clause"] == "unreadable_census"
+
+    bad_census = tmp_path / "bad_census.json"
+    bad_census.write_text("{corrupt", encoding="utf-8")
+    with pytest.raises(GateCanon) as cg_exc:
+        canon_gate.main(["--census", str(bad_census), "resolve", "--subject", "PROBE"])
+    assert cg_exc.value.evidence["clause"] == "unreadable_census"
+
+    # 4. armature spec check and armature donor check refuse missing inputs cleanly at exit 2.
+    assert cli.main(["spec", "check", str(tmp_path / "missing_spec.json")]) == 2
+    assert _parse_halt(capsys.readouterr().out, "SPEC")["evidence"]["clause"] == "unreadable_spec"
+
+    assert cli.main([
+        "donor", "check",
+        "--frames", str(tmp_path / "missing_frames"),
+        "--detection", str(tmp_path / "missing_det.json"),
+    ]) == 2
+    assert _parse_halt(capsys.readouterr().out, "DONOR")["evidence"]["clause"] == "unreadable_gate_input"

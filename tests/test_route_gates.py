@@ -4,6 +4,7 @@ Every fixture below is a graph that a name-level or top-level check would call c
 """
 
 import datetime
+import math
 import os
 import re
 
@@ -247,12 +248,21 @@ def test_gate_s_reads_a_save_format_sampler_that_has_connected_inputs():
 
 
 def test_a_plain_KSampler_is_never_read_as_noise_free():
-    """`KSampler` has no `add_noise` input at all. Reading widget 0 for it — which the
-    table used to invite — asks whether its SEED equals "disable"."""
+    """`KSampler` has no `add_noise` input at all, and non-int literal seeds are never pinned."""
     saved = {"nodes": [{"id": 3, "type": "KSampler", "inputs": [],
                         "widgets_values": ["disable", "fixed", 20, 6, "euler", "simple", 1]}]}
-    assert RG.seeds(saved)[0]["seed"] == "disable"
-    ev = RG.gate_s_registration(saved, ["disable"])
+    rec = RG.seeds(saved)[0]
+    assert rec["seed"] is None
+    assert rec["seed_is_literal"] is False
+    assert rec["pinned"] is False
+    assert RG.SEED_NODES["KSampler"].get("add_noise") is None
+    with pytest.raises(RG.RouteGate, match=r"is not pinned") as exc:
+        RG.gate_s_registration(saved, [20260812])
+    assert exc.value.evidence["clause"] == "gate_s_registration"
+
+    saved_int = {"nodes": [{"id": 3, "type": "KSampler", "inputs": [],
+                            "widgets_values": [20260812, "fixed", 20, 6, "euler", "simple", 1]}]}
+    ev = RG.gate_s_registration(saved_int, [20260812])
     assert ev["seeds"][0]["adds_noise"] is True
 
 
@@ -3308,5 +3318,96 @@ def test_h2_m1_unruled_stems_under_neutral_family_folders_refuse(path):
     with pytest.raises(RG.RouteGate) as exc:
         RG.verify(g)
     assert exc.value.evidence["clause"] == "unclassified_in_gated_family", path
+
+
+# ------------------------------------------------------------------ Stage A regressions
+
+
+def test_verify_rejects_bad_allow_arguments_and_materializes_generators():
+    """F-65f6c371: reject str/bytes/dict/non-str allow values and evaluate generators once."""
+    g_banned = graph(top=CLEAN_TOP + [
+        loader(99, "causvid_14b_i2v_v1.safetensors", cls="LoraLoaderModelOnly"),
+    ])
+    for bad_allow in ("causvid", b"lightx2v", bytearray(b"lightx2v"), {"lightx2v": True}, 123, ([1],), [123]):
+        with pytest.raises(RG.RouteGate) as exc:
+            RG.verify(g_banned, frame=(832, 480, 81), allow=bad_allow)
+        assert exc.value.evidence["clause"] == "invalid_allow_argument", repr(bad_allow)
+
+    g_cond = graph(top=CLEAN_TOP + [
+        loader(99, "wan2.2_t2v_lightx2v_4steps_lora.safetensors", cls="LoraLoaderModelOnly"),
+    ])
+    ev = RG.verify(
+        g_cond,
+        frame=(832, 480, 65),
+        allow=(k for k in ["lightx2v"]),
+    )
+    assert ev["receipt"] == "verify"
+
+
+@pytest.mark.parametrize("bad_seed", [None, True, False, "bad", float("nan"), float("inf")])
+def test_seeds_and_verify_refuse_non_int_and_non_finite_literal_seeds(bad_seed):
+    """F-1c8a3b18: None/bool/str/non-finite literal seeds never count as pinned."""
+    expected_verify_clause = (
+        "non_finite_graph_value"
+        if isinstance(bad_seed, float) and not math.isfinite(bad_seed)
+        else "seed_not_pinned"
+    )
+    api_g = {
+        "10": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.1_t2v_14b_bf16.safetensors"}},
+        "49": {"class_type": "EmptyHunyuanLatentVideo",
+               "inputs": {"width": 832, "height": 480, "length": 81, "batch_size": 1}},
+        "3": {"class_type": "KSampler", "inputs": {"seed": bad_seed, "control_after_generate": "fixed"}},
+    }
+    api_seeds = RG.seeds(api_g)
+    assert len(api_seeds) == 1
+    assert api_seeds[0]["seed"] is None
+    assert api_seeds[0]["seed_is_literal"] is False
+    assert api_seeds[0]["pinned"] is False
+    with pytest.raises(RG.RouteGate, match=r"is not pinned") as gate_s_api:
+        RG.gate_s_registration(api_g, [42])
+    assert gate_s_api.value.evidence["clause"] == "gate_s_registration"
+    with pytest.raises(RG.RouteGate) as exc_api:
+        RG.verify(api_g, frame=(832, 480, 81))
+    assert exc_api.value.evidence["clause"] == expected_verify_clause
+
+    saved_g = graph(top=[
+        {"id": 10, "type": "UNETLoader", "widgets_values": ["wan2.1_t2v_14b_bf16.safetensors"]},
+        {"id": 49, "type": "EmptyHunyuanLatentVideo", "widgets_values": [832, 480, 81, 1]},
+        {"id": 3, "type": "KSampler", "inputs": [],
+         "widgets_values": [bad_seed, "fixed", 20, 6, "euler", "simple", 1]},
+    ])
+    saved_seeds = RG.seeds(saved_g)
+    assert len(saved_seeds) == 1
+    assert saved_seeds[0]["seed"] is None
+    assert saved_seeds[0]["seed_is_literal"] is False
+    assert saved_seeds[0]["pinned"] is False
+    with pytest.raises(RG.RouteGate, match=r"is not pinned") as gate_s_saved:
+        RG.gate_s_registration(saved_g, [42])
+    assert gate_s_saved.value.evidence["clause"] == "gate_s_registration"
+    with pytest.raises(RG.RouteGate) as exc_saved:
+        RG.verify(saved_g, frame=(832, 480, 81))
+    assert exc_saved.value.evidence["clause"] == expected_verify_clause
+
+
+def test_graph_digest_rejects_non_finite_and_io_errors_raise_route_gate(tmp_path):
+    """F-3ee2a31c, F-53847d45, F-91a732a2: strict digest, file read errors, subgraph nodes list."""
+    with pytest.raises(RG.RouteGate) as nan_exc:
+        RG.graph_digest({"1": {"class_type": "KSampler", "inputs": {"cfg": float("nan")}}})
+    assert nan_exc.value.evidence["clause"] == "non_finite_graph_value"
+
+    with pytest.raises(RG.RouteGate) as missing_exc:
+        RG.load_graph(str(tmp_path / "does_not_exist.json"))
+    assert missing_exc.value.evidence["clause"] == "unparseable_file"
+
+    bad_utf8 = tmp_path / "bad_utf8.json"
+    bad_utf8.write_bytes(b"\xff\xfe\x80")
+    with pytest.raises(RG.RouteGate) as utf_exc:
+        RG.load_graph(str(bad_utf8))
+    assert utf_exc.value.evidence["clause"] == "unparseable_file"
+
+    bad_subgraph = {"definitions": {"subgraphs": [{"id": "sg1", "nodes": 123}]}, "nodes": []}
+    with pytest.raises(RG.RouteGate) as node_exc:
+        RG.components(bad_subgraph)
+    assert node_exc.value.evidence["clause"] == "unreadable_node"
 
 

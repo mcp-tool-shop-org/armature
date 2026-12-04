@@ -2137,7 +2137,13 @@ def _iter_definitions(container, path=None, declared=None):
         declared[("label", str(where))] = {"index": i, "id": bid}
         path.add(id(d))
         try:
-            nodes = d.get("nodes") or []
+            nodes = d.get("nodes")
+            if nodes is not None and not isinstance(nodes, list):
+                _unreadable_level(
+                    f"definitions.subgraphs[{i}].nodes", nodes,
+                    "a list of node objects", index=i, population=len(subs),
+                    extra={"subgraph_where": str(where), "subgraph_id": bid})
+            nodes = nodes or []
             for j, n in enumerate(nodes):
                 # · ANDON — the same refusal the top-level array carries, on the level the
                 # wave-12 fix did not reach. See `_readable_node`.
@@ -2287,12 +2293,22 @@ def graph_digest(graph):
     Gate ROUTE receipts in `outputs/<experiment>/` said which clauses passed and named
     neither the version that ruled nor the graph it ruled on. Computed after
     `normalise_graph`, so the same graph inside two different wrappers digests the same;
-    `default=repr` because a hand-built graph may carry a value JSON cannot encode and a
-    digest that raises is worse than a digest of a repr.
+    `default=repr` because a hand-built graph may carry a value JSON cannot encode, while
+    `allow_nan=False` refuses non-finite floats cleanly via `RouteGate`.
     """
-    return hashlib.sha256(
-        json.dumps(normalise_graph(graph), sort_keys=True, default=repr,
-                   separators=(",", ":")).encode("utf-8")).hexdigest()
+    try:
+        encoded = json.dumps(
+            normalise_graph(graph), sort_keys=True, default=repr,
+            separators=(",", ":"), allow_nan=False,
+        )
+    except ValueError as err:
+        raise RouteGate(
+            f"graph carries a non-finite float value that cannot be serialized as strict "
+            f"JSON: {err}",
+            {"gate": "ROUTE", "andon": "RouteGate",
+             "clause": "non_finite_graph_value", "error": str(err)},
+        ) from None
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def attribution_entry_for(key):
@@ -3181,24 +3197,26 @@ def _seed_population_andon(graph, found, ev, carries_no_sampler):
             "assertion is checked), or add the sampler class's SEED_NODES row", ev)
 
 
+def _is_valid_seed_int(value):
+    """True when `value` is a real integer seed (`bool` and non-finite/non-ints excluded)."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def seeds(graph):
     """Every seed in the graph and whether it is pinned.
 
     **Pinned means something different in each format, and both meanings are the honest
     one.** In save format the UI widget `control_after_generate` decides the next run's
     seed, so `randomize` is not pinned however concrete the current number looks. In API
-    format that widget does not exist at all: a seed is pinned when it is a literal, and
-    unpinned when it arrives over a link from a node that could compute anything.
+    format that widget does not exist at all: a seed is pinned when it is an integer
+    literal, and unpinned when it arrives over a link from a node that could compute
+    anything (or is missing / non-integer).
 
     **A third state exists and it used to read as the first.** `literal = not
-    isinstance(value, list)` is True for a key that is not there at all, so an API
-    `KSampler` carrying no `seed` input was recorded `seed=None, seed_is_literal=True,
-    pinned=True` — measured 2026-09-03, `verify` reported "1 seed(s) all pinned" on it.
-    An absent seed is not a pinned one: nothing in the graph says what will run, which is
-    the same thing a link says and worse. It is now `seed_is_literal=False,
-    pinned=False`, carrying `seed_input_present=False` so a reader can tell the missing
-    key from the link. (`gate_s_registration` did fail closed on the same graph, so this
-    was confined to `verify`'s pinned clause and its verdict string.)
+    isinstance(value, list)` was True for a key that is not there at all, and also for
+    `None`, `True`, strings like `'bad'`, or `float('nan')`. Only real non-bool integer
+    values are literal seeds; non-integer, missing, or linked seeds record
+    `seed=None, seed_is_literal=False, pinned=False`.
     """
     graph = normalise_graph(graph)
     api = is_api_format(graph)
@@ -3213,7 +3231,7 @@ def seeds(graph):
             inputs = n.get("inputs") or {}
             present = key in inputs
             value = inputs.get(key)
-            literal = present and not isinstance(value, list)
+            literal = present and _is_valid_seed_int(value)
             out.append({"node_id": n.get("id"), "class": cls, "where": where,
                         "seed": value if literal else None,
                         "control_after_generate": None,
@@ -3221,33 +3239,23 @@ def seeds(graph):
                         "seed_is_literal": literal, "pinned": literal})
             continue
         wv = n.get("widgets_values") or []
-        # The save-format branch answered `seed_is_literal: True` unconditionally —
-        # including when `widgets_values` is shorter than the class's seed slot and `seed`
-        # is therefore `None` — and emitted no `seed_input_present` key at all, so the two
-        # formats' records did not answer the same question. Nothing gates on the field
-        # (`pinned` is derived independently from `control_after_generate == "fixed"`, and
-        # is correctly False on a short widget list), but the value is quoted verbatim in
-        # Gate S's own refusal message (`literal={s['seed_is_literal']}`), so an operator
-        # reading a Gate S halt on a truncated save-format sampler was told the seed is a
-        # literal beside a `seed` of None. Mirrored on the API branch above: an absent seed
-        # is not a literal one.
         # · ANDON — the positional read is cross-checked against the node's own declared
-        # input names before it is trusted. See `_converted_widget_shift_andon`: a
-        # converted `add_noise` left this function reading the seed as the string
-        # `'fixed'`. `add_noise` rides the index set because `gate_s_registration` reads it
-        # off this same widget list, and the andon must bound every index the family reads.
+        # input names before it is trusted. See `_converted_widget_shift_andon`.
         _converted_widget_shift_andon(
             n, {name: spec[key] for name, key in
                 (("seed", "seed"), ("control_after_generate", "control"),
                  ("add_noise", "add_noise")) if isinstance(spec.get(key), int)},
             wv, "SEED_NODES")
         present = len(wv) > spec["seed"]
+        raw_seed = wv[spec["seed"]] if present else None
+        literal = present and _is_valid_seed_int(raw_seed)
         control = wv[spec["control"]] if len(wv) > spec["control"] else None
         out.append({"node_id": n.get("id"), "class": cls, "where": where,
-                    "seed": wv[spec["seed"]] if present else None,
+                    "seed": raw_seed if literal else None,
                     "control_after_generate": control,
                     "seed_input_present": present,
-                    "seed_is_literal": present, "pinned": control == "fixed"})
+                    "seed_is_literal": literal,
+                    "pinned": literal and control == "fixed"})
     return out
 
 
@@ -4015,6 +4023,29 @@ def gate_s_registration(graph, registered, *, carries_no_sampler=False):
     return ev
 
 
+def _normalise_allow(allow):
+    """Materialise `allow=` into a `frozenset[str]`, refusing `str`/`bytes` and non-str items."""
+    err_msg = None
+    if isinstance(allow, (str, bytes, bytearray, dict)):
+        err_msg = (
+            f"expected a sequence of component-key strings, not {type(allow).__name__}"
+        )
+    else:
+        try:
+            items = tuple(allow)
+        except TypeError as exc:
+            err_msg = str(exc)
+        else:
+            bad = [x for x in items if not isinstance(x, str)]
+            if not bad:
+                return frozenset(items)
+            err_msg = f"entry {bad[0]!r} is {type(bad[0]).__name__}, expected str"
+    raise RouteGate(
+        f"verify() allow= must be an iterable of component-key strings: {err_msg}",
+        {"gate": "ROUTE", "andon": "RouteGate", "clause": "invalid_allow_argument",
+         "allow_type": type(allow).__name__})
+
+
 def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=None,
            hosted_tier=None, carries_no_sampler=False, attribution=()):
     """The three questions at once. Raises on anything the record already ruled against.
@@ -4076,6 +4107,7 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
     """
     # · ANDON, before anything is read — the licence clause below asks
     # `RULED_COMPONENTS` a question, and an orphaned alias makes it the wrong question.
+    allow = _normalise_allow(allow)
     gate_alias_table()
     graph = normalise_graph(graph)
     if hosted_tier is not None and frame is not None:
@@ -4434,10 +4466,12 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             ev["clause"] = "seed_not_pinned"
             raise RouteGate(
                 "Gate S cannot be armed on this graph: " + ", ".join(
-                    f"node {s['node_id']} ({s['class']}) has control_after_generate="
-                    f"{s['control_after_generate']!r}" for s in loose) +
-                ". A seed that randomises is a seed no committed list pre-registered, and "
-                "the experiment's number would be quoted against a run nobody can repeat",
+                    f"node {s['node_id']} ({s['class']}) has "
+                    f"control_after_generate={s['control_after_generate']!r}, "
+                    f"seed_is_literal={s['seed_is_literal']!r}" for s in loose) +
+                ". A seed that randomises or is non-integer is not a pinned literal "
+                "that any committed list pre-registered, and the experiment's number "
+                "would be quoted against a run nobody can repeat",
                 ev)
 
     illegal = [f for f in ev["frame_legality"] if not f["legal"]]
@@ -4690,8 +4724,14 @@ def load_graph(path):
     through `normalise_graph`, so a file whose shape this module cannot read raises
     `RouteGate` naming the top-level keys instead of being handed on as an empty graph.
     """
-    with open(path, encoding="utf-8") as fh:
-        raw = fh.read()
+    try:
+        with open(path, encoding="utf-8") as fh:
+            raw = fh.read()
+    except (OSError, UnicodeDecodeError) as err:
+        raise RouteGate(
+            f"{path}: could not read graph file: {err}",
+            {"gate": "ROUTE", "andon": "RouteGate", "clause": "unparseable_file",
+             "path": str(path), "error": str(err)}) from None
     # The parse used to sit OUTSIDE the try below, so this function's own docstring
     # promise — "raises RouteGate naming the top-level keys" — did not hold for a file
     # that is not JSON at all. Measured 2026-09-04: a file containing `{ not json at all }`
