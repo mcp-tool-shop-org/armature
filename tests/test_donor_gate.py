@@ -30,7 +30,7 @@ needs_probe = pytest.mark.skipif(
     reason="the 2026-08-11 probe frames are not present; outputs/ is out of git")
 
 
-def _rows(ankle_xy, n=10, fired=True):
+def _rows(ankle_xy, n=6, fired=True):
     """Detection rows with both ankles at a given image position on every frame."""
     rows = []
     for i in range(n):
@@ -78,7 +78,7 @@ def test_it_fires_on_the_probe_that_made_it_necessary():
     motion = DG.mean_consecutive_frame_difference(
         DG.frame_paths(os.path.join(PROBE, "lossless")))
     with pytest.raises(DG.DonorGate) as e:
-        DG.gate_donor(motion, DG.ankle_framing(_rows((0.5, 1.4))))
+        DG.gate_donor(motion, DG.ankle_framing(_rows((0.5, 1.4), n=motion["n_frames"])))
     assert "motion" in str(e.value) and "framing" in str(e.value)
 
 
@@ -173,16 +173,16 @@ def test_the_framing_threshold_bites_at_the_stated_number():
             for a in ("left_ankle", "right_ankle"):
                 rows[i]["image"][LS.POSE_LANDMARKS.index(a)] = (0.5, 1.3)
         return rows
-    good = _clip_free_motion()
+    good = _clip_free_motion(n=10)
     DG.gate_donor(good, DG.ankle_framing(rows_with(8)))
     with pytest.raises(DG.DonorGate, match=r"\[DONOR\] framing: ankles inside the image on at most 70\.0%"):
         DG.gate_donor(good, DG.ankle_framing(rows_with(7)))
 
 
-def _clip_free_motion():
+def _clip_free_motion(n=6):
     """A motion record that comfortably passes, so framing is the only variable."""
-    return {"unit": "test", "n_frames": 6, "n_pairs": 5, "mean": 9.0, "max": 9.0,
-            "min": 9.0, "per_pair": [9.0] * 5}
+    return {"unit": "test", "n_frames": n, "n_pairs": max(0, n - 1), "mean": 9.0, "max": 9.0,
+            "min": 9.0, "per_pair": [9.0] * max(0, n - 1)}
 
 
 # ------------------------------------------------------------------ the two readings
@@ -200,7 +200,7 @@ def test_one_ankle_in_frame_is_not_enough():
     assert f["both_ankles_in_image"] == 0.0
     assert f["either_ankle_in_image"] == 1.0
     with pytest.raises(DG.DonorGate, match=r"\[DONOR\] framing: ankles inside the image on at most 0\.0%"):
-        DG.gate_donor(_clip_free_motion(), f)
+        DG.gate_donor(_clip_free_motion(n=10), f)
 
 
 def test_the_exact_count_is_reported_not_an_arithmetic_bound():
@@ -353,7 +353,7 @@ def test_a_clip_observed_on_three_of_sixty_five_frames_fails_the_framing_clause(
     assert f["n_frames_detector_fired"] == 3
     assert f["both_ankles_in_image"] == pytest.approx(3 / 65)
     with pytest.raises(DG.DonorGate) as exc:
-        DG.gate_donor(_clip_free_motion(), f)
+        DG.gate_donor(_clip_free_motion(n=65), f)
     assert "framing" in str(exc.value)
 
 

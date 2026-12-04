@@ -51,6 +51,36 @@ from armature_core.shotdiag import ShotDiagError  # noqa: E402
 HALT_EPILOG = 'Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSON line; evidence.clause is the branch word), 1 on a crash. See README §"Reading a halt".'
 
 
+def _parse_positive_mm(raw, flag):
+    import math
+
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        raise ShotDiagError(
+            f"{flag} must be a positive finite number in mm; got {raw!r}",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "invalid_camera_intrinsics",
+                "flag": flag,
+                "value": str(raw),
+            },
+        ) from None
+    if not math.isfinite(val) or val <= 0.0:
+        raise ShotDiagError(
+            f"{flag} must be a positive finite number in mm; got {raw!r}",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "invalid_camera_intrinsics",
+                "flag": flag,
+                "value": str(raw),
+            },
+        )
+    return val
+
+
 def _build_summary(cam_block, id_block):
     summary = {
         "camera_fired_pairs": f"{cam_block['n_fired']}/{cam_block['n_pairs']}",
@@ -108,13 +138,11 @@ def main(argv=None):
     )
     ap.add_argument(
         "--lens-mm",
-        type=float,
         default=None,
         help="camera focal length in mm (defaults to stage_render spec.json or 50.0)",
     )
     ap.add_argument(
         "--sensor-mm",
-        type=float,
         default=None,
         help="camera sensor width in mm (defaults to stage_render spec.json or 36.0)",
     )
@@ -146,9 +174,23 @@ def main(argv=None):
     ap.add_argument(
         "--dinov2-weights",
         default=None,
-        help="local path to facebook/dinov2-base model.safetensors (checked by Gate MEASURE_WEIGHT; never auto-downloaded)",
+        help=(
+            "local path to facebook/dinov2-base @ f9e44c81 model.safetensors "
+            "(checked by Gate MEASURE_WEIGHT; never auto-downloaded; note "
+            "facebook/dinov2-base currently has sha256: None in MEASUREMENT_WEIGHTS "
+            "and refuses with weight_hash_unverified until its sha256 is pinned)"
+        ),
     )
     a = ap.parse_args(argv)
+
+    parsed_lens_mm = (
+        _parse_positive_mm(a.lens_mm, "--lens-mm") if a.lens_mm is not None else None
+    )
+    parsed_sensor_mm = (
+        _parse_positive_mm(a.sensor_mm, "--sensor-mm")
+        if a.sensor_mm is not None
+        else None
+    )
 
     if not a.render_run and not a.static:
         raise ShotDiagError(
@@ -179,6 +221,17 @@ def main(argv=None):
                 "clause": "missing_subject_reference",
             },
         )
+    if a.dinov2_weights and not a.reference:
+        raise ShotDiagError(
+            "--dinov2-weights was given without --reference (and --decoy-reference); "
+            "masked identity requires subject and decoy references",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "missing_subject_reference",
+                "dinov2_weights": str(a.dinov2_weights),
+            },
+        )
 
     gate_out_writable(
         a.out,
@@ -187,7 +240,7 @@ def main(argv=None):
         what="the shot diagnostics JSON record",
     )
 
-    frames, frame_indices = SD.load_numbered_rgb_frames(a.frames)
+    frames, frame_indices = SD.load_numbered_rgb_frames(a.frames, flag="--frames")
 
     cam_matrices = None
     lens_mm = 50.0
@@ -237,13 +290,15 @@ def main(argv=None):
                     cam_matrices = [cam_matrices[ix] for ix in render_index_map]
                 render_index_map = None
 
-    if a.lens_mm is not None:
-        lens_mm = a.lens_mm
-    if a.sensor_mm is not None:
-        sensor_mm = a.sensor_mm
+    if parsed_lens_mm is not None:
+        lens_mm = parsed_lens_mm
+    if parsed_sensor_mm is not None:
+        sensor_mm = parsed_sensor_mm
 
     if a.masks:
-        mask_rgb_frames, mask_indices = SD.load_numbered_rgb_frames(a.masks)
+        mask_rgb_frames, mask_indices = SD.load_numbered_rgb_frames(
+            a.masks, flag="--masks"
+        )
         if mask_indices != frame_indices:
             raise ShotDiagError(
                 f"--masks frame indices {mask_indices} do not match --frames indices {frame_indices}",
@@ -271,6 +326,35 @@ def main(argv=None):
             },
         )
 
+    floor_rgb = None
+    if a.floor_frames:
+        floor_rgb, floor_indices = SD.load_numbered_rgb_frames(
+            a.floor_frames, flag="--floor-frames"
+        )
+        if floor_indices != frame_indices:
+            raise ShotDiagError(
+                f"--floor-frames indices {floor_indices} do not match --frames indices {frame_indices}",
+                {
+                    "gate": None,
+                    "andon": "ShotDiagError",
+                    "clause": "frame_count_mismatch",
+                    "frame_indices": frame_indices,
+                    "floor_indices": floor_indices,
+                },
+            )
+
+    subj_refs = None
+    decoy_refs = None
+    active_embedder = None
+    if a.reference:
+        subj_refs = SD.load_rgba_references(
+            a.reference, role="subject", flag="--reference"
+        )
+        decoy_refs = SD.load_rgba_references(
+            a.decoy_reference, role="decoy", flag="--decoy-reference"
+        )
+        active_embedder = SD.load_dinov2_vitb14_embedder(a.dinov2_weights)
+
     cam_block = SD.measure_camera_from_frames(
         frames,
         cam_matrices,
@@ -283,19 +367,7 @@ def main(argv=None):
         index_map=render_index_map,
     )
 
-    if a.floor_frames:
-        floor_rgb, floor_indices = SD.load_numbered_rgb_frames(a.floor_frames)
-        if floor_indices != frame_indices:
-            raise ShotDiagError(
-                f"--floor-frames indices {floor_indices} do not match --frames indices {frame_indices}",
-                {
-                    "gate": None,
-                    "andon": "ShotDiagError",
-                    "clause": "frame_count_mismatch",
-                    "frame_indices": frame_indices,
-                    "floor_indices": floor_indices,
-                },
-            )
+    if floor_rgb is not None:
         floor_cam = SD.measure_camera_from_frames(
             floor_rgb,
             cam_matrices,
@@ -318,13 +390,12 @@ def main(argv=None):
 
     id_block = None
     if a.reference:
-        subj_refs = SD.load_rgba_references(a.reference)
-        decoy_refs = SD.load_rgba_references(a.decoy_reference)
         id_block = SD.measure_masked_identity(
             frames,
             masks,
             subj_refs,
             decoy_refs,
+            embedder=active_embedder,
             dinov2_weights_path=a.dinov2_weights,
             decoy_label=a.decoy_label,
             index_map=render_index_map,

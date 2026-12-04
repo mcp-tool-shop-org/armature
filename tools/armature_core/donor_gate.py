@@ -132,6 +132,16 @@ def frame_paths(frames_dir):
             frames_dir, err,
         )
     names = [f for f in listing if f.lower().endswith(".png")]
+    if not names:
+        n_not_png = len(listing) - len(names)
+        raise DonorGate(
+            f"{frames_dir} holds 0 .png frame(s) ({n_not_png} non-.png entr"
+            f"{'y' if n_not_png == 1 else 'ies'} ignored); Gate DONOR requires "
+            f"numerically named .png frames",
+            {"gate": "DONOR", "andon": "DonorGate", "clause": "empty_frames",
+             "frames_dir": str(frames_dir), "n_total": 0,
+             "n_in_directory": len(listing), "n_not_png": n_not_png},
+        )
     bad = [
         n for n in names
         if not (lambda s: s.isascii() and s.isdigit())(os.path.splitext(n)[0])
@@ -419,12 +429,11 @@ def _readable_gate_record(name, record, required, producer):
         )
     missing = [k for k in required if k not in record]
     if missing:
+        # Guarded before subscripting so a missing key raises `DonorGate` (exit 2)
+        # instead of a bare `KeyError` (exit 1).
         raise DonorGate(
-            f"Gate DONOR's `{name}` record is missing {missing!r}; it carries "
-            f"{sorted(map(str, record))!r}. `{producer}` is what writes this record — a "
-            f"renamed or dropped key reaches this gate as a `KeyError`, which is not an "
-            f"`ArmatureError`, so a deliberate refusal would be classified as an "
-            f"unhandled crash and the evidence would reach no printed line",
+            f"Gate DONOR's `{name}` record is missing required key(s) {missing!r}; "
+            f"it carries {sorted(map(str, record))!r} (expected output from `{producer}`)",
             {"gate": "DONOR", "andon": "DonorGate", "clause": "unreadable_gate_input",
              "argument": name, "producer": producer, "required_keys": list(required),
              "missing_keys": missing, "record_type": type(record).__name__,
@@ -496,6 +505,15 @@ def gate_donor(motion, framing):
                            "per_ankle_fraction_of_frames_in_image"),
                           "donor_gate.ankle_framing")
     _readable_per_ankle(framing["per_ankle_fraction_of_frames_in_image"])
+    m_frames = motion.get("n_frames")
+    f_frames = framing.get("n_frames_considered")
+    if m_frames is not None and f_frames is not None and m_frames != f_frames:
+        raise DonorGate(
+            f"Gate DONOR frame count mismatch: motion (--frames) measured {m_frames} "
+            f"frame(s) while framing (--detection) considered {f_frames} detection row(s)",
+            {"gate": "DONOR", "andon": "DonorGate", "clause": "unreadable_gate_input",
+             "motion_n_frames": m_frames, "framing_n_frames_considered": f_frames},
+        )
     m = motion["mean"]
     f = framing["both_ankles_in_image"]
 
@@ -581,14 +599,12 @@ def _require_landmark_table():
     """
     missing = [a for a in ANKLES if a not in LS.POSE_LANDMARKS]
     if missing:
+        # Guarded before `POSE_LANDMARKS.index(a)` so a renamed table raises `DonorGate`
+        # rather than a stdlib `ValueError`.
         raise DonorGate(
-            f"the landmark table this clause indexes no longer carries {missing!r}: "
-            f"`lift_solve.POSE_LANDMARKS` has {len(LS.POSE_LANDMARKS)} entries and Gate "
-            f"DONOR's framing clause is written against the names {list(ANKLES)}. A table "
-            f"renamed out from under the clause is not a clip whose ankles are out of "
-            f"frame — it is a gate that cannot compute its own quantity, and reading it "
-            f"anyway raises a bare `ValueError` from inside the clause, which is not an "
-            f"`ArmatureError` and so leaves the run classified as a crash",
+            f"the landmark table `lift_solve.POSE_LANDMARKS` ({len(LS.POSE_LANDMARKS)} "
+            f"entries) is missing required ankle landmark(s) {missing!r} "
+            f"(expected {list(ANKLES)})",
             {"gate": "DONOR", "andon": "DonorGate", "clause": "landmark_table_renamed",
              "missing": missing, "expected": list(ANKLES),
              "landmarks_expected": len(LS.POSE_LANDMARKS),
@@ -640,7 +656,16 @@ def check_donor_clip(frames_dir, detection):
             f"detection rows must be a list; got {type(rows).__name__}",
             {"gate": "DONOR", "andon": "DonorGate", "clause": "unreadable_gate_input",
              "got": type(rows).__name__})
-    motion = mean_consecutive_frame_difference(frame_paths(frames_dir))
+    paths = frame_paths(frames_dir)
+    if len(paths) != len(rows):
+        raise DonorGate(
+            f"--frames {frames_dir!r} holds {len(paths)} PNG frame(s), while --detection "
+            f"carries {len(rows)} detection row(s); both inputs must describe the same clip",
+            {"gate": "DONOR", "andon": "DonorGate", "clause": "unreadable_gate_input",
+             "frames_dir": str(frames_dir), "n_frames": len(paths),
+             "n_detection_rows": len(rows)},
+        )
+    motion = mean_consecutive_frame_difference(paths)
     framing = ankle_framing(rows)
     return gate_donor(motion, framing)
 

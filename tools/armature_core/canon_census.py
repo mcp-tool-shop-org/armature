@@ -173,12 +173,12 @@ def gate_census_table(census=None):
                 dict(base, clause="subject_is_not_a_name",
                      key_type=type(subject).__name__))
         if not isinstance(rec, dict):
+            # Every reader of this table calls `.get` on the row; without this guard a
+            # non-dict row would raise `AttributeError` instead of `GateCanon`.
             _refuse(
                 f"census row {subject!r} is a {type(rec).__name__} ({rec!r}), not a "
-                f"mapping. Every reader of this table calls `.get` on the row, so a "
-                f"string row raises `AttributeError` — not an `ArmatureError`, so the "
-                f"halt contract's exit-2 receipt branch is bypassed and a malformed "
-                f"census reads as an unhandled crash",
+                f"mapping; each subject entry must be an object with keys from "
+                f"{list(ROW_KEYS)}",
                 dict(base, clause="row_is_not_a_mapping",
                      row_type=type(rec).__name__, row=repr(rec)))
         unknown = sorted(k for k in rec if k not in ROW_KEYS)

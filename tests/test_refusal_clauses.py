@@ -877,7 +877,8 @@ def test_route_gate_is_the_member_the_typed_census_could_not_see():
     # 2026-12-04 core-gates-cli Stage A: 72 -> 77 (+3 in `route_gates.py`:
     # `invalid_allow_argument`, `non_finite_graph_value`, `unparseable_file`;
     # +2 in `cli.py`: `frame_triple`, `unreadable_attribution`).
-    assert len(RAISE_SITES["RouteGate"]) == 82, sorted(RAISE_SITES["RouteGate"])
+    # 2026-12-04 Wave 12 core-gates-cli: 82 -> 83 (+1 `unknown_hosted_tier` in `route_gates.verify`).
+    assert len(RAISE_SITES["RouteGate"]) == 83, sorted(RAISE_SITES["RouteGate"])
     # WAVE 12 (core-gates, 2026-09-04): +3 = 57, itemised rather than replaced —
     #   +1  `_iter_nodes`' save-format branch: `unreadable_node`, the guard the API branch
     #       and `_iter_definitions` already carried and this one did not (a `None` inside
@@ -2591,6 +2592,7 @@ RECORDED_CLAUSES = [
     'record_carries_no_verify_receipt',
     'record_describes_a_different_graph',
     'record_frame_counts_disagree',
+    'record_index_unavailable',
     'record_is_not_tied_to_the_graph',
     'record_missing_experiment',
     'record_missing_fetch_recipe',
@@ -2780,6 +2782,7 @@ RECORDED_CLAUSES = [
     'stream_line_carries_no_resolution',
     'stream_reported_no_rate',
     'strip_stride_not_positive',
+    'subject_and_canon_both_set',
     'subject_args',
     'subject_has_no_vertices_at_this_frame',
     'subject_is_not_one_armature',

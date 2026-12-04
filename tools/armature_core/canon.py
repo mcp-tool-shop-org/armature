@@ -866,11 +866,11 @@ def _gate_out_dir(out_dir):
     if not os.path.exists(path):
         return path
     if not os.path.isdir(path):
+        # Plain `os.listdir` on an existing file raises `NotADirectoryError` (not an
+        # `ArmatureError`), which would bypass the exit-2 halt receipt branch.
         _raise(
-            f"--out {path!r} exists and is not a directory, so the spend cannot land "
-            f"there and `os.listdir` on it raises `NotADirectoryError` — not an "
-            f"`ArmatureError`, so the halt contract's exit-2 receipt branch would be "
-            f"bypassed",
+            f"--out {path!r} exists and is a file, not a spend directory; "
+            f"pass a fresh or empty directory path",
             {"clause": "out_dir_is_not_a_directory", "out_dir": path,
              "entries": None},
         )

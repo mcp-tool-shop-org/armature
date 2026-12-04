@@ -1190,8 +1190,7 @@ def main(argv=None):
                     help="recorded in the admission record, for the reader reconciling a "
                          "spend against it. Required when --record is omitted; when "
                          "--record is present, taken from the payload record and refused "
-                         "if this flag conflicts (wave 35, F-e5e57a59 — no silent E09 "
-                         "default on an E13/E14 admission)")
+                         "if this flag conflicts")
     ap.add_argument("--stage", default=None,
                     help="recorded in the admission record beside --experiment. Required "
                          "when --record is omitted; when --record is present, taken from "
@@ -1209,9 +1208,8 @@ def main(argv=None):
                          "from the licence row is the credit this admission checks. "
                          "Without it both facts are `verify`'s defaults and a free "
                          "assembly chain or a CONDITIONAL-component arm cannot be "
-                         "admitted at all (wave 14, F-2da88c51). Also supplies "
-                         "experiment/stage for the admission receipt (wave 35, "
-                         "F-e5e57a59)")
+                         "admitted at all. Also supplies experiment/stage for the "
+                         "admission receipt")
     ap.add_argument("--frame", default=None,
                     help="width,height,length — the shape the caller knows it is "
                          "generating. Gate L is INDETERMINATE and raises on a graph whose "
@@ -1348,11 +1346,10 @@ def main(argv=None):
 
     for flag, given in (("--saved", a.saved), ("--api", a.api)):
         if not os.path.isfile(given):
+            # Replaces a bare `FileNotFoundError` (which printed `"evidence": null` at
+            # exit 1 instead of a structured exit-2 admission refusal).
             raise SavedAdmission(
-                f"{flag} {given!r} is not a file. The last gate before a paid submission "
-                f"reads its two graphs off disk, and a path that names nothing supplies "
-                f"neither; the bare `FileNotFoundError` this replaces printed "
-                f"`\"evidence\": null` at the exit code this tool reserves for a crash",
+                f"{flag} {given!r} is not an existing file; pass a readable graph JSON path",
                 {"gate": "SAVED_ADMISSION", "andon": "SavedAdmission",
                  "clause": "graph_file_missing", "flag": flag,
                  "path": os.path.abspath(given),
@@ -1530,15 +1527,16 @@ def main(argv=None):
     # alone: this tool created the directory before the round trip, the topology comparison
     # and Gates ROUTE / S / L, so a halted admission left an empty directory beside real
     # ones, to be read later as a run that happened.
-    from armature_core.parts import atomic_write_text
+    from armature_core.parts import atomic_write_text, printable_halt_line
 
     payload = json.dumps(record, indent=2, ensure_ascii=False, allow_nan=False)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     atomic_write_text(a.out, payload)
 
     # Wave 32, F-32072072 / F-402fd2b8 — sentinel alone; pretty body; ASCII dash; path key.
-    print("SAVED_ADMISSION_OK")
-    print(json.dumps({
+    # Render through `printable_halt_line` BEFORE printing `SAVED_ADMISSION_OK` so a
+    # non-cp1252 path or attribution string cannot raise `UnicodeEncodeError` mid-output.
+    ok_body = printable_halt_line(json.dumps({
         "path": a.out,
         "round_trip_values_compared": equality["n_values_compared"],
         "links_compared": topology["n_links"],
@@ -1559,6 +1557,8 @@ def main(argv=None):
                                 if a.hosted_tier else
                                 "graph alone, no independent frame supplied"),
         "record": a.out}, indent=2, ensure_ascii=False, allow_nan=False))
+    print("SAVED_ADMISSION_OK")
+    print(ok_body)
     return 0
 
 

@@ -81,21 +81,42 @@ def frame_paths(directory):
              "clause": "missing_frames_dir", "directory": str(directory),
              "error": str(err)},
         ) from None
+    png_names = [n for n in listing if n.lower().endswith(".png")]
     names = [
-        n for n in listing
-        if n.lower().endswith(".png")
-        and os.path.splitext(n)[0].isascii()
+        n for n in png_names
+        if os.path.splitext(n)[0].isascii()
         and os.path.splitext(n)[0].isdigit()
     ]
+    skipped_png = sorted(set(png_names) - set(names))
     if not names:
+        skipped_note = (
+            f" (skipped {len(skipped_png)} non-numeric .png file(s): {skipped_png[:5]})"
+            if skipped_png
+            else ""
+        )
         raise ArmatureError(
-            f"{directory} carries no NNNNN.png frames; a comparison over zero frames "
-            f"proves nothing and would report a passing gate",
+            f"{directory} carries no NNNNN.png frames{skipped_note}; a comparison over "
+            f"zero frames proves nothing and would report a passing gate",
             {"gate": None, "andon": "ArmatureError",
-             "clause": "empty_frames", "directory": str(directory)},
+             "clause": "empty_frames", "directory": str(directory),
+             "skipped_non_numeric_png_count": len(skipped_png),
+             "skipped_non_numeric_png_examples": skipped_png[:10]},
         )
     return [os.path.join(directory, n)
             for n in sorted(names, key=lambda n: int(os.path.splitext(n)[0]))]
+
+
+def _skipped_non_numeric_pngs(directory):
+    """Non-numeric `.png` filenames present in `directory` (e.g. contact sheets or un-renumbered files)."""
+    try:
+        listing = os.listdir(directory)
+    except OSError:
+        return []
+    return sorted(
+        n for n in listing
+        if n.lower().endswith(".png")
+        and not (os.path.splitext(n)[0].isascii() and os.path.splitext(n)[0].isdigit())
+    )
 
 
 def load_rgb(path):
@@ -166,8 +187,18 @@ def main(argv=None):
 
     src_paths = frame_paths(a.sticks)
     got_paths = frame_paths(a.batchprobe)
+    src_skipped = _skipped_non_numeric_pngs(a.sticks)
+    got_skipped = _skipped_non_numeric_pngs(a.batchprobe)
+    count_evidence = {
+        "sticks_skipped_non_numeric_png_count": len(src_skipped),
+        "sticks_skipped_non_numeric_png_examples": src_skipped[:10],
+        "batchprobe_skipped_non_numeric_png_count": len(got_skipped),
+        "batchprobe_skipped_non_numeric_png_examples": got_skipped[:10],
+    }
 
-    gate_count = gates.gate_b_batching(len(src_paths), len(got_paths))
+    gate_count = gates.gate_b_batching(
+        len(src_paths), len(got_paths), evidence=count_evidence
+    )
     src = [load_rgb(p) for p in src_paths]
     got = [load_rgb(p) for p in got_paths]
     gate_px = gates.gate_r_round_trip(
@@ -177,8 +208,18 @@ def main(argv=None):
 
     record = {
         "tool": "gate_b_frames", "tool_version": TOOL_VERSION,
-        "sticks": {"dir": os.path.abspath(a.sticks), "n": len(src_paths)},
-        "batchprobe": {"dir": os.path.abspath(a.batchprobe), "n": len(got_paths)},
+        "sticks": {
+            "dir": os.path.abspath(a.sticks),
+            "n": len(src_paths),
+            "skipped_non_numeric_png_count": len(src_skipped),
+            "skipped_non_numeric_png_examples": src_skipped[:10],
+        },
+        "batchprobe": {
+            "dir": os.path.abspath(a.batchprobe),
+            "n": len(got_paths),
+            "skipped_non_numeric_png_count": len(got_skipped),
+            "skipped_non_numeric_png_examples": got_skipped[:10],
+        },
         "gate_B_count": gate_count,
         "gate_B_pixels": gate_px,
         "note": ("every frame compared, not a sample: the pack bridge's local Gate R proves "

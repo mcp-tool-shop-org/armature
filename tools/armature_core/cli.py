@@ -32,6 +32,18 @@ import textwrap
 REPO = "https://github.com/mcp-tool-shop-org/armature"
 DOCS = "https://mcp-tool-shop-org.github.io/armature/"
 
+HALT_EPILOG = (
+    "Halt contract: exit 0 on success (<PREFIX>_OK JSON line on gate commands), "
+    "2 on a deliberate gate refusal (one <PREFIX>_HALT JSON line on stdout; "
+    "evidence.clause is the branch word) or argparse usage error, "
+    "1 on a broken install or unhandled crash."
+)
+
+_PYPI_PACKAGE_HINTS = {
+    "cv2": "opencv-python-headless",
+    "PIL": "Pillow",
+}
+
 
 def _halt(prefix, exc):
     """Print `<PREFIX>_HALT` with the six-key receipt and return the exit code."""
@@ -68,22 +80,44 @@ def _cmd_canon_resolve(args):
     from .errors import GateCanon
 
     census = _load_census(args.census)
-    rec = canon_census.row(args.subject, census=census)
+    table = canon_census.gate_census_table(census)
+    rec = table.get(args.subject)
     if rec is None:
+        known = sorted(table)
         raise GateCanon(
             f"unknown subject {args.subject!r}: it is in no canon census this "
-            f"invocation can see, so nothing can be resolved for it",
+            f"invocation can see, so nothing can be resolved for it (known: {known})",
             {"gate": "CANON", "andon": "GateCanon", "clause": "unknown_subject",
-             "subject": args.subject, "census": args.census, "roots": args.roots})
+             "subject": args.subject, "known": known, "census": args.census,
+             "roots": args.roots})
     if rec.get("surfaces") is None:
+        if args.json:
+            print(json.dumps({
+                "cmd": "resolve",
+                "subject": args.subject,
+                "verdict": "IDENTITY_ONLY",
+                "surfaces": None,
+                "reason": rec.get("reason"),
+            }, indent=2, default=str, allow_nan=False))
+            return 0
         print(f"IDENTITY_ONLY {args.subject}")
         if rec.get("reason"):
             print(rec["reason"])
         return _ok("CANON", {"cmd": "resolve", "subject": args.subject,
                              "verdict": "IDENTITY_ONLY"})
     doc = C.resolve(args.subject, census=census, search_roots=args.roots)
+    cov = C.coverage(doc)
+    if args.json:
+        print(json.dumps({
+            "cmd": "resolve",
+            "subject": args.subject,
+            "verdict": "RESOLVED",
+            "path": doc["_path"],
+            "coverage": cov,
+        }, indent=2, default=str, allow_nan=False))
+        return 0
     print(f"RESOLVED {args.subject} {doc['_path']}")
-    print(json.dumps(C.coverage(doc), indent=2, allow_nan=False))
+    print(json.dumps(cov, indent=2, allow_nan=False))
     return _ok("CANON", {"cmd": "resolve", "subject": args.subject,
                          "path": doc["_path"], "verdict": "RESOLVED"})
 
@@ -93,6 +127,9 @@ def _cmd_canon_coverage(args):
 
     doc = C.load(args.canon)
     cov = C.coverage(doc)
+    if args.json:
+        print(json.dumps(cov, indent=2, default=str, allow_nan=False))
+        return 0
     print(json.dumps(cov, indent=2, allow_nan=False))
     return _ok("CANON", {"cmd": "coverage", "path": args.canon, **{
         k: cov[k] for k in ("ratified", "holes") if k in cov}})
@@ -100,14 +137,36 @@ def _cmd_canon_coverage(args):
 
 def _cmd_canon_check(args):
     from . import canon as C
+    from . import canon_census
+    from .errors import GateCanon
 
+    if args.subject and args.canon:
+        raise GateCanon(
+            "--subject and --canon cannot both be passed to `canon check`: --canon "
+            "loads one surfaces file directly and would ignore --subject, --census "
+            "and --roots. Pass either --subject <id> or --canon <path>",
+            {"gate": "CANON", "andon": "GateCanon",
+             "clause": "subject_and_canon_both_set",
+             "subject": args.subject, "canon": args.canon})
+    if not args.subject and not args.canon:
+        census = _load_census(args.census)
+        known = sorted(canon_census.gate_census_table(census))
+        raise GateCanon(
+            f"canon check requires either --subject <id> (known: {known}) or "
+            f"--canon <path>",
+            {"gate": "CANON", "andon": "GateCanon", "clause": "missing_subject",
+             "known": known, "census": args.census})
     if args.canon:
         doc = C.load(args.canon)
     else:
         doc = C.resolve(args.subject, census=_load_census(args.census),
                         search_roots=args.roots)
     ev = C.cover(doc, args.prompt)
-    print(json.dumps({k: ev[k] for k in ev if k != "prompt"}, indent=2, allow_nan=False))
+    body = {k: ev[k] for k in ev if k != "prompt"}
+    if args.json:
+        print(json.dumps(body, indent=2, default=str, allow_nan=False))
+        return 0
+    print(json.dumps(body, indent=2, allow_nan=False))
     return _ok("CANON", {"cmd": "check", "verdict": ev.get("verdict")})
 
 
@@ -130,6 +189,9 @@ def _cmd_canon_spend(args):
         no_canon=args.no_canon, out_dir=args.out,
         census=_load_census(args.census), search_roots=args.roots,
     )
+    if args.json:
+        print(json.dumps(ev, indent=2, default=str, allow_nan=False))
+        return 0
     line = ev.get("announcement") or f"[canon] {ev.get('verdict')}: {ev.get('subject')}"
     print(line)
     print(json.dumps(ev, indent=2, default=str, allow_nan=False))
@@ -183,7 +245,11 @@ def _cmd_gates(args):
         mods = index.get(args.gate)
         if not mods:
             known = sorted(index)
-            print(f"unknown gate {args.gate!r}; known: {known}")
+            if args.json:
+                print(json.dumps({"error": "unknown_gate", "gate": args.gate,
+                                  "known": known}, indent=2, allow_nan=False))
+            else:
+                print(f"unknown gate {args.gate!r}; known: {known}")
             return 2
         payload = {"gate": args.gate, "module": mods[0], "modules": mods}
         if args.json:
@@ -247,6 +313,9 @@ def _cmd_verify(args):
         carries_no_sampler=args.carries_no_sampler,
         attribution=attribution,
     )
+    if args.json:
+        print(json.dumps(ev, indent=2, default=str, allow_nan=False))
+        return 0
     print(json.dumps(ev, indent=2, default=str, allow_nan=False))
     return _ok("VERIFY", {"cmd": "verify", "graph": args.graph,
                           "family": args.family,
@@ -254,7 +323,7 @@ def _cmd_verify(args):
 
 
 def _cmd_spec_check(args):
-    """Load and normalise a shot spec; optionally run G1 on resolution/frames."""
+    """Load and normalise a shot spec; optionally run G1 and/or asset sha256 check."""
     from . import shotspec as SS
     from .gates import g1_generator_legality
 
@@ -277,6 +346,14 @@ def _cmd_spec_check(args):
         )
         payload["g1"] = True
         payload["g1_profile"] = profile.name if hasattr(profile, "name") else spec["generator"]
+    if args.asset:
+        asset_path, asset_digest = SS.resolve_asset(spec)
+        payload["asset_checked"] = True
+        payload["asset_path"] = asset_path
+        payload["asset_sha256"] = asset_digest
+    if args.json:
+        print(json.dumps(payload, indent=2, default=str, allow_nan=False))
+        return 0
     print(json.dumps({k: v for k, v in payload.items()
                       if k not in ("cmd",)}, indent=2, default=str, allow_nan=False))
     return _ok("SPEC", payload)
@@ -287,6 +364,9 @@ def _cmd_donor_check(args):
     from . import donor_gate as DG
 
     ev = DG.check_donor_clip(args.frames, args.detection)
+    if args.json:
+        print(json.dumps(ev, indent=2, default=str, allow_nan=False))
+        return 0
     print(json.dumps(ev, indent=2, default=str, allow_nan=False))
     return _ok("DONOR", {"cmd": "check",
                          "frames": os.path.abspath(args.frames),
@@ -295,12 +375,16 @@ def _cmd_donor_check(args):
 
 
 class _EpilogUnwrapped(argparse.HelpFormatter):
-    """Keep newlines in the epilog (the repo URL); description still fills."""
+    """Keep newlines in the epilog (the repo URL and halt contract); description fills."""
 
     def _fill_text(self, text, width, indent):
         # ArgumentParser.format_help routes epilog through add_text → _fill_text,
-        # which collapses newlines. Preserve them when the epilog carries the URL.
-        if REPO in text or text.lstrip().startswith("Rendering scripts"):
+        # which collapses newlines. Preserve them when the epilog carries the URL or halt note.
+        if (
+            REPO in text
+            or "Halt contract:" in text
+            or text.lstrip().startswith("Rendering scripts")
+        ):
             return "".join(indent + line + "\n" for line in text.splitlines())
         return super()._fill_text(text, width, indent)
 
@@ -592,7 +676,7 @@ def main(argv=None):
         description="armature — you block the shot; the model shoots it. "
         "GLB-authored previz for video-diffusion generation.",
         epilog=("Rendering scripts run inside Blender, from the repo:\n"
-                f"{REPO}"),
+                f"{REPO}\n\n{HALT_EPILOG}"),
         formatter_class=_EpilogUnwrapped,
     )
     ap.add_argument("--version", action="version", version=f"armature-studio {_version()}")
@@ -601,14 +685,32 @@ def main(argv=None):
     p_mod = sub.add_parser("modules", help="list the installed modules and what each is for")
     p_mod.add_argument("--json", action="store_true", help="machine-readable output")
 
-    p_chk = sub.add_parser("check", help="import every module and report what resolved")
+    p_chk = sub.add_parser(
+        "check",
+        help="import every module and report what resolved",
+        description="Import every SURFACE module, probe function-local dependencies, "
+                    "and report what resolved (exits 0 if ok, 1 on missing/broken modules).",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
     p_chk.add_argument("--json", action="store_true", help="machine-readable output")
 
-    sub.add_parser("where", help="print where the docs and the render scripts live")
+    p_where = sub.add_parser("where", help="print where the docs and the render scripts live")
+    p_where.add_argument("--json", action="store_true", help="machine-readable output")
 
-    # Gate CANON — the four subcommands tools/canon_gate.py exposes, on the installed
+    # Gate CANON — the five subcommands tools/canon_gate.py exposes, on the installed
     # console script (F-4b9ee614). Nested under `canon` so the top-level `check`
     # (import probe) keeps its name.
+    _canon_shared = argparse.ArgumentParser(
+        add_help=False, description="shared canon flags"
+    )
+    _canon_shared.add_argument(
+        "--roots", dest="_sub_roots", metavar="ROOTS", action="append", default=None,
+        help="a canon root directory to search; repeatable")
+    _canon_shared.add_argument(
+        "--census", dest="_sub_census", metavar="CENSUS", default=None,
+        help="override census JSON")
+
     p_canon = sub.add_parser(
         "canon",
         help="Gate CANON: resolve, coverage, check, spend, or list subjects",
@@ -616,6 +718,8 @@ def main(argv=None):
             "Gate CANON at the command line: resolve a subject to its canon, measure "
             "coverage, check a prompt, run the spend gate every payload builder "
             "calls before authoring a submission, or list census subjects."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
     )
     p_canon.add_argument("--roots", action="append", default=None,
                          help="a canon root directory to search; repeatable")
@@ -625,36 +729,53 @@ def main(argv=None):
         metavar="{resolve,coverage,check,spend,subjects}")
 
     p_res = canon_sub.add_parser(
-        "resolve", help="name the canon file a subject resolves to")
-    p_res.add_argument("--subject", required=True)
+        "resolve", parents=[_canon_shared],
+        help="name the canon file a subject resolves to",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped)
+    p_res.add_argument("--subject", required=True,
+                       help="census subject id whose canon surfaces file is resolved")
+    p_res.add_argument("--json", action="store_true", help="machine-readable output")
     p_res.set_defaults(_canon_func=_cmd_canon_resolve)
 
     p_cov = canon_sub.add_parser(
-        "coverage", help="report what a canon file covers")
+        "coverage", parents=[_canon_shared],
+        help="report what a canon file covers",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped)
     p_cov.add_argument("--canon", required=True, help="the canon file to measure")
+    p_cov.add_argument("--json", action="store_true", help="machine-readable output")
     p_cov.set_defaults(_canon_func=_cmd_canon_coverage)
 
     p_cchk = canon_sub.add_parser(
-        "check", help="check a prompt against a canon; spends nothing")
-    p_cchk.add_argument("--subject", default=None)
+        "check", parents=[_canon_shared],
+        help="check a prompt against a canon; spends nothing",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped)
+    p_cchk.add_argument("--subject", default=None,
+                        help="census subject id to resolve (mutually exclusive with --canon)")
     p_cchk.add_argument("--canon", default=None,
-                        help="canon file instead of resolving --subject")
-    p_cchk.add_argument("--prompt", required=True)
+                        help="canon surfaces JSON file instead of resolving --subject")
+    p_cchk.add_argument("--prompt", required=True,
+                        help="prompt text to check against the canon surfaces")
+    p_cchk.add_argument("--json", action="store_true", help="machine-readable output")
     p_cchk.set_defaults(_canon_func=_cmd_canon_check)
 
     p_spend = canon_sub.add_parser(
-        "spend", help="the spend gate every payload builder calls")
+        "spend", parents=[_canon_shared],
+        help="the spend gate every payload builder calls",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped)
     from . import canon as _canon_mod
     _canon_mod.add_spend_flags(p_spend)
     p_spend.add_argument("--prompt", dest="prompt", required=True,
                          help="the prompt that will actually be sent; this is gated")
-    p_spend.add_argument("--out", default=None,
-                         help="directory to write the canon evidence JSON into")
+    p_spend.add_argument(
+        "--out", default=None,
+        help="preflight a target spend directory (must be absent or empty; writes nothing to disk)")
+    p_spend.add_argument("--json", action="store_true", help="machine-readable output")
     p_spend.set_defaults(_canon_func=_cmd_canon_spend)
 
     p_subj = canon_sub.add_parser(
-        "subjects",
-        help="list census subjects (ARMED vs IDENTITY_ONLY) from gate_census_table")
+        "subjects", parents=[_canon_shared],
+        help="list census subjects (ARMED vs IDENTITY_ONLY) from gate_census_table",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped)
     p_subj.add_argument("--json", action="store_true", help="machine-readable output")
     p_subj.set_defaults(_canon_func=_cmd_canon_subjects)
 
@@ -672,10 +793,16 @@ def main(argv=None):
     p_gates.add_argument("--json", action="store_true", help="machine-readable output")
 
     # Gate ROUTE / PAIR — load a saved/API graph and run verify (F-656ac783).
-    from .route_gates import known_hosted_tiers as _known_hosted_tiers
+    from .route_gates import (
+        RULED_COMPONENTS as _RULED_COMPONENTS,
+        known_hosted_tiers as _known_hosted_tiers,
+    )
     _hosted_tier_help = (
         "hosted tier name when the graph carries no pixel latent; "
         f"known: {', '.join(_known_hosted_tiers())}"
+    )
+    _excluded_keys = sorted(
+        k for k, v in _RULED_COMPONENTS.items() if v.get("verdict") == "EXCLUDED"
     )
     p_ver = sub.add_parser(
         "verify",
@@ -683,6 +810,8 @@ def main(argv=None):
         description=(
             "Run Gate ROUTE / PAIR on a saved or API-format graph. Pure CPython — "
             "no Blender. Reuses the frame/hosted-tier/attribution kwargs builders pass."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
     )
     p_ver.add_argument("graph", help="path to a saved or API-format graph JSON")
     p_ver.add_argument("--family", default="wan",
@@ -691,34 +820,52 @@ def main(argv=None):
                        help="width,height,length to supply to Gate L "
                             "(argparse eats leading minus signs: pass --frame=W,H,L)")
     p_ver.add_argument("--hosted-tier", default=None, dest="hosted_tier",
-                       choices=_known_hosted_tiers(),
                        help=_hosted_tier_help,
                        metavar="TIER")
-    p_ver.add_argument("--allow", action="append", default=None,
-                       help="component key with an explicit ruling; repeatable")
-    p_ver.add_argument("--attribution", default=None,
-                       help="JSON list/object of attribution entries for CONDITIONAL rows")
+    p_ver.add_argument(
+        "--allow", action="append", default=None,
+        help="EXCLUDED methodology component key to waive (repeatable; valid keys: "
+             + ", ".join(_excluded_keys) + ")")
+    p_ver.add_argument(
+        "--attribution", default=None,
+        help="JSON object or list of attribution entries for CONDITIONAL rows "
+             "(required keys per entry: component, creditor, source, text)")
     p_ver.add_argument("--carries-no-sampler", action="store_true",
                        dest="carries_no_sampler",
                        help="assert the graph is not expected to carry a sampler")
+    p_ver.add_argument("--json", action="store_true", help="machine-readable output")
 
-    # Shot-spec preflight — schema (+ optional G1) before Blender (F-6a125ca5).
+    # Shot-spec preflight — schema (+ optional G1 / asset sha256) before Blender (F-6a125ca5).
     p_spec = sub.add_parser(
         "spec",
-        help="shot-spec preflight: schema check, optional G1",
+        help="shot-spec preflight: schema check, optional G1 and asset check",
         description=(
             "Validate a shot spec under plain CPython before a Blender render. "
-            "Wraps shotspec.load_spec; with --g1 also runs g1_generator_legality "
-            "on resolution and frame count."),
+            "Wraps shotspec.load_spec; asset.path existence and asset.sha256 pinning "
+            "are unchecked unless --asset is passed, and G1 runs when --g1 is passed."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
     )
     spec_sub = p_spec.add_subparsers(dest="spec_cmd", required=True,
                                      metavar="{check}")
     p_spec_chk = spec_sub.add_parser(
-        "check", help="load and normalise a shot spec; refuse on schema or G1")
+        "check",
+        help="load and normalise a shot spec; optionally run --g1 and --asset",
+        description=(
+            "Load and normalise a shot spec JSON. Note: asset.path existence and "
+            "asset.sha256 pinning are not checked unless --asset is passed."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
     p_spec_chk.add_argument("spec", help="path to a shot-spec JSON file")
     p_spec_chk.add_argument(
         "--g1", action="store_true",
-        help="also run Gate G1 on resolution.width/height and frames.count")
+        help="also run Gate G1 on resolution.width/height and frames.count "
+             "(requires a concrete G1 profile name, not bare family 'wan')")
+    p_spec_chk.add_argument(
+        "--asset", action="store_true",
+        help="also run shotspec.resolve_asset to verify asset.path exists and matches asset.sha256")
+    p_spec_chk.add_argument("--json", action="store_true", help="machine-readable output")
     p_spec_chk.set_defaults(_spec_func=_cmd_spec_check)
 
     # Gate DONOR — grade a clip before lift (F-debb7f91).
@@ -730,20 +877,31 @@ def main(argv=None):
             "mean_consecutive_frame_difference, ankle_framing, and gate_donor. "
             "Detection rows come from a JSON file (lift_clip's detection_raw.json "
             "shape, or a bare list of rows) — this command does not run MediaPipe."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
     )
     donor_sub = p_donor.add_subparsers(dest="donor_cmd", required=True,
                                        metavar="{check}")
     p_donor_chk = donor_sub.add_parser(
-        "check", help="run Gate DONOR on a frames directory + detection JSON")
+        "check",
+        help="run Gate DONOR on a frames directory + detection JSON",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
     p_donor_chk.add_argument("--frames", required=True,
                              help="directory of numerically named PNG frames")
     p_donor_chk.add_argument(
         "--detection", required=True,
         help="detection JSON: a list of rows, or {\"rows\": [...]} "
              "(lift_clip detection_raw.json)")
+    p_donor_chk.add_argument("--json", action="store_true", help="machine-readable output")
     p_donor_chk.set_defaults(_donor_func=_cmd_donor_check)
 
     a = ap.parse_args(argv)
+    if hasattr(a, "_sub_roots") and a._sub_roots:
+        a.roots = list(a.roots or []) + list(a._sub_roots)
+    if hasattr(a, "_sub_census") and a._sub_census is not None:
+        a.census = a._sub_census
 
     if a.cmd == "modules":
         if a.json:
@@ -785,6 +943,12 @@ def main(argv=None):
                 if r["status"] == "needs-blender":
                     print(f"  {'':<16} render scripts run inside Blender, "
                           f"from a repo checkout")
+                elif r["status"].startswith("needs-"):
+                    deps = r["status"][len("needs-"):].split("/")
+                    hints = [f"{d} -> {_PYPI_PACKAGE_HINTS[d]}"
+                             for d in deps if d in _PYPI_PACKAGE_HINTS]
+                    if hints:
+                        print(f"  {'':<16} install from PyPI: {', '.join(hints)}")
                 elif r["error"]:
                     # The CAUSE, beside the module. Suppress the parenthetical when
                     # `missing_root` is already inside `message` — for ModuleNotFoundError
@@ -802,10 +966,18 @@ def main(argv=None):
         return 1 if missing else 0
 
     if a.cmd == "where":
+        render_cmd = "blender -b -P tools/render_turnaround.py -- --glb X.glb --out D"
+        if a.json:
+            print(json.dumps({
+                "docs": DOCS,
+                "repo": REPO,
+                "render": render_cmd,
+            }, indent=2, allow_nan=False))
+            return 0
         print(f"docs     {DOCS}")
         print(f"repo     {REPO}")
         print("render   scripts run inside Blender, from a repo checkout:")
-        print("         blender -b -P tools/render_turnaround.py -- --glb X.glb --out D")
+        print(f"         {render_cmd}")
         return 0
 
     if a.cmd == "canon":

@@ -3210,8 +3210,9 @@ def _seed_population_andon(graph, found, ev, carries_no_sampler):
             "the seed clause is INDETERMINATE on this graph and therefore UNPROVEN: it "
             "found no seed at all, and 'no seed was found' and 'every seed is pinned' "
             "are not the same verdict — the second is what this module used to print. "
-            "Pass carries_no_sampler=True if the graph really carries none (the "
-            "assertion is checked), or add the sampler class's SEED_NODES row", ev)
+            "Pass --carries-no-sampler (or carries_no_sampler=True) if the graph really "
+            "carries none (the assertion is checked), or add the sampler class's "
+            "SEED_NODES row", ev)
 
 
 def _is_valid_seed_int(value):
@@ -3542,7 +3543,8 @@ def _family_rules(family):
             return mapped, rules
     known = sorted(set(GENERATOR_RULES) | set(PROFILE_FAMILY))
     raise RouteGate(f"no recorded frame rules for generator family {family!r}; the "
-                    f"constraint is recorded per model in the spec that first uses it",
+                    f"constraint is recorded per model in the spec that first uses it "
+                    f"(known: {known})",
                     {"gate": "ROUTE", "andon": "RouteGate",
                      "clause": "unknown_generator_family",
                      "family": family, "known": known})
@@ -4041,8 +4043,13 @@ def gate_s_registration(graph, registered, *, carries_no_sampler=False):
 
 
 def _normalise_allow(allow):
-    """Materialise `allow=` into a `frozenset[str]`, refusing `str`/`bytes` and non-str items."""
+    """Materialise `allow=` into a `frozenset[str]`, refusing non-sequences, non-str items,
+    and keys that are neither EXCLUDED nor BANNED in `RULED_COMPONENTS`."""
     err_msg = None
+    invalid_keys = None
+    valid_excluded = sorted(
+        k for k, v in RULED_COMPONENTS.items() if v.get("verdict") == "EXCLUDED"
+    )
     if isinstance(allow, (str, bytes, bytearray, dict)):
         err_msg = (
             f"expected a sequence of component-key strings, not {type(allow).__name__}"
@@ -4054,13 +4061,39 @@ def _normalise_allow(allow):
             err_msg = str(exc)
         else:
             bad = [x for x in items if not isinstance(x, str)]
-            if not bad:
-                return frozenset(items)
-            err_msg = f"entry {bad[0]!r} is {type(bad[0]).__name__}, expected str"
+            if bad:
+                err_msg = f"entry {bad[0]!r} is {type(bad[0]).__name__}, expected str"
+            else:
+                # BANNED keys pass through `_normalise_allow` so `verify()` refuses them
+                # under `conditional_allow_on_a_banned_row` with full licence provenance;
+                # unrecognised or non-EXCLUDED/non-BANNED keys fail closed here.
+                invalid_keys = sorted(
+                    {
+                        x for x in items
+                        if RULED_COMPONENTS.get(x, {}).get("verdict")
+                        not in ("EXCLUDED", "BANNED")
+                    }
+                )
+                if not invalid_keys:
+                    return frozenset(items)
+                err_msg = (
+                    f"unrecognised or non-EXCLUDED component key(s) {invalid_keys!r}; "
+                    f"valid EXCLUDED keys: {valid_excluded}"
+                )
+    ev = {
+        "gate": "ROUTE",
+        "andon": "RouteGate",
+        "clause": "invalid_allow_argument",
+        "allow_type": type(allow).__name__,
+        "valid_excluded": valid_excluded,
+    }
+    if invalid_keys is not None:
+        ev["invalid_keys"] = invalid_keys
     raise RouteGate(
-        f"verify() allow= must be an iterable of component-key strings: {err_msg}",
-        {"gate": "ROUTE", "andon": "RouteGate", "clause": "invalid_allow_argument",
-         "allow_type": type(allow).__name__})
+        f"verify() allow= (--allow) must be an iterable of EXCLUDED component-key strings: "
+        f"{err_msg}",
+        ev,
+    )
 
 
 def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=None,
@@ -4133,6 +4166,13 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             "to the same question and one of them would be the number nobody checked",
             {"gate": "ROUTE", "andon": "RouteGate", "clause": "two_answers",
              "hosted_tier": hosted_tier, "frame": frame})
+    if hosted_tier is not None and hosted_tier not in HOSTED_TIER_RULES:
+        raise RouteGate(
+            f"no recorded tier rules for {hosted_tier!r}; a hosted tier's constraints are "
+            f"recorded in the spec that first uses it, from that tier's own node contract "
+            f"(known: {sorted(HOSTED_TIER_RULES)})",
+            {"gate": "ROUTE", "andon": "RouteGate", "clause": "unknown_hosted_tier",
+             "hosted_tier": hosted_tier, "known": sorted(HOSTED_TIER_RULES)})
     comp = components(graph)
     sd = seeds(graph)
     lat = latents(graph)
@@ -4353,7 +4393,8 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             + ". The licence map's grant for this component is conditional on the credit; "
             "a spend recorded without it is a spend whose one governing clause nothing in "
             "the record says was met. Build the entry from the row with "
-            "`route_gates.attribution_entry_for(<key>)` and pass it as attribution=",
+            "`route_gates.attribution_entry_for(<key>)` and pass it via --attribution "
+            "(or attribution=)",
             dict(ev, clause="uncredited_conditional_component",
                  uncredited_conditional=uncredited))
 
@@ -4377,8 +4418,8 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             ". A credit line rides the provenance record and the public disclosure "
             "surface, so an entry left behind after an arm switch publishes a credit to a "
             "creator whose weights were never loaded — and the record then cannot be read "
-            "back to tell which. Build entries from the graph with "
-            "`route_gates.conditional_component_keys(graph)`",
+            "back to tell which. Pass matching entries via --attribution (or attribution=), "
+            "built from the graph with `route_gates.conditional_component_keys(graph)`",
             dict(ev, clause="orphan_attribution",
                  attribution_unmatched=unmatched))
 
@@ -4428,22 +4469,25 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
     # receipt; only the contradiction raises — the unproven directions would halt the two
     # assemblers, which reach here with no diffusion model at all.
     generator = generator_family_reading(graph)
-    ev["generator_family"] = dict(generator, declared=family)
-    if generator["families_read"] and family not in generator["families_read"]:
+    canonical_family = PROFILE_FAMILY.get(family, family)
+    ev["generator_family"] = dict(generator, declared=family, resolved=canonical_family)
+    if generator["families_read"] and canonical_family not in generator["families_read"]:
         ev["clause"] = "generator_family_contradicted"
         ev["declared_family"] = family
+        ev["resolved_family"] = canonical_family
         ev["families_read"] = generator["families_read"]
         ev["recorded_families"] = sorted(GENERATOR_FAMILIES)
         raise RouteGate(
-            f"verify() was called with family={family!r} and the graph loads " +
+            f"verify() was called with family={family!r} (resolved family "
+            f"{canonical_family!r}) and the graph loads " +
             ", ".join(f"{r['file']!r} ({r['where']}/{r['node_id']}, families "
                       f"{r['generator_families']})"
                       for r in generator["model_weights"]
                       if r["generator_families"]) +
             f". Gate L's divisibility rule, frame form and trained horizon come from "
-            f"GENERATOR_RULES[{family!r}], so the frame would be graded against one "
-            f"generator's constraints while a different one runs, and the receipt would "
-            f"name family {family!r} beside a weight file that is not it",
+            f"GENERATOR_RULES[{canonical_family!r}], so the frame would be graded against "
+            f"one generator's constraints while a different one runs, and the receipt would "
+            f"name family {canonical_family!r} beside a weight file that is not it",
             ev)
 
     # The verdict must describe what RAN. `require_pinned_seeds=False` skipped the clause
@@ -4545,8 +4589,8 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             raise RouteGate(
                 f"the graph carries {len(cams)} camera-trajectory node(s) but no single "
                 f"frame to check them against: the graph pins {sorted(graph_frames)} and "
-                f"the caller supplied none. Pass frame=(width, height, length) — the "
-                f"agreement is the whole point of the check", ev)
+                f"the caller supplied none. Pass --frame W,H,L (or frame=(width, height, "
+                f"length)) — the agreement is the whole point of the check", ev)
         off = [c for c in cams
                if (c["width"], c["height"], c["length"]) != target]
         if off:
@@ -4639,7 +4683,8 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
                 f"three things it bills and refuses on) is then not posed at all, and the "
                 f"graph is graded on the pixel rules of family {family!r} instead, which "
                 f"this function's own inapplicability text calls a category error on a "
-                f"hosted tier. Pass hosted_tier=<tier> (recorded tiers: {tiers})", ev)
+                f"hosted tier. Pass --hosted-tier <tier> (or hosted_tier=<tier>; recorded "
+                f"tiers: {tiers})", ev)
 
     # · ANDON — the clause E08 found passing vacuously. "Nothing to check" and "everything
     # checked out" must not be the same verdict. On a hosted tier the honest third answer
@@ -4713,9 +4758,9 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             f"Gate L is INDETERMINATE on this graph and therefore UNPROVEN: none of its "
             f"{len(lat)} latent-sizing node(s) pins width, height and length as literals, "
             f"and the caller supplied no frame. Measured on E08, 2026-08-12: a graph in "
-            f"this state was reported LEGAL having examined zero frames. Pass "
-            f"frame=(width, height, length) if you know the shape being generated — the "
-            f"gate then checks it against the generator's rules like any other", ev)
+            f"this state was reported LEGAL having examined zero frames. Pass --frame W,H,L "
+            f"(or frame=(width, height, length)) if you know the shape being generated — "
+            f"the gate then checks it against the generator's rules like any other", ev)
 
     ev["frame_legality_verdict"] = "PROVEN"
     ev["verdict"] = (f"{licence_phrase}, {seed_phrase}, "

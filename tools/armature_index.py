@@ -46,28 +46,78 @@ hole measured on 2026-08-18, the day six artifact rows were found dangling:
     every fold; the three refusals exit 4.
 
     <venv-python> tools/armature_index.py build|verify|q|claims|health
-Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSON line; evidence.clause is the branch word), 1 on a crash. See README §"Reading a halt" and armature_core.parts.run_tool_main.
+Halt contract: exit 0 on SERVING/STALE or clean build/verify/query, 4 on an index or certificate refusal (plain-text diagnostic), 1 on invalid usage or an unhandled crash, 2 on an ArmatureError halt (one <TOOL>_HALT JSON line; evidence.clause is the branch word). See README §"Reading a halt" and armature_core.parts.run_tool_main.
 """
+import argparse
 import os
 import sys
 
-import record_index
-from record_index import certificate as _cert
-from record_index import cli as _cli
-
-BINDING = record_index.bind(__file__, name="armature",
-                            db_rel="docs/index/armature.db",
-                            db_env="ARMATURE_INDEX_DB")
-
-globals().update(BINDING.exports())
-
-RootNotFound = record_index.RootNotFound
-run_contract = _cli.run_contract
-
 HERE = os.path.dirname(os.path.abspath(__file__))
+_REPO_ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+_DEFAULT_RECORD_INDEX = os.path.join(os.path.dirname(_REPO_ROOT), "record-index")
+_RECORD_INDEX_ENV = os.environ.get("ARMATURE_RECORD_INDEX")
+if _RECORD_INDEX_ENV:
+    if _RECORD_INDEX_ENV not in sys.path:
+        sys.path.insert(0, _RECORD_INDEX_ENV)
+elif os.path.isdir(_DEFAULT_RECORD_INDEX) and _DEFAULT_RECORD_INDEX not in sys.path:
+    sys.path.insert(0, _DEFAULT_RECORD_INDEX)
 
-REPO = BINDING.root
-BINDING.set_root_provider(lambda: globals().get("REPO"))
+from armature_core.errors import ArmatureError  # noqa: E402
+
+try:
+    import record_index
+    from record_index import certificate as _cert
+    from record_index import cli as _cli
+except ModuleNotFoundError:
+    record_index = None
+    _cert = None
+    _cli = None
+
+
+class _FallbackCli:
+    """Minimal stand-in when the sibling `record_index` checkout is absent."""
+
+    DEBUG_HELP = "show tracebacks"
+    ContractParser = argparse.ArgumentParser
+
+    @staticmethod
+    def prog_name():
+        return os.path.basename(sys.argv[0]) if sys.argv else "armature_index.py"
+
+    @staticmethod
+    def user_error(msg, hint=None):
+        sys.stderr.write("error: %s\n" % msg)
+        if hint:
+            sys.stderr.write("hint: %s\n" % hint)
+        return 1
+
+    @staticmethod
+    def run_contract(dispatch, argv=None, db_env="ARMATURE_INDEX_DB"):
+        return dispatch(argv)
+
+
+if record_index is not None:
+    BINDING = record_index.bind(__file__, name="armature",
+                                db_rel="docs/index/armature.db",
+                                db_env="ARMATURE_INDEX_DB")
+    globals().update(BINDING.exports())
+    RootNotFound = record_index.RootNotFound
+    run_contract = _cli.run_contract
+    REPO = BINDING.root
+    BINDING.set_root_provider(lambda: globals().get("REPO"))
+else:
+    _cli = _FallbackCli()
+    BINDING = None
+    DB_REL = "docs/index/armature.db"
+    DB_ENV = "ARMATURE_INDEX_DB"
+    EXIT_OK = 0
+    EXIT_USER = 1
+    EXIT_REFUSED = 4
+    RootNotFound = RuntimeError
+    run_contract = _cli.run_contract
+    REPO = _REPO_ROOT
 
 #: The verbs this file implements itself, and the ones it hands to the shared
 #: CLI unchanged. Kept as data rather than as an `if` chain because a test pins
@@ -79,7 +129,12 @@ VERBS = ("build", "verify", "q", "claims", "health")
 
 
 
-HALT_EPILOG = 'Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSON line; evidence.clause is the branch word), 1 on a crash. See README §"Reading a halt".'
+HALT_EPILOG = (
+    'Halt contract: exit 0 on SERVING/STALE or clean build/verify/query, '
+    '4 on an index or certificate refusal, 1 on invalid usage or an unhandled crash, '
+    '2 on an ArmatureError halt (one <TOOL>_HALT JSON line; evidence.clause is the '
+    'branch word). See README §"Reading a halt".'
+)
 
 def repo():
     if REPO is None:
@@ -128,6 +183,8 @@ def _value_flags():
                 if (isinstance(arg, ast.Constant) and isinstance(arg.value, str)
                         and arg.value.startswith("-")):
                     flags.add(arg.value)
+    if record_index is None:
+        flags.update(("--limit", "--table"))
     return flags
 
 
@@ -139,6 +196,8 @@ def _shared_cli_source():
     """
     import inspect
 
+    if record_index is None:
+        return None
     try:
         return inspect.getsource(_cli.main)
     except (OSError, TypeError):                             # pragma: no cover
@@ -183,6 +242,10 @@ def _print_help():
     print("  q TERM    query the index")
     print("  claims    the claims sweep")
     print("  health    SERVING / STALE / the refusal that says why")
+    print("\nenvironment:")
+    print("  ARMATURE_INDEX_DB      override default index path (%s)" % DB_REL)
+    print("  ARMATURE_RECORD_INDEX  path to record-index checkout (default <repo>/../record-index)")
+    print("\n" + HALT_EPILOG)
 
 
 def _build_and_certify(db_path):
@@ -232,6 +295,18 @@ def _dispatch(argv):
             "invalid choice: %r (choose from %s)"
             % (verb, ", ".join(repr(v) for v in VERBS)),
             "%s --help" % _cli.prog_name())
+    if record_index is None:
+        raise ArmatureError(
+            "record_index is not importable; set ARMATURE_RECORD_INDEX to your "
+            "record-index checkout or clone it beside this repo at <repo>/../record-index",
+            {
+                "gate": None,
+                "andon": "ArmatureError",
+                "clause": "record_index_unavailable",
+                "env_var": "ARMATURE_RECORD_INDEX",
+                "default_sibling": "<repo>/../record-index",
+            },
+        )
     if verb not in OWNED_VERBS:
         return _cli.main(BINDING, argv)
     ap = _cli.ContractParser(

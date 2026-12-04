@@ -2217,52 +2217,65 @@ def build_shot_record(camera_block, identity_block=None, *, label="shot", source
     return rec
 
 
-def load_numbered_rgb_frames(directory):
+def load_numbered_rgb_frames(directory, *, flag=None):
     """Load numerically named `NNNNN.png` lossless frames in integer index order."""
+    prefix = f"{flag}: " if flag else ""
     if not directory or not os.path.isdir(directory):
+        ev = {
+            "gate": None,
+            "andon": "ShotDiagError",
+            "clause": "empty_frames",
+            "directory": str(directory),
+        }
+        if flag is not None:
+            ev["flag"] = flag
         raise ShotDiagError(
-            f"{directory!r} is not a directory of lossless PNG frames",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "empty_frames",
-                "directory": str(directory),
-            },
+            f"{prefix}{directory!r} is not a directory of lossless PNG frames",
+            ev,
         )
     try:
         listing = os.listdir(directory)
     except OSError as err:
+        ev = {
+            "gate": None,
+            "andon": "ShotDiagError",
+            "clause": "empty_frames",
+            "directory": str(directory),
+            "error": str(err),
+        }
+        if flag is not None:
+            ev["flag"] = flag
         raise ShotDiagError(
-            f"could not list frame directory {directory!r}: {err}",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "empty_frames",
-                "directory": str(directory),
-                "error": str(err),
-            },
+            f"{prefix}could not list frame directory {directory!r}: {err}",
+            ev,
         ) from None
     pngs = [n for n in listing if n.lower().endswith(".png")]
     bad = [n for n in pngs if not _is_ascii_digits(os.path.splitext(n)[0])]
     if bad:
+        ev = {
+            "gate": None,
+            "andon": "ShotDiagError",
+            "clause": "frames_not_numerically_named",
+            "unnumbered": sorted(bad)[:20],
+        }
+        if flag is not None:
+            ev["flag"] = flag
         raise ShotDiagError(
-            f"{len(bad)} PNG file(s) in {directory} are not numerically named: {sorted(bad)[:5]}",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "frames_not_numerically_named",
-                "unnumbered": sorted(bad)[:20],
-            },
+            f"{prefix}{len(bad)} PNG file(s) in {directory} are not numerically named: {sorted(bad)[:5]}",
+            ev,
         )
     if not pngs:
+        ev = {
+            "gate": None,
+            "andon": "ShotDiagError",
+            "clause": "empty_frames",
+            "directory": os.path.abspath(directory),
+        }
+        if flag is not None:
+            ev["flag"] = flag
         raise ShotDiagError(
-            f"{directory} carries no numbered PNG frames",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "empty_frames",
-                "directory": os.path.abspath(directory),
-            },
+            f"{prefix}{directory} carries no numbered PNG frames",
+            ev,
         )
 
     Image = _pil_image_module()
@@ -2482,17 +2495,24 @@ def load_stage_render_run(run_dir, *, require_camera_matrices=True):
     }
 
 
-def load_rgba_references(path_or_dir):
+def load_rgba_references(path_or_dir, *, role="subject", flag=None):
     """Load one RGBA PNG or a directory of RGBA PNG views."""
+    prefix = f"{flag}: " if flag else ""
     if not path_or_dir or not os.path.exists(str(path_or_dir)):
+        ev = {
+            "gate": None,
+            "andon": "ShotDiagError",
+            "clause": "missing_subject_reference",
+            "path": str(path_or_dir),
+            "role": role,
+        }
+        if role == "decoy":
+            ev["clause"] = "missing_decoy_reference"
+        if flag is not None:
+            ev["flag"] = flag
         raise ShotDiagError(
-            f"RGBA reference path {path_or_dir!r} does not exist",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "missing_subject_reference",
-                "path": str(path_or_dir),
-            },
+            f"{prefix}RGBA {role} reference path {path_or_dir!r} does not exist",
+            ev,
         )
     Image = _pil_image_module()
     paths = []
@@ -2502,27 +2522,37 @@ def load_rgba_references(path_or_dir):
         try:
             ref_entries = os.listdir(path_or_dir)
         except OSError as err:
+            ev = {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "reference_unreadable",
+                "path": str(path_or_dir),
+                "role": role,
+                "error": str(err),
+            }
+            if flag is not None:
+                ev["flag"] = flag
             raise ShotDiagError(
-                f"could not list RGBA reference directory {path_or_dir!r}: {err}",
-                {
-                    "gate": None,
-                    "andon": "ShotDiagError",
-                    "clause": "reference_unreadable",
-                    "path": str(path_or_dir),
-                    "error": str(err),
-                },
+                f"{prefix}could not list RGBA {role} reference directory {path_or_dir!r}: {err}",
+                ev,
             ) from None
         names = sorted(n for n in ref_entries if n.lower().endswith(".png"))
         paths = [os.path.join(path_or_dir, n) for n in names]
     if not paths:
+        ev = {
+            "gate": None,
+            "andon": "ShotDiagError",
+            "clause": "missing_subject_reference",
+            "path": str(path_or_dir),
+            "role": role,
+        }
+        if role == "decoy":
+            ev["clause"] = "missing_decoy_reference"
+        if flag is not None:
+            ev["flag"] = flag
         raise ShotDiagError(
-            f"RGBA reference directory {path_or_dir!r} holds no PNG files",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "missing_subject_reference",
-                "path": str(path_or_dir),
-            },
+            f"{prefix}RGBA {role} reference directory {path_or_dir!r} holds no PNG files",
+            ev,
         )
     views = []
     for p in paths:

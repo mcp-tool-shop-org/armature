@@ -1284,8 +1284,9 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # conditional rulings and review lows: 559 -> 575 (measured across armature_core).
     # 2026-12-04 Stage A merged (Wave 2 + Wave 4): 575 -> 677, MEASURED on merged tree.
     # 2026-12-04 Stage B merged (Wave 7): 677 -> 793, MEASURED on merged tree.
-    assert total == 793, (
-        f"{total} family raises in armature_core; this pin asserts 793, MEASURED on Stage B merged tree. "
+    # 2026-12-04 Wave 12 core-gates-cli branch-local: 793 -> 799 (+2 cli GateCanon, +3 donor_gate DonorGate, +1 route_gates RouteGate).
+    assert total == 799, (
+        f"{total} family raises in armature_core; this pin asserts 799, MEASURED on Wave 12 core-gates-cli branch. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 

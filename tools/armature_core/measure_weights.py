@@ -851,10 +851,23 @@ def gate_measurement_weight(
         and (revision is None or r.get("revision") == revision)
     ]
     if not admitted:
+        unpinned_allowed = [
+            r for r in declared_matches
+            if r.get("verdict") in ("ALLOWED", "CONDITIONAL") and r.get("sha256") is None
+        ]
+        if unpinned_allowed:
+            row0 = unpinned_allowed[0]
+            unpinned_note = (
+                f"; {row0.get('repo_id')} @ {row0.get('revision')} currently has "
+                f"sha256: None (unpinned) in MEASUREMENT_WEIGHTS — pin its verified "
+                f"64-char sha256 in MEASUREMENT_WEIGHTS before loading"
+            )
+        else:
+            unpinned_note = ""
         raise MeasureWeightGate(
-            f"measurement weight {basename!r} (sha256={digest[:16]}...) matches no "
-            f"sha256-pinned ALLOWED entry in MEASUREMENT_WEIGHTS; unknown or unpinned "
-            f"weights are treated as UNVERIFIED -> NO",
+            f"measurement weight {basename!r} (sha256={digest}) matches no "
+            f"sha256-pinned ALLOWED entry in MEASUREMENT_WEIGHTS{unpinned_note}; "
+            f"unknown or unpinned weights are treated as UNVERIFIED -> NO",
             {
                 "gate": "MEASURE_WEIGHT",
                 "andon": "MeasureWeightGate",

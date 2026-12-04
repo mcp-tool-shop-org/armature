@@ -198,11 +198,19 @@ def resolve_generator(name):
     """
     profile = GENERATOR_PROFILES.get(name)
     if profile is None:
+        known = sorted(GENERATOR_PROFILES)
+        family_note = (
+            f"; {name!r} is a Gate L generator family name rather than a concrete G1 "
+            f"profile — choose a profile such as 'wan-vace' or 'wan-i2v'"
+            if name == "wan"
+            else ""
+        )
         raise G1GeneratorLegality(
             f"unknown generator profile {name!r}; no legality constraints are known "
-            f"for it, so nothing would be checked",
+            f"for it, so nothing would be checked (known G1 profiles: {known})"
+            f"{family_note}",
             {"gate": "G1", "andon": "G1GeneratorLegality", "clause": "unknown_generator_profile",
-             "generator": name, "known": sorted(GENERATOR_PROFILES)},
+             "generator": name, "known": known},
         )
     return profile
 
