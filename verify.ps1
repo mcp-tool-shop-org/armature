@@ -856,7 +856,7 @@ try {
     $receipt = [ordered]@{
         started_utc   = $verifyStartedUtc
         finished_utc  = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-        flags         = @{ NoSite = [bool]$NoSite; NoPackage = [bool]$NoPackage }
+        flags         = @{ NoSite = [bool]$NoSite; NoPackage = [bool]$NoPackage; PipAudit = [bool]$PipAudit }
         interpreter   = $interpreter
         node          = $nodeReport
         npm           = $npmReport

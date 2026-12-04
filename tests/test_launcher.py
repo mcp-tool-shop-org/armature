@@ -333,3 +333,118 @@ def test_a_child_killed_by_a_signal_reaches_the_caller_as_that_signal(tmp_path):
     assert "SIGKILL" in got.stderr, (
         f"nothing on the caller's side names the signal that ended the run:\n{got.stderr}"
     )
+
+
+@requires_node
+def test_whitespace_armature_python_is_treated_as_unset(tmp_path):
+    """F-3a8af355: whitespace-only ARMATURE_PYTHON must not act as a broken executable pin."""
+    got = _drive_head(
+        tmp_path,
+        'process.stdout.write(JSON.stringify({ c: candidates() }));\n',
+        ARMATURE_PYTHON="   \t  ",
+    )
+    assert got.returncode == 0, f"stdout: {got.stdout}\nstderr: {got.stderr}"
+    cands = json.loads(got.stdout)["c"]
+    assert "   \t  " not in cands, cands
+    assert len(cands) >= 2 and "python" in cands, cands
+
+    # Also verify fail() does not claim ARMATURE_PYTHON is set to whitespace.
+    got_fail = _drive_head(
+        tmp_path,
+        'fail({ exe: null, pre: null, sawInterpreter: false, reason: "not-found" });\n',
+        ARMATURE_PYTHON="   ",
+    )
+    assert got_fail.returncode == 127
+    assert "ARMATURE_PYTHON is set to" not in got_fail.stderr, got_fail.stderr
+    assert "No Python interpreter was found on PATH" in got_fail.stderr, got_fail.stderr
+
+
+@requires_node
+def test_args_for_recognizes_py_exe_and_full_windows_paths(tmp_path):
+    """F-8194c141: argsFor(exe) passes -3 for py, py.exe, and full paths ending in py(.exe)."""
+    win_tools_py = "C" + ":\\tools\\py.exe"
+    win_sys_py = "C" + ":\\Windows\\py.exe"
+    got = _drive_head(
+        tmp_path,
+        "process.stdout.write(JSON.stringify({\n"
+        '  bare: argsFor("py"),\n'
+        '  exe: argsFor("py.exe"),\n'
+        '  upper: argsFor("PY.EXE"),\n'
+        f"  sys: argsFor({json.dumps(win_sys_py)}),\n"
+        f"  tools: argsFor({json.dumps(win_tools_py)}),\n"
+        '  python: argsFor("python"),\n'
+        '  mypy: argsFor("/usr/bin/mypy"),\n'
+        "}));\n",
+    )
+    assert got.returncode == 0, f"stdout: {got.stdout}\nstderr: {got.stderr}"
+    payload = json.loads(got.stdout)
+    for key in ("bare", "exe", "upper", "sys", "tools"):
+        assert payload[key] == ["-3"], (key, payload)
+    assert payload["python"] == [], payload
+    assert payload["mypy"] == [], payload
+
+
+@requires_node
+def test_broken_armature_python_pin_refuses_even_on_help(tmp_path):
+    """F-ae058c7f: explicit broken ARMATURE_PYTHON must exit 127 on --help/-h, not exit 0."""
+    missing = str(tmp_path / "no-such-python")
+    for flag in ("--help", "-h"):
+        got = _launch([flag], ARMATURE_PYTHON=missing)
+        assert got.returncode == 127, f"{flag}: exit {got.returncode}\n{got.stdout}\n{got.stderr}"
+        assert missing in got.stderr, got.stderr
+        assert "Node launcher" not in got.stdout, got.stdout
+
+    # With ARMATURE_PYTHON blank and no Python on PATH, --help still prints the launcher blurb.
+    empty_path = tmp_path / "empty_bin"
+    empty_path.mkdir()
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PATH"}
+    env["PATH"] = str(empty_path)
+    env["ARMATURE_PYTHON"] = "   "
+    got_unpinned = subprocess.run(
+        [NODE, LAUNCHER, "--help"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+    )
+    assert got_unpinned.returncode == 0, got_unpinned.stderr
+    assert "Node launcher" in got_unpinned.stdout, got_unpinned.stdout
+
+
+@requires_node
+@needs_posix_signals
+def test_launcher_forwards_sigterm_to_running_child(tmp_path):
+    """F-31d0c908: SIGTERM sent to the launcher reaches the Python child and returns 143."""
+    import signal
+
+    fake = tmp_path / "site"
+    package = fake / "armature_core"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "cli.py").write_text(
+        "import sys, time\n"
+        "sys.stdout.write('READY\\n')\n"
+        "sys.stdout.flush()\n"
+        "time.sleep(30)\n",
+        encoding="utf-8",
+    )
+    proc = subprocess.Popen(
+        [NODE, LAUNCHER, "anything"],
+        cwd=REPO,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env={**os.environ, "ARMATURE_PYTHON": sys.executable, "PYTHONPATH": str(fake)},
+    )
+    try:
+        ready = proc.stdout.readline()
+        assert ready.strip() == "READY", ready
+        os.kill(proc.pid, signal.SIGTERM)
+        _out, err = proc.communicate(timeout=10)
+        assert proc.returncode == 143, f"exit {proc.returncode}, stderr:\n{err}"
+        assert "SIGTERM" in err, err
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=5)

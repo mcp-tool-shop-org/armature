@@ -53,14 +53,23 @@ needs_pwsh = pytest.mark.skipif(PWSH is None, reason="no PowerShell to run verif
 
 
 def _pwsh_capture_encoding():
-    """Encoding for redirected pwsh stdout on this host (F-9071bbb4).
+    """Encoding for redirected pwsh stdout on this host (F-9071bbb4, F-e130bf8e).
 
-    Windows OEM (cp437 here) emits box-drawing U+2500 / U+2550 as single bytes 0xC4 / 0xCD.
-    `encoding='utf-8', errors='replace'` turned those into U+FFFD and destroyed the Cyan
-    rule banners every red probe reprints. cp1252 once raised inside the reader thread
-    (measured 2026-09-04); OEM does not.
+    Windows consoles emit OEM (e.g. cp437) or UTF-8 (code page 65001) depending on the
+    active console output code page. Hardcoding cp437 turns UTF-8 box-drawing bytes into
+    mojibake on code page 65001 hosts.
     """
-    return "cp437" if os.name == "nt" else "utf-8"
+    if os.name != "nt":
+        return "utf-8"
+    import ctypes
+
+    cp = ctypes.windll.kernel32.GetConsoleOutputCP()
+    if cp == 65001:
+        return "utf-8"
+    if cp:
+        return f"cp{cp}"
+    oem = ctypes.windll.kernel32.GetOEMCP()
+    return "utf-8" if oem == 65001 else (f"cp{oem}" if oem else "utf-8")
 
 
 def invoke_leg_source():
@@ -1762,3 +1771,34 @@ def test_both_clean_rooms_state_the_dependency_set_they_exercised():
         f"verify.ps1 reports {_freezes(VERIFY)} for its two clean-room installs")
     assert len(_freezes(clean_room_script())) == 2, (
         f"the clean-room action reports {_freezes(clean_room_script())} for its two rooms")
+
+
+def test_pwsh_capture_encoding_tracks_windows_console_codepage(monkeypatch):
+    """F-e130bf8e: code page 65001 resolves to utf-8, OEM code pages resolve to cp<N>."""
+    if os.name != "nt":
+        assert _pwsh_capture_encoding() == "utf-8"
+        return
+    import ctypes
+
+    monkeypatch.setattr(ctypes.windll.kernel32, "GetConsoleOutputCP", lambda: 65001)
+    assert _pwsh_capture_encoding() == "utf-8"
+    monkeypatch.setattr(ctypes.windll.kernel32, "GetConsoleOutputCP", lambda: 437)
+    assert _pwsh_capture_encoding() == "cp437"
+    monkeypatch.setattr(ctypes.windll.kernel32, "GetConsoleOutputCP", lambda: 0)
+    monkeypatch.setattr(ctypes.windll.kernel32, "GetOEMCP", lambda: 437)
+    assert _pwsh_capture_encoding() == "cp437"
+
+
+@needs_pwsh
+def test_receipt_flags_include_pip_audit():
+    """F-b321324b: JSON receipt flags record PipAudit alongside NoSite and NoPackage."""
+    m = re.search(r"flags\s*=\s*@\{[^\}]+\}", VERIFY)
+    assert m is not None, "could not find flags hashtable in verify.ps1"
+    flags_expr = m.group(0).split("=", 1)[1].strip()
+    for val, expected in (("$false", False), ("$true", True)):
+        script = (
+            f"$NoSite = $false; $NoPackage = $false; $PipAudit = {val}; "
+            f"({flags_expr}) | ConvertTo-Json -Compress"
+        )
+        got = _pwsh_json(script)
+        assert got == {"NoSite": False, "NoPackage": False, "PipAudit": expected}, got

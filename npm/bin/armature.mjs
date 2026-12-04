@@ -35,8 +35,15 @@ const DOCS = "https://mcp-tool-shop-org.github.io/armature/";
  * doing something else" class. A pin that cannot run the toolkit is now a refusal that names
  * the pin, not a fall-through.
  */
+function pinnedPython() {
+  const raw = process.env.ARMATURE_PYTHON;
+  if (raw === undefined) return null;
+  const trimmed = raw.trim();
+  return trimmed ? trimmed : null;
+}
+
 function candidates() {
-  const pinned = process.env.ARMATURE_PYTHON;
+  const pinned = pinnedPython();
   if (pinned) return [pinned];
   // `py -3` is the Windows launcher and resolves when `python3` is only the Store stub.
   return process.platform === "win32"
@@ -46,7 +53,7 @@ function candidates() {
 
 /** Args that turn a bare candidate into a working interpreter invocation. */
 function argsFor(exe) {
-  return exe === "py" ? ["-3"] : [];
+  return /(?:^|[\\/])py(?:\.exe)?$/i.test(exe) ? ["-3"] : [];
 }
 
 /**
@@ -159,7 +166,7 @@ function locate() {
  * an AV or policy hook, the interpreter renamed or unmounted between the two calls, EMFILE.
  */
 function fail(found, err) {
-  const pinned = process.env.ARMATURE_PYTHON;
+  const pinned = pinnedPython();
   if (err) {
     process.stderr.write(
       `armature: could not start ${found.exe}: ${err.code ?? err.message}\n\n` +
@@ -291,9 +298,28 @@ if (argv[0] === "--node-selftest") {
     process.stderr.write("selftest: no interpreter candidates\n");
     process.exit(1);
   }
-  if (argsFor("py")[0] !== "-3") {
+  if (
+    argsFor("py")[0] !== "-3" ||
+    argsFor("py.exe")[0] !== "-3" ||
+    argsFor("C:\\Windows\\py.exe")[0] !== "-3" ||
+    argsFor("/usr/bin/mypy").length !== 0
+  ) {
     process.stderr.write("selftest: the Windows launcher lost its -3\n");
     process.exit(1);
+  }
+  const blankSaved = process.env.ARMATURE_PYTHON;
+  try {
+    process.env.ARMATURE_PYTHON = "   ";
+    const blankList = candidates();
+    if (blankList.includes("   ") || blankList.length < 2) {
+      process.stderr.write(
+        `selftest: whitespace ARMATURE_PYTHON was treated as a pin: ${blankList.join(", ")}\n`
+      );
+      process.exit(1);
+    }
+  } finally {
+    if (blankSaved === undefined) delete process.env.ARMATURE_PYTHON;
+    else process.env.ARMATURE_PYTHON = blankSaved;
   }
   // The pin is checked here because `npm test` is the launcher's only coverage in CI, and
   // the pin was prepended to the PATH walk rather than replacing it — a run that honours
@@ -468,7 +494,8 @@ if (argv[0] === "--launcher-help") {
 const found = locate();
 if (!found.exe) {
   // First-run npm users asking --help / -h get the launcher blurb (exit 0), not fail().
-  if (argv[0] === "--help" || argv[0] === "-h") {
+  // Only intercept when ARMATURE_PYTHON is unset/blank; a broken explicit pin must refuse.
+  if (!pinnedPython() && (argv[0] === "--help" || argv[0] === "-h")) {
     printLauncherHelp();
     process.exit(0);
   }
@@ -483,10 +510,33 @@ const child = spawn(found.exe, [...found.pre, "-m", "armature_core.cli", ...argv
   stdio: "inherit",
   shell: false,
 });
+const forwardSignals = ["SIGINT", "SIGTERM"];
+const signalHandlers = new Map();
+const detachSignals = () => {
+  for (const [sig, fn] of signalHandlers) {
+    process.removeListener(sig, fn);
+  }
+  signalHandlers.clear();
+};
+for (const sig of forwardSignals) {
+  const onSig = () => {
+    try {
+      child.kill(sig);
+    } catch {
+      // Child may already have exited.
+    }
+  };
+  signalHandlers.set(sig, onSig);
+  process.on(sig, onSig);
+}
 child.on("exit", (code, signal) => {
+  detachSignals();
   if (signal) reportSignal(signal);
   process.exit(exitCodeFor(code, signal));
 });
 // The error is carried in, not dropped: `fail(found)` with no error reports "no interpreter",
 // which is a claim about a probe that had already succeeded.
-child.on("error", (e) => fail(found, e));
+child.on("error", (e) => {
+  detachSignals();
+  fail(found, e);
+});

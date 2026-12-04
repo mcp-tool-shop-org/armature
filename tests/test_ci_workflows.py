@@ -2257,17 +2257,18 @@ def test_the_pinning_check_goes_red_on_a_moving_major_tag():
 
 
 def _run_scripts_in(text):
-    """Every `run:` script in a YAML text, dedented."""
+    """Every `run:` script in a YAML text, dedented (block scalars and `- run:` alike)."""
     out, lines = [], text.splitlines()
     for i, line in enumerate(lines):
-        if not line.strip().startswith("run:"):
+        rest = _run_header(line)
+        if rest is None:
             continue
-        if line.strip() in ("run: |", "run: |-"):
+        if rest in RUN_BLOCK_HEADERS:
             body = block_at(lines, i)
             pad = min((_indent(x) for x in body if x.strip()), default=0)
             out.append("\n".join(x[pad:] for x in body))
         else:
-            out.append(line.strip()[len("run: ") :])
+            out.append(rest)
     return out
 
 
@@ -5859,3 +5860,29 @@ def test_python_tests_measures_coverage_with_ratchet_floor_on_one_matrix_leg() -
     match = re.search(r"coverage report\b[^\n]*--fail-under=(\d+)", script)
     assert match is not None and int(match.group(1)) == 75
     assert "--fail-under" in script
+
+
+def test_run_scripts_in_reads_folded_scalars_and_leading_dash_run(tmp_path, monkeypatch):
+    """F-7daa337b: `_run_scripts_in`, `job_scripts`, and `irreversible_steps` see `run: >` and `- run:`."""
+    import test_ci_workflows as SELF
+
+    workflow_text = (
+        "name: probe\n"
+        "jobs:\n"
+        "  publish:\n"
+        "    steps:\n"
+        "      - name: folded\n"
+        "        run: >\n"
+        "          pip install --quiet\n"
+        "          twine upload dist/*\n"
+        "      - run: |+\n"
+        "          npm publish --provenance\n"
+    )
+    (tmp_path / "probe.yml").write_text(workflow_text, encoding="utf-8")
+    monkeypatch.setattr(SELF, "WORKFLOWS", str(tmp_path))
+
+    scripts = job_scripts("probe.yml", "publish")
+    joined = "\n".join(scripts)
+    assert "twine upload dist/*" in joined, scripts
+    assert "npm publish --provenance" in joined, scripts
+    assert irreversible_steps(workflow_text) == ["npm publish", "twine upload"]

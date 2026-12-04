@@ -87,25 +87,42 @@ def third_party_roots():
     return found
 
 
+def _normalize_dist(name):
+    """Normalize a distribution name per PEP 503."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _parse_req_group(specs):
+    names = set()
+    for spec in specs:
+        # strip the version clause / extras / environment marker
+        for sep in (";", "[", "<", ">", "=", "!", "~", " "):
+            spec = spec.split(sep)[0]
+        if spec.strip():
+            names.add(_normalize_dist(spec.strip()))
+    return names
+
+
+def runtime_requirements(pyproject_path=None):
+    """Every distribution named in `[project.dependencies]`, PEP 503 normalised."""
+    path = pyproject_path or os.path.join(REPO, "pyproject.toml")
+    with open(path, "rb") as fh:
+        cfg = tomllib.load(fh)["project"]
+    return _parse_req_group(cfg.get("dependencies", []))
+
+
 def declared_requirements():
     """Every distribution named in pyproject's runtime deps and every extra, normalised."""
     with open(os.path.join(REPO, "pyproject.toml"), "rb") as fh:
         cfg = tomllib.load(fh)["project"]
-    names = set()
-    groups = [cfg.get("dependencies", [])] + list(
-        cfg.get("optional-dependencies", {}).values()
-    )
-    for group in groups:
-        for spec in group:
-            # strip the version clause / extras / environment marker
-            for sep in (";", "[", "<", ">", "=", "!", "~", " "):
-                spec = spec.split(sep)[0]
-            names.add(spec.strip().lower().replace("_", "-"))
+    names = _parse_req_group(cfg.get("dependencies", []))
+    for group in cfg.get("optional-dependencies", {}).values():
+        names |= _parse_req_group(group)
     return names
 
 
 def test_every_third_party_import_in_armature_core_is_declared():
-    declared = declared_requirements()
+    declared = runtime_requirements()
     undeclared = []
     for root, files in sorted(third_party_roots().items()):
         if root in NOT_ON_PYPI:
@@ -113,11 +130,30 @@ def test_every_third_party_import_in_armature_core_is_declared():
         dist = PROVIDES.get(root)
         if dist is None:
             undeclared.append(f"{root} (imported by {', '.join(files)}) has no PROVIDES row")
-        elif dist.lower() not in declared:
+        elif _normalize_dist(dist) not in declared:
             undeclared.append(
-                f"{root} (imported by {', '.join(files)}) needs {dist!r} in pyproject"
+                f"{root} (imported by {', '.join(files)}) needs {dist!r} in [project.dependencies]"
             )
     assert undeclared == [], "undeclared runtime dependencies: " + "; ".join(undeclared)
+
+
+def test_runtime_requirements_excludes_optional_dependencies_and_normalizes_pep503(tmp_path):
+    """F-9f4ed8fb: dev/media extras must not satisfy runtime dependency checks."""
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        '[project]\n'
+        'name = "probe"\n'
+        'version = "0.0.1"\n'
+        'dependencies = ["OpenCV_Python.Headless>=5.0"]\n'
+        '[project.optional-dependencies]\n'
+        'dev = ["pytest>=8.0"]\n'
+        'media = ["Pillow>=10.0"]\n',
+        encoding="utf-8",
+    )
+    reqs = runtime_requirements(str(pyproject))
+    assert reqs == {"opencv-python-headless"}, reqs
+    assert "pillow" not in reqs
+    assert "pytest" not in reqs
 
 
 def scope_scanner():
