@@ -328,7 +328,7 @@ RECORDED_POPULATION = frozenset({
     #     them to confirm. If it does not land, this assertion names it by name.
     "ABClipError", "ResampleArgError", "SeedRegistrationError", "SpendCeiling",
     "ArcDidNotSurvive",
-    "MeasureWeightGate", "ShotDiagError",
+    "MeasureWeightGate", "ShotDiagError", "ClipMeasureError",
     # WAVE 22 (instruments-measure) — MEASURED in the w22-instruments-measure worktree,
     # not carried. Two classes cross the two-site threshold as F-e40749e9's fix lands:
     #   `make_pick_sheet.PickSheetError` — recorded as deliberately single-site in wave 16
@@ -677,7 +677,7 @@ def test_the_policed_population_is_derived_from_the_tree_and_has_not_grown_silen
     # WAVE 35 pin-fix: 131 -> 133 — MakeSheetError + RoutesGate (measured).
     # WAVE 37 pin-fix: 133 -> 134 — ReliftSelfComparison (measured).
     # Shot diagnostics (2026-11-11): 134 -> 136 — MeasureWeightGate + ShotDiagError.
-    assert len(POLICED) == 136, sorted(POLICED)
+    assert len(POLICED) == 137, sorted(POLICED)
     assert POLICED == set(RECORDED_POPULATION), {
         "appeared": sorted(POLICED - RECORDED_POPULATION),
         "vanished": sorted(RECORDED_POPULATION - POLICED),
@@ -1082,7 +1082,7 @@ def test_every_family_class_under_tools_is_policed_one_site_or_named_as_raised_b
     # SubmitGate, UploadGate); SiteListError was already defined.
     # WAVE 35 pin-fix: 151 -> 152 — RoutesGate joins the family under tools/.
     # Shot diagnostics (2026-11-11): 152 -> 154 — MeasureWeightGate + ShotDiagError.
-    assert len(defined) == 154, len(defined)
+    assert len(defined) == 155, len(defined)
 
     zero = {n for n in defined if not RAISE_SITES.get(n)}
     one = {n for n in defined if len(RAISE_SITES.get(n, ())) == 1}
@@ -1161,8 +1161,8 @@ def test_the_delegated_edge_sees_the_three_classes_the_literal_walk_could_not():
     assert len(old.get("AnalyzeP3Error", ())) == 4, sorted(old.get("AnalyzeP3Error", ()))
     assert len(RAISE_SITES["AnalyzeP3Error"]) == 5, sorted(RAISE_SITES["AnalyzeP3Error"])
     # Stage A Wave 4 pin-fix: MakeSheetError literal 12 -> 17 / total 14 -> 19 (measured).
-    assert len(old.get("MakeSheetError", ())) == 17, sorted(old.get("MakeSheetError", ()))
-    assert len(RAISE_SITES["MakeSheetError"]) == 19, sorted(RAISE_SITES["MakeSheetError"])
+    assert len(old.get("MakeSheetError", ())) == 19, sorted(old.get("MakeSheetError", ()))
+    assert len(RAISE_SITES["MakeSheetError"]) == 21, sorted(RAISE_SITES["MakeSheetError"])
     assert "MakeSheetError" in POLICED
 
     # The delegated-only sites: present in the widened walk, invisible to the literal one.
@@ -1694,6 +1694,7 @@ RECORDED_CLAUSES = [
     'alpha_extrema_not_integers',
     'alpha_extrema_out_of_range',
     'alpha_threshold_not_finite',
+    'anchor_figures_do_not_reproduce',
     'anchor_not_a_number',
     'anchor_not_a_pair',
     'anchor_not_finite',
@@ -1903,6 +1904,7 @@ RECORDED_CLAUSES = [
     'clip_has_no_camera_pair',
     'clip_has_no_consecutive_pair',
     'clip_would_be_written_outside_out',
+    'cloud_execution_failed',
     'cloud_history_get_failed',
     'cloud_history_get_timed_out',
     'cloud_history_unreadable',
@@ -1922,6 +1924,7 @@ RECORDED_CLAUSES = [
     'codec_from_unreadable',
     'codec_not_in_survey',
     'codec_unsafe_for_channel_mode',
+    'collar_fraction_not_finite_and_non_negative',
     'comparison_is_not_isolated',
     'compensator_target_carries_no_run_marker',
     'completeness_over_zero_channels',
@@ -1966,6 +1969,7 @@ RECORDED_CLAUSES = [
     'cv2_refused_the_write',
     'dailies_floor_runs_required',
     'dailies_floor_seeds_required',
+    'dailies_manifest_extra_arguments',
     'dailies_manifest_missing',
     'dailies_manifest_missing_keys',
     'dailies_manifest_not_json',
@@ -2059,6 +2063,7 @@ RECORDED_CLAUSES = [
     'experts_read_different_positives',
     'export_incomplete',
     'export_input_path_unreadable',
+    'extent_not_a_bounds_dict',
     'extent_over_zero_points',
     'extraction_left_no_faces',
     'face_assigned_outside_the_registered_list',
@@ -2123,6 +2128,7 @@ RECORDED_CLAUSES = [
     'frame_list_is_empty',
     'frame_local_not_a_mapping',
     'frame_names_are_not_a_fixed_width',
+    'frame_names_disagree',
     'frame_not_a_dict',
     'frame_not_generator_legal',
     'frame_not_hw3',
@@ -2409,6 +2415,7 @@ RECORDED_CLAUSES = [
     'no_out_or_no_glb',
     'no_parts_observed',
     'no_parts_to_assign_to',
+    'no_permitted_typeface',
     'no_points_given',
     'no_positive_joint_radius',
     'no_pre_export_snapshot',
@@ -2419,6 +2426,7 @@ RECORDED_CLAUSES = [
     'no_retopo_route_produced_a_mesh',
     'no_seed_and_no_registration',
     'no_seed_population',
+    'no_shared_channels',
     'no_slab_to_read_facing_from',
     'no_steps',
     'no_surfaces',
@@ -2570,6 +2578,8 @@ RECORDED_CLAUSES = [
     'preview_is_incomplete',
     'previz_frame_could_not_be_decoded',
     'previz_frame_is_not_on_disk',
+    'profile_is_constant',
+    'profile_not_finite',
     'projected_bbox_frame_size_not_positive',
     'projected_bbox_is_empty',
     'projection_span_not_positive',
@@ -2624,6 +2634,7 @@ RECORDED_CLAUSES = [
     'render_wrote_nothing',
     'repair_removed_too_much',
     'request_overruns_the_performance',
+    'requested_frames_missing',
     'required_landmark_missing',
     'residuals_missing_rest_site',
     'residuals_sites_not_a_dict',
@@ -2691,6 +2702,7 @@ RECORDED_CLAUSES = [
     'saved_values_are_not_the_built_values',
     'scaled_tile_not_positive',
     'scene_fps_disagrees_with_the_shot',
+    'scene_fps_not_positive_int',
     'schema',
     'search_fraction_not_positive',
     'seed_is_not_an_int',
@@ -2818,6 +2830,7 @@ RECORDED_CLAUSES = [
     'too_few_destination_samples',
     'too_few_frames_for_a_second_difference',
     'too_few_frames_for_an_arc',
+    'too_few_frames_for_correlation',
     'too_few_frames_to_decimate',
     'too_few_leg_bands_for_an_ankle',
     'too_few_phase_samples',
@@ -2833,11 +2846,13 @@ RECORDED_CLAUSES = [
     'two_frames_share_one_server_name',
     'unbound_declared_over_weighted_fingerprints',
     'unclassified_in_gated_family',
+    'unexpected_extra_arguments',
     'unexpected_keyword_argument',
     'unexpected_source_node',
     'unknown_animation_mode',
     'unknown_argument',
     'unknown_arm',
+    'unknown_assignment_rule',
     'unknown_axis',
     'unknown_binding_character_class',
     'unknown_binding_mode',
@@ -2934,6 +2949,8 @@ RECORDED_CLAUSES = [
     'weights_not_present',
     'why_not_supplied',
     'world_bounds_without_scene',
+    'world_normals_cam_rot_not_3x3',
+    'world_normals_last_dim_not_3',
     'write',
     'write_camera_path_needs_azimuth_sweep',
     'write_record_needs_record',

@@ -168,7 +168,7 @@ and the exact shape of the next work, and the roadmap said it would before any e
 - `docs/license-map.md` — the verified commercial-use map. Nothing enters the pipeline without
   a retrieved license document.
 
-The method is inherited from [facet](../facet), where it was paid for: in facet's founding
+The method is inherited from [facet](https://github.com/mcp-tool-shop-org/facet), where it was paid for: in facet's founding
 session six inherited claims were falsified, each in minutes, because each sat next to runnable
 code. armature is downstream of facet — facet cuts and paints the figure; armature stages and
 performs it.
@@ -180,15 +180,15 @@ instruments** are this repository, cloned and run — no service, no daemon. Eve
 invoked directly:
 
 ```
-python tools/<name>.py --help                       # the 55 CPython instruments: measurement, sheets, payload builders
-blender -b -P tools/<name>.py -- <args>             # the 21 Blender-side instruments (stage_render, the rig_* tools, the
-                                                    # sheet composers): headless only; `python tools/<name>.py` on one of
-                                                    # these fails with `No module named 'bpy'`
+python tools/<name>.py --help                       # the 58 CPython instruments: measurement, sheets, payload builders
+blender -b -P tools/<name>.py -- <args>             # the 22 Blender-reaching instruments (stage_render, the rig_* tools, the
+                                                    # 3D renderers): headless only; `python tools/<name>.py` on the 21 `bpy`
+                                                    # scripts fails with `No module named 'bpy'`
 pwsh -NoProfile -File .\verify.ps1                  # tests, tests under -O, package build + two clean installs (wheel + sdist), site build
 ```
 
 Every tool, by how it runs, with its own one-line description: [docs/tools.md](docs/tools.md)
-(generated from the docstrings, 2026-09-05).
+(generated from the docstrings across all 80 instruments, 2026-12-04).
 
 ### Reading a halt
 
@@ -279,13 +279,17 @@ The short form:
 - **Data touched** — meshes, renders, videos, images and JSON on local disk, at paths you pass
   on the command line, plus `docs/index/armature.db`, a SQLite index *derived* from this repo's
   own markdown. Canonical assets are consumed read-only from sibling trees and never written to.
-- **Data NOT touched** — no credentials of any kind: none are read, stored or transmitted, and
-  a sweep of every tracked file for provider-prefixed keys, tokens, private-key blocks and
-  inline secret assignments returns zero matches. **No telemetry, analytics or usage counting**
+- **Data NOT touched** — no credentials of any kind live in this repository: none are stored in
+  tracked files, and a sweep of every tracked file for provider-prefixed keys, tokens,
+  private-key blocks and inline secret assignments returns zero matches. When you explicitly
+  invoke live upload/submission (`build_uploads_payload.py` / `build_submit_payload.py --live`),
+  your `COMFY_CLOUD_API_KEY` is read from the environment and passed to `curl.exe -K -` over
+  stdin only (never argv, never written to disk). **No telemetry, analytics or usage counting**
   is collected or sent; there is no opt-out because there is nothing to opt out of.
 - **Network egress** — no Python networking library is imported anywhere in `tools/` or
-  `tests/`. Two tools shell out to `curl.exe` to download the files listed in a dump *you*
-  paste in, from a generation *you* submitted. Nothing else here makes a network call.
+  `tests/`. Four tools shell out to `curl.exe` over HTTPS only when invoked (`fetch_run.py`,
+  `fetch_t2v_run.py`, `build_uploads_payload.py`, and `build_submit_payload.py --live`).
+  Nothing else here makes a network call.
 - **Permissions** — ordinary user permissions. No elevation, no service installation, no
   registry or system-settings writes.
 - **The sharp edges, disclosed rather than claimed away** — file operations are not sandboxed;

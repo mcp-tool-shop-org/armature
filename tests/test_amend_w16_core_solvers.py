@@ -1278,11 +1278,12 @@ TESTS_STALE_ANCHORS_RECORDED = {
     # again (docstring stamps landed real text on them).
     ('test_alpha_law', 'composite_reference.py', 211),
     ('test_amend_w14_core_gates', 'stage_render.py', 370),
-    ('test_amend_w16_core_solvers', 'measure_lift.py', 481),
-    # WAVE 32: make_startframe_sheet TrueType routing made this cited line live
-    # again; row deleted in the same commit (this table's own rule).
-    # shotdiag import in sheet_compose made the test_gates row live again; deleted per table rule.
-    ('test_lift_solve', 'measure_lift.py', 481),
+    # Stage C merged (Wave 12): measure_lift rows DELETED (anchors resolve again);
+    # historical prose measurements on lift_clip and gates join as blanks.
+    ('test_amend_w16_core_solvers', 'lift_clip.py', 275),
+    ('test_core_solver_evidence', 'gates.py', 675),
+    ('test_instruments_measure_amend_w22', 'lift_clip.py', 275),
+    ('test_lift_solve', 'lift_clip.py', 275),
     # WAVE 34 pin-fix: lift_solve.py:307 and author_walk.py:13 resolve again — rows
     # deleted below per this table's own rule. Three new blanks join (numbers survive
     # only as the measurement; reasons name no <file>.py:<n> here).

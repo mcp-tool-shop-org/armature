@@ -1,14 +1,19 @@
 # armature: how it works
 
-Mapped at 2026-12-04 from commit a32fe3a by Atlas 1.27.0.
+Mapped at 2026-12-04 from commit ae8c391 by Atlas 1.27.0.
 
 ## What this is
 
-8 parts, mostly Python (331 files), Astro (3), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
+8 parts, mostly Python (334 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-04 (38ef2a7)
+## What changed since 2026-12-04 (a32fe3a)
 
-Nothing structural changed since 2026-12-04; 3 files changed content.
+- npm/README.md is now read by tests/test_ci_workflows.py.
+- specs/routes.json is now also read by tests/test_w_instruments_stage_c.py.
+- tests/fixtures/canon/probe.surfaces.json is now also read by tests/test_w_core_gates_w12.py.
+- And 18 more new writers and readers of places.
+- In tools/armature_core/cli.py, `main` gained a step, `items`, before `emit_halt`.
+- 6 files added and 124 changed content, across 7 parts.
 
 ## What comes in
 
@@ -28,7 +33,7 @@ Nothing structural changed since 2026-12-04; 3 files changed content.
    5. **`build`** (tools) runs, in order: `gate_create_video_fps` and `cascade_plan`.
    6. Inside tests/test_donor_gate.py, `test_the_motion_threshold_bites_at_the_stated_number` does, in order: `__init__.py` (tools, 8 steps).
    7. Inside tests/test_instruments_amend_w18_optics.py, `test_every_float_flag_in_both_parsers_is_bounded_by_name` does, in order: `_fn` and `read_source`.
-   8. Inside tools/armature_core/cli.py, `main` does, in order: `add_spend_flags` and `known_hosted_tiers`.
+   8. Inside tools/armature_core/cli.py, `main` does, in order: `add_spend_flags`, `known_hosted_tiers` and `items`.
    9. Or, when `a.cmd == "canon"`, `main` does `emit_halt` instead.
 
 ## Who reads the results
@@ -60,7 +65,7 @@ ci writes nothing this map can see.
 - **tools/rig_bake.py** and **tools/rig_repair.py** changed together in 13 of 19 commits, inside the tools part.
 - **tools/preview_walk.py** and **tools/render_performer.py** changed together in 16 of 24 commits, inside the tools part.
 
-Window: 180 days; a pair counts from 10 shared commits, since 117 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do.
+Window: 180 days; a pair counts from 10 shared commits, since 119 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do.
 
 ## What no test touches
 
@@ -82,7 +87,7 @@ Nothing in this repository writes to a tracked place this map can see.
 
 ## Hand-authored
 
-People write .github/, docs/, the repository root and site/. The data in specs/ is written by no code this map names; 114 writes with paths built at run time may land here.
+People write .github/, docs/, the repository root and site/. The data in specs/ is written by no code this map names; 113 writes with paths built at run time may land here.
 
 ## Where to start
 
@@ -95,9 +100,9 @@ Beside the path, tools/armature_core/cli.py also calls tools/armature_core/parts
 ## What this map cannot see
 
 - 44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.
-- 114 writes and 58 reads use paths built at run time and are not named here.
-- 80 writes and 164 reads go to a path their caller passes, not to this repository.
-- 3 writes go to the directory the command is run in, not to this repository.
-- 3 commands are built at run time and not followed.
+- 113 writes and 58 reads use paths built at run time and are not named here.
+- 80 writes and 172 reads go to a path their caller passes, not to this repository.
+- 4 writes go to the directory the command is run in, not to this repository.
+- 4 commands are built at run time and not followed.
 
 Regenerate with `npx --yes @dogfood-lab/atlas map`.

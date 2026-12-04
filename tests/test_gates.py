@@ -1284,9 +1284,9 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # conditional rulings and review lows: 559 -> 575 (measured across armature_core).
     # 2026-12-04 Stage A merged (Wave 2 + Wave 4): 575 -> 677, MEASURED on merged tree.
     # 2026-12-04 Stage B merged (Wave 7): 677 -> 793, MEASURED on merged tree.
-    # 2026-12-04 Wave 12 core-gates-cli branch-local: 793 -> 799 (+2 cli GateCanon, +3 donor_gate DonorGate, +1 route_gates RouteGate).
-    assert total == 799, (
-        f"{total} family raises in armature_core; this pin asserts 799, MEASURED on Wave 12 core-gates-cli branch. "
+    # 2026-12-04 Stage C merged (Wave 12): 793 -> 803, MEASURED on merged tree.
+    assert total == 803, (
+        f"{total} family raises in armature_core; this pin asserts 803, MEASURED on Stage C merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 
@@ -2180,10 +2180,11 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
     # cli/canon/openpose deltas move modules and core-only counts.
     # WAVE-35 MERGE pin-fix: MEASURED on merged main @ d932ebc with the helpers above.
     # +1 name / +1 definition / +1 module outside core; core-only counts unchanged.
+    # Stage C merged (Wave 12): +1 ClipMeasureError in measure_clip.py -> 155 / 162 / 92.
     assert measured == {
-        "names": 154,
-        "definitions": 161,
-        "modules": 91,
+        "names": 155,
+        "definitions": 162,
+        "modules": 92,
         "defined_more_than_once": {
             "ConventionError": 2, "DetectionGate": 2, "PayloadError": 5, "RenderGate": 2,
         },
@@ -2191,4 +2192,4 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
         "core_only_modules": 23,
     }, measured
     # WAVE-35 MERGE pin-fix: MEASURED on the merged tree (definitions minus core-only).
-    assert measured["definitions"] - measured["core_only_definitions"] == 98
+    assert measured["definitions"] - measured["core_only_definitions"] == 99

@@ -28,16 +28,17 @@ armature check
 The installable package is `armature_core` — the measured pieces of the pipeline, every one
 of which imports under a plain CPython:
 
-- **Gates that raise.** `gates`, `route_gates`, `rig_gates`, `donor_gate` — predicates that
-  refuse a bad step *inside* the tool performing it, rather than warning beside it.
-- **Framing and turnaround.** `framing`, `turnaround`, `startframe` — perspective and
-  orthographic camera solves, shared-scale shot-sets, silhouette extent, and the
-  frame-clearance checks that refuse a cropped subject.
-- **Control channels.** `channels`, `openpose`, `aapose`, `landmarks`, `lift_solve` —
-  channel maths and pose conventions for driving a video model.
+- **Gates that raise.** `gates`, `route_gates`, `rig_gates`, `donor_gate`, `canon`,
+  `canon_census`, `measure_weights` — predicates that refuse a bad step *inside* the tool
+  performing it, rather than warning beside it.
+- **Framing, turnaround and shot diagnostics.** `framing`, `turnaround`, `startframe`,
+  `shotdiag` — perspective and orthographic camera solves, shared-scale shot-sets, silhouette
+  extent, frame-clearance checks, and camera/identity shot diagnostics.
+- **Control channels.** `channels`, `openpose`, `aapose`, `landmarks`, `lift_solve`,
+  `resample` — channel maths, pose conventions and motion resampling for driving a video model.
 - **Rig and mesh.** `joints`, `binding`, `parts`, `posearc`, `walk`, `glb`.
-- **Contracts and records.** `shotspec`, `subject`, `sitelist`, `assembly`, `clipstats`,
-  `clipcompare`, `pngio`, `errors`.
+- **Contracts, CLI and records.** `cli`, `shotspec`, `subject`, `sitelist`, `assembly`,
+  `clipstats`, `clipcompare`, `pngio`, `errors`.
 
 ```python
 from armature_core import turnaround, framing
@@ -78,8 +79,8 @@ including experiments.
 ## Requirements
 
 Python `>=3.11,<3.15` (the interval `pyproject.toml` declares; CI runs 3.11 and 3.13, the
-rig exercises 3.14) and numpy. Blender 5.x is required only for the rendering scripts in
-the repository, not for this package.
+rig exercises 3.14) and `numpy`, `opencv-python-headless`, `Pillow` and `matplotlib`. Blender
+5.x is required only for the rendering scripts in the repository, not for this package.
 
 ## License
 

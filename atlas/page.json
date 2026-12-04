@@ -46,26 +46,62 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 6,
       "assigned": 0,
-      "changed": 3,
+      "changed": 124,
       "moved": 0,
-      "parts": 2,
+      "parts": 7,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "landing",
+        "sentence": "npm/README.md is now read by tests/test_ci_workflows.py.",
+        "subjects": [
+          "npm/README.md",
+          "tests/test_ci_workflows.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "specs/routes.json is now also read by tests/test_w_instruments_stage_c.py.",
+        "subjects": [
+          "specs/routes.json",
+          "tests/test_w_instruments_stage_c.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "tests/fixtures/canon/probe.surfaces.json is now also read by tests/test_w_core_gates_w12.py.",
+        "subjects": [
+          "tests/fixtures/canon/probe.surfaces.json",
+          "tests/test_w_core_gates_w12.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 18 more new writers and readers of places.",
+        "subjects": []
+      },
+      {
+        "kind": "sequence",
+        "sentence": "In tools/armature_core/cli.py, `main` gained a step, `items`, before `emit_halt`.",
+        "subjects": [
+          "tools/armature_core/cli.py"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-04; 3 files changed content.",
+        "sentence": "6 files added and 124 changed content, across 7 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "38ef2a7ce0b872a5bf958c0877cc79e3e06fc3ac",
-      "generatedAt": "2026-12-04T11:21:50.933Z"
+      "commit": "a32fe3ac0a51aee3053e97606c9cd941f5d2c174",
+      "generatedAt": "2026-12-04T12:14:18.029Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
@@ -145,12 +181,12 @@
     }
   ],
   "changesTogetherNote": [
-    "Window: 180 days; a pair counts from 10 shared commits, since 117 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
+    "Window: 180 days; a pair counts from 10 shared commits, since 119 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "a32fe3ac0a51aee3053e97606c9cd941f5d2c174",
+  "commit": "ae8c391d1f6174def48c455d4ee10ca88cea1f59",
   "defaultBranch": "main",
-  "derived": "8 parts, mostly Python (331 files), Astro (3), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "8 parts, mostly Python (334 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -172,12 +208,12 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 7
+          "files": 8
         },
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 211
+          "files": 214
         },
         {
           "boundary": "tools",
@@ -217,7 +253,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 211
+          "files": 214
         },
         {
           "boundary": "tools",
@@ -253,7 +289,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 7
+          "files": 8
         }
       ],
       "runs": [
@@ -336,13 +372,13 @@
   ],
   "engine": "1.27.0",
   "generated": [],
-  "generatedAt": "2026-12-04T12:14:18.029Z",
+  "generatedAt": "2026-12-04T14:17:44.977Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
-    "114 writes and 58 reads use paths built at run time and are not named here.",
-    "80 writes and 164 reads go to a path their caller passes, not to this repository.",
-    "3 writes go to the directory the command is run in, not to this repository.",
-    "3 commands are built at run time and not followed."
+    "113 writes and 58 reads use paths built at run time and are not named here.",
+    "80 writes and 172 reads go to a path their caller passes, not to this repository.",
+    "4 writes go to the directory the command is run in, not to this repository.",
+    "4 commands are built at run time and not followed."
   ],
   "mainDoor": ".github/workflows/ci.yml",
   "partLabels": {
@@ -566,6 +602,12 @@
           "part": "tools",
           "partLabel": "tools",
           "phrase": "`known_hosted_tiers`"
+        },
+        {
+          "name": "items",
+          "part": "tools",
+          "partLabel": "tools",
+          "phrase": "`items`"
         }
       ]
     }
@@ -589,16 +631,16 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 231,
+  "testFiles": 234,
   "testedBy": {
     "npm": 1,
-    "tools": 199
+    "tools": 202
   },
   "testedByScript": [
     "npm"
   ],
   "testedCodeParts": 2,
-  "unnamedWrites": 114,
+  "unnamedWrites": 113,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],

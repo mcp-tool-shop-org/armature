@@ -1,8 +1,8 @@
 # The instruments — every `tools/*.py`, by how it runs
 
-Generated 2026-09-06 from each module's own first docstring line on `ea64b18` (76 tools: 55 CPython, 21 Blender-side). A tool that imports `bpy` runs only inside Blender, headless: `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py` on one of those fails with `ModuleNotFoundError: No module named 'bpy'`. Every other tool runs on the repo venv: `python tools/<name>.py --help`. Regenerate this page from the docstrings rather than editing a row by hand — a row that drifts from its module is worse than no row.
+Generated 2026-12-04 from each module's own first docstring line (80 tools: 59 CPython-importable — 58 plain-CPython plus `stage_render.py`, whose render pass runs inside Blender — and 21 top-level `bpy` Blender-side). A tool that imports `bpy` at module top level runs only inside Blender, headless: `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py` on one of those fails with `ModuleNotFoundError: No module named 'bpy'`. Every other tool runs on the repo venv: `python tools/<name>.py --help`. Regenerate this page from the docstrings rather than editing a row by hand — a row that drifts from its module is worse than no row.
 
-Every tool under `tools/` answers for itself: `python tools/<name>.py --help` prints what it does, and for the four that spend or gate a spend — `build_r2v_payload`, `build_lora_arm_payload`, `gate_saved_graph`, `canon_gate` — an epilogue naming the route and what a refusal costs. Five instruments parse `--key=value` by hand rather than through argparse — `stage_render`, `make_sheet`, `analyze_p3`, `rig_sheet_compose` and `sheet_compose` — so `--help` is not a route they serve; each refuses an unknown token by name and prints its own flag set in the refusal, and every other instrument's `--help` opens with one sentence saying what the tool does and carries text on every flag (measured on the Stage C amend: instruments-measure 36 parsers / 36 descriptions, 253 flags / 253 help strings; builders 13 / 13 and 103 / 103; instruments 20 parsers with a description, 83 flags gaining help).
+Every tool under `tools/` answers `--help` / `-h` (exiting 0 with usage text), and every CPython instrument routes refusals and crashes through `armature_core.parts.run_tool_main`.
 
 ## CPython instruments (`python tools/<name>.py --help`)
 
@@ -18,7 +18,10 @@ Every tool under `tools/` answers for itself: `python tools/<name>.py --help` pr
 | `build_lora_arm_payload.py` | build_lora_arm_payload — E14's bake-off arms, built in this repo from E12's pinned graph. |
 | `build_payload.py` | build_payload — assemble a submission, with the gates that must fire first. |
 | `build_r2v_payload.py` | build_r2v_payload — the composed route's graph, built in-repo. E13's re-arm. |
+| `build_routes_payload.py` | build_routes_payload — owned spend-path dispatcher and route catalog CLI. |
+| `build_submit_payload.py` | build_submit_payload — the ONE in-repo tool that may spend Comfy Cloud credits. |
 | `build_t2v_payload.py` | build_t2v_payload — E09 B2's graph, built in-repo from pieces the licence map covers. |
+| `build_uploads_payload.py` | build_uploads_payload — author the --uploads map six builders already require. |
 | `canon_gate.py` | canon_gate — resolve, cover, spend-check. Nothing here submits. |
 | `compare_runs.py` | compare_runs — G3's instrument. Compares two run directories **pixel by pixel**. |
 | `composite_reference.py` | composite_reference — authored RGBA masters into the RGB plates a hosted tier receives. |
@@ -57,11 +60,11 @@ Every tool under `tools/` answers for itself: `python tools/<name>.py --help` pr
 | `measure_shot.py` | measure_shot — camera error and masked identity diagnostics for a generated shot. |
 | `measure_smoothness.py` | measure_smoothness — how big a step the driving signal takes, per keypoint, per frame. |
 | `measure_tracking.py` | measure_tracking — the timing-correlation statistic, as an instrument. |
-| `pack_pose_pack.py` | pack_pose_webp — the pose-stick frames as ONE lossless animated WebP. |
+| `pack_pose_pack.py` | pack_pose_pack — the pose-stick frames as ONE lossless animated WebP. |
 | `project_pose_keypoints.py` | project_pose_keypoints — the rig's AAPose-20 keypoints, per frame, in pixels. |
 | `render_pose_sticks.py` | render_pose_sticks — the AAPose-20 driving frames, drawn to the pinned Wan convention. |
 | `resample_motion.py` | resample_motion — the same dance, more in-betweens. |
-| `rig_sheet_compose.py` | rig_sheet_compose — assemble the panels `make_rig_sheet.py` rendered into the sheet. |
+| `rig_sheet_compose.py` | rig_sheet_compose — assemble legacy 3-row rig-sheet panels into a single sheet PNG. |
 | `sheet_compose.py` | sheet_compose — assemble rendered panels into a dailies sheet. |
 | `stage_render.py` | stage_render — the control-sequence exporter. |
 
