@@ -562,7 +562,7 @@
           "path": "docs/license-map.md"
         },
         {
-          "hash": "e03388dd2563bce9821b3df88a456edbe32f3d9bbc9b1968e7acac55f79ecb0e",
+          "hash": "23a1591bff1341ad1a19a05e6c4266dda684fc21a22c04605db5fbe6106b0bd9",
           "path": "docs/publishing.md"
         },
         {
@@ -687,7 +687,7 @@
           "sequences": []
         },
         {
-          "hash": "f4aed55e5ad938b48eeeeea266f24f8c9b1da8d80035ab31da6c8ea215a077e0",
+          "hash": "7757b12e7b92b765be6d2f564df1e3588333c2777f27aa29c3da542455c7fdfe",
           "path": "npm/package.json"
         }
       ],
@@ -725,7 +725,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "7abe7e283d0f42d79bc6be278b21cfa570d93402fd51f4f3a7bbc890a4a8f79d",
+          "hash": "6348fce37bf0a59c8ec2b1a95fc4eb03affbbecf8dfcf74ff05411d0278b05c6",
           "path": "CHANGELOG.md"
         },
         {
@@ -737,39 +737,39 @@
           "path": "MANIFEST.in"
         },
         {
-          "hash": "4fa12fb9eb4aeb88399a9a4690023e5dccb1ae5f30be40c18f880db8d13ce383",
+          "hash": "aed87d2531e39a739cba3d3d4d358731ba73b11ece7603f78881f1c8f5b4bc3c",
           "path": "README.es.md"
         },
         {
-          "hash": "0c18d2fdf1155f1047a96bf5f16978e547321bdf85b17b205bd3fbb0fcf9b240",
+          "hash": "7ad4fe22b8d44ec0d5f9fd20604ea08a63aa961432cc5e47e90cf9efaad48957",
           "path": "README.fr.md"
         },
         {
-          "hash": "ffbae5822d346155bea5794a7c6e2e7fc8912803675b153484af243e0d93da81",
+          "hash": "a3249211b371d4ad8003b635049cbc8314d9f0eb6c18c3803747dbddf76d4a61",
           "path": "README.hi.md"
         },
         {
-          "hash": "155cead94c4f398742ba03bc60aefa05876a03aa9da5fa6b101049d66ba26ecf",
+          "hash": "c0a9cc28d49ab309dac1ab6df8483ff7c7845ead72d56df44d16317beb5e8a9a",
           "path": "README.it.md"
         },
         {
-          "hash": "6b63fc1a717d6eeeda512f6f649560512fabf5f08394e217f16e7b88f704d4cf",
+          "hash": "bc73c0a8186e9938431e7bbb73e3935aacf908fd29e601b465b9cd594b3c1b66",
           "path": "README.ja.md"
         },
         {
-          "hash": "68a24a288412bc7c320273908511d8c7587af80e69c431d5aed4c24c60135fe8",
+          "hash": "927a00a4db0a58667679167fb8143ef89861aa87b6ec3f900a25a41e096e9db3",
           "path": "README.md"
         },
         {
-          "hash": "ba0beff48a21b313b37c5563f8164111850f7bf0a277fbad43ff6807203cdd17",
+          "hash": "3734fbf89c310b30dd9063e89477a5b3e2e73a3cd7869d264abb2c9b610c8c6d",
           "path": "README.pt-BR.md"
         },
         {
-          "hash": "985886d50c45c693502b188b739a522166649f4339dd88366602a951dd2953e3",
+          "hash": "1daa6cbd39cb571ad74d9f1f9cdbf58a7a28ccf26340bcc70a5a605fa4ad1917",
           "path": "README.pypi.md"
         },
         {
-          "hash": "fb078e0f268482403388e58d3acc36396d271f3b94e42c89b4db05c513e1daf6",
+          "hash": "0c3494097f20c88f853e1545836b79ba2545816f532b4086adbf43b7e90706b2",
           "path": "README.zh.md"
         },
         {
@@ -777,15 +777,15 @@
           "path": "SCORECARD.md"
         },
         {
-          "hash": "3e3c225a51bb9df4a2df988b39beb305ebbab57963f0ffc64ba9e2e4fb550f80",
+          "hash": "6fd9ccec9705a162442c8889bbedf2512b3b4d614b49fad971e2a2ff9e9a8136",
           "path": "SECURITY.md"
         },
         {
-          "hash": "efc89a981efb9701b683c11456eae163870c04509fb3a6e54e1042e5ffcc5f69",
+          "hash": "7b5141b7dff73ed433d5c172db190eaf65324d1634f416459737b576baf9f087",
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "d44e2397c9797e3c26ff9848c8484eb42e16af271799c14236700910a92b5fc7",
+          "hash": "047c35e1b720733a69eb0e145fcfa9de798e338da1e89d5886904184c8740142",
           "path": "pyproject.toml"
         },
         {
@@ -884,11 +884,11 @@
           "path": "site/src/content.config.ts"
         },
         {
-          "hash": "a180d6d100d1c5348bd52127d8afe3d8ba505eb827fe2a631cebfff88fbe4bd2",
+          "hash": "14da9d2c85f1aec00b9fa60f45ef170c191d48023c91266e19a0f4e7cd57e5f3",
           "path": "site/src/content/docs/handbook/cli-and-workflow.md"
         },
         {
-          "hash": "101e6aefeb681dc36c438592bcecdf14d4bedd6b555480747d32c43b5a858884",
+          "hash": "797ac90fd60ccd4c5aaef24f9a08cc9bc6b86f1d74a323a3d6581537b418d6e9",
           "path": "site/src/content/docs/handbook/index.md"
         },
         {
@@ -900,11 +900,11 @@
           "path": "site/src/content/docs/handbook/method.md"
         },
         {
-          "hash": "57a4eccc2bbf3404f58478a61d73d0901ce30a6b6eeec9b5c624599fb77f2496",
+          "hash": "3983cd404f4533d3d410e7f1060ea03a766423c85ddb5414731da2787acfd005",
           "path": "site/src/content/docs/handbook/reading-a-halt.md"
         },
         {
-          "hash": "9027b379fbef4610fb2e9b3cc39bc26494e48fd2ac4e3ebc5df4d08859540691",
+          "hash": "5b15bc81cf1095e0807e22f8104f93f86297465a67a74f69f36c0feee13b6aaa",
           "path": "site/src/content/docs/handbook/roadmap.md"
         },
         {
@@ -947,7 +947,7 @@
           "exports": [
             "withBase"
           ],
-          "hash": "1af43bb9b7b405bb12748c8268ae3003a32779543fc8a686d7e71b1a3b913123",
+          "hash": "fb211138c7639540290722e886b28477665849d08166d941c62d24d2f43757e0",
           "path": "site/src/site-config.ts"
         },
         {
@@ -50414,7 +50414,7 @@
   ],
   "engine": "1.26.0",
   "generatedFrom": {
-    "commit": "aa1d4d999c8b7a53f6bbb49d52d2f0c00a330c56",
+    "commit": "b0350b721da91953ace008dcd2c802d6da693823",
     "tracked": 537
   },
   "landings": [

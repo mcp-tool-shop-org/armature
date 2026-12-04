@@ -1,17 +1,14 @@
 # armature: how it works
 
-Mapped at 2026-12-04 from commit aa1d4d9 by Atlas 1.26.0.
+Mapped at 2026-12-04 from commit b0350b7 by Atlas 1.26.0.
 
 ## What this is
 
 8 parts, mostly Python (338 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-04 (fc92da4)
+## What changed since 2026-12-04 (aa1d4d9)
 
-- specs/E01-anchor.json is now also read by site/src/content/docs/handbook/cli-and-workflow.md.
-- specs/E08-seeds.json is now also read by tests/test_w_instruments_v060.py.
-- specs/E12-seeds.json is now also read by site/src/content/docs/handbook/cli-and-workflow.md.
-- 3 files added and 38 changed content, across 5 parts.
+Nothing structural changed since 2026-12-04; 20 files changed content.
 
 ## What comes in
 
