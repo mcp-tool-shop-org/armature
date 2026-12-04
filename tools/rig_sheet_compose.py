@@ -127,9 +127,14 @@ def subtitle_text(spec):
             f"{_probe_value(p, 'fps')} fps")
 
 
+def _open_mode(path, mode):
+    with Image.open(path) as im:
+        return im.convert(mode)
+
+
 def over(body_path, bones_path, alpha=0.92):
-    a = Image.open(body_path).convert("RGBA")
-    b = Image.open(bones_path).convert("RGBA")
+    a = _open_mode(body_path, "RGBA")
+    b = _open_mode(bones_path, "RGBA")
     b.putalpha(b.getchannel("A").point(lambda v: int(v * alpha)))
     return Image.alpha_composite(a, b).convert("RGB")
 
@@ -180,8 +185,8 @@ def main():
         _font("arial.ttf", 26)
 
     row_a = [(over(*spec["full"][tag]), label) for tag, _, label in spec["views"]]
-    row_b = [(Image.open(spec["arc"]["1"]).convert("RGB"), "frame 1 — the bind pose"),
-             (Image.open(spec["arc"][str(last)]).convert("RGB"),
+    row_b = [(_open_mode(spec["arc"]["1"], "RGB"), "frame 1 — the bind pose"),
+             (_open_mode(spec["arc"][str(last)], "RGB"),
               f"frame {last} — the end of the authored arc")]
     row_c = [(over(*spec["insets"][n]), n) for n in spec["joint_order"]]
 

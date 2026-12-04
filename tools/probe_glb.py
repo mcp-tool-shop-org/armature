@@ -423,8 +423,8 @@ def main():
     payload = {"summary": summary, "files": records}
     path = os.path.join(out_dir, "p2_armatures.json")
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, indent=2)
-    print("PROBE_GLB_OK " + json.dumps({"summary": summary, "json": path}))
+        json.dump(payload, fh, indent=2, allow_nan=False)
+    print("PROBE_GLB_OK " + json.dumps({"summary": summary, "json": path}, allow_nan=False))
 
 
 def _halt_keysafe(value, _seen=None):

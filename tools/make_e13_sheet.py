@@ -138,9 +138,14 @@ def provenance_lines(payload, prompt_id, output_sha, refs, extra=None):
     return lines
 
 
+def _open_rgb(path):
+    with Image.open(path) as im:
+        return im.convert("RGB")
+
+
 def build(arm, ref_images, ref_labels, frame_paths, frame_labels, prov_lines, title):
-    refs = [_fit(Image.open(p).convert("RGB"), REF_W) for p in ref_images]
-    outs = [_fit(Image.open(p).convert("RGB"), OUT_W) for p in frame_paths]
+    refs = [_fit(_open_rgb(p), REF_W) for p in ref_images]
+    outs = [_fit(_open_rgb(p), OUT_W) for p in frame_paths]
 
     ref_h = max((im.size[1] for im in refs), default=0)
     out_h = max((im.size[1] for im in outs), default=0)

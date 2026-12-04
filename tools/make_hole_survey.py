@@ -300,8 +300,10 @@ def main():
     for i in range(a.views):
         np_path = os.path.join(a.new, f"{a.new_prefix}_{i}.png")
         op_path = os.path.join(a.old, f"{a.old_prefix}_{i}.png")
-        new_rgba = np.array(Image.open(np_path).convert("RGBA"))
-        old_rgba = np.array(Image.open(op_path).convert("RGBA"))
+        with Image.open(np_path) as im_new:
+            new_rgba = np.array(im_new.convert("RGBA"))
+        with Image.open(op_path) as im_old:
+            old_rgba = np.array(im_old.convert("RGBA"))
 
         new_rgb = composite_over(new_rgba, OLD_VOID_RGB)
         comp_path = os.path.join(panels_dir, f"new_{i}.png")

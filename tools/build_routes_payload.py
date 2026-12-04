@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from armature_core.errors import ArmatureError, GateFailure  # noqa: E402
 
 TOOL_VERSION = "W37.1"
+DEFAULT_FORWARD_TIMEOUT_S = 600
 ROUTES_CATALOG = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "specs", "routes.json")
@@ -64,11 +65,12 @@ def load_catalog(path=None):
 
 def find_route(doc, route_id):
     """Return the route object for `route_id`, or raise."""
-    rid = str(route_id)
+    rid = "" if route_id is None else str(route_id)
     for row in doc["routes"]:
-        if isinstance(row, dict) and row.get("id") == rid:
+        if isinstance(row, dict) and isinstance(row.get("id"), str) and row.get("id") == rid:
             return row
-    known = sorted(r.get("id") for r in doc["routes"] if isinstance(r, dict))
+    known = sorted(r["id"] for r in doc["routes"]
+                   if isinstance(r, dict) and isinstance(r.get("id"), str) and r["id"])
     raise RoutesGate(
         f"route {rid!r} is not in {ROUTES_CATALOG}. Known: {known}",
         {"gate": "ROUTES", "andon": "RoutesGate", "clause": "unknown_route",
@@ -93,24 +95,44 @@ def cmd_list(args):
         })
     print("ROUTES_LIST_OK " + json.dumps({
         "catalog": os.path.abspath(args.catalog or ROUTES_CATALOG),
-        "n": len(rows), "routes": rows}, ensure_ascii=False))
+        "n": len(rows), "routes": rows}, ensure_ascii=False, allow_nan=False))
     return 0
 
 
 def cmd_show(args):
     doc = load_catalog(args.catalog)
     row = find_route(doc, args.route)
-    print("ROUTES_SHOW_OK " + json.dumps(row, ensure_ascii=False))
+    print("ROUTES_SHOW_OK " + json.dumps(row, ensure_ascii=False, allow_nan=False))
     return 0
 
 
-def _forward(script_rel, forward_argv, *, dry_run=False):
+def _forward(script_rel, forward_argv, *, dry_run=False, timeout=DEFAULT_FORWARD_TIMEOUT_S):
     """Exec an owned tools/*.py with the operator's remaining argv."""
-    tools_dir = os.path.dirname(os.path.abspath(__file__))
+    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
+        raise RoutesGate(
+            f"--timeout must be > 0, got {timeout!r}",
+            {"gate": "ROUTES", "andon": "RoutesGate",
+             "clause": "forward_timeout_not_positive", "timeout": timeout})
+    tools_dir = os.path.abspath(os.path.dirname(os.path.abspath(__file__)))
+    if not isinstance(script_rel, str) or not script_rel.strip():
+        raise RoutesGate(
+            f"builder {script_rel!r} is not a valid script name",
+            {"gate": "ROUTES", "andon": "RoutesGate",
+             "clause": "builder_path_escapes_tools", "builder": script_rel})
     script = script_rel
     if script.startswith("tools/") or script.startswith("tools\\"):
         script = script.split("/", 1)[-1].split("\\", 1)[-1]
-    path = os.path.join(tools_dir, script)
+    path = os.path.abspath(os.path.join(tools_dir, script))
+    try:
+        inside = os.path.commonpath([tools_dir, path]) == tools_dir and path != tools_dir
+    except ValueError:
+        inside = False
+    if not inside:
+        raise RoutesGate(
+            f"builder {script_rel!r} resolves outside tools/ ({path})",
+            {"gate": "ROUTES", "andon": "RoutesGate",
+             "clause": "builder_path_escapes_tools", "builder": script_rel,
+             "path": path})
     if not os.path.isfile(path):
         raise RoutesGate(
             f"builder {script_rel!r} is not a file under tools/ ({path})",
@@ -120,10 +142,23 @@ def _forward(script_rel, forward_argv, *, dry_run=False):
     cmd = [sys.executable, path, *list(forward_argv or [])]
     if dry_run:
         print("ROUTES_DISPATCH_DRY_RUN " + json.dumps({
-            "cmd": cmd, "builder": script_rel}, ensure_ascii=False))
+            "cmd": cmd, "builder": script_rel}, ensure_ascii=False, allow_nan=False))
         return 0
     # Forward exit code; child prints its own OK/HALT sentinel.
-    proc = subprocess.run(cmd, check=False)
+    try:
+        proc = subprocess.run(cmd, check=False, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise RoutesGate(
+            f"forwarded tool {script_rel!r} timed out after {timeout}s",
+            {"gate": "ROUTES", "andon": "RoutesGate",
+             "clause": "forward_timed_out", "builder": script_rel,
+             "timeout_s": timeout}) from exc
+    except OSError as exc:
+        raise RoutesGate(
+            f"forwarded tool {script_rel!r} failed to launch ({type(exc).__name__}: {exc})",
+            {"gate": "ROUTES", "andon": "RoutesGate",
+             "clause": "forward_exec_failed", "builder": script_rel,
+             "error": type(exc).__name__}) from exc
     return int(proc.returncode)
 
 
@@ -152,8 +187,9 @@ def cmd_dispatch(args):
     print("ROUTES_DISPATCH " + json.dumps({
         "route": args.route, "builder": builder, "seeds": seeds,
         "admission": row.get("admission"), "fetch_profile": row.get("fetch_profile"),
-        "forward": forward}, ensure_ascii=False))
-    return _forward(builder, forward, dry_run=args.dry_run)
+        "forward": forward}, ensure_ascii=False, allow_nan=False))
+    return _forward(builder, forward, dry_run=args.dry_run,
+                    timeout=getattr(args, "timeout", DEFAULT_FORWARD_TIMEOUT_S))
 
 
 def _has_flag(forward, name):
@@ -188,8 +224,9 @@ def cmd_admit(args):
             injected["stage"] = admission["stage"]
         print("ROUTES_ADMIT " + json.dumps({
             "route": route_id, "admission": admission, "injected": injected,
-            "forward": forward}, ensure_ascii=False))
-    return _forward("gate_saved_graph.py", forward, dry_run=args.dry_run)
+            "forward": forward}, ensure_ascii=False, allow_nan=False))
+    return _forward("gate_saved_graph.py", forward, dry_run=args.dry_run,
+                    timeout=getattr(args, "timeout", DEFAULT_FORWARD_TIMEOUT_S))
 
 
 def cmd_fetch(args):
@@ -199,7 +236,8 @@ def cmd_fetch(args):
     if any(a == "--t2v" or a.startswith("--t2v=") for a in forward):
         tool = "fetch_t2v_run.py"
         forward = [a for a in forward if a != "--t2v" and not a.startswith("--t2v=")]
-    return _forward(tool, forward, dry_run=args.dry_run)
+    return _forward(tool, forward, dry_run=args.dry_run,
+                    timeout=getattr(args, "timeout", DEFAULT_FORWARD_TIMEOUT_S))
 
 
 def cmd_ledger(args):
@@ -218,7 +256,7 @@ def cmd_ledger(args):
     ledger_path = os.path.abspath(args.ledger or default_ledger_path(args.seeds))
     ledger = load_ledger(ledger_path)
     report = ledger_report(budget, ledger, arm=args.arm)
-    print("ROUTES_LEDGER_OK " + json.dumps(report, ensure_ascii=False))
+    print("ROUTES_LEDGER_OK " + json.dumps(report, ensure_ascii=False, allow_nan=False))
     return 0
 
 
@@ -253,6 +291,8 @@ def main(argv=None):
                     "Pass --dry-run before the route id.")
     p.add_argument("--dry-run", action="store_true",
                    help="print the command that would run; do not exec")
+    p.add_argument("--timeout", type=int, default=DEFAULT_FORWARD_TIMEOUT_S,
+                   help=f"seconds before a forwarded child times out (default: {DEFAULT_FORWARD_TIMEOUT_S})")
     p.add_argument("route", help="live experiment id (E08, E10, assembly, …)")
     p.add_argument("forward", nargs=argparse.REMAINDER,
                    help="args after -- passed to the builder")
@@ -266,6 +306,8 @@ def main(argv=None):
                     "(wave 37, F-966d9a73). Keep `admit -- --saved=...` working.")
     p.add_argument("--dry-run", action="store_true",
                    help="print the command that would run; do not exec")
+    p.add_argument("--timeout", type=int, default=DEFAULT_FORWARD_TIMEOUT_S,
+                   help=f"seconds before a forwarded child times out (default: {DEFAULT_FORWARD_TIMEOUT_S})")
     p.add_argument("--route", default=None,
                    help="catalog route id whose admission.experiment/stage are injected "
                         "when --experiment/--stage/--record are omitted")
@@ -276,6 +318,8 @@ def main(argv=None):
     p = sub.add_parser("fetch", help="forward to fetch_run (or fetch_t2v_run with --t2v)")
     p.add_argument("--dry-run", action="store_true",
                    help="print the command that would run; do not exec")
+    p.add_argument("--timeout", type=int, default=DEFAULT_FORWARD_TIMEOUT_S,
+                   help=f"seconds before a forwarded child times out (default: {DEFAULT_FORWARD_TIMEOUT_S})")
     p.add_argument("forward", nargs=argparse.REMAINDER,
                    help="args after -- passed to the fetcher")
     p.set_defaults(func=cmd_fetch)
@@ -302,9 +346,11 @@ def main(argv=None):
     elif code == 0 and args.cmd in ("dispatch", "admit", "fetch") and getattr(
             args, "dry_run", False):
         print("ROUTES_OK " + json.dumps({"cmd": args.cmd, "dry_run": True,
-                                         "tool_version": TOOL_VERSION}))
+                                         "tool_version": TOOL_VERSION},
+                                        allow_nan=False))
     elif code == 0:
-        print("ROUTES_OK " + json.dumps({"cmd": args.cmd, "tool_version": TOOL_VERSION}))
+        print("ROUTES_OK " + json.dumps({"cmd": args.cmd, "tool_version": TOOL_VERSION},
+                                        allow_nan=False))
     return code
 
 

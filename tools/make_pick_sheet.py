@@ -185,7 +185,10 @@ def measure(frames_dir, indices):
                  "index": i, "frames": os.path.abspath(frames_dir),
                  "n_frames": len(paths), "first": lo, "last": hi})
     wanted = sorted({i for i in indices} | {i - 1 for i in indices if (i - 1) in paths})
-    sizes = {i: Image.open(paths[i]).size for i in wanted}
+    sizes = {}
+    for i in wanted:
+        with Image.open(paths[i]) as im:
+            sizes[i] = im.size
     distinct = sorted(set(sizes.values()))
     if len(distinct) != 1:
         raise PickSheetError(
@@ -197,11 +200,16 @@ def measure(frames_dir, indices):
 
     out = []
     for i in indices:
-        im = Image.open(paths[i])
-        g = _gray(im)
-        prev = _gray(Image.open(paths[i - 1])) if (i - 1) in paths else None
+        with Image.open(paths[i]) as im:
+            g = _gray(im)
+            sz = list(im.size)
+        if (i - 1) in paths:
+            with Image.open(paths[i - 1]) as prev_im:
+                prev = _gray(prev_im)
+        else:
+            prev = None
         out.append({
-            "index": i, "path": paths[i], "size": list(im.size),
+            "index": i, "path": paths[i], "size": sz,
             "sharpness": sharpness(g), "motion": motion(g, prev),
             "mean_luma": float(g.mean()),
             "motion_reference": (i - 1) if prev is not None else None,
@@ -290,7 +298,8 @@ def build(cands, rec, scale=0.6, title=None, per_row=3):
         positive=True)
     tiles = []
     for c in cands:
-        im = Image.open(c["path"]).convert("RGB")
+        with Image.open(c["path"]) as raw:
+            im = raw.convert("RGB")
         tiles.append((c, im.resize((max(1, round(im.width * scale)),
                                     max(1, round(im.height * scale))), Image.LANCZOS)))
     tw, th = tiles[0][1].width, tiles[0][1].height

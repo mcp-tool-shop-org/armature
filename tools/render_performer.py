@@ -329,11 +329,20 @@ def maybe_compose_panels(panels_json, *, compose=True, python_exe=None,
         exe, compose_py, [panels_json], timeout_s=timeout_s,
         timeout_clause="compose_panels_timed_out",
         exec_clause="compose_panels_exec_failed")
+    if proc.returncode != 0:
+        raise RenderGate(
+            f"sheet_compose failed with exit code {proc.returncode}: "
+            f"{(proc.stderr or proc.stdout or '').strip()[:300]}",
+            {"gate": RenderGate.gate, "andon": "RenderGate",
+             "clause": "compose_panels_failed", "script": compose_py,
+             "returncode": proc.returncode, "panels": panels_json,
+             "stdout_tail": (proc.stdout or "")[-500:],
+             "stderr_tail": (proc.stderr or "")[-500:]})
     sheet = _os.path.join(_os.path.dirname(panels_json), "sheet.png")
     return {
-        "composed": proc.returncode == 0,
+        "composed": True,
         "panels": panels_json,
-        "sheet": sheet if proc.returncode == 0 and _os.path.isfile(sheet) else None,
+        "sheet": sheet if _os.path.isfile(sheet) else None,
         "returncode": proc.returncode,
         "stdout_tail": (proc.stdout or "")[-500:],
         "stderr_tail": (proc.stderr or "")[-500:],
@@ -369,12 +378,20 @@ def maybe_run_review_clip(frames_dir, *, enabled=False, out_dir=None, python_exe
     _require_child_script(clip_py, clause="review_clip_script_missing",
                           label="make_review_clip.py")
     exe = python_exe or _sys.executable
-    _os.makedirs(nxt["out"], exist_ok=True)
     proc = _run_child_script(
         exe, clip_py, [f"--frames={nxt['frames_dir']}", f"--out={nxt['out']}"],
         timeout_s=timeout_s,
         timeout_clause="review_clip_timed_out",
         exec_clause="review_clip_exec_failed")
+    if proc.returncode != 0:
+        raise RenderGate(
+            f"make_review_clip failed with exit code {proc.returncode}: "
+            f"{(proc.stderr or proc.stdout or '').strip()[:300]}",
+            {"gate": RenderGate.gate, "andon": "RenderGate",
+             "clause": "review_clip_failed", "script": clip_py,
+             "returncode": proc.returncode,
+             "stdout_tail": (proc.stdout or "")[-500:],
+             "stderr_tail": (proc.stderr or "")[-500:]})
     return dict(nxt, ran=True, returncode=proc.returncode,
                 stdout_tail=(proc.stdout or "")[-500:],
                 stderr_tail=(proc.stderr or "")[-500:])
@@ -438,7 +455,7 @@ def write_camera_path(*, out_path, n_frames, azimuth_start_deg, azimuth_end_deg,
     out_abs = os.path.abspath(out_path)
     os.makedirs(os.path.dirname(out_abs) or ".", exist_ok=True)
     with open(out_abs, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, indent=2)
+        json.dump(payload, fh, indent=2, allow_nan=False)
     return {"path": out_abs, "n_keys": len(normalised), "keys": normalised}
 
 
@@ -899,7 +916,7 @@ def main():
                       "COUNT": {"verdict": "PASS", "frames": count},
                       "COVERAGE": gate_cov},
             "elapsed_s": time.time() - started,
-        }, fh, indent=2)
+        }, fh, indent=2, allow_nan=False)
 
     review = maybe_run_review_clip(
         out, enabled=bool(getattr(a, "review_clip", False)))
@@ -913,7 +930,7 @@ def main():
         "next": review.get("next"), "review_clip": review,
         # Zero sets is the finding when the operator passed no --set (wave 37).
         "set_glbs_requested": bool(getattr(a, "set", None)),
-        "sets": len(set_pack["records"])}))
+        "sets": len(set_pack["records"])}, allow_nan=False))
     return 0
 
 

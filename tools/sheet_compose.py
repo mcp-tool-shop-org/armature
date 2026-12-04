@@ -311,23 +311,23 @@ def load_rgb_over_plate(path, plate=SHEET_PLATE):
     the author made invisible. This composites through the alpha, like the five copies it
     replaces — the difference is that the plate is named, returned, and printable.
     """
-    im = Image.open(path)
-    if im.mode == "1":
-        # A bilevel mask. `make_sheet` special-cased this before routing here.
-        im = im.convert("L")
-    if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
-        src = im.convert("RGBA")
-        flat = Image.new("RGB", src.size, tuple(int(v) for v in plate))
-        flat.paste(src, mask=src.split()[3])
-        return flat, {
-            "plate_rgb_srgb": [int(v) for v in plate],
-            "alpha_disposition": (f"composited over the named sheet plate "
-                                  f"{tuple(int(v) for v in plate)}"),
+    with Image.open(path) as im:
+        if im.mode == "1":
+            # A bilevel mask. `make_sheet` special-cased this before routing here.
+            im = im.convert("L")
+        if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
+            src = im.convert("RGBA")
+            flat = Image.new("RGB", src.size, tuple(int(v) for v in plate))
+            flat.paste(src, mask=src.split()[3])
+            return flat, {
+                "plate_rgb_srgb": [int(v) for v in plate],
+                "alpha_disposition": (f"composited over the named sheet plate "
+                                      f"{tuple(int(v) for v in plate)}"),
+            }
+        return im.convert("RGB"), {
+            "plate_rgb_srgb": None,
+            "alpha_disposition": "no alpha channel in the source",
         }
-    return im.convert("RGB"), {
-        "plate_rgb_srgb": None,
-        "alpha_disposition": "no alpha channel in the source",
-    }
 
 
 def frames_by_number(names, *, where, what="frame(s)", exc=SheetPopulationError,

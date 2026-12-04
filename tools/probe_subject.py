@@ -280,10 +280,10 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, "subject_extents.json")
     with open(out_path, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, indent=2)
+        json.dump(payload, fh, indent=2, allow_nan=False)
     # The OK line reports what was OPENED, not what was named: `n_probed`, `n_measured`
     # and `n_errors` come from the records, the way `probe_glb.py:317` already does.
-    print("PROBE_SUBJECT_OK " + json.dumps(dict(summary, json=out_path)))
+    print("PROBE_SUBJECT_OK " + json.dumps(dict(summary, json=out_path), allow_nan=False))
 
 
 def _halt_keysafe(value, _seen=None):

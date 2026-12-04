@@ -752,9 +752,9 @@ def main(argv=None):
 
     with open(os.path.join(out, "measurement.json"), "w", encoding="utf-8") as fh:
         record.update(runtime_provenance())
-        json.dump(record, fh, indent=2)
+        json.dump(record, fh, indent=2, allow_nan=False)
     with open(os.path.join(out, "detection_raw.json"), "w", encoding="utf-8") as fh:
-        json.dump({"frames": frame_files, "rows": rows}, fh)
+        json.dump({"frames": frame_files, "rows": rows}, fh, allow_nan=False)
     for name, series, roots in (("lifted", detected["local"], detected["root"]),
                                 ("lifted_ema", smoothed, detected["root"])):
         with open(os.path.join(out, f"{name}.motion.json"), "w", encoding="utf-8") as fh:
@@ -762,14 +762,14 @@ def main(argv=None):
                        "source": os.path.abspath(a.render),
                        "ema_alpha": EMA_ALPHA if name.endswith("ema") else None,
                        "frames": [{"frame": i, "local": series[i], "root": roots[i]}
-                                  for i in range(len(series))]}, fh)
+                                  for i in range(len(series))]}, fh, allow_nan=False)
 
     print("MEASURE_LIFT_OK " + json.dumps({
         "out": out, "frames": len(rows), "fire_rate": gate["fire_rate"],
         "mean_visibility": gate["mean_visibility_all_landmarks"],
         "median_rotation_error_deg_detected": err_detected["all"]["median"],
         "median_rotation_error_deg_model_only": err_model["all"]["median"],
-    }))
+    }, allow_nan=False))
     return 0
 
 

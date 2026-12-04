@@ -220,7 +220,7 @@ def gate_motion(body_px, n_frames):
     frames identical rather than on any adjacent pair identical is deliberate — a slow
     passage can legitimately hold, and a gate that fired on that would fail on correct work.
     """
-    sigs = {json.dumps([[round(v, 3) for v in kp] for kp in f]) for f in body_px}
+    sigs = {json.dumps([[round(v, 3) for v in kp] for kp in f], allow_nan=False) for f in body_px}
     ev = {"gate": "MOTION", "n_frames": n_frames, "distinct_projected_poses": len(sigs)}
     if n_frames < 2:
         raise ProjectGate(
@@ -357,6 +357,25 @@ def gate_authoring_rate(fps):
     return fps
 
 
+def _load_json_object(path, *, flag, clause_unreadable, clause_not_dict):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ProjectGate(
+            f"{flag} {path!r} could not be read: {exc}",
+            {"gate": "PROJECT", "andon": "ProjectGate",
+             "clause": clause_unreadable, "flag": flag,
+             "path": os.path.abspath(path), "error": type(exc).__name__}) from exc
+    if not isinstance(doc, dict):
+        raise ProjectGate(
+            f"{flag} {path!r} must be a JSON object",
+            {"gate": "PROJECT", "andon": "ProjectGate",
+             "clause": clause_not_dict, "flag": flag,
+             "path": os.path.abspath(path), "type": type(doc).__name__})
+    return doc
+
+
 def main(argv=None):
     started = time.time()
     a = parse_args(argv)
@@ -367,17 +386,52 @@ def main(argv=None):
     gate_authoring_rate(a.fps)
 
     sitelist.validate()
-    with open(a.manifest, encoding="utf-8") as fh:
-        rig = json.load(fh)
-    with open(a.motion, encoding="utf-8") as fh:
-        motion = json.load(fh)
+    rig = _load_json_object(
+        a.manifest, flag="--manifest",
+        clause_unreadable="manifest_unreadable",
+        clause_not_dict="manifest_not_an_object")
+    motion = _load_json_object(
+        a.motion, flag="--motion",
+        clause_unreadable="motion_unreadable",
+        clause_not_dict="motion_not_an_object")
 
-    rest = rest_landmarks(rig)
+    try:
+        rest = rest_landmarks(rig)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ProjectGate(
+            f"--manifest {a.manifest!r} missing valid landmarks: {exc}",
+            {"gate": "PROJECT", "andon": "ProjectGate",
+             "clause": "manifest_malformed", "flag": "--manifest",
+             "path": os.path.abspath(a.manifest)}) from exc
     aapose.require_rig_map(rest)                    # Gate MAP, before anything is placed
-    lo, hi = rig["bbox"]["lo"], rig["bbox"]["hi"]
+    try:
+        lo, hi = rig["bbox"]["lo"], rig["bbox"]["hi"]
+        if (not isinstance(lo, (list, tuple)) or len(lo) != 3
+                or not isinstance(hi, (list, tuple)) or len(hi) != 3):
+            raise ValueError("bbox lo/hi must be 3-vectors")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ProjectGate(
+            f"--manifest {a.manifest!r} missing valid bbox lo/hi: {exc}",
+            {"gate": "PROJECT", "andon": "ProjectGate",
+             "clause": "manifest_malformed", "flag": "--manifest",
+             "path": os.path.abspath(a.manifest)}) from exc
 
-    n_frames = len(motion["frames"])
-    placed = placed_frames(rest, motion)
+    frames_raw = motion.get("frames")
+    if not isinstance(frames_raw, list) or not frames_raw:
+        raise ProjectGate(
+            f"--motion {a.motion!r} carries no frames",
+            {"gate": "PROJECT", "andon": "ProjectGate",
+             "clause": "motion_no_frames", "flag": "--motion",
+             "path": os.path.abspath(a.motion)})
+    n_frames = len(frames_raw)
+    try:
+        placed = placed_frames(rest, motion)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ProjectGate(
+            f"--motion {a.motion!r} has malformed frame data: {exc}",
+            {"gate": "PROJECT", "andon": "ProjectGate",
+             "clause": "motion_malformed", "flag": "--motion",
+             "path": os.path.abspath(a.motion)}) from exc
 
     # ---- the camera: solved over the whole performance, or pinned to a prior record
     clouds = [body_cloud(p, lo, hi) for p in placed]
@@ -473,7 +527,7 @@ def main(argv=None):
     path = os.path.join(out, "keypoints.json")
     with open(path, "w", encoding="utf-8") as fh:
         payload.update(runtime_provenance())
-        json.dump(payload, fh, indent=2)
+        json.dump(payload, fh, indent=2, allow_nan=False)
 
     print("PROJECT_POSE_OK " + json.dumps({
         "out": path, "frames": n_frames, "resolution": [a.width, a.height],
@@ -481,20 +535,11 @@ def main(argv=None):
         "body_span_px": payload["diagnostics"]["body_span_px_per_frame"],
         "hand_span_px": payload["diagnostics"]["left_hand_span_px_per_frame"],
         "foot_leg_ratio": payload["diagnostics"]["ankle_to_toe_over_hip_to_ankle"],
-        "motion": gate_mot["verdict"]}))
+        "motion": gate_mot["verdict"]}, allow_nan=False))
     return 0
 
 
 if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except SystemExit:
-        raise
-    except BaseException as exc:  # noqa: BLE001 - the halt must be legible and loud
-        import traceback
-        traceback.print_exc()
-        detail = getattr(exc, "evidence", None)
-        print("PROJECT_POSE_HALT " + json.dumps({
-            "error": type(exc).__name__, "message": str(exc),
-            "evidence": detail if isinstance(detail, dict) else None}, default=str))
-        sys.exit(2 if isinstance(exc, (GateFailure, ArmatureError)) else 1)
+    from armature_core.parts import run_tool_main  # noqa: E402
+
+    run_tool_main(main, "PROJECT_POSE")

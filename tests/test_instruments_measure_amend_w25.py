@@ -123,7 +123,8 @@ def test_the_cpython_halt_population_moved_and_the_pending_table_is_empty():
     # WAVE 35: 52 -> 53 with build_routes_payload.
     # Shot diagnostics: 53 -> 54 with measure_shot.
     # Stage A: 54 -> 56 with gate_b_frames + measure_lift.
-    assert len(adopters) == 56, len(adopters)
+    # Stage B: 56 -> 58 with lift_clip + project_pose_keypoints.
+    assert len(adopters) == 58, len(adopters)
 
 
 #: The four members whose artifact or number reaches a SPEND or a RULING. Driven end to end

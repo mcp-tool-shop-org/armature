@@ -350,6 +350,11 @@ def provenance_banner_text(meta, max_lines=6):
     return " | ".join(lines[:max_lines])
 
 
+def _open_rgb(path):
+    with Image.open(path) as im:
+        return im.convert("RGB")
+
+
 def load_gate0_reference(path, n_frames):
     """Static plate held across frames, or a same-index reference sequence (F-1cc5cd22).
 
@@ -360,7 +365,7 @@ def load_gate0_reference(path, n_frames):
         return None, None
     if os.path.isdir(path):
         paths = frame_paths(path)
-        frames = [Image.open(p).convert("RGB") for p in paths]
+        frames = [_open_rgb(p) for p in paths]
         return frames, {"kind": "sequence", "dir": os.path.abspath(path),
                         "n_frames": len(frames),
                         "paths": [os.path.abspath(p) for p in paths]}
@@ -369,7 +374,7 @@ def load_gate0_reference(path, n_frames):
             f"--reference={path} is neither a file nor a frame directory",
             {"gate": "ARGS", "andon": "ABClipError",
              "clause": "gate0_reference_missing", "reference": path})
-    plate = Image.open(path).convert("RGB")
+    plate = _open_rgb(path)
     return [plate] * max(1, n_frames), {
         "kind": "static_plate", "path": os.path.abspath(path)}
 
@@ -437,8 +442,8 @@ def main(argv=None):
              "clause": "reference_requires_gate0", "reference": a.reference})
 
     pa, pb = frame_paths(a.a), frame_paths(a.b)
-    ia_frames = [Image.open(p).convert("RGB") for p in pa]
-    ib_frames = [Image.open(p).convert("RGB") for p in pb]
+    ia_frames = [_open_rgb(p) for p in pa]
+    ib_frames = [_open_rgb(p) for p in pb]
     ref_frames, ref_rec = load_gate0_reference(
         a.reference if a.mode == "gate0" else None, len(pa))
 

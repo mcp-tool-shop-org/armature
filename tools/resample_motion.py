@@ -340,7 +340,7 @@ def main(argv=None):
     os.makedirs(out_dir, exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         payload.update(runtime_provenance())
-        json.dump(payload, fh, indent=2)
+        json.dump(payload, fh, indent=2, allow_nan=False)
 
     med = {b: {"src": payload["diagnostics"]["step_angles_src_deg"][b]["median_deg"],
                "dst": payload["diagnostics"]["step_angles_dst_deg"][b]["median_deg"]}
@@ -351,7 +351,7 @@ def main(argv=None):
         "budget": a.budget, "kept_indices": kept_indices,
         "fps_src": a.fps_src, "fps_dst_true_tempo": fps_dst,
         "endpoints": gate_ends.get("verdict"), "timeline": gate_time.get("verdict"),
-        "median_step_deg_sample": med}))
+        "median_step_deg_sample": med}, allow_nan=False))
     return 0
 
 

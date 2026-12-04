@@ -187,6 +187,11 @@ def _frame_names(d):
     return names
 
 
+def _load_l_f64(path):
+    with Image.open(path) as im:
+        return np.asarray(im.convert("L"), dtype=np.float64)
+
+
 def load_profile(frames_dir):
     """Temporal-energy profile of a frame directory: n-1 values, one per adjacent pair."""
     names = _frame_names(frames_dir)
@@ -196,7 +201,7 @@ def load_profile(frames_dir):
             f"deltas is degenerate"
         )
     stack = np.stack([
-        np.asarray(Image.open(os.path.join(frames_dir, n)).convert("L"), dtype=np.float64)
+        _load_l_f64(os.path.join(frames_dir, n))
         for n in names
     ])
     profile = np.abs(np.diff(stack, axis=0)).mean(axis=(1, 2))
@@ -391,12 +396,12 @@ def main(argv=None):
     rec = measure(a.run, a.control, a.label)
     print("MEASURE_TRACKING " + json.dumps({
         "label": rec["label"], "timing_correlation": round(rec["timing_correlation"], 6),
-        "n_frames": rec["n_frames"], "run": rec["run"]["dir"]}))
+        "n_frames": rec["n_frames"], "run": rec["run"]["dir"]}, allow_nan=False))
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, "w", encoding="utf-8") as fh:
             rec.update(runtime_provenance())
-            json.dump(rec, fh, indent=1)
+            json.dump(rec, fh, indent=1, allow_nan=False)
         print(f"wrote {a.out}")
     return 0
 

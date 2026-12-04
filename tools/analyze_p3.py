@@ -240,14 +240,14 @@ def main(argv=None):
         os.makedirs(os.path.dirname(os.path.abspath(args["out"])), exist_ok=True)
         with open(args["out"], "w", encoding="utf-8") as fh:
             report.update(runtime_provenance())
-            json.dump(report, fh, indent=2)
+            json.dump(report, fh, indent=2, allow_nan=False)
     print("P3_SIGN " + json.dumps({
         k: report[k] for k in (
             "mean_abs_levels", "max_abs_levels", "mean_signed_levels",
             "frac_darker_under_per_shot", "frac_lighter_under_per_shot",
             "crossover_d_perframe_level", "direction",
         )
-    }))
+    }, allow_nan=False))
     return 0
 
 

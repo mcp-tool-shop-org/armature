@@ -336,7 +336,7 @@ def main(argv=None):
         with open(os.path.join(out, "cascade_decode_compare.json"), "w",
                   encoding="utf-8") as fh:
             record.update(runtime_provenance())
-            json.dump(record, fh, indent=1)
+            json.dump(record, fh, indent=1, allow_nan=False)
         raise ClipCountError(
             f"{len(decoded)} decoded frame(s) and {len(sources)} source frame(s) against "
             f"{a.expect_frames} expected. Every per-frame comparison below a count "
@@ -367,7 +367,7 @@ def main(argv=None):
     with open(os.path.join(out, "cascade_decode_compare.json"), "w",
               encoding="utf-8") as fh:
         record.update(runtime_provenance())
-        json.dump(record, fh, indent=1)
+        json.dump(record, fh, indent=1, allow_nan=False)
 
     o = record["order"]
     f = record["fidelity_summary"]

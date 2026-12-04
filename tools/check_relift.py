@@ -318,8 +318,19 @@ def parse_args(argv=None):
 
 def motion_channel_signatures(path, frames):
     """Per-frame digests of local rotation channels (pure; F-6a7e819f)."""
-    with open(path, encoding="utf-8") as fh:
-        rec = json.load(fh)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ReliftError(
+            f"motion record {path!r} could not be read: {exc}",
+            {"clause": "motion_record_unreadable", "path": os.path.abspath(path),
+             "error": type(exc).__name__}) from exc
+    if not isinstance(rec, dict):
+        raise ReliftError(
+            f"motion record {path!r} must be a JSON object",
+            {"clause": "motion_record_not_an_object", "path": os.path.abspath(path),
+             "type": type(rec).__name__})
     rows = list(rec.get("frames") or [])
     if not rows:
         raise ReliftError(
@@ -508,9 +519,9 @@ def main():
 
     os.makedirs(os.path.dirname(os.path.abspath(a.out)) or ".", exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as fh:
-        json.dump(rec, fh, indent=2)
+        json.dump(rec, fh, indent=2, allow_nan=False)
 
-    print("CHECK_RELIFT_OK " + json.dumps(ok_payload))
+    print("CHECK_RELIFT_OK " + json.dumps(ok_payload, allow_nan=False))
     return 0
 
 

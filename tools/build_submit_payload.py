@@ -332,6 +332,44 @@ def rearm_gates(saved, api, seeds_path, record_path=None, hosted_tier=None, fram
     return {"ROUTE": gate_route, "S": gate_s, "route_facts": facts}
 
 
+def _write_json_atomic(path, payload, *, indent=2):
+    """Write JSON to a sibling temporary file, fsync, and replace atomically."""
+    abs_path = os.path.abspath(path)
+    parent = os.path.dirname(abs_path) or "."
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp-", suffix=".json", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=indent, ensure_ascii=False, allow_nan=False)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, abs_path)
+    except BaseException:
+        try:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+    return abs_path
+
+
+def _validate_positive_wait(value, flag, clause):
+    try:
+        n = int(value)
+    except (TypeError, ValueError) as exc:
+        raise SubmitGate(
+            f"{flag} must be a positive integer, got {value!r}",
+            {"gate": "SUBMIT", "andon": "SubmitGate",
+             "clause": clause, "flag": flag, "value": value}) from exc
+    if isinstance(value, bool) or n <= 0:
+        raise SubmitGate(
+            f"{flag} must be > 0, got {value!r}",
+            {"gate": "SUBMIT", "andon": "SubmitGate",
+             "clause": clause, "flag": flag, "value": value})
+    return n
+
+
 def append_ledger(path, entry, *, dry_run):
     """Append one submission row. Dry-run rows are marked and ignored by the counter."""
     doc = load_ledger(path)
@@ -344,9 +382,7 @@ def append_ledger(path, entry, *, dry_run):
     doc.setdefault("submissions", []).append(row)
     doc["tool"] = "submit_comfy_cloud"
     doc["tool_version"] = TOOL_VERSION
-    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(doc, fh, indent=2, ensure_ascii=False)
+    _write_json_atomic(path, doc, indent=2)
     return doc
 
 
@@ -389,7 +425,7 @@ def post_prompt(api_graph, *, base_url, api_key, body_path,
     curl_cfg = _curl_auth_config(api_key)
     payload = {"prompt": api_graph}
     with open(body_path, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, separators=(",", ":"), ensure_ascii=False)
+        json.dump(payload, fh, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
     url = clean_base + "/api/prompt"
     req_timeout = max(1, int(timeout_s))
     # curl.exe egress — same shape as fetch_run. Key rides stdin config (-K -) for this
@@ -505,9 +541,12 @@ def poll_history(prompt_id, *, base_url, api_key, timeout_s, interval_s):
 
     clean_base = _require_https_base_url(base_url)
     clean_pid = _validate_prompt_id(prompt_id, context="poll_history")
+    timeout_val = _validate_positive_wait(
+        timeout_s, "--wait-timeout", "wait_timeout_not_positive")
+    interval = _validate_positive_wait(
+        interval_s, "--wait-interval", "wait_interval_not_positive")
     url = clean_base + f"/api/history/{clean_pid}"
-    deadline = time.monotonic() + max(1, int(timeout_s))
-    interval = max(1, int(interval_s))
+    deadline = time.monotonic() + timeout_val
     polls = 0
     last = None
     while True:
@@ -545,10 +584,7 @@ def default_spend_receipt_path(record_path, ledger_path, prompt_id):
 
 def write_spend_receipt(path, receipt):
     """Write the post-credit spend receipt (prompt_id + dump hint) to disk."""
-    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(receipt, fh, indent=2, ensure_ascii=False)
-    return os.path.abspath(path)
+    return _write_json_atomic(path, receipt, indent=2)
 
 
 def merge_spend_into_record(record_path, spend_block):
@@ -573,9 +609,7 @@ def merge_spend_into_record(record_path, spend_block):
              "read_as": type(doc).__name__})
     doc = dict(doc)
     doc["spend"] = dict(spend_block)
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(doc, fh, indent=2, ensure_ascii=False)
-    return path
+    return _write_json_atomic(path, doc, indent=2)
 
 
 def parse_frame(text):
@@ -622,7 +656,7 @@ def cmd_ledger(argv):
     ledger = load_ledger(ledger_path)
     report = ledger_report(budget, ledger, arm=a.arm)
     print("SUBMIT_LEDGER_OK")
-    print(json.dumps(report, indent=2, ensure_ascii=False))
+    print(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
     return 0
 
 
@@ -694,6 +728,10 @@ def main(argv=None):
                     help="recorded on the ledger row; optional")
     a = ap.parse_args(argv)
 
+    _validate_positive_wait(
+        a.wait_timeout, "--wait-timeout", "wait_timeout_not_positive")
+    _validate_positive_wait(
+        a.wait_interval, "--wait-interval", "wait_interval_not_positive")
     clean_base_url = _require_https_base_url(a.base_url)
     ledger_path = os.path.abspath(a.ledger or default_ledger_path(a.seeds))
     frame = parse_frame(a.frame)
@@ -760,7 +798,7 @@ def main(argv=None):
             "arm": a.arm,
             "wait": bool(a.wait),
             "write_record": bool(a.write_record),
-        }, indent=2, ensure_ascii=False))
+        }, indent=2, ensure_ascii=False, allow_nan=False))
         return 0
 
     api_key = os.environ.get(a.api_key_env) or ""
@@ -861,7 +899,7 @@ def main(argv=None):
         "spend_receipt": receipt_path,
         "wait": receipt.get("wait"),
         "record_spend_merged": receipt.get("record_spend_merged"),
-    }, indent=2, ensure_ascii=False))
+    }, indent=2, ensure_ascii=False, allow_nan=False))
     return 0
 
 

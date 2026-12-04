@@ -759,7 +759,8 @@ def channel_pixel_mode(frames_dir, sample_n=1):
     names = frame_population(frames_dir)
     take = names[:max(1, min(len(names), sample_n))]
     for n in take:
-        arr = np.array(Image.open(os.path.join(frames_dir, n)).convert("RGB"))
+        with Image.open(os.path.join(frames_dir, n)) as im:
+            arr = np.array(im.convert("RGB"))
         if not (arr[..., 0] == arr[..., 1]).all() or not (arr[..., 1] == arr[..., 2]).all():
             return "rgb"
     return "gray"

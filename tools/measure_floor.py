@@ -287,6 +287,11 @@ def frame_population(d, expect=None):
     return names
 
 
+def _load_rgb_i16(path):
+    with Image.open(path) as im:
+        return np.array(im.convert("RGB")).astype(np.int16)
+
+
 def _stack(run_dir, sub="lossless", expect=None):
     """`(names, frames)` for one run.
 
@@ -296,8 +301,7 @@ def _stack(run_dir, sub="lossless", expect=None):
     """
     d = os.path.join(run_dir, sub)
     names = frame_population(d, expect=expect)
-    return names, [np.array(Image.open(os.path.join(d, n)).convert("RGB")).astype(np.int16)
-                   for n in names]
+    return names, [_load_rgb_i16(os.path.join(d, n)) for n in names]
 
 
 def _span(text, name):
@@ -861,7 +865,7 @@ def main(argv=None):
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as fh:
         payload.update(runtime_provenance())
-        json.dump(payload, fh, indent=1)
+        json.dump(payload, fh, indent=1, allow_nan=False)
     if pre_existed and prior is not None:
         when = (time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(prior_mtime))
                 if prior_mtime is not None else "UNKNOWN")

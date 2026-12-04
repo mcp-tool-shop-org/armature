@@ -114,7 +114,8 @@ def main(argv=None):
                      "expected": [f"{name}_{p}.png" for p in PANEL_SUFFIXES]
                                  + [f"{name}_stats.json"],
                      "subjects": subjects})
-            im = Image.open(path).convert("RGB")
+            with Image.open(path) as raw:
+                im = raw.convert("RGB")
             h = FULL_H if suf.startswith("full") else HEAD_H
             panels.append(im.resize((round(im.width * h / im.height), h), Image.LANCZOS))
         stats_path = os.path.join(args.dir, f"{name}_stats.json")

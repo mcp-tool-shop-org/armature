@@ -69,9 +69,13 @@ def frame_paths(directory):
             for n in sorted(names, key=lambda n: int(os.path.splitext(n)[0]))]
 
 
+def _load_rgb_array(path):
+    with Image.open(path) as im:
+        return np.asarray(im.convert("RGB"), dtype=np.uint8)
+
+
 def load(directory):
-    return [np.asarray(Image.open(p).convert("RGB"), dtype=np.uint8)
-            for p in frame_paths(directory)]
+    return [_load_rgb_array(p) for p in frame_paths(directory)]
 
 
 def round_or_none(value, ndigits):
@@ -140,9 +144,18 @@ def main(argv=None):
 
     band = None
     if a.horizon_band:
-        parts = [int(v) for v in a.horizon_band.split(",")]
+        try:
+            parts = [int(v) for v in a.horizon_band.split(",")]
+        except ValueError as exc:
+            raise ArmatureError(
+                f"--horizon-band={a.horizon_band!r} is not lo,hi integers",
+                {"clause": "horizon_band_not_integers", "flag": "--horizon-band",
+                 "value": a.horizon_band}) from exc
         if len(parts) != 2:
-            raise ArmatureError(f"--horizon-band={a.horizon_band!r} is not lo,hi")
+            raise ArmatureError(
+                f"--horizon-band={a.horizon_band!r} is not lo,hi",
+                {"clause": "horizon_band_not_pair", "flag": "--horizon-band",
+                 "value": a.horizon_band})
         band = tuple(parts)
 
     record = {"tool": "measure_clip", "tool_version": TOOL_VERSION,
@@ -175,10 +188,10 @@ def main(argv=None):
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as fh:
         record.update(runtime_provenance())
-        json.dump(record, fh, indent=2)
+        json.dump(record, fh, indent=2, allow_nan=False)
 
     print("MEASURE_CLIP_OK " + json.dumps({"out": os.path.abspath(a.out),
-                                           "summary": summary}))
+                                           "summary": summary}, allow_nan=False))
     return 0
 
 

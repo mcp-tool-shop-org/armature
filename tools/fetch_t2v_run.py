@@ -181,7 +181,7 @@ def download(jobs, out=None):
     run_root = os.path.abspath(out) if out else manifest_dir
     tmp = os.path.join(manifest_dir, "_urls.json")
     with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh)
+        json.dump(manifest, fh, allow_nan=False)
     # ---- wave 12, F-8ccedf71. `os.remove(tmp)` sat BELOW the refusal, so it ran only on
     # the success path: a halt on a non-zero downloader left `_urls.json` — every result URL
     # the operator pasted, signed download links included — in the run directory, where this
@@ -365,7 +365,7 @@ def main(argv=None):
                                   "cloud filenames are content hashes and sorting them "
                                   "shuffles the clip"),
                    "files": [{k: v for k, v in j.items() if k != "url"} for j in jobs]},
-                  fh, indent=2)
+                  fh, indent=2, allow_nan=False)
     # Wave 37, F-520d6fd1: --resume skips present non-empty outs; verify still sees
     # the full plan. `_urls.json` stays ephemeral — the dump is the durable plan here.
     download_jobs = jobs
@@ -404,7 +404,7 @@ def main(argv=None):
         manifest_doc = json.load(fh)
     manifest_doc["gates"] = {"EXITS": gate_exits}
     with open(manifest_path, "w", encoding="utf-8") as fh:
-        json.dump(manifest_doc, fh, indent=2, ensure_ascii=False)
+        json.dump(manifest_doc, fh, indent=2, ensure_ascii=False, allow_nan=False)
 
     # Gate FETCH · ANDON, carried from `fetch_run.verify_downloads` rather than written a
     # second time. This tool had NO plan-to-disk check: the frame population came from
@@ -433,11 +433,11 @@ def main(argv=None):
         manifest[f] = {"sha256": digest,
                        "bytes": os.path.getsize(p)}
     with open(os.path.join(a.out, "lossless_manifest.json"), "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh, indent=2, ensure_ascii=False)
+        json.dump(manifest, fh, indent=2, ensure_ascii=False, allow_nan=False)
 
     ev = order_evidence(a.out)
     with open(os.path.join(a.out, "frame_order_evidence.json"), "w", encoding="utf-8") as fh:
-        json.dump(ev, fh, indent=2, ensure_ascii=False)
+        json.dump(ev, fh, indent=2, ensure_ascii=False, allow_nan=False)
 
     # ---- wave 22, F-c03a23c5. A `zero_length_frames` clause stood here and COULD NOT FIRE.
     # `verify_downloads(jobs, directories=[...], root=a.out)` above already raises when any
@@ -473,7 +473,7 @@ def main(argv=None):
         "gate_FETCH": landed["verdict"],
         # wave 22, F-894dffb2: the same gate key the sibling fetcher prints, off the same
         # shared andon, so a reader can reconcile the two tools' receipts against each other.
-        "gate_EXITS": gate_exits["verdict"]}))
+        "gate_EXITS": gate_exits["verdict"]}, allow_nan=False))
     return 0
 
 
