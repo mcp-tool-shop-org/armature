@@ -46,6 +46,7 @@ STAGE_A_NEW_CLAUSES = (
     "glb_field_not_an_integer",
     "glb_integer_below_minimum",
     "gradient_band_fraction_out_of_range",
+    "hand_vector_not_finite",
     "imported_site_not_finite",
     "invalid_downsample_step",
     "json_chunk_non_finite_constant",
@@ -53,6 +54,8 @@ STAGE_A_NEW_CLAUSES = (
     "landmark_not_a_3_vector",
     "malformed_json_chunk",
     "margin_not_finite_and_positive",
+    "motion_record_frame_not_a_dict",
+    "motion_record_frames_not_a_list",
     "orbit_angle_not_finite",
     "orbit_count_not_positive",
     "param_not_finite",
@@ -66,6 +69,8 @@ STAGE_A_NEW_CLAUSES = (
     "png_zlib_bomb",
     "png_zlib_incomplete",
     "quaternion_not_finite",
+    "root_provider_root_not_finite",
+    "root_provider_scale_not_positive",
     "site_not_finite",
     "slerp_t_not_finite",
     "snappable_segment_endpoint_missing",
@@ -78,9 +83,14 @@ STAGE_A_NEW_CLAUSES = (
 
 
 def test_stage_a_new_clauses_are_spelled_for_the_vocabulary_census():
-    assert len(STAGE_A_NEW_CLAUSES) == 55
+    assert len(STAGE_A_NEW_CLAUSES) == 60
     assert "png_zlib_bomb" in STAGE_A_NEW_CLAUSES
     assert "geodesic_trace_not_finite" in STAGE_A_NEW_CLAUSES
+    assert "hand_vector_not_finite" in STAGE_A_NEW_CLAUSES
+    assert "motion_record_frames_not_a_list" in STAGE_A_NEW_CLAUSES
+    assert "motion_record_frame_not_a_dict" in STAGE_A_NEW_CLAUSES
+    assert "root_provider_root_not_finite" in STAGE_A_NEW_CLAUSES
+    assert "root_provider_scale_not_positive" in STAGE_A_NEW_CLAUSES
 
 
 def _walk_landmarks():
@@ -772,3 +782,171 @@ def test_fd654e843_clipstats_finite_luma_and_single_pass_generators():
     ls_nan = clipstats.luma_series(all_nan)
     assert ls_nan["mean_luma_over_clip"] is None
     assert ls_nan["luma_range_over_clip"] is None
+
+
+# --------------------------------------------------------- F-a992382b aapose
+
+def test_fa992382b_aapose_body_and_hand_finite_guards():
+    from armature_core import aapose
+
+    sites = {name: (float(i), float(i + 1), 0.0)
+             for i, name in enumerate(aapose.required_sites())}
+
+    with pytest.raises(ArmatureError) as ei:
+        aapose.body_from_sites(sites, conf=float("inf"))
+    assert ei.value.evidence["clause"] == "body_confidence_unreadable"
+
+    with pytest.raises(ArmatureError) as ei:
+        aapose.body_from_sites(sites, conf=True)
+    assert ei.value.evidence["clause"] == "body_confidence_unreadable"
+
+    with pytest.raises(ArmatureError) as ei:
+        aapose.body_from_sites(sites, conf="bad")
+    assert ei.value.evidence["clause"] == "body_confidence_unreadable"
+
+    bad_sites = dict(sites)
+    bad_sites["nose"] = (float("nan"), 1.0)
+    with pytest.raises(ArmatureError) as ei:
+        aapose.body_from_sites(bad_sites, conf=1.0)
+    assert ei.value.evidence["clause"] == "body_site_not_finite"
+
+    bool_sites = dict(sites)
+    bool_sites["nose"] = (True, 1.0)
+    with pytest.raises(ArmatureError) as ei:
+        aapose.body_from_sites(bool_sites, conf=1.0)
+    assert ei.value.evidence["clause"] == "body_site_not_finite"
+
+    str_sites = dict(sites)
+    str_sites["nose"] = "bad"
+    with pytest.raises(ArmatureError) as ei:
+        aapose.body_from_sites(str_sites, conf=1.0)
+    assert ei.value.evidence["clause"] == "body_site_not_finite"
+
+    with pytest.raises(ArmatureError) as ei:
+        aapose.hand_frame((0.0, 0.0, 0.0), (0.0, 0.1, float("nan")), (0.0, -0.3, 0.0))
+    assert ei.value.evidence["clause"] == "hand_vector_not_finite"
+
+    with pytest.raises(ArmatureError) as ei:
+        aapose.hand_frame((0.0, 0.0, 0.0), (0.0, 0.1, 0.0), (0.0, float("nan"), 0.0))
+    assert ei.value.evidence["clause"] == "hand_vector_not_finite"
+
+    with pytest.raises(ArmatureError) as ei:
+        aapose.hand_frame((0.0, 0.0, 0.0), (True, 0.1, 0.0), (0.0, -0.3, 0.0))
+    assert ei.value.evidence["clause"] == "hand_vector_not_finite"
+
+    with pytest.raises(ArmatureError) as ei:
+        aapose.mitten_hand((0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), float("inf"))
+    assert ei.value.evidence["clause"] == "hand_length_not_positive"
+
+    with pytest.raises(ArmatureError) as ei:
+        aapose.mitten_hand((0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), True)
+    assert ei.value.evidence["clause"] == "hand_length_not_positive"
+
+    with pytest.raises(ArmatureError) as ei:
+        aapose.mitten_hand((0.0, float("nan"), 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 1.0)
+    assert ei.value.evidence["clause"] == "hand_vector_not_finite"
+
+
+# --------------------------------------------------------- F-aa87d253 glb embedded_images
+
+def test_faa87d253_glb_embedded_images_validates_containers(tmp_path):
+    p_bad_img = _glb_container(
+        tmp_path / "bad_img_elem.glb",
+        json.dumps({"asset": {"version": "2.0"}, "images": ["not_a_dict"]}).encode("utf-8"),
+        b"",
+    )
+    with pytest.raises(glb.MalformedGLB) as ei:
+        glb.embedded_images(p_bad_img)
+    assert ei.value.evidence["clause"] == "glb_container_wrong_type"
+
+    p_bad_imgs = _glb_container(
+        tmp_path / "bad_imgs.glb",
+        json.dumps({"asset": {"version": "2.0"}, "images": {"0": {}}}).encode("utf-8"),
+        b"",
+    )
+    with pytest.raises(glb.MalformedGLB) as ei:
+        glb.embedded_images(p_bad_imgs)
+    assert ei.value.evidence["clause"] == "glb_container_wrong_type"
+
+    p_bad_views = _glb_container(
+        tmp_path / "bad_views.glb",
+        json.dumps({
+            "asset": {"version": "2.0"},
+            "bufferViews": {"0": {"buffer": 0, "byteLength": 4}},
+            "images": [{"bufferView": 0}],
+        }).encode("utf-8"),
+        b"\x00\x00\x00\x00",
+    )
+    with pytest.raises(glb.MalformedGLB) as ei:
+        glb.embedded_images(p_bad_views)
+    assert ei.value.evidence["clause"] == "glb_container_wrong_type"
+
+
+# --------------------------------------------------------- F-9c921c7c lift_solve root_provider & motion_record
+
+def test_f9c921c7c_lift_solve_root_provider_and_motion_record_guards(tmp_path):
+    import test_lift_solve as tls
+
+    rest, obs, _ = tls._round_trip_inputs()
+
+    with pytest.raises(lift_solve.SolveError) as ei:
+        lift_solve.solve_frame(
+            rest, obs, root_provider={"source": "walk_gait", "root": [float("nan"), 0.0, 0.0]})
+    assert ei.value.evidence["clause"] == "root_provider_root_not_finite"
+
+    with pytest.raises(lift_solve.SolveError) as ei:
+        lift_solve.solve_frame(
+            rest, obs, root_provider={"source": "walk_gait", "root": [True, 0.0, 0.0]})
+    assert ei.value.evidence["clause"] == "root_provider_root_not_finite"
+
+    with pytest.raises(lift_solve.SolveError) as ei:
+        lift_solve.solve_frame(
+            rest, obs, root_provider={"source": "walk_gait", "root": ["bad", 0.0, 0.0]})
+    assert ei.value.evidence["clause"] == "root_provider_root_not_finite"
+
+    with pytest.raises(lift_solve.SolveError) as ei:
+        lift_solve.solve_frame(
+            rest, obs, root_provider=lambda r, o, d: ([float("inf"), 0.0, 0.0], "custom"))
+    assert ei.value.evidence["clause"] == "root_provider_root_not_finite"
+
+    with pytest.raises(lift_solve.SolveError) as ei:
+        lift_solve.solve_frame(
+            rest, obs,
+            root_provider={"source": "image_trajectory", "root": [1.0, 2.0, 0.0], "scale": float("nan")})
+    assert ei.value.evidence["clause"] == "root_provider_scale_not_positive"
+
+    with pytest.raises(lift_solve.SolveError) as ei:
+        lift_solve.solve_frame(
+            rest, obs,
+            root_provider={"source": "image_trajectory", "root": [1.0, 2.0, 0.0], "scale": True})
+    assert ei.value.evidence["clause"] == "root_provider_scale_not_positive"
+
+    with pytest.raises(lift_solve.SolveError) as ei:
+        lift_solve.solve_frame(
+            rest, obs,
+            root_provider={"source": "image_trajectory", "root": [1.0, 2.0, 0.0], "scale": -1.0})
+    assert ei.value.evidence["clause"] == "root_provider_scale_not_positive"
+
+    with pytest.raises(lift_solve.SolveGate) as ei:
+        lift_solve.validate_motion_record("bad")
+    assert ei.value.evidence["clause"] == "motion_record_frames_not_a_list"
+
+    with pytest.raises(lift_solve.SolveGate) as ei:
+        lift_solve.validate_motion_record(["bad"])
+    assert ei.value.evidence["clause"] == "motion_record_frame_not_a_dict"
+
+    bad_frames_path = tmp_path / "bad_frames.json"
+    bad_frames_path.write_text(json.dumps({"motion_schema": 1, "frames": ["bad"]}), encoding="utf-8")
+    with pytest.raises(lift_solve.SolveGate) as ei:
+        lift_solve.load_motion_record(str(bad_frames_path))
+    assert ei.value.evidence["clause"] == "motion_record_frame_not_a_dict"
+
+    bad_json_path = tmp_path / "bad_json.json"
+    bad_json_path.write_text("{broken", encoding="utf-8")
+    with pytest.raises(lift_solve.SolveGate) as ei:
+        lift_solve.load_motion_record(str(bad_json_path))
+    assert ei.value.evidence["clause"] == "motion_record_unreadable"
+
+    with pytest.raises(lift_solve.SolveGate) as ei:
+        lift_solve.load_motion_record(str(tmp_path / "missing.json"))
+    assert ei.value.evidence["clause"] == "motion_record_unreadable"

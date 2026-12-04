@@ -296,9 +296,13 @@ def _image_blob(views, binary, image, index, path):
 def embedded_images(path):
     """Every embedded image, with its sha256. Keyed by index so order changes are visible."""
     js, binary = read_chunks(path)
-    views = js.get("bufferViews") or []
+    raw_views = js.get("bufferViews")
+    views = [] if raw_views is None else _require_container(raw_views, list, "bufferViews", path)
+    raw_images = js.get("images")
+    images = [] if raw_images is None else _require_container(raw_images, list, "images", path)
     out = []
-    for i, image in enumerate(js.get("images") or []):
+    for i, raw_image in enumerate(images):
+        image = _require_container(raw_image, dict, f"images[{i}]", path)
         rec = {"index": i, "name": image.get("name"), "mime_type": image.get("mimeType")}
         if "bufferView" in image:
             blob = _image_blob(views, binary, image, i, path)

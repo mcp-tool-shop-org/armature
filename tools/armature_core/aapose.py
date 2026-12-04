@@ -456,6 +456,32 @@ def require_rig_map(available_sites):
     return True
 
 
+def _require_finite_vec3(v, what):
+    """Return a float64 3-vector if `v` is finite and non-bool, else raise ArmatureError."""
+    ok = (
+        hasattr(v, "__len__")
+        and not isinstance(v, (str, bytes, dict))
+        and not (isinstance(v, np.ndarray) and v.ndim != 1)
+        and len(v) == 3
+    )
+    coords = None
+    if ok:
+        try:
+            vals = (v[0], v[1], v[2])
+            if not any(isinstance(c, (bool, np.bool_)) for c in vals):
+                fvals = (float(vals[0]), float(vals[1]), float(vals[2]))
+                if all(math.isfinite(c) for c in fvals):
+                    coords = np.asarray(fvals, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError):
+            coords = None
+    if coords is None:
+        raise ArmatureError(
+            f"{what} is not a finite 3-vector: {v!r}",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "hand_vector_not_finite", "what": what, "value": repr(v)})
+    return coords
+
+
 def body_from_sites(sites, conf=1.0):
     """Pack projected/world sites into an AAPose-20 `(20, 3)` body array (F-2b26bedc).
 
@@ -464,22 +490,52 @@ def body_from_sites(sites, conf=1.0):
     2-vectors; 3-vectors keep x,y and drop z. Lives next to `require_rig_map` so a second
     stick producer does not re-implement the map inside an instrument.
     """
+    if not isinstance(sites, dict):
+        raise ArmatureError(
+            f"body_from_sites sites must be a dict of name -> xy, got "
+            f"{type(sites).__name__}",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "body_sites_not_a_mapping"})
     require_rig_map(sites)
-    c = float(conf)
-    if not (c == c) or c < 0.0:  # NaN or negative
+    try:
+        c = float("nan") if isinstance(conf, (bool, np.bool_)) else float(conf)
+    except (TypeError, ValueError, OverflowError):
+        c = float("nan")
+    if not math.isfinite(c) or c < 0.0:
         raise ArmatureError(
             f"body_from_sites conf={conf!r} is not a non-negative finite confidence",
             {"gate": None, "andon": "ArmatureError",
              "clause": "body_confidence_unreadable", "conf": repr(conf)})
     rows = []
     for name in LANDMARK_SITES:
-        p = np.asarray(sites[name], dtype=np.float64).reshape(-1)
-        if p.size < 2:
+        raw_pt = sites[name]
+        bad_coord = isinstance(raw_pt, (str, bytes, dict))
+        p = None
+        if not bad_coord:
+            try:
+                arr_raw = np.asarray(raw_pt)
+                if arr_raw.dtype == np.bool_:
+                    bad_coord = True
+                else:
+                    p = np.asarray(arr_raw, dtype=np.float64).reshape(-1)
+            except (TypeError, ValueError, OverflowError):
+                bad_coord = True
+        if p is not None and p.size < 2:
             raise ArmatureError(
                 f"site {name!r} needs at least 2 coordinates, got shape {p.shape}",
                 {"gate": None, "andon": "ArmatureError",
                  "clause": "body_site_too_short", "site": name,
                  "shape": list(p.shape)})
+        has_bool = (
+            isinstance(raw_pt, (list, tuple))
+            and any(isinstance(v, (bool, np.bool_)) for v in raw_pt[:2])
+        )
+        if bad_coord or has_bool or not (math.isfinite(float(p[0])) and math.isfinite(float(p[1]))):
+            require_finite(
+                f"sites[{name!r}]", repr(raw_pt), ArmatureError,
+                {"gate": None, "andon": "ArmatureError",
+                 "clause": "body_site_not_finite", "site": name},
+                positive=False)
         rows.append((float(p[0]), float(p[1]), c))
     out = np.asarray(rows, dtype=np.float64)
     if out.shape != (KEYPOINT_COUNT, 3):
@@ -546,12 +602,18 @@ def hand_frame(wrist, hand_end, elbow):
     world +X. A NaN here would propagate into pixel coordinates and cv2 would draw
     something at an arbitrary place without complaint.
     """
-    w = np.asarray(wrist, dtype=np.float64)
-    h = np.asarray(hand_end, dtype=np.float64)
-    e = np.asarray(elbow, dtype=np.float64)
+    w = _require_finite_vec3(wrist, "wrist")
+    h = _require_finite_vec3(hand_end, "hand_end")
+    e = _require_finite_vec3(elbow, "elbow")
 
     v = h - w
     length = float(np.linalg.norm(v))
+    if not math.isfinite(length):
+        raise ArmatureError(
+            f"wrist-to-hand_end span overflowed to {length!r}",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "hand_vector_not_finite", "what": "hand_span",
+             "length": repr(length)})
     if length <= 0.0:
         raise ArmatureError(
             f"wrist and hand end are the same point (length={length}); this hand has no "
@@ -560,12 +622,22 @@ def hand_frame(wrist, hand_end, elbow):
              "length": length})
     d = v / length
 
-    for ref in (w - e, np.array([0.0, 0.0, 1.0]), np.array([1.0, 0.0, 0.0])):
+    forearm = w - e
+    if not np.isfinite(forearm).all():
+        raise ArmatureError(
+            "wrist-to-elbow span overflowed to a non-finite vector",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "hand_vector_not_finite", "what": "forearm_span"})
+
+    for ref in (forearm, np.array([0.0, 0.0, 1.0]), np.array([1.0, 0.0, 0.0])):
         n = np.cross(ref, d)
-        if np.linalg.norm(n) > 1e-9:
-            n = n / np.linalg.norm(n)
+        n_norm = float(np.linalg.norm(n))
+        if math.isfinite(n_norm) and n_norm > 1e-9:
+            n = n / n_norm
             s = np.cross(n, d)
-            return d, s / np.linalg.norm(s), length
+            s_norm = float(np.linalg.norm(s))
+            if math.isfinite(s_norm) and s_norm > 0.0:
+                return d, s / s_norm, length
     raise ArmatureError(
         f"could not build a palm plane over a hand of length {length}; all 3 references "
         f"were collinear with it",
@@ -918,16 +990,19 @@ def mitten_hand(wrist, palm_dir, palm_side, hand_length):
       1-4    thumb, splayed to the side at a shallower angle
       5-8    index      9-12  middle     13-16  ring      17-20  pinky
     """
-    w = np.asarray(wrist, dtype=np.float64)
-    d = np.asarray(palm_dir, dtype=np.float64)
-    s = np.asarray(palm_side, dtype=np.float64)
-    L = float(hand_length)
-    if L <= 0:
+    w = _require_finite_vec3(wrist, "wrist")
+    d = _require_finite_vec3(palm_dir, "palm_dir")
+    s = _require_finite_vec3(palm_side, "palm_side")
+    try:
+        L = float("nan") if isinstance(hand_length, (bool, np.bool_)) else float(hand_length)
+    except (TypeError, ValueError, OverflowError):
+        L = float("nan")
+    if not math.isfinite(L) or L <= 0.0:
         raise ArmatureError(
             f"a hand needs a positive length to lay finger points along, and this one is "
-            f"{L}",
+            f"{hand_length!r}",
             {"gate": None, "andon": "ArmatureError", "clause": "hand_length_not_positive",
-             "hand_length": L})
+             "hand_length": L if math.isfinite(L) else repr(hand_length)})
 
     pts = [w]
     # Thumb: off to the side of the palm, shorter, at a shallow angle.
@@ -940,6 +1015,11 @@ def mitten_hand(wrist, palm_dir, palm_side, hand_length):
         for f in (base, base + (tip - base) * 0.45, base + (tip - base) * 0.78, tip):
             pts.append(w + d * (L * f) + s * (L * spread))
     out = np.asarray(pts, dtype=np.float64)
+    if not np.isfinite(out).all():
+        raise ArmatureError(
+            "mitten_hand produced non-finite coordinates",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "hand_vector_not_finite", "what": "mitten_hand_output"})
     if len(out) != HAND_KEYPOINT_COUNT:
         raise ArmatureError(
             f"mitten hand built {len(out)} points, the convention wants "

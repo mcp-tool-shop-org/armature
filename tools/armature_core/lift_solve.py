@@ -555,6 +555,43 @@ def hip_center(sites):
 
 # ------------------------------------------------------------------------ the solve
 
+def _require_root_vec3(raw_root, source):
+    """Validate a root_provider 3-vector: length 3, non-bool, numeric, and finite."""
+    if (
+        not hasattr(raw_root, "__len__")
+        or isinstance(raw_root, (str, bytes, dict))
+        or len(raw_root) != 3
+    ):
+        raise SolveError(
+            f"root_provider root must be length 3, got {raw_root!r}",
+            {"gate": None, "andon": "SolveError",
+             "clause": "root_provider_root_not_3vector", "root": repr(raw_root)})
+    coords = []
+    for v in raw_root:
+        if isinstance(v, bool) or type(v).__name__ == "bool_":
+            raise SolveError(
+                f"root_provider root {raw_root!r} is not a finite 3-vector",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_root_not_finite",
+                 "source": source, "root": repr(raw_root)})
+        try:
+            fv = float(v)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise SolveError(
+                f"root_provider root {raw_root!r} is not a finite 3-vector",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_root_not_finite",
+                 "source": source, "root": repr(raw_root)}) from exc
+        if not math.isfinite(fv):
+            raise SolveError(
+                f"root_provider root {raw_root!r} is not a finite 3-vector",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_root_not_finite",
+                 "source": source, "root": repr(raw_root)})
+        coords.append(fv)
+    return coords
+
+
 def resolve_root_provider(root_provider, rest, obs, hips_delta):
     """Resolve an optional metric root stream (F-e1d071d0).
 
@@ -571,8 +608,15 @@ def resolve_root_provider(root_provider, rest, obs, hips_delta):
     if root_provider is None:
         return list(hips_delta), "hips_delta_non_metric"
     if callable(root_provider):
-        root, source = root_provider(rest, obs, hips_delta)
-        return [float(v) for v in root], str(source)
+        try:
+            root_raw, source_raw = root_provider(rest, obs, hips_delta)
+        except (TypeError, ValueError) as exc:
+            raise SolveError(
+                f"root_provider callable must return (root_xyz, source_name): {exc}",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_unreadable"}) from exc
+        source = str(source_raw)
+        return _require_root_vec3(root_raw, source), source
     if not isinstance(root_provider, dict) or "source" not in root_provider:
         raise SolveError(
             f"root_provider must be None, a dict with 'source', or a callable; got "
@@ -587,16 +631,32 @@ def resolve_root_provider(root_provider, rest, obs, hips_delta):
             f"root_provider source={source!r} needs a 'root' [x,y,z] vector",
             {"gate": None, "andon": "SolveError",
              "clause": "root_provider_missing_root", "source": source})
-    root = [float(v) for v in root_provider["root"]]
-    if len(root) != 3:
-        raise SolveError(
-            f"root_provider root must be length 3, got {root!r}",
-            {"gate": None, "andon": "SolveError",
-             "clause": "root_provider_root_not_3vector", "root": root})
+    root = _require_root_vec3(root_provider["root"], source)
     if source == "image_trajectory" and "scale" in root_provider:
-        scale = float(root_provider["scale"])
-        root = [v * scale for v in root]
-        return root, "image_trajectory_scaled"
+        raw_scale = root_provider["scale"]
+        try:
+            scale = (
+                float("nan")
+                if isinstance(raw_scale, bool) or type(raw_scale).__name__ == "bool_"
+                else float(raw_scale)
+            )
+        except (TypeError, ValueError, OverflowError):
+            scale = float("nan")
+        if not math.isfinite(scale) or scale <= 0.0:
+            raise SolveError(
+                f"root_provider image_trajectory scale={raw_scale!r} must be a positive "
+                f"finite number",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_scale_not_positive",
+                 "source": source, "scale": repr(raw_scale)})
+        scaled = [v * scale for v in root]
+        if not all(math.isfinite(v) for v in scaled):
+            raise SolveError(
+                "root_provider image_trajectory scaled root overflowed to non-finite",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_root_not_finite",
+                 "source": source, "root": repr(root), "scale": scale})
+        return scaled, "image_trajectory_scaled"
     if source in ("walk_gait", "image_trajectory", "depth_hips"):
         return root, source
     raise SolveError(
@@ -1194,20 +1254,35 @@ def validate_motion_record(frames):
     Either produces a clip that plays, exports, and passes every count-based check, and
     the stutter reads as the lift being noisy rather than as a frame that never arrived.
     """
+    if not isinstance(frames, list):
+        raise SolveGate(
+            f"the motion record 'frames' must be a list of frame dicts, got "
+            f"{type(frames).__name__}",
+            {"clause": "motion_record_frames_not_a_list",
+             "gate": "SOLVE", "andon": "SolveGate",
+             "got_type": type(frames).__name__})
     if not frames:
         raise SolveGate(f"the motion record carries no frames (n={len(frames)})",
                         {"clause": "motion_record_has_no_frames",
              "gate": "SOLVE", "andon": "SolveGate", "n": 0})
     for i, fr in enumerate(frames):
-        if fr.get("frame") != i:
+        if not isinstance(fr, dict):
+            raise SolveGate(
+                f"motion record entry {i} must be a dict, got {type(fr).__name__}",
+                {"clause": "motion_record_frame_not_a_dict",
+                 "gate": "SOLVE", "andon": "SolveGate",
+                 "index": i, "got_type": type(fr).__name__})
+        frame_idx = fr.get("frame")
+        if isinstance(frame_idx, bool) or frame_idx != i:
             raise SolveGate(
                 f"the solved frames are not a contiguous run from 0: entry {i} says frame "
-                f"{fr.get('frame')!r}. A gap filled by the neighbouring pose would play as "
+                f"{frame_idx!r}. A gap filled by the neighbouring pose would play as "
                 f"a stutter and be read as detector noise",
                 {"clause": "frames_are_not_contiguous",
                  "gate": "SOLVE", "andon": "SolveGate",
-                 "index": i, "says": fr.get("frame"), "n": len(frames)})
-        local = fr.get("local") or {}
+                 "index": i, "says": frame_idx, "n": len(frames)})
+        raw_local = fr.get("local")
+        local = raw_local if isinstance(raw_local, dict) else {}
         missing = [b for b in sitelist.ALL_NAMES if b not in local]
         if missing:
             raise SolveGate(
@@ -1239,7 +1314,27 @@ def validate_motion_record(frames):
 
 def _as_rotation_matrix(m):
     """Accept a 3x3 nested list/tuple as the motion-record stores it."""
-    return tuple(tuple(float(v) for v in row) for row in m)
+    ok = isinstance(m, (list, tuple)) and len(m) == 3
+    rows = []
+    if ok:
+        for row in m:
+            if not isinstance(row, (list, tuple)) or len(row) != 3:
+                ok = False
+                break
+            if any(isinstance(v, bool) or type(v).__name__ == "bool_" for v in row):
+                ok = False
+                break
+            try:
+                rows.append(tuple(float(v) for v in row))
+            except (TypeError, ValueError, OverflowError):
+                ok = False
+                break
+    if not ok:
+        raise SolveGate(
+            f"rotation matrix {m!r} is not a numeric 3x3 sequence",
+            {"clause": "motion_record_unreadable",
+             "gate": "SOLVE", "andon": "SolveGate"})
+    return tuple(rows)
 
 
 def require_motion_rotations(frames):
@@ -1304,8 +1399,14 @@ def load_motion_record(path):
     next save is versioned. A future schema (> MOTION_SCHEMA) is refused by name.
     """
     import json
-    with open(path, encoding="utf-8") as fh:
-        doc = json.load(fh)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise SolveGate(
+            f"{path}: failed to read motion record JSON ({exc})",
+            {"clause": "motion_record_unreadable",
+             "gate": "SOLVE", "andon": "SolveGate", "path": str(path)}) from exc
     if not isinstance(doc, dict) or "frames" not in doc:
         raise SolveGate(
             f"{path}: motion record is not an object with a 'frames' list",
