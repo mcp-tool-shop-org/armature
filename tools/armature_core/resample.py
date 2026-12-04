@@ -263,20 +263,34 @@ def geodesic_deg(a, b):
 
 # ------------------------------------------------------------------- the index map
 
+def _require_sample_counts(n_src, n_dst):
+    if isinstance(n_src, bool) or type(n_src).__name__ == "bool_" or not isinstance(n_src, int):
+        raise ResampleError(
+            f"source sample count must be an integer >= 2, got {n_src!r}",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "source_sample_count_not_an_integer", "n_src": repr(n_src)})
+    if n_src < 2:
+        raise ResampleError(f"a {n_src}-sample record carries no interval to resample over",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "too_few_source_samples"})
+    if isinstance(n_dst, bool) or type(n_dst).__name__ == "bool_" or not isinstance(n_dst, int):
+        raise ResampleError(
+            f"destination sample count must be an integer >= 2, got {n_dst!r}",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "destination_sample_count_not_an_integer", "n_dst": repr(n_dst)})
+    if n_dst < 2:
+        raise ResampleError(f"resampling to {n_dst} samples would discard the performance",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "too_few_destination_samples"})
+
+
 def sample_map(n_src, n_dst):
     """`[(i, t)]` per destination sample: read source `i` and `i + 1`, blend by `t`.
 
     Both endpoints are made exact by construction rather than by hoping the division lands
     on an integer, and every position is strictly increasing, which `monotonic` gates.
     """
-    if n_src < 2:
-        raise ResampleError(f"a {n_src}-sample record carries no interval to resample over",
-            {"gate": None, "andon": "ResampleError",
-             "clause": "too_few_source_samples"})
-    if n_dst < 2:
-        raise ResampleError(f"resampling to {n_dst} samples would discard the performance",
-            {"gate": None, "andon": "ResampleError",
-             "clause": "too_few_destination_samples"})
+    _require_sample_counts(n_src, n_dst)
     out = []
     span = n_src - 1
     for j in range(n_dst):
@@ -327,6 +341,7 @@ def monotonic(n_src, n_dst):
     and holds or stutters at the stall. The gate is on time itself because nothing else in
     the chain looks at it.
     """
+    _require_sample_counts(n_src, n_dst)
     u = positions(n_src, n_dst)
     bad = [(k, u[k], u[k + 1]) for k in range(len(u) - 1) if not (u[k + 1] > u[k])]
     ev = {"gate": "RESAMPLE", "andon": "ResampleGate", "n_src": n_src, "n_dst": n_dst,
@@ -370,11 +385,16 @@ def fps_for(fps_src, n_src, n_dst):
         {"gate": None, "andon": "ResampleError", "clause": "fps_src_not_finite"},
         positive=False,
     )
-    if isinstance(n_src, bool) or not isinstance(n_src, int) or n_src < 2:
+    if isinstance(n_src, bool) or type(n_src).__name__ == "bool_" or not isinstance(n_src, int) or n_src < 2:
         raise ResampleError(
             f"fps_for needs at least 2 source samples, got n_src={n_src!r}",
             {"gate": None, "andon": "ResampleError",
              "clause": "fps_for_too_few_source_samples", "n_src": repr(n_src)})
+    if isinstance(n_dst, bool) or type(n_dst).__name__ == "bool_" or not isinstance(n_dst, int) or n_dst < 2:
+        raise ResampleError(
+            f"fps_for needs at least 2 destination samples, got n_dst={n_dst!r}",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "fps_for_destination_samples_invalid", "n_dst": repr(n_dst)})
     return fps_src * (n_dst - 1) / (n_src - 1)
 
 
@@ -402,8 +422,62 @@ def _require_root_vec(fr, k):
     return vals
 
 
+def _require_frame_dicts(frames, where):
+    if isinstance(frames, (str, bytes, dict)) or not hasattr(frames, "__len__"):
+        raise ResampleError(
+            f"{where}: frames must be a sequence of frame dicts, got {type(frames).__name__}",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "frames_not_a_sequence", "where": where})
+    for k, fr in enumerate(frames):
+        if not isinstance(fr, dict):
+            raise ResampleError(
+                f"{where}: frame {k} is {type(fr).__name__}, expected a dict",
+                {"gate": None, "andon": "ResampleError",
+                 "clause": "frame_not_a_dict", "where": where, "frame": k})
+        local = fr.get("local")
+        if local is not None and not isinstance(local, dict):
+            raise ResampleError(
+                f"{where}: frame {k} 'local' is {type(local).__name__}, expected a mapping",
+                {"gate": None, "andon": "ResampleError",
+                 "clause": "frame_local_not_a_mapping", "where": where, "frame": k})
+    return frames
+
+
 def _as_mat(m):
-    return tuple(tuple(float(v) for v in row) for row in m)
+    if isinstance(m, (str, bytes, dict)) or not hasattr(m, "__len__") or len(m) != 3:
+        raise ResampleError(
+            f"expected a 3x3 numeric matrix, got {m!r}",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "matrix_not_3x3", "matrix": repr(m)})
+    rows = []
+    for row in m:
+        if isinstance(row, (str, bytes, dict)) or not hasattr(row, "__len__") or len(row) != 3:
+            raise ResampleError(
+                f"expected a 3x3 numeric matrix row of length 3, got {row!r}",
+                {"gate": None, "andon": "ResampleError",
+                 "clause": "matrix_row_not_3", "row": repr(row)})
+        vals = []
+        for v in row:
+            if isinstance(v, bool) or type(v).__name__ == "bool_":
+                raise ResampleError(
+                    f"matrix entry cannot be a bool, got {v!r}",
+                    {"gate": None, "andon": "ResampleError",
+                     "clause": "matrix_entry_bool", "value": repr(v)})
+            try:
+                fv = float(v)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ResampleError(
+                    f"matrix entry {v!r} is not numeric",
+                    {"gate": None, "andon": "ResampleError",
+                     "clause": "matrix_entry_not_numeric", "value": repr(v)}) from exc
+            if not math.isfinite(fv):
+                raise ResampleError(
+                    f"matrix entry {v!r} is not finite",
+                    {"gate": None, "andon": "ResampleError",
+                     "clause": "matrix_entry_not_finite", "value": repr(v)})
+            vals.append(fv)
+        rows.append(tuple(vals))
+    return tuple(rows)
 
 
 def resample_frames(frames, n_dst):
@@ -413,6 +487,7 @@ def resample_frames(frames, n_dst):
     a broken record halts before a single in-between exists rather than after the whole
     sequence is built.
     """
+    _require_frame_dicts(frames, "resample_frames")
     n_src = len(frames)
     monotonic(n_src, n_dst)
 
@@ -563,10 +638,24 @@ def step_angles(frames, bones=None):
     turned a corner. Reporting the distribution rather than a single number is the point —
     slerp densifies the path between knots and leaves the knots exactly where they were.
     """
-    names = list(bones or frames[0]["local"])
+    _require_frame_dicts(frames, "step_angles")
+    if not frames:
+        raise ResampleError(
+            "step_angles requires at least 1 frame",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "step_angles_empty_frames"})
+    names = list(bones if bones is not None else (frames[0].get("local") or {}))
     out = {}
     for b in names:
-        seq = [_as_mat(fr["local"][b]) for fr in frames]
+        seq = []
+        for k, fr in enumerate(frames):
+            local = fr.get("local") or {}
+            if b not in local:
+                raise ResampleError(
+                    f"step_angles: frame {k} is missing bone {b!r}",
+                    {"gate": None, "andon": "ResampleError",
+                     "clause": "step_angles_missing_bone", "frame": k, "bone": b})
+            seq.append(_as_mat(local[b]))
         d = [geodesic_deg(seq[i], seq[i + 1]) for i in range(len(seq) - 1)]
         if not d:
             continue
@@ -595,6 +684,7 @@ def decimate_frames(frames, max_step_deg, bones=None):
     `endpoints_match` and `lift_solve.validate_motion_record`. Densify remains
     `resample_frames`; this is the reduction half.
     """
+    _require_frame_dicts(frames, "decimate_frames")
     n = len(frames)
     if n < 2:
         raise ResampleError(

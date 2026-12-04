@@ -841,6 +841,8 @@ LANDMARK_CLAUSES = {
     "unknown_character_class",
     # Stage A: non-finite vertex clouds and imported sites.
     "vertices_not_finite", "imported_site_not_finite",
+    # Stage B: non-dict imported sites and non-finite cross_section_radius bounds.
+    "imported_sites_not_a_dict", "cross_section_z_not_finite",
 }
 
 
@@ -850,6 +852,7 @@ def test_the_seventeen_anatomical_refusals_are_seventeen_distinct_clauses():
     WAVE 34 pin-fix: character-class / imported-site work added six clause words;
     `character_class_mismatch` is raised at two sites, so the site count is 24 over 23
     distinct words. Stage A adds 2 finite-coordinate clauses -> 25 distinct, 26 total.
+    Stage B adds 2 guard clauses -> 27 distinct, 28 total.
     """
     import re
 
@@ -858,8 +861,8 @@ def test_the_seventeen_anatomical_refusals_are_seventeen_distinct_clauses():
         "appeared": sorted(set(words) - LANDMARK_CLAUSES),
         "vanished": sorted(LANDMARK_CLAUSES - set(words)),
     }
-    assert len(set(words)) == 25, sorted(set(words))
-    assert len(words) == 26, words
+    assert len(set(words)) == 27, sorted(set(words))
+    assert len(words) == 28, words
 
 
 def test_a_landmark_refusal_reaches_a_halt_line_with_its_clause_on_it(capsys):

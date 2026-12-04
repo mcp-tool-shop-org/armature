@@ -24,6 +24,7 @@ from .errors import ArmatureError, GateFailure
 GLB_MAGIC = 0x46546C67
 CHUNK_JSON = 0x4E4F534A
 CHUNK_BIN = 0x004E4942
+MAX_ANIMATION_FRAMES = 100_000
 
 
 class MalformedGLB(ArmatureError):
@@ -116,88 +117,94 @@ def read_chunks(path):
     (`rig_parts.py::main`, which calls `glb.gate_atlas_untouched`), not on this public
     function, and this is where the promise cannot be repaired.
     """
-    declared_size = os.path.getsize(path)
-    with open(path, "rb") as fh:
-        header = fh.read(12)
-        if len(header) < 12:
-            raise MalformedGLB(
-                f"{path}: shorter than a GLB header - it holds {len(header)} of the 12 "
-                f"bytes every GLB begins with",
-                {"gate": None, "andon": "MalformedGLB", "clause": "short_header",
-                 "bytes_read": len(header), "bytes_required": 12, "file_size": declared_size})
-        magic, version, total = struct.unpack("<III", header)
-        if magic != GLB_MAGIC:
-            raise MalformedGLB(
-                f"{path}: not a GLB (magic {magic:#x}, expected {GLB_MAGIC:#x})",
-                {"gate": None, "andon": "MalformedGLB", "clause": "bad_magic",
-                 "magic": magic, "expected_magic": GLB_MAGIC})
-        if version != 2:
-            raise MalformedGLB(
-                f"{path}: the container declares glTF binary version {version} and this "
-                f"reader understands 2. Version 1 lays its chunks out differently, so "
-                f"reading it as a version-2 container does not fail - it produces a "
-                f"plausible wrong answer, which is the only kind this module must not give",
-                {"gate": None, "andon": "MalformedGLB", "clause": "unsupported_version",
-                 "version": version, "supported_version": 2})
-        if total != declared_size:
-            raise MalformedGLB(
-                f"{path}: the header declares a total length of {total} bytes and the file "
-                f"holds {declared_size}. Under-declaring stops the chunk loop early and "
-                f"returns a partial document with no raise; over-declaring runs it off the "
-                f"end. Either way the container and the file disagree about what this file "
-                f"is",
-                {"gate": None, "andon": "MalformedGLB", "clause": "declared_total_disagrees",
-                 "declared_total": total, "file_size": declared_size})
-        js, binary = None, b""
-        while fh.tell() < total:
-            at = fh.tell()
-            head = fh.read(8)
-            if len(head) < 8:
+    try:
+        declared_size = os.path.getsize(path)
+        with open(path, "rb") as fh:
+            header = fh.read(12)
+            if len(header) < 12:
                 raise MalformedGLB(
-                    f"{path}: the file ends mid-chunk-header at offset {at} - it holds "
-                    f"{len(head)} of the 8 bytes a chunk header needs, while the container "
-                    f"declares {total} bytes in total. This branch used to `break` and "
-                    f"return what had been read so far, which is a partial document "
-                    f"indistinguishable from a complete one",
-                    {"gate": None, "andon": "MalformedGLB", "clause": "short_chunk_header",
-                     "offset": at, "bytes_read": len(head), "bytes_required": 8,
+                    f"{path}: shorter than a GLB header - it holds {len(header)} of the 12 "
+                    f"bytes every GLB begins with",
+                    {"gate": None, "andon": "MalformedGLB", "clause": "short_header",
+                     "bytes_read": len(header), "bytes_required": 12, "file_size": declared_size})
+            magic, version, total = struct.unpack("<III", header)
+            if magic != GLB_MAGIC:
+                raise MalformedGLB(
+                    f"{path}: not a GLB (magic {magic:#x}, expected {GLB_MAGIC:#x})",
+                    {"gate": None, "andon": "MalformedGLB", "clause": "bad_magic",
+                     "magic": magic, "expected_magic": GLB_MAGIC})
+            if version != 2:
+                raise MalformedGLB(
+                    f"{path}: the container declares glTF binary version {version} and this "
+                    f"reader understands 2. Version 1 lays its chunks out differently, so "
+                    f"reading it as a version-2 container does not fail - it produces a "
+                    f"plausible wrong answer, which is the only kind this module must not give",
+                    {"gate": None, "andon": "MalformedGLB", "clause": "unsupported_version",
+                     "version": version, "supported_version": 2})
+            if total != declared_size:
+                raise MalformedGLB(
+                    f"{path}: the header declares a total length of {total} bytes and the file "
+                    f"holds {declared_size}. Under-declaring stops the chunk loop early and "
+                    f"returns a partial document with no raise; over-declaring runs it off the "
+                    f"end. Either way the container and the file disagree about what this file "
+                    f"is",
+                    {"gate": None, "andon": "MalformedGLB", "clause": "declared_total_disagrees",
                      "declared_total": total, "file_size": declared_size})
-            length, kind = struct.unpack("<II", head)
-            data = fh.read(length)
-            if len(data) < length:
+            js, binary = None, b""
+            while fh.tell() < total:
+                at = fh.tell()
+                head = fh.read(8)
+                if len(head) < 8:
+                    raise MalformedGLB(
+                        f"{path}: the file ends mid-chunk-header at offset {at} - it holds "
+                        f"{len(head)} of the 8 bytes a chunk header needs, while the container "
+                        f"declares {total} bytes in total. This branch used to `break` and "
+                        f"return what had been read so far, which is a partial document "
+                        f"indistinguishable from a complete one",
+                        {"gate": None, "andon": "MalformedGLB", "clause": "short_chunk_header",
+                         "offset": at, "bytes_read": len(head), "bytes_required": 8,
+                         "declared_total": total, "file_size": declared_size})
+                length, kind = struct.unpack("<II", head)
+                data = fh.read(length)
+                if len(data) < length:
+                    raise MalformedGLB(
+                        f"{path}: chunk {kind:#x} declares {length} bytes and the file holds "
+                        f"{len(data)} - the container is truncated, and every read off a "
+                        f"short chunk is short without saying so",
+                        {"gate": None, "andon": "MalformedGLB", "clause": "short_chunk_body",
+                         "chunk_kind": kind, "declared_length": length,
+                         "bytes_read": len(data), "offset": at})
+                if kind == CHUNK_JSON:
+                    try:
+                        js = json.loads(
+                            data.decode("utf-8"),
+                            parse_constant=lambda tok: _reject_json_constant(tok, path),
+                        )
+                    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                        raise MalformedGLB(
+                            f"{path}: JSON chunk is not valid UTF-8 JSON ({exc})",
+                            {"gate": None, "andon": "MalformedGLB",
+                             "clause": "malformed_json_chunk", "path": str(path)}) from exc
+                    if not isinstance(js, dict):
+                        raise MalformedGLB(
+                            f"{path}: JSON chunk root must be an object, got "
+                            f"{type(js).__name__}",
+                            {"gate": None, "andon": "MalformedGLB",
+                             "clause": "json_root_not_an_object",
+                             "got_type": type(js).__name__, "path": str(path)})
+                elif kind == CHUNK_BIN:
+                    binary = data
+            if js is None:
                 raise MalformedGLB(
-                    f"{path}: chunk {kind:#x} declares {length} bytes and the file holds "
-                    f"{len(data)} - the container is truncated, and every read off a "
-                    f"short chunk is short without saying so",
-                    {"gate": None, "andon": "MalformedGLB", "clause": "short_chunk_body",
-                     "chunk_kind": kind, "declared_length": length,
-                     "bytes_read": len(data), "offset": at})
-            if kind == CHUNK_JSON:
-                try:
-                    js = json.loads(
-                        data.decode("utf-8"),
-                        parse_constant=lambda tok: _reject_json_constant(tok, path),
-                    )
-                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise MalformedGLB(
-                        f"{path}: JSON chunk is not valid UTF-8 JSON ({exc})",
-                        {"gate": None, "andon": "MalformedGLB",
-                         "clause": "malformed_json_chunk", "path": str(path)}) from exc
-                if not isinstance(js, dict):
-                    raise MalformedGLB(
-                        f"{path}: JSON chunk root must be an object, got "
-                        f"{type(js).__name__}",
-                        {"gate": None, "andon": "MalformedGLB",
-                         "clause": "json_root_not_an_object",
-                         "got_type": type(js).__name__, "path": str(path)})
-            elif kind == CHUNK_BIN:
-                binary = data
-        if js is None:
-            raise MalformedGLB(
-                f"{path}: no JSON chunk - a GLB without one declares nothing at all",
-                {"gate": None, "andon": "MalformedGLB", "clause": "no_json_chunk",
-                 "declared_total": total, "file_size": declared_size})
-        return js, binary
+                    f"{path}: no JSON chunk - a GLB without one declares nothing at all",
+                    {"gate": None, "andon": "MalformedGLB", "clause": "no_json_chunk",
+                     "declared_total": total, "file_size": declared_size})
+            return js, binary
+    except (OSError, TypeError) as exc:
+        raise MalformedGLB(
+            f"{path}: cannot read GLB container ({exc})",
+            {"gate": None, "andon": "MalformedGLB",
+             "clause": "glb_unreadable", "path": str(path)}) from exc
 
 
 def _reject_json_constant(tok, path):
@@ -701,6 +708,7 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
 
     # Collect per-target sampled tracks first; refuse unmapped joints up front.
     tracks = []  # (bone_or_None_for_root_only, path_kind, times, values, interpolation)
+    seen_targets = {}
     unmapped = []
     duration = 0.0
     for ci, raw_ch in enumerate(channels):
@@ -810,6 +818,19 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
             values_raw = [values_raw[i * 3 + 1] for i in range(len(times))]
             interp = "LINEAR"
         duration = max(duration, times[-1] if times else 0.0)
+        target_key = (bone, path_kind)
+        if target_key in seen_targets:
+            first = seen_targets[target_key]
+            raise MalformedGLB(
+                f"{path}: duplicate retarget target ({bone!r}, {path_kind!r}) — "
+                f"channel {ci} (node {node_name!r}) collides with channel "
+                f"{first['channel']} (node {first['node']!r})",
+                {"gate": None, "andon": "MalformedGLB",
+                 "clause": "animation_duplicate_retarget_target",
+                 "bone": bone, "path_kind": path_kind,
+                 "first_channel": first["channel"], "first_node": first["node"],
+                 "channel": ci, "node_name": node_name, "path": str(path)})
+        seen_targets[target_key] = {"channel": ci, "node": node_name}
         tracks.append({
             "bone": bone,
             "path": path_kind,
@@ -854,6 +875,14 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
             {"gate": None, "andon": "MalformedGLB", "clause": "animation_duration_overflow",
              "duration": repr(duration), "fps": fps, "path": str(path)})
     n_frames = max(1, int(math.floor(duration * fps + 1e-9)) + 1)
+    if n_frames > MAX_ANIMATION_FRAMES:
+        raise MalformedGLB(
+            f"{path}: animation duration={duration!r}s at fps={fps!r} produces "
+            f"{n_frames} frames, exceeding MAX_ANIMATION_FRAMES={MAX_ANIMATION_FRAMES}",
+            {"gate": None, "andon": "MalformedGLB",
+             "clause": "animation_frames_exceed_limit",
+             "n_frames": n_frames, "max_frames": MAX_ANIMATION_FRAMES,
+             "duration": duration, "fps": fps, "path": str(path)})
     identity = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
     root_bone_candidates = [t["bone"] for t in tracks if t["path"] == "translation"]
     # Prefer sitelist root "hips" when present; otherwise the sole translation target.

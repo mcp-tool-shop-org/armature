@@ -548,6 +548,17 @@ def body_from_sites(sites, conf=1.0):
     return out
 
 
+def _require_hand_mode(hand_mode):
+    if hand_mode not in ("mitten", "articulated"):
+        raise ArmatureError(
+            f"unknown hand_mode {hand_mode!r}; expected 'mitten' or 'articulated'",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "unknown_hand_mode",
+             "hand_mode": hand_mode if isinstance(hand_mode, str) else repr(hand_mode),
+             "known": ["mitten", "articulated"]})
+    return hand_mode
+
+
 def hands_from_sites(sites, hand_mode="mitten", measured_left=None, measured_right=None,
                      conf=1.0):
     """Build left/right hand `(21, 3)` arrays from rig sites (F-2b26bedc).
@@ -555,7 +566,23 @@ def hands_from_sites(sites, hand_mode="mitten", measured_left=None, measured_rig
     Uses `HAND_SITES` + `hand_frame` + `pack_hand`. Returns
     `(left, right, provenance)` where provenance records mitten vs articulated per side.
     """
+    if not isinstance(sites, dict):
+        raise ArmatureError(
+            f"hands_from_sites sites must be a dict of name -> xyz, got "
+            f"{type(sites).__name__}",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "hand_sites_not_a_mapping"})
     require_rig_map(sites)
+    try:
+        c = float("nan") if isinstance(conf, (bool, np.bool_)) else float(conf)
+    except (TypeError, ValueError, OverflowError):
+        c = float("nan")
+    if not math.isfinite(c) or c < 0.0:
+        raise ArmatureError(
+            f"hands_from_sites conf={conf!r} is not a non-negative finite confidence",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "hand_confidence_unreadable", "conf": repr(conf)})
+    _require_hand_mode(hand_mode)
     out = {}
     prov = {}
     measured = {"left": measured_left, "right": measured_right}
@@ -576,7 +603,7 @@ def hands_from_sites(sites, hand_mode="mitten", measured_left=None, measured_rig
             ccol = arr[:, 2:3]
         elif arr.shape[1] == 2:
             xy = arr
-            ccol = np.full((arr.shape[0], 1), float(conf), dtype=np.float64)
+            ccol = np.full((arr.shape[0], 1), c, dtype=np.float64)
         else:
             raise ArmatureError(
                 f"hands_from_sites got unexpected point width {arr.shape[1]}",
@@ -1038,23 +1065,66 @@ def articulated_hand(points21, provenance="MEASURED"):
     when omitted. Provenance is returned in a sidecar dict so a mitten fallback cannot
     be mistaken for a measured hand.
     """
-    arr = np.asarray(list(points21), dtype=np.float64)
-    if arr.ndim != 2 or arr.shape[0] != HAND_KEYPOINT_COUNT:
+    raw_rows = None
+    if points21 is not None and not isinstance(points21, (str, bytes, dict)):
+        try:
+            raw_rows = list(points21)
+        except TypeError:
+            raw_rows = None
+    non_finite_reason = None
+    if raw_rows is not None:
+        if isinstance(points21, np.ndarray) and points21.dtype == np.bool_:
+            non_finite_reason = "bool_dtype"
+        elif any(
+            (isinstance(r, np.ndarray) and r.dtype == np.bool_)
+            or (isinstance(r, (list, tuple)) and any(isinstance(v, (bool, np.bool_)) for v in r))
+            or isinstance(r, (bool, np.bool_))
+            for r in raw_rows
+        ):
+            non_finite_reason = "bool_value"
+    arr = None
+    if raw_rows is not None and non_finite_reason is None:
+        try:
+            arr = np.asarray(raw_rows, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError) as exc:
+            non_finite_reason = str(exc)
+    if non_finite_reason is not None:
         raise ArmatureError(
-            f"articulated_hand needs ({HAND_KEYPOINT_COUNT}, >=2) points, got {arr.shape}",
+            f"articulated_hand coordinates/confidences must be finite numeric values ({non_finite_reason})",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "articulated_hand_not_finite",
+             "reason": non_finite_reason})
+    if arr is None or arr.ndim != 2 or arr.shape[0] != HAND_KEYPOINT_COUNT:
+        raise ArmatureError(
+            f"articulated_hand needs ({HAND_KEYPOINT_COUNT}, >=2) points, got "
+            f"{list(arr.shape) if arr is not None else type(points21).__name__}",
             {"gate": None, "andon": "ArmatureError",
              "clause": "articulated_hand_wrong_point_count",
-             "shape": list(arr.shape), "recorded": HAND_KEYPOINT_COUNT})
-    if arr.shape[1] == 2:
-        out = np.concatenate([arr, np.ones((HAND_KEYPOINT_COUNT, 1))], axis=1)
-    elif arr.shape[1] >= 3:
-        out = np.asarray(arr[:, :3], dtype=np.float64)
-    else:
+             "shape": list(arr.shape) if arr is not None else [],
+             "recorded": HAND_KEYPOINT_COUNT})
+    if arr.shape[1] < 2:
         raise ArmatureError(
             f"articulated_hand points need >=2 columns, got {arr.shape[1]}",
             {"gate": None, "andon": "ArmatureError",
              "clause": "articulated_hand_bad_columns",
              "n_columns": int(arr.shape[1])})
+    sub = arr if arr.shape[1] == 2 else np.asarray(arr[:, :3], dtype=np.float64)
+    if not np.isfinite(sub).all():
+        raise ArmatureError(
+            "articulated_hand coordinates and confidences must be finite",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "articulated_hand_values_not_finite",
+             "n_non_finite": int((~np.isfinite(sub)).sum())})
+    if sub.shape[1] == 2:
+        out = np.concatenate([sub, np.ones((HAND_KEYPOINT_COUNT, 1))], axis=1)
+    else:
+        if (sub[:, 2] < 0.0).any():
+            raise ArmatureError(
+                "articulated_hand confidences must be non-negative",
+                {"gate": None, "andon": "ArmatureError",
+                 "clause": "articulated_hand_confidence_negative",
+                 "min_conf": float(sub[:, 2].min())})
+        out = sub
     return out, {"hand_mode": "articulated", "provenance": provenance,
                  "n_points": HAND_KEYPOINT_COUNT}
 
@@ -1062,6 +1132,7 @@ def articulated_hand(points21, provenance="MEASURED"):
 def pack_hand(wrist, palm_dir, palm_side, hand_length, measured_points=None,
               hand_mode="mitten"):
     """Dispatch to articulated or mitten packer; mitten is the explicit fallback."""
+    _require_hand_mode(hand_mode)
     if hand_mode == "articulated":
         if measured_points is None:
             raise ArmatureError(

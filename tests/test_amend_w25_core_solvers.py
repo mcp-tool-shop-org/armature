@@ -500,7 +500,7 @@ def test_every_family_raise_in_blender_scene_carries_a_clause_the_census_can_see
             name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
             if name in family:
                 raises.append(node.lineno)
-    assert len(raises) == 15, sorted(raises)
+    assert len(raises) == 22, sorted(raises)
 
     # Every raise has a clause word within the twelve lines above it or inside it — the
     # window the two spellings sit in (`ev["clause"] = ...` immediately above, or the

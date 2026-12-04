@@ -55,10 +55,51 @@ sanity, so the link topology is checked in code.
 """
 
 import datetime
+import numbers
 
 from . import route_gates
 from .errors import GateFailure
 from .parts import narrowed
+
+
+def _is_bad_int(value):
+    return (isinstance(value, bool)
+            or type(value).__name__ == "bool_"
+            or not isinstance(value, numbers.Integral))
+
+
+def _require_assembly_graph(graph, where):
+    if not isinstance(graph, dict):
+        raise AssemblyGate(
+            f"{where}: graph must be a dict mapping node id to node dict, got "
+            f"{type(graph).__name__}",
+            {"gate": "ASSEMBLY", "andon": "AssemblyGate",
+             "clause": "assembly_graph_unreadable",
+             "where": where, "got_type": type(graph).__name__})
+    bad = [str(nid) for nid, node in graph.items() if not isinstance(node, dict)]
+    if bad:
+        raise AssemblyGate(
+            f"{where}: graph node(s) {bad!r} must be dicts, not non-dict values",
+            {"gate": "ASSEMBLY", "andon": "AssemblyGate",
+             "clause": "assembly_graph_unreadable_nodes",
+             "where": where, "bad_nodes": bad})
+
+
+def _require_cascade_graph(graph, where):
+    if not isinstance(graph, dict):
+        raise CascadeGate(
+            f"{where}: graph must be a dict mapping node id to node dict, got "
+            f"{type(graph).__name__}",
+            {"gate": "CASCADE", "andon": "CascadeGate",
+             "clause": "cascade_graph_unreadable",
+             "where": where, "got_type": type(graph).__name__})
+    bad = [str(nid) for nid, node in graph.items() if not isinstance(node, dict)]
+    if bad:
+        raise CascadeGate(
+            f"{where}: graph node(s) {bad!r} must be dicts, not non-dict values",
+            {"gate": "CASCADE", "andon": "CascadeGate",
+             "clause": "cascade_graph_unreadable_nodes",
+             "where": where, "bad_nodes": bad})
 
 
 class AssemblyGate(GateFailure):
@@ -295,6 +336,7 @@ def gate_no_paid_nodes(graph, allowed=None):
     actually has (a BANNED or EXCLUDED preprocessor or LoRA class), and the verdict now
     says which population each clause ran against.
     """
+    _require_assembly_graph(graph, "gate_no_paid_nodes")
     ev = {"gate": "ASSEMBLY", "andon": "AssemblyGate",
           "n_nodes": len(graph), "module_allowed": list(ALLOWED_CLASSES)}
     allowed = narrowed("allowed", allowed, ALLOWED_CLASSES, AssemblyGate, ev)
@@ -491,6 +533,11 @@ def gate_no_paid_nodes(graph, allowed=None):
 
 def batch_slot_keys(n):
     """The dotted COMFY_AUTOGROW_V3 slot keys for an `n`-image batch."""
+    if _is_bad_int(n) or int(n) < 0:
+        raise AssemblyGate(
+            f"batch_slot_keys n={n!r} must be a non-negative non-bool integer",
+            {"gate": "ASSEMBLY", "andon": "AssemblyGate",
+             "clause": "batch_slot_count_invalid", "n": repr(n)})
     return [f"images.image{i}" for i in range(int(n))]
 
 
@@ -581,6 +628,20 @@ def gate_batch_topology(graph, n_frames, batch_id, video_id, save_id, *, expecte
     * `CreateVideo` not fed by the batch, or `SaveVideo` not fed by `CreateVideo` - a graph
       that assembles something other than what was uploaded, or saves nothing.
     """
+    _require_assembly_graph(graph, "gate_batch_topology")
+    if _is_bad_int(n_frames):
+        raise AssemblyGate(
+            f"gate_batch_topology n_frames={n_frames!r} must be a non-bool integer",
+            {"gate": "ASSEMBLY", "andon": "AssemblyGate",
+             "clause": "batch_n_frames_not_an_integer",
+             "n_frames": repr(n_frames)})
+    if isinstance(expected_sources, (str, bytes, dict)) or not hasattr(expected_sources, "__iter__"):
+        raise AssemblyGate(
+            f"gate_batch_topology expected_sources must be a sequence of node ids, got "
+            f"{type(expected_sources).__name__}",
+            {"gate": "ASSEMBLY", "andon": "AssemblyGate",
+             "clause": "batch_expected_sources_invalid",
+             "got_type": type(expected_sources).__name__})
     n = int(n_frames)
     exp = [str(s) for s in expected_sources]
     ev = {"gate": "ASSEMBLY", "andon": "AssemblyGate",
@@ -746,12 +807,18 @@ def cascade_plan(n, group_size=GROUP_SIZE):
     whole point: the frames are a clip, and a cascade is exactly where an ordering bug
     hides while every count still reads correctly.
     """
+    if _is_bad_int(n) or int(n) < 0:
+        raise CascadeGate(
+            f"cascade_plan frame count must be a non-negative non-bool integer, got {n!r}",
+            {"gate": "CASCADE", "andon": "CascadeGate",
+             "clause": "cascade_plan_n_invalid", "n": repr(n)})
+    if _is_bad_int(group_size) or int(group_size) < 1:
+        raise CascadeGate(
+            f"group size must be a non-bool integer >= 1, got {group_size!r}",
+            {"gate": "CASCADE", "andon": "CascadeGate",
+             "clause": "group_size_below_one",
+             "group_size": repr(group_size)})
     n, group_size = int(n), int(group_size)
-    if group_size < 1:
-        raise CascadeGate(f"group size must be at least 1, and {group_size} is not",
-                          {"gate": "CASCADE", "andon": "CascadeGate",
-                           "clause": "group_size_below_one",
-                           "group_size": group_size})
     return [(s, min(s + group_size, n)) for s in range(0, n, group_size)]
 
 
@@ -812,6 +879,7 @@ def gate_slot_ceiling(graph, group_size=None, cap=None):
     population is now refused in this module's own words, the way `gate_batch_topology`
     and `gate_cascade_topology` already refuse a comparison over nothing.
     """
+    _require_cascade_graph(graph, "gate_slot_ceiling")
     ceiling = int(MAX_SLOTS_PER_NODE)
     ev = {"gate": "CASCADE", "andon": "CascadeGate",
           "module_ceiling": int(MAX_SLOTS_PER_NODE),
@@ -926,10 +994,44 @@ def gate_cascade_topology(graph, n_frames, group_ids, final_id, video_id, consum
     (`Wan2ReferenceVideoApi.model.reference_videos.video1`). Hard-coding `SaveVideo` here
     would have made this gate silently inapplicable to the arm that spends credits.
     """
+    _require_cascade_graph(graph, "gate_cascade_topology")
+    if _is_bad_int(n_frames):
+        raise CascadeGate(
+            f"gate_cascade_topology n_frames={n_frames!r} must be a non-bool integer",
+            {"gate": "CASCADE", "andon": "CascadeGate",
+             "clause": "cascade_n_frames_not_an_integer",
+             "n_frames": repr(n_frames)})
+    if _is_bad_int(group_size):
+        raise CascadeGate(
+            f"gate_cascade_topology group_size={group_size!r} must be a non-bool integer",
+            {"gate": "CASCADE", "andon": "CascadeGate",
+             "clause": "cascade_group_size_not_an_integer",
+             "group_size": repr(group_size)})
     n = int(n_frames)
+    group_size = int(group_size)
+    if group_size < 1 or group_size > MAX_SLOTS_PER_NODE:
+        raise CascadeGate(
+            f"gate_cascade_topology group_size={group_size} must be in 1..{MAX_SLOTS_PER_NODE}",
+            {"gate": "CASCADE", "andon": "CascadeGate",
+             "clause": "cascade_group_size_out_of_range",
+             "group_size": group_size, "max_slots_per_node": MAX_SLOTS_PER_NODE})
+    if isinstance(group_ids, (str, bytes, dict)) or not hasattr(group_ids, "__iter__"):
+        raise CascadeGate(
+            f"gate_cascade_topology group_ids must be a sequence, got {type(group_ids).__name__}",
+            {"gate": "CASCADE", "andon": "CascadeGate",
+             "clause": "cascade_group_ids_invalid",
+             "got_type": type(group_ids).__name__})
+    if isinstance(expected_sources, (str, bytes, dict)) or not hasattr(expected_sources, "__iter__"):
+        raise CascadeGate(
+            f"gate_cascade_topology expected_sources must be a sequence, got "
+            f"{type(expected_sources).__name__}",
+            {"gate": "CASCADE", "andon": "CascadeGate",
+             "clause": "cascade_expected_sources_invalid",
+             "got_type": type(expected_sources).__name__})
+    group_ids = list(group_ids)
     exp = [str(s) for s in expected_sources]
     ev = {"gate": "CASCADE", "andon": "CascadeGate",
-          "n_frames": n, "group_size": int(group_size),
+          "n_frames": n, "group_size": group_size,
           "group_nodes": [str(g) for g in group_ids],
           "final_node": str(final_id), "video_node": str(video_id),
           "consumer": {"node": str(consumer_id), "input": consumer_input},

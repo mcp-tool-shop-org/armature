@@ -35,6 +35,7 @@ condition the experiment could move.
 """
 
 import math
+import numbers
 
 from .errors import ArmatureError, GateFailure
 from .parts import require_finite
@@ -102,6 +103,37 @@ OPAQUE = 255
 TRANSPARENT_BELOW = 0.5
 
 
+def _is_strict_int(v):
+    return (
+        isinstance(v, numbers.Integral)
+        and not isinstance(v, bool)
+        and type(v).__name__ != "bool_"
+    )
+
+
+def _require_elev_count(n_views):
+    if not _is_strict_int(n_views) or int(n_views) < 0:
+        raise TurnaroundPlanRefusal(
+            f"n_views={n_views!r} must be a non-negative integer",
+            {"gate": None, "andon": "TurnaroundPlanRefusal",
+             "clause": "view_count_not_an_integer",
+             "n_views": repr(n_views)})
+    return int(n_views)
+
+
+def _coerce_elevations_seq(elevations):
+    if not isinstance(elevations, (str, bytes, dict)):
+        try:
+            return list(elevations)
+        except TypeError:
+            pass
+    raise TurnaroundPlanRefusal(
+        f"elevations={elevations!r} is not a sequence of degree values",
+        {"gate": None, "andon": "TurnaroundPlanRefusal",
+         "clause": "elevations_not_a_sequence",
+         "elevations": repr(elevations)})
+
+
 def normalize_elevations(n_views, elevations):
     """Optional elevation list for a turnaround plan (F-31bce024).
 
@@ -110,17 +142,10 @@ def normalize_elevations(n_views, elevations):
     references (crown, shoes, foreshortened shoulders) are first-class plan outputs when
     the caller supplies non-zero elevations — not left to the render instrument alone.
     """
-    n = int(n_views)
+    n = _require_elev_count(n_views)
     if elevations is None:
         return [0.0] * n
-    try:
-        seq = list(elevations)
-    except TypeError:
-        raise TurnaroundPlanRefusal(
-            f"elevations={elevations!r} is not a sequence of degree values",
-            {"gate": None, "andon": "TurnaroundPlanRefusal",
-             "clause": "elevations_not_a_sequence",
-             "elevations": repr(elevations)})
+    seq = _coerce_elevations_seq(elevations)
     if len(seq) != n:
         raise TurnaroundPlanRefusal(
             f"elevations carries {len(seq)} value(s) against {n} view(s); the plan needs "
@@ -131,7 +156,7 @@ def normalize_elevations(n_views, elevations):
     out = []
     for i, raw in enumerate(seq):
         try:
-            v = float(raw)
+            v = float("nan") if isinstance(raw, bool) or type(raw).__name__ == "bool_" else float(raw)
         except (TypeError, ValueError):
             v = float("nan")
         if not math.isfinite(v):
@@ -368,7 +393,7 @@ def projection_plan(ortho, lens_mm, sensor_mm, ortho_scale_pin=None, elevations=
         # left by two different doors at two different exit codes, and neither carried a
         # clause. This is the idiom the perspective branch below already spells.
         try:
-            pin = float(ortho_scale_pin)
+            pin = float("nan") if isinstance(ortho_scale_pin, bool) or type(ortho_scale_pin).__name__ == "bool_" else float(ortho_scale_pin)
         except (TypeError, ValueError):
             pin = float("nan")
         if not (math.isfinite(pin) and pin > 0.0):
@@ -387,7 +412,7 @@ def projection_plan(ortho, lens_mm, sensor_mm, ortho_scale_pin=None, elevations=
     else:
         for name, value in (("lens_mm", lens_mm), ("sensor_mm", sensor_mm)):
             try:
-                v = float(value)
+                v = float("nan") if isinstance(value, bool) or type(value).__name__ == "bool_" else float(value)
             except (TypeError, ValueError):
                 v = float("nan")
             if not (math.isfinite(v) and v > 0.0):
@@ -406,7 +431,12 @@ def projection_plan(ortho, lens_mm, sensor_mm, ortho_scale_pin=None, elevations=
     if elevations is None and n_views is None:
         elev_list = None
     else:
-        n = int(n_views) if n_views is not None else len(list(elevations))
+        if n_views is not None:
+            n = _require_elev_count(n_views)
+        else:
+            elev_seq = _coerce_elevations_seq(elevations)
+            n = len(elev_seq)
+            elevations = elev_seq
         elev_list = normalize_elevations(n, elevations)
 
     if ortho:
@@ -460,6 +490,14 @@ def gate_view_crop(view_index, subject_bbox, width, height, path=None, alpha_thr
     precisely why this gate must not depend on Gate ALPHA having run: a gate whose andon is
     load-bearing only in another gate's presence is not an andon.
     """
+    if not (_is_strict_int(view_index) and _is_strict_int(width) and _is_strict_int(height)) or int(width) <= 0 or int(height) <= 0:
+        raise TurnaroundCropGate(
+            f"gate_view_crop requires non-bool int view_index and positive frame dimensions, "
+            f"got view_index={view_index!r}, width={width!r}, height={height!r}",
+            {"gate": "CROP", "andon": "TurnaroundCropGate",
+             "clause": "crop_frame_size_not_positive",
+             "view": repr(view_index), "width": repr(width), "height": repr(height),
+             "path": path})
     w, h = int(width), int(height)
     ev = {
         "gate": "CROP", "andon": "TurnaroundCropGate",
@@ -480,7 +518,23 @@ def gate_view_crop(view_index, subject_bbox, width, height, path=None, alpha_thr
             "cell — an empty frame touches no border — and passes it because the failure "
             "was complete rather than partial", ev)
 
-    x0, y0, x1, y1 = (int(v) for v in subject_bbox)
+    if isinstance(subject_bbox, (str, bytes, dict)) or not hasattr(subject_bbox, "__iter__"):
+        ev["clause"] = "crop_bbox_invalid"
+        raise TurnaroundCropGate(
+            f"view {view_index}: subject_bbox={subject_bbox!r} is not a 4-element integer box",
+            ev)
+    bbox_vals = list(subject_bbox)
+    if len(bbox_vals) != 4 or not all(_is_strict_int(v) for v in bbox_vals):
+        ev["clause"] = "crop_bbox_invalid"
+        raise TurnaroundCropGate(
+            f"view {view_index}: subject_bbox={subject_bbox!r} must hold 4 non-bool integers",
+            ev)
+    x0, y0, x1, y1 = (int(v) for v in bbox_vals)
+    if x0 > x1 or y0 > y1:
+        ev["clause"] = "crop_bbox_inverted"
+        raise TurnaroundCropGate(
+            f"view {view_index}: subject_bbox {(x0, y0, x1, y1)} has inverted corners (x0 > x1 or y0 > y1)",
+            ev)
     clearances = {"left": x0, "right": (w - 1) - x1, "top": y0, "bottom": (h - 1) - y1}
     ev["clearance_px"] = clearances
     ev["border_contact"] = {side: (c <= 0) for side, c in clearances.items()}
@@ -527,12 +581,25 @@ def gate_view_alpha(view_index, alpha_min, alpha_max, transparent_fraction, path
     `positive=False`, because a transparent fraction may legitimately be 0.0 — one
     implementation of the NaN family, never a second `isfinite`.
     """
+    if not (_is_strict_int(view_index) and _is_strict_int(alpha_min) and _is_strict_int(alpha_max)):
+        raise TurnaroundAlphaGate(
+            f"gate_view_alpha requires non-bool integer view_index/alpha extrema, got "
+            f"view_index={view_index!r}, alpha_min={alpha_min!r}, alpha_max={alpha_max!r}",
+            {"gate": "ALPHA", "andon": "TurnaroundAlphaGate",
+             "clause": "alpha_extrema_not_integers",
+             "view": repr(view_index), "alpha_min": repr(alpha_min),
+             "alpha_max": repr(alpha_max), "path": path})
     lo, hi = int(alpha_min), int(alpha_max)
     ev = {
         "gate": "ALPHA", "andon": "TurnaroundAlphaGate",
         "view": int(view_index), "path": path,
         "alpha_extrema": [lo, hi],
     }
+    if lo < 0 or hi > OPAQUE or lo > hi:
+        ev["clause"] = "alpha_extrema_out_of_range"
+        raise TurnaroundAlphaGate(
+            f"view {view_index} alpha extrema ({lo}, {hi}) must satisfy 0 <= alpha_min <= alpha_max <= {OPAQUE}",
+            ev)
     require_finite("transparent_fraction", transparent_fraction, TurnaroundAlphaGate, ev,
                    positive=False)
     ev.update({
@@ -590,9 +657,9 @@ def _read_plane(view_index, px):
     except (TypeError, ValueError) as exc:
         return None, {"view": int(view_index), "clause": "pixels_unreadable",
                       "why": f"{type(exc).__name__}: {exc}"}
-    if a.ndim < 2:
+    if a.ndim < 2 or a.shape[0] == 0 or a.shape[1] == 0 or a.size == 0:
         return None, {"view": int(view_index), "clause": "pixels_not_a_plane",
-                      "why": f"shape {list(a.shape)} is not an (H, W[, C]) plane",
+                      "why": f"shape {list(a.shape)} is not a non-empty (H, W[, C]) plane",
                       "shape": list(a.shape)}
     return a[::PIXEL_COMPARE_STRIDE, ::PIXEL_COMPARE_STRIDE, ...], None
 
@@ -629,7 +696,6 @@ def _pixel_pairs(view_records):
             unreadable.append(why)
         planes.append(plane)
     import math as _math
-
     import numpy as np
 
     identical, distances, skipped, non_finite = [], [], [], []
@@ -743,9 +809,15 @@ def gate_set_distinct(view_records, expected):
     numpy cannot read is `pixels_unreadable`, a typed refusal at exit 2 rather than
     whatever `np.asarray` raises at exit 1.
     """
+    if not _is_strict_int(expected):
+        raise TurnaroundGate(
+            f"expected view count {expected!r} must be a non-bool integer",
+            {"gate": "TURN", "andon": "TurnaroundGate",
+             "clause": "expected_view_count_not_an_integer",
+             "expected": repr(expected), "observed": len(view_records)})
     ev = {"gate": "TURN", "andon": "TurnaroundGate",
           "expected": int(expected), "observed": len(view_records)}
-    if not int(expected) or not view_records:
+    if int(expected) <= 0 or not view_records:
         ev["clause"] = "empty_set"
         raise TurnaroundGate(
             f"the set was gated over {len(view_records)} view(s) against an expected "

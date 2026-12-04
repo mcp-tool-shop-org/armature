@@ -148,13 +148,27 @@ def require_drawing_convention():
     return True
 
 
+def _require_positive_int(val, name, where):
+    if (isinstance(val, bool) or type(val).__name__ == "bool_"
+            or not isinstance(val, (int, np.integer)) or int(val) <= 0):
+        raise ArmatureError(
+            f"{where}: {name}={val!r} must be a positive integer",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "openpose_size_not_positive_int",
+             "where": where, "param": name, "value": repr(val)})
+    return int(val)
+
+
 def check_convention(keypoint_count=None, limb_seq=None, palette=None):
     """Gate CONV — banked OpenPose-18 tables agree with the caller (and themselves)."""
     require_drawing_convention()
     problems = []
-    if keypoint_count is not None and int(keypoint_count) != KEYPOINT_COUNT:
-        problems.append(
-            f"caller keypoint_count {keypoint_count} != banked {KEYPOINT_COUNT}")
+    if keypoint_count is not None:
+        if (isinstance(keypoint_count, bool) or type(keypoint_count).__name__ == "bool_"
+                or not isinstance(keypoint_count, (int, np.integer))
+                or int(keypoint_count) <= 0 or int(keypoint_count) != KEYPOINT_COUNT):
+            problems.append(
+                f"caller keypoint_count {keypoint_count!r} != banked {KEYPOINT_COUNT}")
     if limb_seq is not None and list(limb_seq) != list(LIMB_SEQ):
         problems.append("caller limb_seq differs from banked LIMB_SEQ")
     if palette is not None and [list(c) for c in palette] != [list(c) for c in PALETTE]:
@@ -180,7 +194,9 @@ def check_convention(keypoint_count=None, limb_seq=None, palette=None):
 
 
 def blank_canvas(height, width):
-    return np.zeros((int(height), int(width), 3), dtype=np.uint8)
+    h = _require_positive_int(height, "height", "blank_canvas")
+    w = _require_positive_int(width, "width", "blank_canvas")
+    return np.zeros((h, w, 3), dtype=np.uint8)
 
 
 def body_from_sites(sites, conf=1.0):
@@ -259,15 +275,45 @@ def body_from_sites(sites, conf=1.0):
 
 
 def require_readable_keypoints(kp, threshold, where):
-    """Refuse an OpenPose keypoint record whose threshold, confidences, or drawn coords are non-finite."""
+    """Refuse an OpenPose keypoint record whose threshold, shape, confidences, or drawn coords are invalid."""
     require_finite(
-        "threshold", repr(threshold) if isinstance(threshold, bool) else threshold,
+        "threshold",
+        repr(threshold) if isinstance(threshold, bool) or type(threshold).__name__ == "bool_" else threshold,
         ConventionError,
         {"gate": None, "andon": "ConventionError", "where": where,
          "clause": "threshold_not_a_number"},
         positive=False)
     t = float(threshold)
-    arr = np.asarray(kp, dtype=np.float64)
+    try:
+        raw = np.asarray(kp)
+    except (TypeError, ValueError) as exc:
+        raise ConventionError(
+            f"{where}: keypoints cannot be interpreted as a 2D array ({exc})",
+            {"gate": None, "andon": "ConventionError", "where": where,
+             "clause": "keypoints_unreadable"}) from exc
+    has_py_bool = (
+        isinstance(kp, (list, tuple))
+        and any(isinstance(row, (list, tuple))
+                and any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in row)
+                for row in kp)
+    )
+    if raw.dtype == bool or has_py_bool:
+        raise ConventionError(
+            f"{where}: keypoints cannot contain boolean values",
+            {"gate": None, "andon": "ConventionError", "where": where,
+             "clause": "keypoints_contain_booleans"})
+    try:
+        arr = np.asarray(raw, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ConventionError(
+            f"{where}: keypoints must be numeric ({exc})",
+            {"gate": None, "andon": "ConventionError", "where": where,
+             "clause": "keypoints_not_numeric"}) from exc
+    if arr.ndim != 2 or arr.shape[1] != 3 or arr.shape[0] == 0:
+        raise ConventionError(
+            f"{where}: keypoints must be a non-empty 2D (N, 3) array, got shape {arr.shape}",
+            {"gate": None, "andon": "ConventionError", "where": where,
+             "clause": "keypoints_not_n_by_3", "shape": list(arr.shape)})
     conf = [float(c) for c in arr[:, 2]]
     bad = [i for i, c in enumerate(conf) if not math.isfinite(c)]
     if bad:
@@ -299,16 +345,16 @@ def draw_body(canvas, kp2ds, threshold=DEFAULT_THRESHOLD, stickwidth=DEFAULT_STI
     import cv2
 
     require_drawing_convention()
-    kp = np.array(kp2ds, dtype=np.float64, copy=True)
-    if kp.shape != (KEYPOINT_COUNT, 3):
+    sw = _require_positive_int(stickwidth, "stickwidth", "draw_body")
+    raw_kp = np.asarray(kp2ds)
+    if raw_kp.shape != (KEYPOINT_COUNT, 3):
         raise ArmatureError(
             f"body keypoints must be ({KEYPOINT_COUNT}, 3) — x, y, confidence — got "
-            f"{kp.shape}",
+            f"{raw_kp.shape}",
             {"gate": None, "andon": "ArmatureError", "clause": "body_keypoints_wrong_shape",
-             "shape": list(kp.shape), "expected": [KEYPOINT_COUNT, 3]})
-    require_readable_keypoints(kp, threshold, "draw_body")
-
-    sw = int(stickwidth)
+             "shape": list(raw_kp.shape), "expected": [KEYPOINT_COUNT, 3]})
+    require_readable_keypoints(kp2ds, threshold, "draw_body")
+    kp = np.array(kp2ds, dtype=np.float64, copy=True)
     for i, (k1, k2) in enumerate(LIMB_SEQ):
         a, b = kp[k1 - 1], kp[k2 - 1]
         if a[-1] < threshold or b[-1] < threshold:
@@ -344,15 +390,16 @@ def draw_hand(canvas, keypoints, threshold=DEFAULT_THRESHOLD,
     import matplotlib.colors as mcolors
 
     require_drawing_convention()
-    kp = np.asarray(keypoints, dtype=np.float64)
-    if kp.shape != (HAND_KEYPOINT_COUNT, 3):
+    sw = _require_positive_int(stickwidth, "stickwidth", "draw_hand")
+    raw_kp = np.asarray(keypoints)
+    if raw_kp.shape != (HAND_KEYPOINT_COUNT, 3):
         raise ArmatureError(
             f"hand keypoints must be ({HAND_KEYPOINT_COUNT}, 3) — x, y, confidence — got "
-            f"{kp.shape}",
+            f"{raw_kp.shape}",
             {"gate": None, "andon": "ArmatureError", "clause": "hand_keypoints_wrong_shape",
-             "shape": list(kp.shape), "expected": [HAND_KEYPOINT_COUNT, 3]})
-    require_readable_keypoints(kp, threshold, "draw_hand")
-    sw = int(stickwidth)
+             "shape": list(raw_kp.shape), "expected": [HAND_KEYPOINT_COUNT, 3]})
+    require_readable_keypoints(keypoints, threshold, "draw_hand")
+    kp = np.asarray(keypoints, dtype=np.float64)
     drawn_limbs = 0
     drawn_joints = 0
     for ie, (e1, e2) in enumerate(HAND_EDGES):

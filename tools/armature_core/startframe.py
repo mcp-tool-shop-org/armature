@@ -232,6 +232,15 @@ def cover_fit(src_w, src_h, width, height, anchor_x=0.5, anchor_y=0.5):
     (the box is exactly the target size; the box is inside the resized image; nothing is
     ever padded) are testable over a sweep of aspects only if no file has to exist.
     """
+    for _dim_name, _dim_val in (("src_w", src_w), ("src_h", src_h),
+                                ("width", width), ("height", height)):
+        if (isinstance(_dim_val, bool) or type(_dim_val).__name__ == "bool_"
+                or not isinstance(_dim_val, (int, np.integer))):
+            raise BackdropGate(
+                f"{_dim_name}={_dim_val!r} must be an integer pixel dimension",
+                {"clause": "cover_dimension_not_an_integer",
+                 "gate": "BACKDROP", "andon": "BackdropGate",
+                 "param": _dim_name, "value": repr(_dim_val)})
     src_w, src_h = int(src_w), int(src_h)
     width, height = int(width), int(height)
     if src_w <= 0 or src_h <= 0:
@@ -246,6 +255,15 @@ def cover_fit(src_w, src_h, width, height, anchor_x=0.5, anchor_y=0.5):
             {"clause": "degenerate_target_frame",
              "gate": "BACKDROP", "andon": "BackdropGate", "target_size": [width, height]})
     for name, v in (("anchor_x", anchor_x), ("anchor_y", anchor_y)):
+        require_finite(
+            name,
+            repr(v) if isinstance(v, bool) or type(v).__name__ == "bool_" else v,
+            BackdropGate,
+            {"clause": "anchor_not_finite",
+             "gate": "BACKDROP", "andon": "BackdropGate",
+             "anchor_x": repr(anchor_x), "anchor_y": repr(anchor_y)},
+            positive=False,
+        )
         if not (0.0 <= float(v) <= 1.0):
             raise BackdropGate(
                 f"{name}={v} is outside 0..1; an anchor is the fraction of the overhang "
@@ -301,7 +319,8 @@ def srgb_to_linear(a):
     which reads as a plausible shadow and is not the one the geometry casts.
     """
     a = np.asarray(a, dtype=np.float64)
-    return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+    return np.where(a <= 0.04045, a / 12.92,
+                    np.maximum((a + 0.055) / 1.055, 0.0) ** 2.4)
 
 
 def linear_to_srgb(a):
@@ -545,6 +564,13 @@ def framing_cloud(points, cap=1500):
             {"clause": "no_vertices_to_frame",
              "gate": "WHOLE", "andon": "StartFrameGate", "n_points": 0})
     pts = _require_finite_cloud(raw_pts, "framing_cloud")
+    if (isinstance(cap, bool) or type(cap).__name__ == "bool_"
+            or not isinstance(cap, (int, np.integer))):
+        raise StartFrameGate(
+            f"cap={cap!r} must be an integer >= 8",
+            {"clause": "cap_not_an_integer",
+             "gate": "WHOLE", "andon": "StartFrameGate", "cap": repr(cap)})
+    cap = int(cap)
     if cap < 8:
         raise StartFrameGate(
             f"cap={cap} is below the 8 bbox corners this reduction must keep",
@@ -672,16 +698,20 @@ def gate_whole(extent, width, height, margin_px):
     regardless of who calls it, because a gate that trusts its caller's parser is a gate
     with a skip flag one import away.
     """
+    def _no_bool(val):
+        return repr(val) if isinstance(val, bool) or type(val).__name__ == "bool_" else val
+
     ev = {
         "gate": "WHOLE", "andon": "StartFrameGate",
-        "margin_px": margin_px, "resolution": [width, height],
+        "margin_px": _no_bool(margin_px),
+        "resolution": [_no_bool(width), _no_bool(height)],
     }
     for _side in ("x0", "x1", "y0", "y1"):
-        require_finite("extent_" + _side, extent[_side], StartFrameGate, ev,
+        require_finite("extent_" + _side, _no_bool(extent[_side]), StartFrameGate, ev,
                        positive=False)
-    require_finite("margin_px", margin_px, StartFrameGate, ev, positive=False)
-    require_finite("width", width, StartFrameGate, ev)
-    require_finite("height", height, StartFrameGate, ev)
+    require_finite("margin_px", _no_bool(margin_px), StartFrameGate, ev, positive=False)
+    require_finite("width", _no_bool(width), StartFrameGate, ev)
+    require_finite("height", _no_bool(height), StartFrameGate, ev)
     ev.update({
         "extent_px": {k: extent[k] for k in ("x0", "x1", "y0", "y1")},
         "n_points": extent.get("n_points"), "n_behind": extent.get("n_behind"),

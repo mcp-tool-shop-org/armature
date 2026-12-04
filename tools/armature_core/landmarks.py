@@ -463,6 +463,13 @@ def derive_from_imported_sites(sites, character_class="imported_sites"):
             {"gate": None, "andon": "LandmarkError",
              "clause": "character_class_mismatch",
              "character_class": character_class, "adapter": "imported_sites"})
+    if not isinstance(sites, dict):
+        raise LandmarkError(
+            f"imported_sites expected a dict mapping site names to coordinates, got "
+            f"{type(sites).__name__}",
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "imported_sites_not_a_dict",
+             "got_type": type(sites).__name__})
     if not sites:
         raise LandmarkError(
             "imported_sites adapter was given an empty site table",
@@ -883,7 +890,23 @@ def cross_section_radius(derived, trace_key, z_lo, z_hi):
     length in metres must not enter here, because a global constant must not govern a local
     feature.
     """
-    trace = (derived.get("traces") or {}).get(trace_key) or []
+    for name, val in (("z_lo", z_lo), ("z_hi", z_hi)):
+        if isinstance(val, bool) or type(val).__name__ == "bool_":
+            fv = float("nan")
+        else:
+            try:
+                fv = float(val)
+            except (TypeError, ValueError, OverflowError):
+                fv = float("nan")
+        if not math.isfinite(fv):
+            raise LandmarkError(
+                f"cross_section_radius {name}={val!r} is not finite",
+                {"gate": None, "andon": "LandmarkError",
+                 "clause": "cross_section_z_not_finite",
+                 "trace": trace_key, "param": name, "value": repr(val)})
+    z_lo, z_hi = float(z_lo), float(z_hi)
+    traces = derived.get("traces") if isinstance(derived, dict) else None
+    trace = (traces or {}).get(trace_key) or []
     if not trace:
         raise LandmarkError(f"no trace {trace_key!r} to size a bone against",
             {"gate": None, "andon": "LandmarkError",

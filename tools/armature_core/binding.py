@@ -73,6 +73,32 @@ def _validate_binding_geometry(p, bones, where):
                      "endpoint": key})
 
 
+def _bone_names(bones, where):
+    """Return bone names in order while rejecting malformed entries or duplicates."""
+    names = []
+    seen = set()
+    dups = []
+    for b in bones:
+        if not isinstance(b, dict) or "name" not in b:
+            raise ArmatureError(
+                f"{where}: bone entry {b!r} is missing a 'name'",
+                {"gate": None, "andon": "ArmatureError",
+                 "clause": "binding_bone_missing_name", "where": where},
+            )
+        name = b["name"]
+        if name in seen and name not in dups:
+            dups.append(name)
+        seen.add(name)
+        names.append(name)
+    if dups:
+        raise ArmatureError(
+            f"{where}: duplicate bone name(s) {dups}",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "duplicate_bone_names", "where": where, "duplicates": dups},
+        )
+    return names
+
+
 def _valid_positive_finite(radii, name):
     if name not in radii:
         return False
@@ -103,17 +129,31 @@ HEAT_POWER = 2.0
 HEAT_POWER_MAX = 8.0
 
 
+def _safe_row_norm(diff):
+    if diff.size and not (float(np.abs(diff).max()) <= 1e100):
+        scale = np.maximum(np.abs(diff).max(axis=1, keepdims=True), 1.0)
+        return scale[:, 0] * np.linalg.norm(diff / scale, axis=1)
+    return np.linalg.norm(diff, axis=1)
+
+
+def _segment_t(p, a, ab):
+    ab_max = float(np.abs(ab).max()) if ab.size else 0.0
+    if ab_max == 0.0:
+        return None
+    ab_u = ab / ab_max
+    return np.clip((((p - a) / ab_max) @ ab_u) / float(ab_u @ ab_u), 0.0, 1.0)
+
+
 def segment_distance(points, head, tail):
     """Distance from each point to a segment, clamped at both ends."""
     p = np.asarray(points, dtype=np.float64)
     a = np.asarray(head, dtype=np.float64)
     b = np.asarray(tail, dtype=np.float64)
     ab = b - a
-    denom = float(ab @ ab)
-    if denom <= 0.0:
-        return np.linalg.norm(p - a, axis=1)
-    t = np.clip(((p - a) @ ab) / denom, 0.0, 1.0)
-    return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
+    t = _segment_t(p, a, ab)
+    if t is None:
+        return _safe_row_norm(p - a)
+    return _safe_row_norm(p - (a + t[:, None] * ab))
 
 
 def rigid_segment_weights(verts, bones, radii, blend_band=BLEND_BAND):
@@ -174,7 +214,7 @@ def rigid_segment_weights(verts, bones, radii, blend_band=BLEND_BAND):
              "blend_band": float(blend_band),
              "module_blend_band": BLEND_BAND})
 
-    names = [b["name"] for b in bones]
+    names = _bone_names(bones, "rigid_segment_weights")
     missing = [n for n in names if not _valid_positive_finite(radii, n)]
     if missing:
         raise ArmatureError(
@@ -291,6 +331,8 @@ def validate_imported_weights(verts, bones, weights_by_bone, sum_tol=1e-5):
     so a soft-skinned GLB either arrives with readable weights or stops here rather than
     growing a one-off inside an instrument. Returns `(weights, diagnostics)`.
     """
+    from .parts import require_finite
+
     p = np.asarray(verts, dtype=np.float64)
     if p.ndim != 2 or p.shape[1] != 3 or not len(p):
         raise ArmatureError(
@@ -302,7 +344,23 @@ def validate_imported_weights(verts, bones, weights_by_bone, sum_tol=1e-5):
             "no deforming bones to validate imported weights against",
             {"gate": None, "andon": "ArmatureError",
              "clause": "no_deforming_bones"})
-    names = [b["name"] for b in bones]
+    sum_tol = require_finite(
+        "sum_tol",
+        repr(sum_tol) if isinstance(sum_tol, bool) or type(sum_tol).__name__ == "bool_" else sum_tol,
+        ArmatureError,
+        {"gate": None, "andon": "ArmatureError",
+         "clause": "imported_weights_sum_tol_not_finite",
+         "sum_tol_raw": repr(sum_tol)},
+        positive=False,
+    )
+    if sum_tol < 0.0:
+        raise ArmatureError(
+            f"imported weights sum_tol must be non-negative, got {sum_tol!r}",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "imported_weights_sum_tol_negative",
+             "sum_tol": float(sum_tol)},
+        )
+    names = _bone_names(bones, "validate_imported_weights")
     n = len(p)
     missing = [name for name in names if name not in weights_by_bone]
     if missing:
@@ -392,7 +450,7 @@ def bounded_heat_weights(verts, bones, radii, power=HEAT_POWER):
             {"gate": None, "andon": "ArmatureError",
              "clause": "heat_power_out_of_bounds",
              "power": float(power), "heat_power_max": HEAT_POWER_MAX})
-    names = [b["name"] for b in bones]
+    names = _bone_names(bones, "bounded_heat_weights")
     missing = [n for n in names if not _valid_positive_finite(radii, n)]
     if missing:
         raise ArmatureError(
@@ -403,9 +461,15 @@ def bounded_heat_weights(verts, bones, radii, power=HEAT_POWER):
     u = np.empty((n, m), dtype=np.float64)
     for j, b in enumerate(bones):
         u[:, j] = segment_distance(p, b["head"], b["tail"]) / float(radii[b["name"]])
-    # Floor so a vertex exactly on a segment does not produce inf weight.
+    # Floor so a vertex exactly on a segment does not produce inf weight, then normalise per
+    # vertex relative to u_min so finite large coordinates cannot underflow u ** (-power) to 0/0.
     u = np.maximum(u, 1e-8)
-    inv = u ** (-float(power))
+    u_min = u.min(axis=1, keepdims=True)
+    rel = np.where(np.isposinf(u), 1.0, 0.0)
+    finite_rows = np.isfinite(u_min[:, 0])
+    if finite_rows.any():
+        rel[finite_rows] = u_min[finite_rows] / u[finite_rows]
+    inv = rel ** float(power)
     totals = inv.sum(axis=1, keepdims=True)
     normed = inv / totals
     weights = {name: normed[:, j].copy() for j, name in enumerate(names)}

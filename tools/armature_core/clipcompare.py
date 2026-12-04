@@ -55,6 +55,26 @@ def _f(a):
     return np.asarray(a, dtype=np.float64)
 
 
+def _require_hw3_valid(arr, role, where):
+    if arr.ndim != 3 or arr.shape[2] < 3:
+        raise ClipCompareError(
+            f"{where}: {role} expected an (H, W, 3) frame, got shape {arr.shape}",
+            {"gate": None, "andon": "ClipCompareError", "clause": "frame_not_hw3",
+             "where": where, "role": role, "source_shape": list(arr.shape)})
+    if arr.shape[0] == 0 or arr.shape[1] == 0:
+        raise ClipCompareError(
+            f"{where}: {role} frame has empty spatial dimensions {arr.shape}",
+            {"gate": None, "andon": "ClipCompareError",
+             "clause": "empty_frame_dimensions",
+             "where": where, "role": role, "shape": list(arr.shape)})
+    if not np.isfinite(arr).all():
+        raise ClipCompareError(
+            f"{where}: {role} frame carries non-finite pixel values",
+            {"gate": None, "andon": "ClipCompareError",
+             "clause": "frame_pixels_not_finite",
+             "where": where, "role": role, "shape": list(arr.shape)})
+
+
 def frame_fidelity(src, dec):
     """Per-frame distance between a source frame and its decoded counterpart.
 
@@ -80,6 +100,8 @@ def frame_fidelity(src, dec):
             f"shape mismatch: source {s.shape} vs decoded {d.shape}",
             {"gate": None, "andon": "ClipCompareError", "clause": "shape_mismatch",
              "source_shape": list(s.shape), "decoded_shape": list(d.shape)})
+    _require_hw3_valid(s, "source", "frame_fidelity")
+    _require_hw3_valid(d, "decoded", "frame_fidelity")
     diff = np.abs(s - d)
     return {
         "identical": bool(np.array_equal(np.asarray(src), np.asarray(dec))),
@@ -145,6 +167,8 @@ def gradient_split(src, dec, top_frac=0.10, flat_frac=0.50):
             f"shape mismatch: source {s.shape} vs decoded {d.shape}",
             {"gate": None, "andon": "ClipCompareError", "clause": "shape_mismatch",
              "source_shape": list(s.shape), "decoded_shape": list(d.shape)})
+    _require_hw3_valid(s, "source", "gradient_split")
+    _require_hw3_valid(d, "decoded", "gradient_split")
     if s.shape[0] < 2 or s.shape[1] < 2:
         raise ClipCompareError(
             f"gradient_split needs frames at least 2x2 to compute spatial gradients, got {s.shape}",
@@ -188,7 +212,29 @@ def downsample(frame, step=8):
             f"downsample step={step!r} must be an integer >= 1",
             {"gate": None, "andon": "ClipCompareError",
              "clause": "invalid_downsample_step", "step": repr(step)})
-    return _f(frame)[::step, ::step, :]
+    arr = _f(frame)
+    _require_hw3_valid(arr, "frame", "downsample")
+    return arr[::step, ::step, :]
+
+
+def _stack_downsampled(sources, decoded, step, where):
+    """Validate uniform raw + downsampled frame shapes before stacking."""
+    s_raw = [_f(f) for f in sources]
+    d_raw = [_f(f) for f in decoded]
+    expected = s_raw[0].shape
+    for stream, seq in (("sources", s_raw), ("decoded", d_raw)):
+        for idx, arr in enumerate(seq):
+            _require_hw3_valid(arr, f"{stream}[{idx}]", where)
+            if arr.shape != expected:
+                raise ClipCompareError(
+                    f"{where}: {stream} frame {idx} shape {arr.shape} differs from expected {expected}",
+                    {"gate": None, "andon": "ClipCompareError",
+                     "clause": "clip_frame_shapes_not_uniform",
+                     "where": where, "stream": stream, "index": idx,
+                     "shape": list(arr.shape), "expected_shape": list(expected)})
+    s_ds = np.stack([downsample(arr, step).ravel() for arr in s_raw])
+    d_ds = np.stack([downsample(arr, step).ravel() for arr in d_raw])
+    return s_ds, d_ds
 
 
 def order_check(sources, decoded, step=8):
@@ -227,6 +273,8 @@ def order_check(sources, decoded, step=8):
     instead of reading as displaced, and a real displacement still reads as one because a
     displaced frame is not tied with its own index.
     """
+    sources = list(sources)
+    decoded = list(decoded)
     if len(sources) != len(decoded):
         raise ClipCompareError(
             f"{len(sources)} source frame(s) against {len(decoded)} decoded",
@@ -238,8 +286,7 @@ def order_check(sources, decoded, step=8):
             "order_check received an empty clip (n=0); there are no frames to order",
             {"gate": None, "andon": "ClipCompareError",
              "clause": "empty_clip", "n": 0})
-    S = np.stack([downsample(f, step).ravel() for f in sources])
-    D = np.stack([downsample(f, step).ravel() for f in decoded])
+    S, D = _stack_downsampled(sources, decoded, step, "order_check")
     tie_atol = 0.0
     nearest, margins, ties = [], [], []
     for i in range(n):
@@ -289,12 +336,20 @@ def lag_sweep(sources, decoded, max_lag=5, step=8):
     winning shift. A temporally shifted decode that used to read as wholesale displacement
     surfaces as a recoverable offset here.
     """
+    sources = list(sources)
+    decoded = list(decoded)
     if len(sources) != len(decoded):
         raise ClipCompareError(
             f"{len(sources)} source frame(s) against {len(decoded)} decoded",
             {"gate": None, "andon": "ClipCompareError", "clause": "length_mismatch",
              "n_sources": len(sources), "n_decoded": len(decoded)})
     n = len(sources)
+    if (isinstance(max_lag, bool) or type(max_lag).__name__ == "bool_"
+            or not isinstance(max_lag, (int, np.integer))):
+        raise ClipCompareError(
+            f"max_lag={max_lag!r} must be a non-negative integer",
+            {"gate": None, "andon": "ClipCompareError",
+             "clause": "lag_max_not_an_integer", "max_lag": repr(max_lag)})
     lag = int(max_lag)
     if lag < 0:
         raise ClipCompareError(
@@ -306,8 +361,7 @@ def lag_sweep(sources, decoded, max_lag=5, step=8):
             f"lag_sweep needs at least 2 frames, got {n}",
             {"gate": None, "andon": "ClipCompareError",
              "clause": "lag_too_few_frames", "n": n})
-    S = np.stack([downsample(f, step).ravel() for f in sources])
-    D = np.stack([downsample(f, step).ravel() for f in decoded])
+    S, D = _stack_downsampled(sources, decoded, step, "lag_sweep")
     scores = {}
     for d in range(-lag, lag + 1):
         errs = []

@@ -46,16 +46,64 @@ GEOMETRY_DEPTH_FLOOR = 1.0 / 255.0
 SKY_Z = 1e9  # Blender writes 1e10 into the Z pass where nothing was hit
 
 
-def mask_from_alpha(alpha, threshold=0.5):
+def _coerce_alpha_array(alpha, dtype, where, extra=None):
+    try:
+        arr = np.asarray(alpha, dtype=dtype)
+    except (TypeError, ValueError) as exc:
+        ev = {"gate": None, "andon": "ArmatureError",
+              "clause": "alpha_array_unreadable", "where": where}
+        ev.update(extra or {})
+        raise ArmatureError(
+            _context_prefix(extra)
+            + f"{where}: alpha array could not be coerced cleanly: {exc}",
+            ev) from exc
+    _require_nonempty_finite(arr, where, extra=extra)
+    return arr
+
+
+def _require_spatial_agreement(mask, pairs, where, extra=None):
+    m = np.asarray(mask)
+    if m.ndim != 2 or m.size == 0:
+        ev = {"gate": None, "andon": "ArmatureError",
+              "clause": "channel_mask_bad_shape", "where": where,
+              "mask_shape": list(m.shape)}
+        ev.update(extra or {})
+        raise ArmatureError(
+            _context_prefix(extra)
+            + f"{where}: mask must be a non-empty 2D (H, W) array, got shape {m.shape}",
+            ev)
+    for label, arr, exp_ndim in pairs:
+        if arr.ndim != exp_ndim or arr.shape[:2] != m.shape:
+            ev = {"gate": None, "andon": "ArmatureError",
+                  "clause": "channel_shape_mismatch", "where": where,
+                  "array": label, "array_shape": list(arr.shape),
+                  "mask_shape": list(m.shape)}
+            ev.update(extra or {})
+            raise ArmatureError(
+                _context_prefix(extra)
+                + f"{where}: {label} shape {arr.shape} does not match mask shape {m.shape}",
+                ev)
+    return m > 0
+
+
+def mask_from_alpha(alpha, threshold=0.5, extra=None):
     """Exact silhouette. With filter_size ~0 the alpha pass is already binary; the
     threshold exists for materials that render partial coverage, and the caller
     records how many pixels were not already 0 or 1."""
-    return (alpha > threshold).astype(np.uint8)
+    _ev_th = {"gate": None, "andon": "ArmatureError",
+              "clause": "alpha_threshold_not_finite", "where": "mask_from_alpha"}
+    _ev_th.update(extra or {})
+    th = require_finite(
+        "threshold",
+        repr(threshold) if isinstance(threshold, bool) or type(threshold).__name__ == "bool_" else threshold,
+        ArmatureError, _ev_th, positive=False)
+    a = _coerce_alpha_array(alpha, np.float64, "mask_from_alpha", extra=extra)
+    return (a > th).astype(np.uint8)
 
 
-def alpha_binarity(alpha):
+def alpha_binarity(alpha, extra=None):
     """Diagnostic: fraction of pixels whose alpha is neither 0 nor 1."""
-    a = np.asarray(alpha, dtype=np.float32)
+    a = _coerce_alpha_array(alpha, np.float32, "alpha_binarity", extra=extra)
     soft = np.logical_and(a > 1e-6, a < 1.0 - 1e-6)
     return float(soft.mean())
 
@@ -256,7 +304,7 @@ def depth_extent(z, mask, extra=None):
     non-finite doors did to the encoded byte.
     """
     z = np.asarray(z, dtype=np.float64)
-    geometry = np.asarray(mask) > 0
+    geometry = _require_spatial_agreement(mask, (("z", z, 2),), "depth_extent", extra=extra)
     sel = np.logical_and(geometry, np.logical_or(~np.isfinite(z), z < SKY_Z))
     if not sel.any():
         return None
@@ -348,7 +396,7 @@ def normalize_depth(z, mask, z_near, z_far, extra=None):
                 f"every one of them to byte 0 — the value BACKGROUND_DEPTH reserves for "
                 f"'no geometry'. The frame opens, is the right size, and carries no depth",
                 ev)
-    inside = np.asarray(mask) > 0
+    inside = _require_spatial_agreement(mask, (("z", z, 2),), "normalize_depth", extra=extra)
     if inside.any():
         census = _non_finite_census(z[inside])
         if census["n_non_finite"]:
@@ -440,6 +488,19 @@ def world_normals_to_camera(n_world, cam_rot_3x3):
     return out.reshape(np.asarray(n_world).shape)
 
 
+def _require_normals_3d(n_cam, mask, where, extra=None):
+    n = np.asarray(n_cam, dtype=np.float64)
+    m = _require_spatial_agreement(mask, (("n_cam", n, 3),), where, extra=extra)
+    if n.shape[-1] != 3:
+        ev = {"gate": None, "andon": "ArmatureError",
+              "clause": "normal_last_dim_not_3", "where": where, "shape": list(n.shape)}
+        ev.update(extra or {})
+        raise ArmatureError(
+            _context_prefix(extra) + f"{where}: expected n_cam shape (H, W, 3), got {n.shape}",
+            ev)
+    return n, m
+
+
 def require_readable_normals(n_cam, mask, where, extra=None):
     """Refuse a camera-space normal field this module cannot encode. · ANDON
 
@@ -456,8 +517,7 @@ def require_readable_normals(n_cam, mask, where, extra=None):
     guard also leaves at the origin). The census keys are `_non_finite_census`'s, so a
     reader that can reconcile a `DepthError` receipt can reconcile this one.
     """
-    n = np.asarray(n_cam, dtype=np.float64)
-    m = np.asarray(mask) > 0
+    n, m = _require_normals_3d(n_cam, mask, where, extra=extra)
     if not m.any():
         return n
     sel = n[m]
@@ -583,10 +643,9 @@ def _neighbour_max(values, mask):
     return out
 
 
-def _neighbour_min_dot(n_cam, mask):
+def _neighbour_min_dot(n_cam, mask, extra=None):
     """Min over the 4-neighbourhood of the dot product between unit normals."""
-    n = np.asarray(n_cam, dtype=np.float64)
-    m = np.asarray(mask) > 0
+    n, m = _require_normals_3d(n_cam, mask, "_neighbour_min_dot", extra=extra)
     out = np.ones(n.shape[:2], dtype=np.float64)
     for axis, shift in ((1, 1), (1, -1), (0, 1), (0, -1)):
         rolled_n = np.roll(n, shift, axis=axis)
@@ -682,13 +741,16 @@ def derive_edge(z, n_cam, mask, depth_rel_threshold, normal_angle_deg, extra=Non
             f"bound — it becomes a different, plausible break angle, and `normal_break_px` "
             f"reports honestly on a term nobody asked for",
             _ev_domain)
-    m = np.asarray(mask) > 0
+    m = np.asarray(mask)
+    z_arr = np.asarray(z, dtype=np.float64)
+    n_arr = np.asarray(n_cam, dtype=np.float64)
+    m = _require_spatial_agreement(m, (("z", z_arr, 2), ("n_cam", n_arr, 3)), "derive_edge", extra=extra)
     # The SECOND consumer of the same unbounded array (F-4efe0fad). `normal_break = m &
     # (min_dot < cos_thresh)` is False for a NaN, so an unreadable normal silently removed
     # its own break from the edge pass and `diag["normal_break_px"]` counted fewer, with no
     # clause anywhere. Same census, same class; `where` says which consumer refused.
-    require_readable_normals(n_cam, m, "derive_edge", extra=extra)
-    z = np.asarray(z, dtype=np.float64)
+    require_readable_normals(n_arr, m, "derive_edge", extra=extra)
+    z = z_arr
     if m.any():
         zc = _non_finite_census(z[m])
         if zc["n_non_finite"]:
@@ -786,10 +848,25 @@ def convention_digest(name, extra=None):
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _require_nonneg_int_radius(radius, extra=None):
+    if (isinstance(radius, bool) or type(radius).__name__ == "bool_"
+            or not isinstance(radius, (int, np.integer)) or int(radius) < 0):
+        ev = {"gate": None, "andon": "ArmatureError",
+              "clause": "softedge_radius_invalid",
+              "where": "encode_softedge",
+              "radius": repr(radius)}
+        ev.update(extra or {})
+        raise ArmatureError(
+            _context_prefix(extra)
+            + f"encode_softedge radius must be a non-negative integer, got {radius!r}",
+            ev)
+    return int(radius)
+
+
 def _box_blur_u8(plane, radius):
     """Separable box blur on a float plane; radius 0 returns the input unchanged."""
-    r = int(radius)
-    if r <= 0:
+    r = _require_nonneg_int_radius(radius)
+    if r == 0:
         return plane
     pad = np.pad(plane, r, mode="edge")
     kern = 2 * r + 1
@@ -826,6 +903,7 @@ def encode_softedge(edge, radius=2, extra=None):
     a box blur of radius `radius` — an authored falloff, not a detector. Non-finite
     refused via `encode_u8`.
     """
+    r = _require_nonneg_int_radius(radius, extra=extra)
     e = np.asarray(edge, dtype=np.float64)
     if e.ndim != 2:
         ev = {"gate": None, "andon": "ArmatureError",
@@ -839,13 +917,13 @@ def encode_softedge(edge, radius=2, extra=None):
     # Normalise any uint8 0/255 edge into [0,1] before blur.
     if e.max() > 1.0:
         e = e / 255.0
-    soft = _box_blur_u8(e, radius)
+    soft = _box_blur_u8(e, r)
     soft = np.clip(soft, 0.0, 1.0)
     out = encode_u8(soft, where="encode_softedge", extra=extra)
     return out, {
         "convention": "softedge",
         "digest": convention_digest("softedge"),
-        "radius": int(radius),
+        "radius": r,
         "ink_px": int((out > 0).sum()),
         "licence": CHANNEL_CONVENTIONS["softedge"]["licence"],
     }
@@ -907,7 +985,7 @@ def encode_flow(flow_uv, mask, max_mag, extra=None):
             + f"encode_flow expects HxWx2, got shape {f.shape}",
             ev)
     _require_nonempty_finite(f, "encode_flow", extra=extra)
-    m = np.asarray(mask) > 0
+    m = _require_spatial_agreement(mask, (("flow_uv", f, 3),), "encode_flow", extra=extra)
     u01 = np.clip(f[..., 0] / max_mag * 0.5 + 0.5, 0.0, 1.0)
     v01 = np.clip(f[..., 1] / max_mag * 0.5 + 0.5, 0.0, 1.0)
     r = encode_u8(u01, where="encode_flow.u", extra=extra)
@@ -925,7 +1003,7 @@ def encode_flow(flow_uv, mask, max_mag, extra=None):
     }
 
 
-def normalization_difference(d_per_frame, d_per_shot, mask):
+def normalization_difference(d_per_frame, d_per_shot, mask, extra=None):
     """P3's measurement: |per-frame - per-shot| over geometry pixels only.
 
     Returns (abs-difference image as float, stats dict). Pixels outside the mask are
@@ -933,8 +1011,13 @@ def normalization_difference(d_per_frame, d_per_shot, mask):
     than diluting them toward zero — a mean over the whole frame would mostly be
     measuring how much background there is.
     """
-    m = np.asarray(mask) > 0
-    diff = np.abs(np.asarray(d_per_frame, dtype=np.float64) - np.asarray(d_per_shot, dtype=np.float64))
+    a = np.asarray(d_per_frame, dtype=np.float64)
+    b = np.asarray(d_per_shot, dtype=np.float64)
+    m = _require_spatial_agreement(
+        mask, (("d_per_frame", a, 2), ("d_per_shot", b, 2)),
+        "normalization_difference", extra=extra,
+    )
+    diff = np.abs(a - b)
     diff = np.where(m, diff, 0.0)
     if not m.any():
         return diff, {"n_px": 0, "mean_abs": None, "max_abs": None,

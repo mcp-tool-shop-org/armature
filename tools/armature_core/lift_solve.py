@@ -275,6 +275,19 @@ MODEL = {
 }
 
 
+def _validate_face_and_foot_modes(face_mode, foot_mode):
+    if face_mode not in FACE_MODES:
+        raise SolveError(
+            f"face_mode={face_mode!r} is not one of {list(FACE_MODES)}",
+            {"gate": None, "andon": "SolveError", "clause": "unknown_face_mode",
+             "face_mode": face_mode, "known": list(FACE_MODES)})
+    if foot_mode not in FOOT_MODES:
+        raise SolveError(
+            f"foot_mode={foot_mode!r} is not one of {list(FOOT_MODES)}",
+            {"gate": None, "andon": "SolveError", "clause": "unknown_foot_mode",
+             "foot_mode": foot_mode, "known": list(FOOT_MODES)})
+
+
 def model_for(obs, face_mode="hold", foot_mode="ankle_as_toe"):
     """MODEL with optional mid-torso / crown / face / heel unlocks.
 
@@ -287,6 +300,13 @@ def model_for(obs, face_mode="hold", foot_mode="ankle_as_toe"):
     the mapped face sites are present (F-1beb140b). `foot_mode='heel'` gives ankle bones
     a heel twist datum instead of the underdetermined ankle-as-toe default (F-4c9a4d9e).
     """
+    _validate_face_and_foot_modes(face_mode, foot_mode)
+    if obs is not None and not isinstance(obs, dict):
+        raise SolveError(
+            f"model_for obs must be None or a dict of site positions, got "
+            f"{type(obs).__name__}",
+            {"gate": None, "andon": "SolveError",
+             "clause": "model_obs_not_a_dict", "got_type": type(obs).__name__})
     model = dict(MODEL)
     if obs is not None and "mid_torso" in obs:
         model["spine"] = ("direction", "mid_torso", "shoulder_mid", LATERAL_AXIS)
@@ -521,6 +541,14 @@ def sites_from_landmarks(world_landmarks):
     the caller's business — `convert_axes` is where that is dealt with, and it is measured
     rather than assumed.
     """
+    if (isinstance(world_landmarks, (str, bytes, dict))
+            or not hasattr(world_landmarks, "__len__")):
+        raise SolveError(
+            f"expected a sequence of {len(POSE_LANDMARKS)} world landmarks, got "
+            f"{type(world_landmarks).__name__}",
+            {"gate": None, "andon": "SolveError",
+             "clause": "landmark_list_not_a_sequence",
+             "got_type": type(world_landmarks).__name__})
     if len(world_landmarks) != len(POSE_LANDMARKS):
         raise SolveError(
             f"expected {len(POSE_LANDMARKS)} world landmarks, got {len(world_landmarks)}; "
@@ -529,8 +557,8 @@ def sites_from_landmarks(world_landmarks):
              "clause": "landmark_list_is_partial"})
     out = {}
     for site, idx in SITE_FROM_LANDMARK.items():
-        p = world_landmarks[idx]
-        out[site] = (float(p[0]), float(p[1]), float(p[2]))
+        out[site] = _require_finite_vec3(
+            world_landmarks[idx], f"world_landmarks[{idx}] ({site})")
     return out
 
 
@@ -673,16 +701,7 @@ def site_map_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_as_toe")
             f"hand_mode={hand_mode!r} is not one of ['mitten', 'articulated']",
             {"gate": None, "andon": "SolveError", "clause": "unknown_hand_mode",
              "hand_mode": hand_mode})
-    if face_mode not in FACE_MODES:
-        raise SolveError(
-            f"face_mode={face_mode!r} is not one of {list(FACE_MODES)}",
-            {"gate": None, "andon": "SolveError", "clause": "unknown_face_mode",
-             "face_mode": face_mode, "known": list(FACE_MODES)})
-    if foot_mode not in FOOT_MODES:
-        raise SolveError(
-            f"foot_mode={foot_mode!r} is not one of {list(FOOT_MODES)}",
-            {"gate": None, "andon": "SolveError", "clause": "unknown_foot_mode",
-             "foot_mode": foot_mode, "known": list(FOOT_MODES)})
+    _validate_face_and_foot_modes(face_mode, foot_mode)
     mapping = dict(SITE_FROM_LANDMARK)
     if hand_mode == "articulated":
         # Index→name kept for landmark-index callers (wave-34 pin); site→index is what
@@ -1063,8 +1082,35 @@ def round_trip_report(rest, obs, solved, diagonal, tol_frac=ROUND_TRIP_TOL_FRAC,
             "round_trip_report is a diagnostic and cannot be armed; call "
             "gate_round_trip(rest, obs, solved, diagonal[, tol_frac]) - it has no flag",
             {"gate": None, "andon": "SolveError", "clause": "diagnostic_cannot_be_armed"})
-    got = fk_sites(rest, solved)
+    diagonal = require_finite(
+        "bbox_diagonal",
+        repr(diagonal) if isinstance(diagonal, bool) or type(diagonal).__name__ == "bool_" else diagonal,
+        SolveError,
+        {"gate": None, "andon": "SolveError",
+         "clause": "round_trip_diagonal_not_positive"},
+        positive=True,
+    )
+    tol_frac = require_finite(
+        "tol_frac",
+        repr(tol_frac) if isinstance(tol_frac, bool) or type(tol_frac).__name__ == "bool_" else tol_frac,
+        SolveError,
+        {"gate": None, "andon": "SolveError",
+         "clause": "round_trip_tol_frac_not_finite"},
+        positive=False,
+    )
+    if tol_frac < 0.0:
+        raise SolveError(
+            f"round_trip_report tol_frac={tol_frac!r} must be non-negative",
+            {"gate": None, "andon": "SolveError",
+             "clause": "round_trip_tol_frac_negative", "tol_frac": tol_frac})
     tol = tol_frac * diagonal
+    if not math.isfinite(tol):
+        raise SolveError(
+            f"round_trip_report tol_frac={tol_frac!r} * diagonal={diagonal!r} is not finite",
+            {"gate": None, "andon": "SolveError",
+             "clause": "round_trip_tolerance_overflow",
+             "tol_frac": tol_frac, "diagonal": diagonal})
+    got = fk_sites(rest, solved)
     # The population this report claims to cover, written down before it is walked
     # (F-1831f75d). `n_sites` used to ride the evidence alone and nothing compared it to
     # the registered population, so a shrinking comparison carried an unchanged verdict:
@@ -1222,6 +1268,11 @@ def bone_length_residuals(rest, obs):
     skeleton. Reported per structure and as a fraction of that bone's own rest length —
     never as a length in metres, and never as one number for the whole figure.
     """
+    if not isinstance(rest, dict) or not isinstance(obs, dict):
+        raise SolveError(
+            "bone_length_residuals requires dict site tables for rest and obs",
+            {"gate": None, "andon": "SolveError",
+             "clause": "residuals_sites_not_a_dict"})
     out = {}
     for bone in _bones():
         rule = MODEL.get(bone.name)
@@ -1231,12 +1282,25 @@ def bone_length_residuals(rest, obs):
         head = bone.head
         if head not in obs or tail not in obs:
             continue
-        rest_len = _norm(_sub(rest[tail], rest[head]))
-        obs_len = _norm(_sub(obs[tail], obs[head]))
-        if rest_len <= 0:
-            raise SolveError(f"bone {bone.name!r} has zero rest length",
+        if head not in rest or tail not in rest:
+            raise SolveError(
+                f"rest landmarks missing {head!r} or {tail!r} for bone {bone.name!r}",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "residuals_missing_rest_site", "bone": bone.name})
+        r_head = _require_finite_vec3(rest[head], f"rest[{head!r}]")
+        r_tail = _require_finite_vec3(rest[tail], f"rest[{tail!r}]")
+        o_head = _require_finite_vec3(obs[head], f"obs[{head!r}]")
+        o_tail = _require_finite_vec3(obs[tail], f"obs[{tail!r}]")
+        rest_len = _norm(_sub(r_tail, r_head))
+        obs_len = _norm(_sub(o_tail, o_head))
+        if not math.isfinite(rest_len) or rest_len <= 0:
+            raise SolveError(f"bone {bone.name!r} has non-positive or non-finite rest length",
                 {"gate": None, "andon": "SolveError",
                  "clause": "bone_has_zero_rest_length"})
+        if not math.isfinite(obs_len):
+            raise SolveError(f"bone {bone.name!r} observed segment overflowed float range",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "observed_bone_length_not_finite", "bone": bone.name})
         out[bone.name] = {
             "rest_length": rest_len, "observed_length": obs_len,
             "residual_fraction": (obs_len - rest_len) / rest_len,
@@ -1343,12 +1407,23 @@ def require_motion_rotations(frames):
     Lazy-imports `resample.require_rotation` so this module stays importable without
     pulling the resampler's andons into every lift caller.
     """
+    if not isinstance(frames, (list, tuple)) or not frames:
+        raise SolveGate(
+            f"require_motion_rotations requires a non-empty list of frame dicts, got "
+            f"{type(frames).__name__} of len {len(frames) if hasattr(frames, '__len__') and not isinstance(frames, (str, bytes, dict)) else 0}",
+            {"clause": "motion_rotations_empty",
+             "gate": "SOLVE", "andon": "SolveGate"})
     from .resample import require_rotation
     for i, fr in enumerate(frames):
-        local = fr.get("local") or {}
+        if not isinstance(fr, dict) or not isinstance(fr.get("local"), dict):
+            raise SolveGate(
+                f"require_motion_rotations frame {i} must be a dict with a 'local' dict",
+                {"clause": "motion_rotations_frame_invalid",
+                 "gate": "SOLVE", "andon": "SolveGate", "frame": i})
+        local = fr["local"]
         for name, mat in local.items():
             require_rotation(_as_rotation_matrix(mat), f"frame {i}, bone {name!r}")
-    return {"n_frames": len(frames), "n_bones": len(frames[0].get("local") or {})}
+    return {"n_frames": len(frames), "n_bones": len(frames[0]["local"])}
 
 
 def dump_motion_record(frames, *, tool=None, tool_version=None, extra=None):
@@ -1378,17 +1453,53 @@ def dump_motion_record(frames, *, tool=None, tool_version=None, extra=None):
 
 
 def save_motion_record(path, frames, *, tool=None, tool_version=None, extra=None):
-    """Write a validated motion record JSON. Creates parent dirs."""
+    """Write a validated motion record JSON atomically. Creates parent dirs."""
     import json
     import os
+    import tempfile
     record = dump_motion_record(
         frames, tool=tool, tool_version=tool_version, extra=extra)
-    parent = os.path.dirname(os.path.abspath(path))
-    if parent:
+    try:
+        payload = json.dumps(record, indent=2, allow_nan=False)
+    except (ValueError, TypeError) as exc:
+        raise SolveError(
+            f"{path}: motion record cannot be serialised as strict JSON ({exc})",
+            {"gate": None, "andon": "SolveError",
+             "clause": "motion_record_not_json_serialisable",
+             "path": str(path)}) from exc
+    tmp_path = None
+    try:
+        abs_path = os.path.abspath(os.fspath(path))
+        parent = os.path.dirname(abs_path) or "."
+        base = os.path.basename(abs_path)
         os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(record, fh, indent=2)
+        fd, tmp_path = tempfile.mkstemp(prefix=f".{base}.", suffix=".tmp", dir=parent)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+        os.replace(tmp_path, abs_path)
+        tmp_path = None
+    except (OSError, TypeError) as exc:
+        raise SolveError(
+            f"{path}: failed to write motion record ({exc})",
+            {"gate": None, "andon": "SolveError",
+             "clause": "motion_record_write_failed",
+             "path": str(path)}) from exc
+    finally:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
     return record
+
+
+def _reject_motion_json_constant(tok, path):
+    raise SolveGate(
+        f"{path}: motion record contains non-finite JSON constant {tok!r}",
+        {"clause": "motion_record_non_finite_constant",
+         "gate": "SOLVE", "andon": "SolveGate",
+         "constant": tok, "path": str(path)})
 
 
 def load_motion_record(path):
@@ -1401,7 +1512,10 @@ def load_motion_record(path):
     import json
     try:
         with open(path, encoding="utf-8") as fh:
-            doc = json.load(fh)
+            doc = json.load(
+                fh,
+                parse_constant=lambda tok: _reject_motion_json_constant(tok, path),
+            )
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise SolveGate(
             f"{path}: failed to read motion record JSON ({exc})",

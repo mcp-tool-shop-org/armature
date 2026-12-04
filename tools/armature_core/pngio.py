@@ -29,7 +29,10 @@ Pillow remains the EXTERNAL_VERIFIER for the *writer*; the reader exists so the 
 law path stays inside this module.
 """
 
+import math
+import os
 import struct
+import tempfile
 import zlib
 
 import numpy as np
@@ -102,6 +105,20 @@ def _raw_scanlines(arr, bit_depth, channels):
     return bytes(out)
 
 
+def _format_distinct_value(v):
+    if isinstance(v, (bool, np.bool_)):
+        return bool(v)
+    if isinstance(v, (int, np.integer)):
+        return int(v)
+    try:
+        fv = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return repr(v)
+    if math.isfinite(fv) and fv.is_integer():
+        return int(fv)
+    return repr(fv) if not math.isfinite(fv) else fv
+
+
 def write_png(path, arr, bit_depth=8):
     """Write `arr` to `path` as a PNG. Returns the number of bytes written.
 
@@ -146,6 +163,13 @@ def write_png(path, arr, bit_depth=8):
              "shape": list(arr.shape), "height": int(arr.shape[0]),
              "width": int(arr.shape[1]), "path": str(path)})
 
+    if isinstance(bit_depth, bool) or type(bit_depth).__name__ == "bool_" or not isinstance(bit_depth, (int, np.integer)):
+        raise PngWriteError(
+            f"{path}: unsupported bit depth {bit_depth!r}",
+            {"gate": None, "andon": "PngWriteError", "clause": "unsupported_bit_depth",
+             "bit_depth": repr(bit_depth), "path": str(path)})
+    bit_depth = int(bit_depth)
+
     if bit_depth == 1:
         if color_type != COLOR_GRAY:
             raise PngWriteError(
@@ -153,8 +177,13 @@ def write_png(path, arr, bit_depth=8):
                 f"{arr.shape}",
                 {"gate": None, "andon": "PngWriteError", "clause": "bit1_not_grayscale",
                  "shape": list(arr.shape), "path": str(path)})
-        if not np.isin(np.unique(arr), (0, 1)).all():
-            _distinct = [int(v) for v in np.unique(arr)[:8]]
+        uniq = np.unique(arr)
+        try:
+            all_binary = bool(np.isin(uniq, (0, 1)).all())
+        except (TypeError, ValueError):
+            all_binary = False
+        if not all_binary:
+            _distinct = [_format_distinct_value(v) for v in uniq[:8]]
             raise PngWriteError(
                 f"{path}: bit_depth=1 needs an array of only 0 and 1, and this one carries "
                 f"{_distinct}",
@@ -177,8 +206,28 @@ def write_png(path, arr, bit_depth=8):
     idat = zlib.compress(_raw_scanlines(arr, bit_depth, channels), 6)
 
     blob = _PNG_MAGIC + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", idat) + _chunk(b"IEND", b"")
-    with open(path, "wb") as fh:
-        fh.write(blob)
+    tmp_path = None
+    try:
+        abs_path = os.path.abspath(os.fspath(path))
+        parent = os.path.dirname(abs_path) or "."
+        base = os.path.basename(abs_path)
+        fd, tmp_path = tempfile.mkstemp(prefix=f".{base}.", suffix=".tmp", dir=parent)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(blob)
+            fh.flush()
+        os.replace(tmp_path, abs_path)
+        tmp_path = None
+    except (OSError, TypeError) as exc:
+        raise PngWriteError(
+            f"{path}: failed to write PNG ({exc})",
+            {"gate": None, "andon": "PngWriteError", "clause": "png_write_failed",
+             "path": str(path)}) from exc
+    finally:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
     return len(blob)
 
 

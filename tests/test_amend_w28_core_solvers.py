@@ -970,7 +970,8 @@ PNG_REFUSALS = [
 
 #: WAVE 37 pin-fix: write_png + read_png both raise PngWriteError; measured raise sites.
 #: Stage A: _read_chunk propagates path and read_png adds limit/IEND/zlib guards.
-PNG_WRITE_ERROR_RAISE_COUNT = 28
+#: Stage B: non-bool/int bit_depth check and atomic write failure wrapper -> 30.
+PNG_WRITE_ERROR_RAISE_COUNT = 30
 
 @pytest.mark.parametrize("clause,arr,depth", PNG_REFUSALS,
                          ids=[c for c, _, _ in PNG_REFUSALS])

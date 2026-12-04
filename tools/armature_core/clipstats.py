@@ -190,6 +190,28 @@ def _stats(values):
     return out
 
 
+def _require_uniform_clip_frames(frames, where):
+    """Coerce frames to float arrays and refuse empty or mismatched frame shapes."""
+    seq = [_as_float(f) for f in frames]
+    if not seq:
+        return seq
+    expected = seq[0].shape
+    if seq[0].size == 0:
+        raise ClipStatsError(
+            f"{where}: frame 0 has empty dimensions {expected}",
+            {"gate": None, "andon": "ClipStatsError",
+             "clause": "empty_clip_frame", "where": where, "shape": list(expected)})
+    for idx, arr in enumerate(seq[1:], start=1):
+        if arr.shape != expected:
+            raise ClipStatsError(
+                f"{where}: frame {idx} shape {arr.shape} differs from frame 0 {expected}",
+                {"gate": None, "andon": "ClipStatsError",
+                 "clause": "clip_frame_shape_mismatch", "where": where,
+                 "index": idx, "shape": list(arr.shape),
+                 "expected_shape": list(expected)})
+    return seq
+
+
 def frame_deltas(frames):
     """Mean absolute difference between consecutive frames, over all three channels.
 
@@ -199,8 +221,9 @@ def frame_deltas(frames):
     figure — see the module docstring.
     """
     frames = list(frames)
-    per = [float(np.abs(_as_float(b) - _as_float(a)).mean())
-           for a, b in zip(frames, frames[1:])]
+    arrays = _require_uniform_clip_frames(frames, "frame_deltas")
+    per = [float(np.abs(b - a).mean())
+           for a, b in zip(arrays, arrays[1:])]
     return {"per_frame": per, "stats": _stats(per),
             "scale": scale_of(frames),
             "measures": ("mean absolute difference between consecutive frames, over the "
@@ -226,7 +249,8 @@ def luma_series(frames):
         for i in range(4):
             lo = i * step
             hi = len(deltas) if i == 3 else (i + 1) * step
-            segments[f"q{i + 1}"] = float(np.median(deltas[lo:hi]))
+            seg = [d for d in deltas[lo:hi] if math.isfinite(d)]
+            segments[f"q{i + 1}"] = float(np.median(seg)) if seg else None
     return {"mean_luma_per_frame": means,
             "mean_luma_over_clip": float(np.mean(finite_means)) if finite_means else None,
             "luma_range_over_clip": (float(max(finite_means) - min(finite_means))
@@ -258,12 +282,12 @@ def similarity_to_first(frames):
         return {"per_frame_mean_abs": [], "per_frame_correlation": [],
                 "stats_mean_abs": _stats([]), "stats_correlation": _stats([]),
                 "measures": "no frames were given, so there is nothing to compare"}
-    first = _as_float(frames[0])
+    arrays = _require_uniform_clip_frames(frames, "similarity_to_first")
+    first = arrays[0]
     fz = first.ravel() - first.mean()
     fz_norm = float(np.sqrt((fz * fz).sum()))
     per, corr = [], []
-    for f in frames:
-        a = _as_float(f)
+    for a in arrays:
         per.append(float(np.abs(a - first).mean()))
         az = a.ravel() - a.mean()
         an = float(np.sqrt((az * az).sum()))
@@ -322,10 +346,37 @@ def horizon_row(frame, band=None, tolerance=3, min_agreement=0.5):
     locked at row 1.0 with agreement 1.0 across exactly those frames, so the instrument
     read the scene as perfectly stable at the moment the scene had been destroyed.
     """
+    if (isinstance(tolerance, bool) or type(tolerance).__name__ == "bool_"
+            or not isinstance(tolerance, (int, float, np.integer, np.floating))
+            or not math.isfinite(float(tolerance)) or float(tolerance) < 0.0):
+        raise ClipStatsError(
+            f"horizon_row tolerance={tolerance!r} must be a non-negative finite number",
+            {"gate": None, "andon": "ClipStatsError",
+             "clause": "horizon_tolerance_invalid", "tolerance": repr(tolerance)})
+    tol_val = float(tolerance)
+    if (isinstance(min_agreement, bool) or type(min_agreement).__name__ == "bool_"
+            or not isinstance(min_agreement, (int, float, np.integer, np.floating))
+            or not math.isfinite(float(min_agreement))
+            or not (0.0 <= float(min_agreement) <= 1.0)):
+        raise ClipStatsError(
+            f"horizon_row min_agreement={min_agreement!r} must be finite in [0, 1]",
+            {"gate": None, "andon": "ClipStatsError",
+             "clause": "horizon_min_agreement_invalid",
+             "min_agreement": repr(min_agreement)})
+    min_ag_val = float(min_agreement)
+    if band is not None:
+        if (isinstance(band, (str, bytes, dict)) or not isinstance(band, (list, tuple))
+                or len(band) != 2
+                or any(isinstance(b, bool) or type(b).__name__ == "bool_"
+                       or not isinstance(b, (int, np.integer)) for b in band)):
+            raise ClipStatsError(
+                f"horizon_row band={band!r} must be a 2-tuple of integers",
+                {"gate": None, "andon": "ClipStatsError",
+                 "clause": "horizon_band_invalid", "band": repr(band)})
     lum = luma(frame)
     h, w = lum.shape
-    lo, hi = band if band else (1, h - 1)
-    lo, hi = max(1, int(lo)), min(h - 1, int(hi))
+    lo, hi = (int(band[0]), int(band[1])) if band is not None else (1, h - 1)
+    lo, hi = max(1, lo), min(h - 1, hi)
     if hi - lo < 2:
         raise ClipStatsError(
             f"band ({lo}, {hi}) leaves fewer than two rows to search",
@@ -340,7 +391,7 @@ def horizon_row(frame, band=None, tolerance=3, min_agreement=0.5):
     mid = np.median(grad, axis=0)
     has_edge = (peak - mid) > EDGE_RTOL * np.maximum(np.abs(peak), np.abs(mid))
     n_edge = int(has_edge.sum())
-    out = {"tolerance": tolerance, "min_agreement": min_agreement,
+    out = {"tolerance": tol_val, "min_agreement": min_ag_val,
            "n_columns": int(w), "n_columns_with_an_edge": n_edge,
            "scale": scale_of([frame]),
            "measures": ("the row of the room's strongest horizontal luminance edge, in "
@@ -355,9 +406,9 @@ def horizon_row(frame, band=None, tolerance=3, min_agreement=0.5):
         return out
     rows = (np.argmax(grad, axis=0) + lo)[has_edge]
     med = float(np.median(rows))
-    agreement = float(np.mean(np.abs(rows - med) <= tolerance))
+    agreement = float(np.mean(np.abs(rows - med) <= tol_val))
     strength = float(np.median(peak[has_edge]))
-    found = agreement >= min_agreement
+    found = agreement >= min_ag_val
     out.update({"row": med if found else None, "agreement": agreement,
                 "edge_strength": strength,
                 "verdict": ("found" if found else
@@ -478,6 +529,7 @@ def motion_aware_diagnostics(frames, motion_record, rest=None, obs=None,
     Consecutive-frame geodesic steps come from `resample.step_angles`. No new pixel
     heuristics — a bad lift is graded in lift/pose units rather than conflated luma deltas.
     """
+    frames = [] if frames is None else list(frames)
     if not frames:
         raise ClipStatsError(
             "motion_aware_diagnostics was given no decoded frames",
@@ -495,11 +547,26 @@ def motion_aware_diagnostics(frames, motion_record, rest=None, obs=None,
             {"gate": None, "andon": "ClipStatsError",
              "clause": "motion_diag_record_unreadable",
              "type": type(motion_record).__name__})
+    if not isinstance(motion_frames, (list, tuple)):
+        raise ClipStatsError(
+            f"motion_aware_diagnostics 'frames' must be a list/tuple of dicts, got "
+            f"{type(motion_frames).__name__}",
+            {"gate": None, "andon": "ClipStatsError",
+             "clause": "motion_diag_frames_not_a_list",
+             "type": type(motion_frames).__name__})
     if not motion_frames:
         raise ClipStatsError(
             "motion_aware_diagnostics motion record carries no frames",
             {"gate": None, "andon": "ClipStatsError",
              "clause": "motion_diag_empty_motion"})
+    for idx, fr in enumerate(motion_frames):
+        if not isinstance(fr, dict):
+            raise ClipStatsError(
+                f"motion_aware_diagnostics motion frame {idx} must be a dict, got "
+                f"{type(fr).__name__}",
+                {"gate": None, "andon": "ClipStatsError",
+                 "clause": "motion_diag_frame_not_a_dict",
+                 "index": idx, "type": type(fr).__name__})
     from . import lift_solve
     from . import resample as _resample
     step = _resample.step_angles(motion_frames)

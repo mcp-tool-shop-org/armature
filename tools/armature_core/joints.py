@@ -23,9 +23,12 @@ measured cross-section radius, never a length in metres.
 Nothing here is a gate. It produces an offset table; the maintainer decides on the sheet.
 """
 
+import math
+
 import numpy as np
 
 from .errors import LandmarkError
+from .parts import require_finite
 
 #: A candidate must be this round to be a ball at all (min bbox dimension over max).
 BALL_MIN_ASPECT = 0.58
@@ -84,8 +87,35 @@ def sphere_fit(points):
 
 def describe_shells(verts, labels):
     """One record per connected shell: sphere fit, bbox aspect, vertex count."""
-    verts = np.asarray(verts, dtype=np.float64)
+    verts_err = None
+    v_arr = None
+    try:
+        raw_verts = np.asarray(verts)
+        if raw_verts.dtype == bool:
+            raise TypeError("boolean vertex coordinates")
+        v_arr = np.asarray(raw_verts, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        verts_err = str(exc)
+    if v_arr is None or v_arr.ndim != 2 or v_arr.shape[1] != 3 or not len(v_arr):
+        raise LandmarkError(
+            f"describe_shells expected non-empty numeric (N, 3) vertices"
+            + (f": {verts_err}" if verts_err else f", got {v_arr.shape}"),
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "shells_verts_bad_shape",
+             "shape": [] if v_arr is None else list(v_arr.shape)})
+    verts = v_arr
+    if not np.isfinite(verts).all():
+        raise LandmarkError(
+            "describe_shells received non-finite vertex coordinates",
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "shells_verts_not_finite"})
     labels = np.asarray(labels)
+    if labels.ndim != 1 or len(labels) != len(verts):
+        raise LandmarkError(
+            f"describe_shells expected 1D labels of length {len(verts)}, got shape {labels.shape}",
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "shells_labels_mismatch",
+             "n_verts": int(len(verts)), "labels_shape": list(labels.shape)})
     out = []
     for shell in np.unique(labels):
         idx = np.flatnonzero(labels == shell)
@@ -116,13 +146,53 @@ def candidate_balls(shells, min_aspect=BALL_MIN_ASPECT, max_residual=BALL_MAX_RE
 
 def _limb_radius(derived, trace_key, z):
     """That limb's own measured cross-section radius nearest a height. Sizes the window."""
-    trace = derived["traces"].get(trace_key) or []
+    traces = derived.get("traces") if isinstance(derived, dict) else None
+    trace = traces.get(trace_key) if isinstance(traces, dict) else None
     if not trace:
         raise LandmarkError(f"no trace {trace_key!r} to size a ball against",
             {"gate": None, "andon": "LandmarkError",
              "clause": "no_trace_to_size_a_ball_against"})
-    near = min(trace, key=lambda p: abs(p["z"] - z))
-    return float(near["r_mean"])
+    for pt in trace:
+        pz = pt.get("z") if isinstance(pt, dict) else None
+        require_finite(
+            "trace.z",
+            repr(pz) if isinstance(pz, bool) or type(pz).__name__ == "bool_" else pz,
+            LandmarkError,
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "limb_trace_z_not_finite", "trace": trace_key},
+            positive=False,
+        )
+    near = min(trace, key=lambda p: abs(float(p["z"]) - z))
+    raw_r = near.get("r_mean") if isinstance(near, dict) else None
+    return require_finite(
+        "r_mean",
+        repr(raw_r) if isinstance(raw_r, bool) or type(raw_r).__name__ == "bool_" else raw_r,
+        LandmarkError,
+        {"gate": None, "andon": "LandmarkError",
+         "clause": "limb_radius_not_positive",
+         "trace": trace_key, "r_mean": repr(raw_r)},
+        positive=True,
+    )
+
+
+def _landmark_vec3(marks, site):
+    raw = marks[site]
+    if isinstance(raw, (str, bytes, dict)) or not hasattr(raw, "__len__") or len(raw) != 3:
+        raise LandmarkError(
+            f"landmark {site!r} is {raw!r}, expected a 3-vector",
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "landmark_not_a_3vector", "site": site})
+    vals = []
+    for c in raw:
+        vals.append(require_finite(
+            f"landmark.{site}",
+            repr(c) if isinstance(c, bool) or type(c).__name__ == "bool_" else c,
+            LandmarkError,
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "landmark_not_finite_3vector", "site": site},
+            positive=False,
+        ))
+    return np.asarray(vals, dtype=np.float64)
 
 
 def snap_sites_to_balls(derived, balls, snappable=SNAPPABLE,
@@ -152,6 +222,37 @@ def snap_sites_to_balls(derived, balls, snappable=SNAPPABLE,
             {"gate": None, "andon": "LandmarkError",
              "clause": "character_class_mismatch",
              "character_class": cls, "adapter": "mannequin_balls"})
+    search_fraction = require_finite(
+        "search_fraction",
+        repr(search_fraction) if isinstance(search_fraction, bool) or type(search_fraction).__name__ == "bool_" else search_fraction,
+        LandmarkError,
+        {"gate": None, "andon": "LandmarkError",
+         "clause": "search_fraction_not_positive"},
+        positive=True,
+    )
+    if (isinstance(radius_window, (str, bytes, dict))
+            or not hasattr(radius_window, "__len__") or len(radius_window) != 2):
+        raise LandmarkError(
+            f"radius_window must be a 2-tuple (lo, hi) of positive finite numbers, got {radius_window!r}",
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "radius_window_invalid", "radius_window": repr(radius_window)})
+    rw_bounds = [
+        require_finite(
+            f"radius_window[{idx}]",
+            repr(val) if isinstance(val, bool) or type(val).__name__ == "bool_" else val,
+            LandmarkError,
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "radius_window_not_positive"},
+            positive=True,
+        )
+        for idx, val in enumerate(radius_window)
+    ]
+    rw_lo, rw_hi = rw_bounds
+    if rw_lo > rw_hi:
+        raise LandmarkError(
+            f"radius_window lower bound {rw_lo!r} exceeds upper bound {rw_hi!r}",
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "radius_window_inverted", "lo": rw_lo, "hi": rw_hi})
     marks = dict(derived["landmarks"])
     pool = list(balls)
 
@@ -169,15 +270,17 @@ def snap_sites_to_balls(derived, balls, snappable=SNAPPABLE,
                 {"gate": None, "andon": "LandmarkError",
                  "clause": "snappable_segment_endpoint_missing",
                  "site": site, "missing": missing_ends})
-        here = np.asarray(marks[site], dtype=np.float64)
-        seg_len = float(np.linalg.norm(np.asarray(marks[seg_a]) - np.asarray(marks[seg_b])))
+        here = _landmark_vec3(marks, site)
+        pt_a = _landmark_vec3(marks, seg_a)
+        pt_b = _landmark_vec3(marks, seg_b)
+        seg_len = float(np.linalg.norm(pt_a - pt_b))
         if seg_len <= 0:
             raise LandmarkError(f"segment {seg_a}->{seg_b} has zero length; it cannot bound "
                                 f"a search radius for {site!r}",
                 {"gate": None, "andon": "LandmarkError",
                  "clause": "segment_has_zero_length"})
-        limb_r = _limb_radius(derived, trace_key, here[2])
-        lo, hi = radius_window[0] * limb_r, radius_window[1] * limb_r
+        limb_r = _limb_radius(derived, trace_key, float(here[2]))
+        lo, hi = rw_lo * limb_r, rw_hi * limb_r
         tol = search_fraction * seg_len
         for ball in pool:
             if not (lo <= ball["radius"] <= hi):

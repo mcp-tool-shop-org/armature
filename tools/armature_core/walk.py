@@ -42,6 +42,7 @@ double support) is then a *measurement*, reported by `foot_slip`, not a hope.
 """
 
 import math
+import numbers
 
 from .errors import ArmatureError, GateFailure
 from .parts import require_finite
@@ -189,6 +190,30 @@ def _finite_float(name, value):
         positive=False)
 
 
+def _require_phase_counts(n_walk, n_decel, n_gesture, n_hold, where="GaitParams"):
+    counts = {}
+    for name, raw in (("n_walk", n_walk), ("n_decel", n_decel),
+                      ("n_gesture", n_gesture), ("n_hold", n_hold)):
+        if (isinstance(raw, bool) or type(raw).__name__ == "bool_"
+                or not isinstance(raw, numbers.Integral)):
+            raise WalkError(
+                f"{name}={raw!r} ({where}) must be a non-bool integer",
+                {"gate": None, "andon": "WalkError",
+                 "clause": "phase_count_not_an_integer",
+                 "where": where, "param": name, "value": repr(raw)})
+        counts[name] = int(raw)
+    if min(counts.values()) < 1:
+        raise WalkError(
+            f"every phase must be at least one frame long, and this gait was given "
+            f"n_walk={counts['n_walk']} n_decel={counts['n_decel']} "
+            f"n_gesture={counts['n_gesture']} n_hold={counts['n_hold']}",
+            {"gate": None, "andon": "WalkError", "clause": "phase_shorter_than_a_frame",
+             "where": where,
+             "n_walk": counts["n_walk"], "n_decel": counts["n_decel"],
+             "n_gesture": counts["n_gesture"], "n_hold": counts["n_hold"]})
+    return counts
+
+
 def require_at_least_one_step(steps, where="GaitParams"):
     """Refuse a step count a walk cannot be authored from. One implementation, two callers.
 
@@ -201,16 +226,13 @@ def require_at_least_one_step(steps, where="GaitParams"):
     lives in a function both callers use, the way `gate_stance_frac_is_modelled` already
     does for its own attribute, and `where` says which door it fired at.
     """
-    try:
-        n_steps = -1 if isinstance(steps, bool) else int(steps)
-    except (TypeError, ValueError, OverflowError):
-        n_steps = -1
-    if n_steps < 1:
+    if (isinstance(steps, bool) or type(steps).__name__ == "bool_"
+            or not isinstance(steps, numbers.Integral) or int(steps) < 1):
         raise WalkError(
-            f"a walk needs at least one step ({where}); {steps} was asked for",
+            f"a walk needs at least one step ({where}); integer {steps!r} was asked for",
             {"gate": None, "andon": "WalkError", "clause": "no_steps",
-             "where": where, "steps": steps})
-    return n_steps
+             "where": where, "steps": repr(steps)})
+    return int(steps)
 
 
 def _planted_set(u, stance_frac, offset=CONTRALATERAL_OFFSET):
@@ -434,11 +456,12 @@ class GaitParams:
         gesture_wrist_deg=12.0,
         heading_deg=None,
     ):
-        self.n_walk = int(n_walk)
-        self.n_decel = int(n_decel)
-        self.n_gesture = int(n_gesture)
-        self.n_hold = int(n_hold)
-        self.steps = int(steps)
+        counts = _require_phase_counts(n_walk, n_decel, n_gesture, n_hold, where="GaitParams")
+        self.n_walk = counts["n_walk"]
+        self.n_decel = counts["n_decel"]
+        self.n_gesture = counts["n_gesture"]
+        self.n_hold = counts["n_hold"]
+        self.steps = require_at_least_one_step(steps, where="GaitParams")
         if named_gait is not None:
             if named_gait not in NAMED_GAITS:
                 raise WalkError(
@@ -471,15 +494,6 @@ class GaitParams:
         # = keyframed bearing (held between keys).
         self.heading_deg = heading_deg
 
-        if min(self.n_walk, self.n_decel, self.n_gesture, self.n_hold) < 1:
-            raise WalkError(
-                f"every phase must be at least one frame long, and this gait was given "
-                f"n_walk={self.n_walk} n_decel={self.n_decel} "
-                f"n_gesture={self.n_gesture} n_hold={self.n_hold}",
-                {"gate": None, "andon": "WalkError", "clause": "phase_shorter_than_a_frame",
-                 "n_walk": self.n_walk, "n_decel": self.n_decel,
-                 "n_gesture": self.n_gesture, "n_hold": self.n_hold})
-        require_at_least_one_step(self.steps)
         if not math.isfinite(self.stance_frac) or not (0.0 < self.stance_frac < 1.0):
             raise WalkError(
                 f"stance_frac={self.stance_frac}; a leg must spend part of the cycle on "
@@ -662,10 +676,18 @@ def _stance_delta(s_of, L, a, b, amp_a, amp_b, key):
 
 def resolve_heading_schedule(heading_deg, n_frames):
     """Expand heading_deg into a per-frame yaw list (degrees). None → all zeros."""
+    if (isinstance(n_frames, bool) or type(n_frames).__name__ == "bool_"
+            or not isinstance(n_frames, numbers.Integral) or int(n_frames) < 0):
+        raise WalkError(
+            f"n_frames={n_frames!r} must be a non-negative integer",
+            {"gate": None, "andon": "WalkError", "clause": "heading_n_frames_invalid",
+             "n_frames": repr(n_frames)})
     n = int(n_frames)
     if heading_deg is None:
         return [0.0] * n
-    if isinstance(heading_deg, (int, float)):
+    if (isinstance(heading_deg, (int, float))
+            and not isinstance(heading_deg, bool)
+            and type(heading_deg).__name__ != "bool_"):
         yaw = float(heading_deg)
         if not math.isfinite(yaw):
             raise WalkError(
@@ -674,7 +696,8 @@ def resolve_heading_schedule(heading_deg, n_frames):
                  "clause": "heading_not_finite", "heading_deg": heading_deg})
         return [yaw] * n
     if isinstance(heading_deg, (list, tuple)) and heading_deg:
-        if all(isinstance(v, (int, float)) for v in heading_deg):
+        if all(isinstance(v, (int, float)) and not isinstance(v, bool)
+               and type(v).__name__ != "bool_" for v in heading_deg):
             if len(heading_deg) != n:
                 raise WalkError(
                     f"heading_deg sequence length {len(heading_deg)} != n_frames {n}",
@@ -692,8 +715,15 @@ def resolve_heading_schedule(heading_deg, n_frames):
             keys = []
             for i, raw in enumerate(heading_deg):
                 try:
-                    fr = int(raw["frame"])
-                    yaw = float(raw["heading_deg"])
+                    raw_fr = raw["frame"]
+                    raw_yaw = raw["heading_deg"]
+                    if (isinstance(raw_fr, bool) or type(raw_fr).__name__ == "bool_"
+                            or not isinstance(raw_fr, numbers.Integral)):
+                        raise TypeError("frame must be a non-bool integer")
+                    if isinstance(raw_yaw, bool) or type(raw_yaw).__name__ == "bool_":
+                        raise TypeError("heading_deg must not be bool")
+                    fr = int(raw_fr)
+                    yaw = float(raw_yaw)
                 except (KeyError, TypeError, ValueError) as exc:
                     raise WalkError(
                         f"heading key {i} is missing or unreadable ({exc})",
@@ -839,6 +869,10 @@ def build_gait(performer, params):
     # (F-bed000c4). `steps` reaches `_phase_schedule` as omega's numerator, so a value
     # mutated after construction sets the cadence of the authored ground truth.
     require_at_least_one_step(getattr(p, "steps", 1), where="build_gait")
+    _require_phase_counts(
+        getattr(p, "n_walk", None), getattr(p, "n_decel", None),
+        getattr(p, "n_gesture", None), getattr(p, "n_hold", None),
+        where="build_gait")
     fy = performer.facing_y_sign
     lx = performer.left_x_sign
     L = performer.leg_length
@@ -1094,6 +1128,29 @@ def foot_slip(fk, ground_margin_frac=0.25):
     Both gate nothing. The maintainer's eye on the preview is the judge; these say where to
     look.
     """
+    fk_list = (list(fk)
+               if not isinstance(fk, (str, bytes, dict)) and hasattr(fk, "__iter__")
+               else None)
+    if not fk_list:
+        raise WalkError(
+            f"foot_slip requires a non-empty sequence of FK frame records, got {type(fk).__name__}",
+            {"gate": None, "andon": "WalkError", "clause": "empty_fk_frames",
+             "n_frames": 0})
+    fk = fk_list
+    try:
+        margin = (
+            float("nan")
+            if isinstance(ground_margin_frac, bool) or type(ground_margin_frac).__name__ == "bool_"
+            else float(ground_margin_frac)
+        )
+    except (TypeError, ValueError):
+        margin = float("nan")
+    if not math.isfinite(margin) or not (0.0 <= margin <= 1.0):
+        raise WalkError(
+            f"ground_margin_frac={ground_margin_frac!r} must be a finite number in [0, 1]",
+            {"gate": None, "andon": "WalkError",
+             "clause": "ground_margin_frac_out_of_range",
+             "ground_margin_frac": repr(ground_margin_frac)})
     report = {}
     speeds = []
     for a, b in zip(fk, fk[1:]):
@@ -1146,7 +1203,7 @@ def foot_slip(fk, ground_margin_frac=0.25):
         zs = [f[key][2] for f in fk]
         lo, hi = min(zs), max(zs)
         span = hi - lo
-        threshold = lo + ground_margin_frac * span if span > 0 else lo
+        threshold = lo + margin * span if span > 0 else lo
         contacts, run = [], []
         for f in fk:
             if f[key][2] <= threshold:

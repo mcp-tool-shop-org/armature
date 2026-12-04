@@ -22,6 +22,7 @@ Blender 5.2 API notes, all measured on this rig 2026-08-10 rather than inherited
 
 import hashlib
 import math
+import numbers
 import os
 
 import bpy
@@ -339,18 +340,19 @@ def _evaluated_world_vertices(objects, census=None):
                             "reason": "to_mesh_raised_runtime_error",
                             "detail": str(exc)})
             continue
-        if me is None or len(me.vertices) == 0:
-            dropped.append({"name": str(getattr(ob, "name", ob)),
-                            "reason": ("to_mesh_returned_none" if me is None
-                                       else "evaluated_mesh_has_no_vertices")})
+        try:
+            if me is None or len(me.vertices) == 0:
+                dropped.append({"name": str(getattr(ob, "name", ob)),
+                                "reason": ("to_mesh_returned_none" if me is None
+                                           else "evaluated_mesh_has_no_vertices")})
+                continue
+            co = np.empty(len(me.vertices) * 3, dtype=np.float64)
+            me.vertices.foreach_get("co", co)
+            co = co.reshape(-1, 3)
+            M = np.array(ev.matrix_world, dtype=np.float64)
+            chunks.append(co @ M[:3, :3].T + M[:3, 3])
+        finally:
             ev.to_mesh_clear()
-            continue
-        co = np.empty(len(me.vertices) * 3, dtype=np.float64)
-        me.vertices.foreach_get("co", co)
-        co = co.reshape(-1, 3)
-        M = np.array(ev.matrix_world, dtype=np.float64)
-        chunks.append(co @ M[:3, :3].T + M[:3, 3])
-        ev.to_mesh_clear()
     pts = (np.zeros((0, 3), dtype=np.float64) if not chunks
            else np.concatenate(chunks, axis=0))
     if census is not None:
@@ -828,6 +830,8 @@ def auto_radius(sphere_radius, lens_mm, sensor_mm, width, height, margin):
 def orbit_azimuth(frame_index, count, start_deg, sweep_deg):
     """Azimuth of one frame. `sweep` is the angle of the closed path: frame `count`
     would coincide with frame 0, so a 360 sweep does not render the first pose twice."""
+    import math as _math
+
     try:
         _n = int(count)
     except (TypeError, ValueError, OverflowError):
@@ -837,21 +841,93 @@ def orbit_azimuth(frame_index, count, start_deg, sweep_deg):
             f"orbit_azimuth needs count >= 1, got {count!r}",
             {"gate": None, "andon": "CameraGeometry",
              "clause": "orbit_count_not_positive", "count": repr(count)})
-    return start_deg + sweep_deg * (frame_index / float(_n))
+    vals = {}
+    for _name, _raw in (("frame_index", frame_index),
+                        ("start_deg", start_deg),
+                        ("sweep_deg", sweep_deg)):
+        if isinstance(_raw, bool) or type(_raw).__name__ == "bool_":
+            _f = float("nan")
+        else:
+            try:
+                _f = float(_raw)
+            except (TypeError, ValueError, OverflowError):
+                _f = float("nan")
+        if not _math.isfinite(_f):
+            raise CameraGeometry(
+                f"orbit_azimuth {_name}={_raw!r} is not a finite non-bool number",
+                {"gate": None, "andon": "CameraGeometry",
+                 "clause": "orbit_angle_not_finite",
+                 "param": _name, "value": repr(_raw)})
+        vals[_name] = _f
+    return vals["start_deg"] + vals["sweep_deg"] * (vals["frame_index"] / float(_n))
 
 
 def orbit_matrix(target, radius, elevation_deg, azimuth_deg):
-    el = math.radians(elevation_deg)
-    az = math.radians(azimuth_deg)
+    t_vals = []
+    if not isinstance(target, (str, bytes, dict, set, frozenset)):
+        try:
+            raw_seq = tuple(target)
+        except TypeError:
+            raw_seq = ()
+        if len(raw_seq) == 3:
+            for v in raw_seq:
+                if isinstance(v, bool) or type(v).__name__ == "bool_":
+                    t_vals = []
+                    break
+                try:
+                    fv = float(v)
+                except (TypeError, ValueError, OverflowError):
+                    t_vals = []
+                    break
+                if not math.isfinite(fv):
+                    t_vals = []
+                    break
+                t_vals.append(fv)
+    if len(t_vals) != 3:
+        raise CameraGeometry(
+            f"orbit_matrix target={target!r} is not three finite non-bool numbers",
+            {"gate": None, "andon": "CameraGeometry",
+             "clause": "orbit_target_not_finite", "target": repr(target)})
+    try:
+        r = float("nan") if isinstance(radius, bool) or type(radius).__name__ == "bool_" else float(radius)
+    except (TypeError, ValueError, OverflowError):
+        r = float("nan")
+    if not (math.isfinite(r) and r > 0.0):
+        raise CameraGeometry(
+            f"orbit_matrix radius={radius!r} must be a finite positive distance",
+            {"gate": None, "andon": "CameraGeometry",
+             "clause": "orbit_radius_not_positive", "radius": repr(radius)})
+    ang = {}
+    for _name, _raw in (("elevation_deg", elevation_deg), ("azimuth_deg", azimuth_deg)):
+        try:
+            fv = float("nan") if isinstance(_raw, bool) or type(_raw).__name__ == "bool_" else float(_raw)
+        except (TypeError, ValueError, OverflowError):
+            fv = float("nan")
+        if not math.isfinite(fv):
+            raise CameraGeometry(
+                f"orbit_matrix {_name}={_raw!r} is not a finite non-bool angle",
+                {"gate": None, "andon": "CameraGeometry",
+                 "clause": "orbit_matrix_angle_not_finite",
+                 "param": _name, "value": repr(_raw)})
+        ang[_name] = fv
+    el = math.radians(ang["elevation_deg"])
+    az = math.radians(ang["azimuth_deg"])
+    if abs(math.cos(el)) < 1e-9:
+        raise CameraGeometry(
+            f"orbit_matrix elevation_deg={ang['elevation_deg']!r} looks straight up/down "
+            f"(cos(el)={math.cos(el):.3e}); camera roll is gimbal-degenerate",
+            {"gate": None, "andon": "CameraGeometry",
+             "clause": "orbit_elevation_gimbal_lock",
+             "elevation_deg": ang["elevation_deg"]})
     offset = mathutils.Vector(
         (
-            radius * math.cos(el) * math.cos(az),
-            radius * math.cos(el) * math.sin(az),
-            radius * math.sin(el),
+            r * math.cos(el) * math.cos(az),
+            r * math.cos(el) * math.sin(az),
+            r * math.sin(el),
         )
     )
-    pos = mathutils.Vector(tuple(target)) + offset
-    direction = mathutils.Vector(tuple(target)) - pos
+    pos = mathutils.Vector(tuple(t_vals)) + offset
+    direction = mathutils.Vector(tuple(t_vals)) - pos
     rot = direction.to_track_quat("-Z", "Y").to_matrix().to_4x4()
     return mathutils.Matrix.Translation(pos) @ rot
 
@@ -880,6 +956,15 @@ def projected_bbox_px(cam, objects, width, height, scene=None):
     Pass `scene` and this filters by render visibility itself (F-0e29613a); omit it and
     the caller carries that obligation. See `_points_to_measure`.
     """
+    for _name, _raw in (("width", width), ("height", height)):
+        if (isinstance(_raw, bool) or type(_raw).__name__ == "bool_"
+                or not isinstance(_raw, numbers.Integral) or int(_raw) <= 0):
+            raise CameraGeometry(
+                f"projected_bbox_px {_name}={_raw!r} must be a positive integer",
+                {"gate": None, "andon": "CameraGeometry",
+                 "clause": "projected_bbox_frame_size_not_positive",
+                 _name: repr(_raw), "width": repr(width), "height": repr(height)})
+    width, height = int(width), int(height)
     depsgraph = bpy.context.evaluated_depsgraph_get()
     pts = _points_to_measure(objects, scene)
     if pts.shape[0] == 0:
@@ -1118,6 +1203,13 @@ def render_frame(scene, outputs, frame_index, exr_dir):
     now names has been shown to exist, to be non-empty, and to differ from whatever stood
     at that path before this call ran.
     """
+    if not outputs:
+        raise RenderedFrame(
+            f"frame {frame_index}: render_frame called with empty outputs",
+            {"gate": "FRAME", "andon": "RenderedFrame",
+             "clause": "no_render_outputs",
+             "frame_index": repr(frame_index) if isinstance(frame_index, bool) else int(frame_index),
+             "exr_dir": exr_dir})
     stem = f"{frame_index:05d}_"
     paths = {tag: os.path.join(exr_dir, tag, f"{stem}{tag}.exr") for tag in outputs}
     before = {tag: _channel_snapshot(p) for tag, p in paths.items()}

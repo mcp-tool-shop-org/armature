@@ -174,12 +174,30 @@ def _require_finite_deg(name, val):
     return f
 
 
+def _require_finite_index(val):
+    f = None
+    if not (isinstance(val, bool) or type(val).__name__ == "bool_"):
+        try:
+            cand = float(val)
+            if math.isfinite(cand):
+                f = cand
+        except (TypeError, ValueError, OverflowError):
+            f = None
+    if f is None:
+        raise SpecError(
+            f"frame index {val!r} is not a finite non-bool number",
+            {"gate": None, "andon": "SpecError",
+             "clause": "arc_frame_index_not_finite", "value": repr(val)})
+    return f
+
+
 def angle_at_frame(index, count, start_deg, end_deg):
     """The authored angle at control frame `index`, in degrees."""
     count = _require_arc_count(count)
+    idx = _require_finite_index(index)
     start_deg = _require_finite_deg("start_deg", start_deg)
     end_deg = _require_finite_deg("end_deg", end_deg)
-    return start_deg + (end_deg - start_deg) * (index / float(count - 1))
+    return start_deg + (end_deg - start_deg) * (idx / float(count - 1))
 
 
 def rotate_about_y(point, pivot, deg):
