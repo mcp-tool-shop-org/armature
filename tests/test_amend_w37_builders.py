@@ -331,3 +331,167 @@ def test_orphan_specs_carry_retired_status():
         # shotspec ignores _-prefixed keys; bare status/retired_note would SpecError.
         assert doc.get("_status") == "retired-control-spec"
         assert "_retired_note" in doc
+
+
+# ---- F-8c1d4ebb: routes uploads / submit + ledger / fetch --route
+
+
+def test_routes_uploads_catalog_resolution_and_dry_run(tmp_path, capsys):
+    png = tmp_path / "start.png"
+    png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 24)
+    out = tmp_path / "uploads.json"
+
+    # (1) Dispatcher-level --dry-run prints planned command with --route=i2v without writing.
+    rc = BRP.main([
+        "uploads", "--route=E11", "--dry-run", "--",
+        f"--start-frame={png}", f"--out={out}", "--dry-run",
+    ])
+    assert rc == 0
+    raw = capsys.readouterr().out
+    assert "ROUTES_UPLOADS" in raw
+    assert "--route=i2v" in raw
+    assert "ROUTES_DISPATCH_DRY_RUN" in raw
+    ok = load_ok_payload(raw, "ROUTES_OK")
+    assert ok["dry_run"] is True and ok["cmd"] == "uploads"
+    assert not out.exists()
+
+    # (2) End-to-end offline execution forwarding --dry-run to build_uploads_payload.py.
+    rc2 = BRP.main([
+        "uploads", "--route=E11", "--",
+        f"--start-frame={png}", f"--out={out}", "--dry-run",
+    ])
+    assert rc2 == 0
+    raw2 = capsys.readouterr().out
+    load_ok_payload(raw2, "ROUTES_OK")
+    assert out.is_file()
+    written = json.loads(out.read_text(encoding="utf-8"))
+    assert "start_frame" in written and written["start_frame"].endswith(".png")
+
+    # (3) Overwrite gate is preserved through routes uploads (child halts exit 2).
+    rc3 = BRP.main([
+        "uploads", "--route=E11", "--",
+        f"--start-frame={png}", f"--out={out}", "--dry-run",
+    ])
+    assert rc3 == 2
+
+
+def test_routes_submit_injects_seeds_and_preserves_gates(tmp_path, capsys):
+    import gate_saved_graph as GSG
+    from test_amend_w14_builders import ASSEMBLY_API, ASSEMBLY_SAVED, _builder_record
+
+    # (1) Dispatcher-level --dry-run injects --seeds=specs/E13-seeds.json.
+    rc = BRP.main([
+        "submit", "--route=E13", "--dry-run", "--",
+        "--api=a.json", "--saved=s.json", "--admission=ad.json", "--dry-run",
+    ])
+    assert rc == 0
+    raw = capsys.readouterr().out
+    assert "ROUTES_SUBMIT" in raw
+    assert "--seeds=specs/E13-seeds.json" in raw
+    assert "ROUTES_DISPATCH_DRY_RUN" in raw
+    assert load_ok_payload(raw, "ROUTES_OK")["cmd"] == "submit"
+
+    # (2) Real admitted offline --dry-run execution through routes submit (missing --arm refused, valid --arm passes).
+    work = tmp_path / "admit"
+    work.mkdir()
+    api_path = work / "g.api.json"
+    saved_path = work / "g.saved.json"
+    api_path.write_text(json.dumps(ASSEMBLY_API), encoding="utf-8")
+    saved_path.write_text(json.dumps(ASSEMBLY_SAVED), encoding="utf-8")
+    rec_path = work / "rec.json"
+    rec_path.write_text(json.dumps(_builder_record(
+        ASSEMBLY_API, family="wan", carries_no_sampler=True, frame=(832, 480, 81))),
+        encoding="utf-8")
+    adm_path = work / "admission.json"
+    assert GSG.main([
+        f"--saved={saved_path}", f"--api={api_path}",
+        f"--seeds={E13_SEEDS}", f"--out={adm_path}", f"--record={rec_path}",
+        "--frame=832,480,81",
+    ]) == 0
+    capsys.readouterr()
+
+    # Preserves per_arm gate when --arm omitted on E13.
+    rc_no_arm = BRP.main([
+        "submit", "--route=E13", "--",
+        f"--api={api_path}", f"--saved={saved_path}",
+        f"--admission={adm_path}", f"--record={rec_path}",
+        f"--ledger={tmp_path / 'led.json'}",
+        "--frame=832,480,81", "--dry-run",
+    ])
+    assert rc_no_arm == 2
+
+    # Real subprocess run captures both child SUBMIT_COMFY_CLOUD_OK and parent ROUTES_OK.
+    import subprocess
+    import sys as _sys
+    env = dict(os.environ, PYTHONPATH=f"{REPO}{os.pathsep}{REPO / 'tools'}")
+    proc = subprocess.run([
+        _sys.executable, str(REPO / "tools" / "build_routes_payload.py"),
+        "submit", "--route=E13", "--",
+        f"--api={api_path}", f"--saved={saved_path}",
+        f"--admission={adm_path}", f"--record={rec_path}",
+        f"--ledger={tmp_path / 'led.json'}",
+        "--arm=A1", "--frame=832,480,81", "--dry-run",
+    ], capture_output=True, text=True, check=False, env=env)
+    assert proc.returncode == 0, (proc.stdout, proc.stderr)
+    sub_ok = load_ok_payload(proc.stdout, "SUBMIT_COMFY_CLOUD_OK")
+    assert sub_ok["dry_run"] is True and sub_ok["arm"] == "A1"
+    assert load_ok_payload(proc.stdout, "ROUTES_OK")["cmd"] == "submit"
+
+
+def test_routes_ledger_and_fetch_route_resolution(tmp_path, capsys):
+    # ledger --route=E13 resolves specs/E13-seeds.json without --seeds.
+    rc = BRP.main(["ledger", "--route=E13", "--arm=A1"])
+    assert rc == 0
+    led_out = capsys.readouterr().out
+    led_rec = load_ok_payload(led_out, "ROUTES_LEDGER_OK")
+    assert led_rec["route"] == "E13"
+    assert led_rec["ceiling_submissions"] == 4
+    assert led_rec["arm"] == "A1"
+
+    # ledger with neither --seeds nor --route refuses cleanly.
+    with pytest.raises(BRP.RoutesGate) as ei_miss:
+        BRP.main(["ledger"])
+    assert ei_miss.value.evidence["clause"] == "missing_required"
+
+    # fetch --route=E09 selects fetch_t2v_run.py without injecting --route=t2v.
+    rc_t2v = BRP.main(["fetch", "--route=E09", "--dry-run", "--", "--dump=d.json", "--out=o"])
+    assert rc_t2v == 0
+    out_t2v = capsys.readouterr().out
+    disp_t2v = json.loads(next(
+        ln[len("ROUTES_DISPATCH_DRY_RUN "):] for ln in out_t2v.splitlines()
+        if ln.startswith("ROUTES_DISPATCH_DRY_RUN ")))
+    assert disp_t2v["builder"] == "fetch_t2v_run.py"
+    assert "--route=t2v" not in disp_t2v["cmd"]
+
+    # fetch --route=E11 selects fetch_run.py and injects --route=i2v.
+    rc_i2v = BRP.main(["fetch", "--route=E11", "--dry-run", "--", "--dump=d.json", "--run=r"])
+    assert rc_i2v == 0
+    out_i2v = capsys.readouterr().out
+    disp_i2v = json.loads(next(
+        ln[len("ROUTES_DISPATCH_DRY_RUN "):] for ln in out_i2v.splitlines()
+        if ln.startswith("ROUTES_DISPATCH_DRY_RUN ")))
+    assert disp_i2v["builder"] == "fetch_run.py"
+    assert "--route=i2v" in disp_i2v["cmd"]
+
+    # Unknown route fails closed cleanly.
+    with pytest.raises(BRP.RoutesGate) as ei_unk:
+        BRP.main(["fetch", "--route=nope_route", "--dry-run", "--", "--dump=d.json"])
+    assert ei_unk.value.evidence["clause"] == "unknown_route"
+
+
+def test_routes_v060_subcommands_reverted_red(monkeypatch, capsys):
+    """reverted-red: old cmd_fetch ignores --route -> dispatches fetch_run without --route=i2v."""
+    real_fetch = BRP.cmd_fetch
+
+    def _legacy_fetch(args):
+        return BRP._forward("fetch_run.py", list(args.forward or []), dry_run=args.dry_run)
+
+    monkeypatch.setattr(BRP, "cmd_fetch", _legacy_fetch)
+    BRP.main(["fetch", "--route=E09", "--dry-run", "--", "--dump=d.json", "--out=o"])
+    legacy_out = capsys.readouterr().out
+    assert "fetch_run.py" in legacy_out and "fetch_t2v_run.py" not in legacy_out
+
+    monkeypatch.setattr(BRP, "cmd_fetch", real_fetch)
+    BRP.main(["fetch", "--route=E09", "--dry-run", "--", "--dump=d.json", "--out=o"])
+    restored_out = capsys.readouterr().out
+    assert "fetch_t2v_run.py" in restored_out

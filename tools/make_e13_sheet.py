@@ -107,10 +107,16 @@ def provenance_lines(payload, prompt_id, output_sha, refs, extra=None):
         return cur if cur not in (None, "") else default
 
     p = payload.get("payload", {}) if isinstance(payload, dict) else {}
+    resolved_prompt_id = (
+        prompt_id
+        or g(payload, "prompt_id", default=None)
+        or g(payload, "spend", "prompt_id", default=None)
+        or "NOT RECORDED"
+    )
     lines = [
         f"experiment   {g(payload, 'experiment')}   arm {g(payload, 'arm')}",
         f"tier         {g(payload, 'tier')}",
-        f"prompt_id    {prompt_id or 'NOT RECORDED'}",
+        f"prompt_id    {resolved_prompt_id}",
         f"seed         {g(payload, 'seed')}   registered in {os.path.basename(str(g(payload, 'seed_registration', default='NOT RECORDED')))}",
         f"resolution   {p.get('model.resolution', 'NOT RECORDED')}  "
         f"ratio {p.get('model.ratio', 'NOT RECORDED')}  "
@@ -286,6 +292,8 @@ def main(argv=None):
                     help="optional floor.json / seed_spread.json")
     ap.add_argument("--smoothness", default=None,  # F-79c25d9e
                     help="optional measure_smoothness.json")
+    ap.add_argument("--shot", default=None,
+                    help="optional measure_shot.json; camera diagnostics precede identity")
     a = ap.parse_args(argv)
 
     payload = _read_e13_json(a.payload, flag="--payload")
@@ -374,10 +382,11 @@ def main(argv=None):
     frame_labels = [f"f{i}  ({fr['stream']['width']}x{fr['stream']['height']} "
                     f"@ {fr['stream']['fps']} fps)" for i in idx]
 
-    from sheet_compose import diagnostic_lines  # noqa: PLC0415
+    from sheet_compose import diagnostic_lines, load_diagnostic_record  # noqa: PLC0415
     diag = diagnostic_lines(
+        load_diagnostic_record(a.shot),
         a.measurements, a.tracking, a.floor, a.smoothness,
-        labels=["clip", "tracking", "floor", "smoothness"])
+        labels=["shot", "clip", "tracking", "floor", "smoothness"])
     # Skip the blank + MEASURED banner; provenance_lines appends `extra` as-is.
     diag_extra = [ln for ln in diag if ln and not ln.startswith("MEASURED")]
     prov = provenance_lines(

@@ -69,7 +69,7 @@ def help_text():
         "  --out=<sheet.png>            output PNG path for the control-stack sheet",
         "  --frames=0,8,16,24           optional comma-separated frame indices to sample",
         "  --channels=depth,mask        optional comma-separated channel directory names",
-        "  --dailies-manifest=<path>    standalone run.json/run.toml orchestrating Gate 0 + dailies",
+        "  --dailies-manifest=<path>    standalone run.json/run.toml orchestrating Gate 0 + dailies (modes: gate0, startframe, e13)",
     ])
 
 
@@ -268,12 +268,16 @@ def _manifest_path(token):
     return None
 
 
+DAILIES_MODES = ("gate0", "startframe", "e13")
+
+
 def load_dailies_manifest(path):
     """Read the small run.json / run.toml naming the post-fetch judging inputs.
 
     F-ca0f0408: make_dailies.py is outside the frozen owned glob; this tool is the
     owned entry that turns a fetched run directory into Gate 0 + review pack +
     measurement JSON in one invocation. Each underlying tool stays callable alone.
+    Supports optional `mode` / `sheet`: `"gate0"` (default), `"startframe"`, `"e13"`.
     """
     if not os.path.isfile(path):
         raise MakeSheetError(
@@ -318,14 +322,31 @@ def load_dailies_manifest(path):
             f"--dailies-manifest={path} must be a JSON/TOML object",
             {"gate": "ARGS", "andon": "MakeSheetError",
              "clause": "dailies_manifest_not_object", "path": os.path.abspath(path)})
-    required = ("control_dir", "frames_dir", "reference", "meta", "out_dir")
+    mode = data.get("sheet") or data.get("mode") or "gate0"
+    if not isinstance(mode, str) or mode not in DAILIES_MODES:
+        raise MakeSheetError(
+            f"--dailies-manifest={path} declares unknown mode/sheet {mode!r}; "
+            f"expected one of {list(DAILIES_MODES)}",
+            {"gate": "ARGS", "andon": "MakeSheetError",
+             "clause": "unknown_mode", "mode": mode,
+             "known": list(DAILIES_MODES), "path": os.path.abspath(path)})
+    if mode == "startframe":
+        if not data.get("start_frame") and data.get("start"):
+            data = dict(data, start_frame=data["start"])
+        required = ("start_frame", "frames_dir", "meta", "out_dir")
+    elif mode == "e13":
+        required = ("arm", "seed", "frames_dir", "payload", "out_dir")
+    else:
+        required = ("control_dir", "frames_dir", "reference", "meta", "out_dir")
+    if data.get("measure_tracking") and not data.get("tracking_control_dir") and "control_dir" not in required:
+        required = (*required, "control_dir")
     missing = [k for k in required if not data.get(k)]
     if missing:
         raise MakeSheetError(
-            f"--dailies-manifest missing required keys: {missing}",
+            f"--dailies-manifest missing required keys for mode {mode!r}: {missing}",
             {"gate": "ARGS", "andon": "MakeSheetError",
              "clause": "dailies_manifest_missing_keys", "missing": missing,
-             "required": list(required), "path": os.path.abspath(path)})
+             "required": list(required), "mode": mode, "path": os.path.abspath(path)})
     return data
 
 
@@ -342,37 +363,132 @@ def resolve_dailies_detection(man):
     return None
 
 
+def _build_dailies_sheet(sheet_mode, man, out_path, products=None):
+    """Build the initial or measured Gate 0 sheet for gate0 / startframe / e13."""
+    import make_e13_sheet as E13  # noqa: PLC0415
+    import make_gate0_sheet as G0  # noqa: PLC0415
+    import make_startframe_sheet as SFS  # noqa: PLC0415
+
+    diag_flags = []
+    if products:
+        if products.get("measure_clip"):
+            diag_flags.append(f"--measurements={products['measure_clip']}")
+        if products.get("measure_tracking"):
+            diag_flags.append(f"--tracking={products['measure_tracking']}")
+        if products.get("floor"):
+            diag_flags.append(f"--floor={products['floor']}")
+        if products.get("measure_smoothness"):
+            diag_flags.append(f"--smoothness={products['measure_smoothness']}")
+        if products.get("measure_shot"):
+            diag_flags.append(f"--shot={products['measure_shot']}")
+
+    if sheet_mode == "startframe":
+        start_path = man.get("start_frame") or man.get("start")
+        at_flag = man.get("at") or man.get("frames") or "0,8,16,32,48,64"
+        argv = [
+            f"--start={start_path}",
+            f"--frames={man['frames_dir']}",
+            f"--meta={man['meta']}",
+            f"--out={out_path}",
+            f"--at={at_flag}",
+        ]
+        if man.get("scale") is not None:
+            argv.append(f"--scale={man['scale']}")
+        if man.get("prompt_id"):
+            argv.append(f"--prompt-id={man['prompt_id']}")
+        argv.extend(diag_flags)
+        SFS.main(argv)
+        return
+
+    if sheet_mode == "e13":
+        sample_flag = man.get("sample") or man.get("frames") or "0,37,75,112,149"
+        argv = [
+            f"--arm={man['arm']}",
+            f"--seed={man['seed']}",
+            f"--frames={man['frames_dir']}",
+            f"--payload={man['payload']}",
+            f"--out={out_path}",
+            f"--sample={sample_flag}",
+        ]
+        if man.get("refs"):
+            argv.append(f"--refs={man['refs']}")
+        elif man.get("ref_frames"):
+            argv.append(f"--ref-frames={man['ref_frames']}")
+        if man.get("prompt_id"):
+            argv.append(f"--prompt-id={man['prompt_id']}")
+        argv.extend(diag_flags)
+        E13.main(argv)
+        return
+
+    frames_flag = man.get("frames", "0,8,16,24")
+    argv = [
+        f"--run={man['control_dir']}",
+        f"--frames-dir={man['frames_dir']}",
+        f"--reference={man['reference']}",
+        f"--meta={man['meta']}",
+        f"--out={out_path}",
+        f"--frames={frames_flag}",
+    ]
+    if man.get("prompt_id"):
+        argv.append(f"--prompt-id={man['prompt_id']}")
+    argv.extend(diag_flags)
+    G0.main(argv)
+
+
 def run_dailies(manifest_path):
     """Gate 0 first; measurements only after GATE0_SHEET exists on disk (F-ca0f0408).
 
     F-9b7d1d35: optional `clip` extracts into frames_dir; optional floor / seed-spread
     run lists call measure_floor after Gate 0. encode_control --run stays a separate step.
     F-fdc0027f: optional `lift_out` supplies detection_raw.json when detection is omitted.
+    Supports `mode` / `sheet`: `"gate0"` (default), `"startframe"`, `"e13"`.
     """
     import extract_clip_frames as ECF  # noqa: PLC0415
     import make_ab_clip as AB  # noqa: PLC0415
-    import make_gate0_sheet as G0  # noqa: PLC0415
     import make_review_clip as MRC  # noqa: PLC0415
     import measure_clip as MC  # noqa: PLC0415
     import measure_floor as MF  # noqa: PLC0415
     import measure_tracking as MT  # noqa: PLC0415
 
     man = load_dailies_manifest(manifest_path)
+    sheet_mode = man.get("sheet") or man.get("mode") or "gate0"
     out_dir = os.path.abspath(man["out_dir"])
     floor_cfg = man.get("floor")
-    mode = floor_cfg.get("mode", "fixed-seed") if isinstance(floor_cfg, dict) and floor_cfg else None
+    floor_mode = floor_cfg.get("mode", "fixed-seed") if isinstance(floor_cfg, dict) and floor_cfg else None
+    default_sheet_name = {
+        "gate0": "gate0_sheet.png",
+        "startframe": "startframe_sheet.png",
+        "e13": "e13_sheet.png",
+    }[sheet_mode]
+    default_measured_name = {
+        "gate0": "gate0_sheet_measured.png",
+        "startframe": "startframe_sheet_measured.png",
+        "e13": "e13_sheet_measured.png",
+    }[sheet_mode]
+    sheet_name = (
+        man.get("sheet_name")
+        or man.get(f"{sheet_mode}_name")
+        or man.get("gate0_name")
+        or default_sheet_name
+    )
+    measured_name = (
+        man.get("sheet_measured_name")
+        or man.get(f"{sheet_mode}_measured_name")
+        or man.get("gate0_measured_name")
+        or default_measured_name
+    )
     output_names = [
-        ("gate0_name", man.get("gate0_name", "gate0_sheet.png")),
+        ("sheet_name", sheet_name),
         ("measure_clip_name", man.get("measure_clip_name", "measure_clip.json")),
         ("measure_tracking_name", man.get("measure_tracking_name", "measure_tracking.json")),
         ("review_dir_name", man.get("review_dir_name", "review")),
         ("ab_clip_name", man.get("ab_clip_name", "gate0_ab.webp")),
-        ("gate0_measured_name", man.get("gate0_measured_name", "gate0_sheet_measured.png")),
+        ("sheet_measured_name", measured_name),
     ]
     if isinstance(floor_cfg, dict) and floor_cfg:
         output_names.append((
             "floor.out_name",
-            floor_cfg.get("out_name", "seed_spread.json" if mode == "seed-spread" else "floor.json")))
+            floor_cfg.get("out_name", "seed_spread.json" if floor_mode == "seed-spread" else "floor.json")))
         if floor_cfg.get("sheet"):
             output_names.append(("floor.sheet_name", floor_cfg.get("sheet_name", "floor_sheet.png")))
     for field_name, raw_name in output_names:
@@ -394,39 +510,32 @@ def run_dailies(manifest_path):
         ])
         products["extract_clip_frames"] = frames_dir
 
-    gate0_out = os.path.join(out_dir, man.get("gate0_name", "gate0_sheet.png"))
-    frames_flag = man.get("frames", "0,8,16,24")
+    sheet_out = os.path.join(out_dir, sheet_name)
     # ---- Gate 0 BEFORE any MEASURE_*_OK. The judging discipline forbids quoting a
     #      number without this sheet; the orchestrator refuses to print measure OK
     #      unless the sheet file is present after this step.
-    G0.main([
-        f"--run={man['control_dir']}",
-        f"--frames-dir={man['frames_dir']}",
-        f"--reference={man['reference']}",
-        f"--meta={man['meta']}",
-        f"--out={gate0_out}",
-        f"--frames={frames_flag}",
-    ])
-    if not os.path.isfile(gate0_out):
+    _build_dailies_sheet(sheet_mode, man, sheet_out)
+    if not os.path.isfile(sheet_out):
         raise MakeSheetError(
-            f"GATE0_SHEET was not written at {gate0_out}; refusing MEASURE_*_OK",
+            f"Gate 0 sheet ({sheet_mode}) was not written at {sheet_out}; refusing MEASURE_*_OK",
             {"gate": "DAILIES", "andon": "MakeSheetError",
-             "clause": "gate0_sheet_missing_before_measure", "gate0_out": gate0_out})
+             "clause": "gate0_sheet_missing_before_measure",
+             "mode": sheet_mode, "gate0_out": sheet_out})
 
-    products["gate0_sheet"] = gate0_out
+    products[f"{sheet_mode}_sheet"] = sheet_out
+    products["sheet"] = sheet_out
     measure_ok_allowed = True  # sheet is on disk
 
     # Floor / seed-spread AFTER Gate 0, BEFORE or beside clipstats (F-9b7d1d35).
-    floor_cfg = man.get("floor")
     if isinstance(floor_cfg, dict) and floor_cfg:
         root = floor_cfg.get("root") or man.get("floor_root") or out_dir
-        mode = floor_cfg.get("mode", "fixed-seed")
+        fmode = floor_cfg.get("mode", "fixed-seed")
         floor_out = os.path.join(
             out_dir,
             floor_cfg.get("out_name",
-                          "seed_spread.json" if mode == "seed-spread" else "floor.json"))
-        argv = [f"--mode={mode}", f"--root={root}", f"--out={floor_out}"]
-        if mode == "seed-spread":
+                          "seed_spread.json" if fmode == "seed-spread" else "floor.json"))
+        argv = [f"--mode={fmode}", f"--root={root}", f"--out={floor_out}"]
+        if fmode == "seed-spread":
             seeds = floor_cfg.get("seeds") or floor_cfg.get("runs")
             if not seeds:
                 raise MakeSheetError(
@@ -449,34 +558,43 @@ def run_dailies(manifest_path):
         MF.main(argv)
         products["floor"] = floor_out
         if floor_cfg.get("sheet"):
-            sheet_out = os.path.join(out_dir, floor_cfg.get("sheet_name", "floor_sheet.png"))
+            floor_sheet_out = os.path.join(out_dir, floor_cfg.get("sheet_name", "floor_sheet.png"))
             MF.main(["--sheet", f"--floor={floor_out}", f"--root={root}",
                      f"--frames={floor_cfg.get('sheet_frames', '0,8,16')}",
-                     f"--out={sheet_out}"])
-            products["floor_sheet"] = sheet_out
+                     f"--out={floor_sheet_out}"])
+            products["floor_sheet"] = floor_sheet_out
+    elif isinstance(floor_cfg, str) and floor_cfg:
+        products["floor"] = floor_cfg
+
+    if (man.get("measure_clip", True) or man.get("measure_tracking", False)) and not measure_ok_allowed:
+        raise MakeSheetError(
+            "refusing MEASURE_*_OK without Gate 0 sheet present",
+            {"gate": "DAILIES", "andon": "MakeSheetError",
+             "clause": "measure_without_gate0"})
 
     if man.get("measure_clip", True):
-        if not measure_ok_allowed:
-            raise MakeSheetError(
-                "refusing MEASURE_CLIP_OK without GATE0_SHEET present",
-                {"gate": "DAILIES", "andon": "MakeSheetError",
-                 "clause": "measure_without_gate0"})
         clip_out = os.path.join(out_dir, man.get("measure_clip_name", "measure_clip.json"))
-        MC.main([f"--frames={man['frames_dir']}", f"--out={clip_out}",
-                 f"--label={man.get('label', 'clip')}"])
+        clip_argv = [f"--frames={man['frames_dir']}", f"--out={clip_out}",
+                     f"--label={man.get('label', 'clip')}"]
+        if man.get("overwrite"):
+            clip_argv.append("--overwrite")
+        MC.main(clip_argv)
         products["measure_clip"] = clip_out
 
     if man.get("measure_tracking", False):
-        if not measure_ok_allowed:
-            raise MakeSheetError(
-                "refusing MEASURE_TRACKING without GATE0_SHEET present",
-                {"gate": "DAILIES", "andon": "MakeSheetError",
-                 "clause": "measure_without_gate0"})
+        ctl_dir = man.get("tracking_control_dir") or man.get("control_dir")
         track_out = os.path.join(out_dir, man.get("measure_tracking_name",
                                                    "measure_tracking.json"))
-        MT.main([f"--run={man['frames_dir']}", f"--control={man['control_dir']}",
+        MT.main([f"--run={man['frames_dir']}", f"--control={ctl_dir}",
                  f"--out={track_out}", f"--label={man.get('label', 'clip')}"])
         products["measure_tracking"] = track_out
+    elif isinstance(man.get("tracking"), str) and man["tracking"]:
+        products["measure_tracking"] = man["tracking"]
+
+    if isinstance(man.get("smoothness"), str) and man["smoothness"]:
+        products["measure_smoothness"] = man["smoothness"]
+    if isinstance(man.get("shot"), str) and man["shot"]:
+        products["measure_shot"] = man["shot"]
 
     if man.get("review_clip", True):
         review_out = os.path.join(out_dir, man.get("review_dir_name", "review"))
@@ -490,46 +608,41 @@ def run_dailies(manifest_path):
         MRC.main(argv)
         products["review_clip"] = review_out
 
-    if man.get("ab_clip", False):
+    ab_ctl = man.get("ab_a") or man.get("control_dir")
+    if man.get("ab_clip", False) and ab_ctl:
         ab_out = os.path.join(out_dir, man.get("ab_clip_name", "gate0_ab.webp"))
         fps = float(man.get("fps", 16))
         ab_argv = [
             "--mode=gate0",
-            f"--a={man['control_dir']}", f"--b={man['frames_dir']}",
+            f"--a={ab_ctl}", f"--b={man['frames_dir']}",
             f"--a-fps={fps}", f"--b-fps={fps}",
-            f"--meta={man['meta']}", f"--out={ab_out}",
+            f"--meta={man.get('meta') or man.get('payload')}", f"--out={ab_out}",
         ]
-        if man.get("reference") and man["reference"].lower() != "none":
+        if man.get("reference") and str(man["reference"]).lower() != "none":
             ab_argv.append(f"--reference={man['reference']}")
         AB.main(ab_argv)
         products["ab_clip"] = ab_out
 
-    # Optional: rebuild Gate 0 with measurements bound onto the provenance column.
-    if products.get("measure_clip") and man.get("gate0_with_measurements", True):
-        g0_measured = os.path.join(out_dir, man.get("gate0_measured_name",
-                                                     "gate0_sheet_measured.png"))
-        argv = [
-            f"--run={man['control_dir']}",
-            f"--frames-dir={man['frames_dir']}",
-            f"--reference={man['reference']}",
-            f"--meta={man['meta']}",
-            f"--out={g0_measured}",
-            f"--frames={frames_flag}",
-            f"--measurements={products['measure_clip']}",
-        ]
-        if products.get("measure_tracking"):
-            argv.append(f"--tracking={products['measure_tracking']}")
-        if products.get("floor"):
-            argv.append(f"--floor={products['floor']}")
-        G0.main(argv)
-        products["gate0_sheet_measured"] = g0_measured
+    # Optional: rebuild Gate 0 sheet with diagnostics bound onto the provenance column.
+    has_diag = any(products.get(k) for k in (
+        "measure_clip", "measure_tracking", "floor", "measure_smoothness", "measure_shot"))
+    with_measured = man.get("with_measurements", man.get("gate0_with_measurements", True))
+    if has_diag and with_measured:
+        measured_out = os.path.join(out_dir, measured_name)
+        _build_dailies_sheet(sheet_mode, man, measured_out, products=products)
+        products[f"{sheet_mode}_sheet_measured"] = measured_out
+        products["sheet_measured"] = measured_out
 
-    print("DAILIES_OK " + json.dumps({
+    summary_doc = {
         "manifest": os.path.abspath(manifest_path),
+        "mode": sheet_mode,
         "out_dir": out_dir,
-        "gate0_sheet": gate0_out,
+        "sheet": sheet_out,
         "products": products,
-    }))
+    }
+    if sheet_mode == "gate0":
+        summary_doc["gate0_sheet"] = sheet_out
+    print("DAILIES_OK " + json.dumps(summary_doc))
     return 0
 
 

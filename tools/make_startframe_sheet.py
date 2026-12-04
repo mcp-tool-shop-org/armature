@@ -76,11 +76,26 @@ def _get(meta, *path, default=MISSING):
     return cur if cur is not None else default
 
 
-def provenance_lines(meta, prompt_id=None, measurements=None):
+def _resolve_prompt_id(meta, prompt_id=None):
+    """Explicit prompt_id -> top-level meta.prompt_id -> spend.prompt_id -> MISSING."""
+    if prompt_id:
+        return prompt_id
+    if isinstance(meta, dict):
+        top = meta.get("prompt_id")
+        if top:
+            return top
+        spend = meta.get("spend")
+        if isinstance(spend, dict) and spend.get("prompt_id"):
+            return spend["prompt_id"]
+    return MISSING
+
+
+def provenance_lines(meta, prompt_id=None, measurements=None, diagnostics=None):
     """Every line of the provenance column, derived from the record. No literals.
 
-    The one value not in the payload record is the `prompt_id`, which does not exist until
-    the run is submitted; it is passed in and prints `NOT RECORDED` when it is not.
+    The one value not in the payload record until submission is the `prompt_id`; when
+    --prompt-id and top-level prompt_id are absent, falls back to spend.prompt_id and
+    then prints `NOT RECORDED`.
     """
     models = _get(meta, "models", default={})
     models = models if isinstance(models, dict) else {}
@@ -94,7 +109,7 @@ def provenance_lines(meta, prompt_id=None, measurements=None):
     lines = [
         f"experiment     {_get(meta, 'experiment')}",
         f"route          {_get(meta, 'route')}",
-        f"prompt_id      {prompt_id or MISSING}",
+        f"prompt_id      {_resolve_prompt_id(meta, prompt_id)}",
         "",
         f"unet (high)    {models.get('unet_high_noise', models.get('unet', MISSING))}",
         f"unet (low)     {models.get('unet_low_noise', MISSING)}",
@@ -123,15 +138,27 @@ def provenance_lines(meta, prompt_id=None, measurements=None):
         "no reference image, no clip-vision. Checked in code by",
         "build_i2v_payload.verify_topology, not by reading.",
     ]
-    if isinstance(measurements, dict):
+    diag_lines = [
+        ln for ln in (diagnostics or [])
+        if ln and not ln.startswith("MEASURED")
+    ]
+    has_meas = isinstance(measurements, dict) and bool(measurements)
+    if has_meas or diag_lines:
         lines += ["", "MEASURED (diagnostics; they gate nothing)"]
-        for k, v in measurements.items():
-            lines.append(f"{k:<14} {v}")
+        for ln in diag_lines:
+            if ln.startswith("shot."):
+                lines.append(ln)
+        if has_meas:
+            for k, v in measurements.items():
+                lines.append(f"{k:<14} {v}")
+        for ln in diag_lines:
+            if not ln.startswith("shot."):
+                lines.append(ln)
     return lines
 
 
 def build(start_path, frame_paths, indices, meta, prompt_id=None, measurements=None,
-          captions=None, scale=0.5, plate=SHEET_PLATE):
+          captions=None, scale=0.5, plate=SHEET_PLATE, diagnostics=None):
     scale = require_finite(
         "scale", scale, SheetPopulationError,
         {"gate": "ARGS", "andon": "SheetPopulationError", "flag": "--scale"},
@@ -164,7 +191,7 @@ def build(start_path, frame_paths, indices, meta, prompt_id=None, measurements=N
 
     per_row = 3
     rows = (len(otiles) + per_row - 1) // per_row
-    lines = provenance_lines(meta, prompt_id, measurements)
+    lines = provenance_lines(meta, prompt_id, measurements, diagnostics=diagnostics)
 
     # F-7f9eb100: resolved TrueType face (sheet_compose), not PIL's default bitmap.
     f_body = sheet_font("arial.ttf", 13)
@@ -260,6 +287,16 @@ def main(argv=None):
     ap.add_argument("--measurements", default=None,
                     help="a measure_clip record; a few of its headline numbers are "
                          "printed under the provenance, labelled as diagnostics")
+    ap.add_argument("--floor", default=None,
+                    help="optional floor.json / seed_spread.json; prints under provenance "
+                         "via sheet_compose.diagnostic_lines")
+    ap.add_argument("--tracking", default=None,
+                    help="optional measure_tracking.json; prints under provenance "
+                         "via sheet_compose.diagnostic_lines")
+    ap.add_argument("--smoothness", default=None,
+                    help="optional measure_smoothness.json; diagnostic only")
+    ap.add_argument("--shot", default=None,
+                    help="optional measure_shot.json; camera diagnostics precede identity")
     a = ap.parse_args(argv)
     scale = require_finite(
         "scale", a.scale, SheetPopulationError,
@@ -293,6 +330,16 @@ def main(argv=None):
             "horizon": f"found on {arm['horizon']['n_found']}/{arm['n_frames']}",
         }
 
+    from sheet_compose import diagnostic_lines, load_diagnostic_record  # noqa: PLC0415
+
+    diag = diagnostic_lines(
+        load_diagnostic_record(a.shot),
+        load_diagnostic_record(a.floor),
+        load_diagnostic_record(a.tracking),
+        load_diagnostic_record(a.smoothness),
+        labels=["shot", "floor", "tracking", "smoothness"],
+    )
+
     captions = None
     if a.captions:
         captions = {}
@@ -304,7 +351,7 @@ def main(argv=None):
     plate = parse_plate(a.sheet_plate, SheetPopulationError, flag="--sheet-plate")
     sheet = build(a.start, paths, idx, meta, prompt_id=a.prompt_id,
                   measurements=measurements, captions=captions, scale=scale,
-                  plate=plate)
+                  plate=plate, diagnostics=diag)
     # ---- the output directory is created only once every in-tool andon above
     #      and the sheet build itself have succeeded (zero stranded directories).
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

@@ -270,7 +270,7 @@ def _verdict_inputs(channels):
     }
 
 
-def compare_runs(run_a, run_b):
+def compare_runs(run_a, run_b, channel=None):
     chans_a = {d for d in os.listdir(run_a) if os.path.isdir(os.path.join(run_a, d))}
     chans_b = {d for d in os.listdir(run_b) if os.path.isdir(os.path.join(run_b, d))}
     shared = sorted(c for c in chans_a & chans_b if c != "master")
@@ -290,6 +290,23 @@ def compare_runs(run_a, run_b):
              "shared": [], "hint": "--mode=frames"},
         )
 
+    if channel is not None:
+        if isinstance(channel, str):
+            target_channels = list(dict.fromkeys(
+                c.strip() for c in channel.split(",") if c.strip()))
+        else:
+            target_channels = list(dict.fromkeys(
+                str(c).strip() for c in channel if str(c).strip()))
+        missing = [c for c in target_channels if c not in shared]
+        if not target_channels or missing:
+            raise CompareError(
+                f"--channel={channel!r} not in shared channels {shared}",
+                {"gate": "COMPARE", "andon": "CompareError",
+                 "clause": "sheet_unknown_channel", "channel": channel,
+                 "missing": missing, "mode": "channels", "available": shared})
+    else:
+        target_channels = shared
+
     report = {
         "mode": "channels",
         "run_a": os.path.abspath(run_a),
@@ -298,7 +315,7 @@ def compare_runs(run_a, run_b):
         "channels_only_in_b": sorted(chans_b - chans_a),
         "channels": {},
     }
-    for c in shared:
+    for c in target_channels:
         report["channels"][c] = compare_channel(
             os.path.join(run_a, c), os.path.join(run_b, c)
         )
@@ -367,12 +384,15 @@ def _select_sheet_channel(report, *, mode="frames", channel=None, k=3):
                  "mode": mode, "available": sorted(channels)})
         return next(iter(channels or {"lossless": None}))
     if channel is not None:
-        if channel not in channels:
+        requested = [c.strip() for c in str(channel).split(",") if c.strip()]
+        missing = [c for c in requested if c not in channels]
+        if not requested or missing:
             raise CompareError(
                 f"--channel={channel!r} not in compared channels {sorted(channels)}",
                 {"clause": "sheet_unknown_channel", "channel": channel,
                  "mode": mode, "available": sorted(channels)})
-        return channel
+        return (requested[0] if len(requested) == 1
+                else max(requested, key=lambda c: channels[c].get("max_abs_diff") or 0))
     if channels:
         return max(channels, key=lambda c: channels[c].get("max_abs_diff") or 0)
     raise CompareError(
@@ -495,8 +515,9 @@ def main(argv=None):
                          "frames: call compare_channel on --a/--b directly under the "
                          "synthetic channel name 'lossless' (paid-run VAEDecode layout)")
     ap.add_argument("--channel", default=None,
-                    help="with --sheet under --mode=channels: which channel subdirectory "
-                         "to tile (default: the channel with the worst max_abs_diff)")
+                    help="under --mode=channels: limit comparison (and --sheet if set) "
+                         "to comma-separated channel subdirectory(ies); with --sheet: "
+                         "channel to tile")
     ap.add_argument("--sheet", default=None,  # F-fbe241bc
                     help="write A | B | abs-diff tiles for the worst frames to this PNG; "
                          "sidecar <sheet>.scale.json states the view scale")
@@ -514,7 +535,7 @@ def main(argv=None):
     if args.mode == "frames":
         report = compare_frames(args.a, args.b)
     else:
-        report = compare_runs(args.a, args.b)
+        report = compare_runs(args.a, args.b, channel=args.channel)
     if args.sheet:
         _select_sheet_channel(
             report, mode=args.mode, channel=args.channel, k=args.sheet_k)

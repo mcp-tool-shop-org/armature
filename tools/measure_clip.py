@@ -3,7 +3,7 @@ r"""measure_clip — the numbers a generated clip can be quoted by.
 
     <venv-python> tools/measure_clip.py --frames=<lossless dir> --out=<measurements.json>
            [--label=E11] [--compare=<another lossless dir> --compare-label=E08]
-           [--horizon-band=0,240]
+           [--arm=A1:<dir> --arm=A2:<dir>] [--horizon-band=0,240] [--overwrite]
 
 Runs `armature_core.clipstats` over a directory of `NNNNN.png` frames — the lossless tap
 off `VAEDecode`, never a re-encoded video — and writes one JSON. It measures; it judges
@@ -139,8 +139,8 @@ def main(argv=None):
         description="the numbers a generated clip can be quoted by — diagnostics, all of "
                     "them, and the maintainer's eye is the judge",
         epilog=HALT_EPILOG)
-    ap.add_argument("--frames", required=True,
-                    help="the lossless frame directory to measure")
+    ap.add_argument("--frames", default=None,
+                    help="the lossless frame directory to measure (arms[0] when given)")
     ap.add_argument("--out", required=True, help="the measurements JSON to write")
     ap.add_argument("--label", default="clip",
                     help="what this clip is called in the record and in the printed lines")
@@ -149,6 +149,10 @@ def main(argv=None):
                          "record carries one clip and no comparison")
     ap.add_argument("--compare-label", default="compare",
                     help="what the --compare clip is called in the record")
+    ap.add_argument("--arm", action="append", default=[],
+                    help="repeatable LABEL:frames_dir arm to measure side by side")
+    ap.add_argument("--overwrite", action="store_true",
+                    help="replace an existing --out file (refuses output_already_exists without it)")
     ap.add_argument("--horizon-band", default=None,
                     help="lo,hi rows to search for the horizon (argparse eats leading "
                          "minus signs: pass as --horizon-band=0,240)")
@@ -172,13 +176,59 @@ def main(argv=None):
                  "value": a.horizon_band})
         band = tuple(parts)
 
-    record = {"tool": "measure_clip", "tool_version": TOOL_VERSION,
-              "source": {"frames": os.path.abspath(a.frames)},
-              "arms": [measure(load(a.frames, flag="--frames"), a.label, band)],
-              "status": "DIAGNOSTIC — every number here gates nothing"}
+    parsed_arms = []
+    for raw_arm in (a.arm or []):
+        lbl, sep, directory = raw_arm.partition(":")
+        if not sep or not lbl.strip() or not directory.strip():
+            raise ClipMeasureError(
+                f"--arm={raw_arm!r} must be LABEL:frames_dir",
+                {"gate": "ARGS", "andon": "ClipMeasureError",
+                 "clause": "missing_required", "flag": "--arm",
+                 "value": raw_arm})
+        parsed_arms.append((lbl.strip(), directory.strip()))
+
+    arm_specs = []
+    if a.frames:
+        arm_specs.append((a.label, a.frames, "--frames"))
     if a.compare:
-        record["source"]["compare"] = os.path.abspath(a.compare)
-        record["arms"].append(measure(load(a.compare, flag="--compare"), a.compare_label, band))
+        arm_specs.append((a.compare_label, a.compare, "--compare"))
+    for lbl, directory in parsed_arms:
+        arm_specs.append((lbl, directory, f"--arm={lbl}"))
+    if not arm_specs:
+        raise ClipMeasureError(
+            "measure_clip requires --frames=<dir> or at least one --arm=<label>:<dir>",
+            {"gate": "ARGS", "andon": "ClipMeasureError",
+             "clause": "missing_required", "missing": ["--frames", "--arm"]})
+
+    labels_seen = [lbl for lbl, _d, _f in arm_specs]
+    dups = sorted({lbl for lbl in labels_seen if labels_seen.count(lbl) > 1})
+    if dups:
+        raise ClipMeasureError(
+            f"duplicate arm label(s) {dups}; each measured arm must have a distinct label",
+            {"gate": "ARGS", "andon": "ClipMeasureError",
+             "clause": "two_answers", "duplicate_labels": dups})
+
+    out_abs = os.path.abspath(a.out)
+    if os.path.exists(out_abs) and not a.overwrite:
+        raise ClipMeasureError(
+            f"--out {out_abs!r} already exists; pass --overwrite to replace it",
+            {"gate": "OUTPUT", "andon": "ClipMeasureError",
+             "clause": "output_already_exists",
+             "out": out_abs, "flag": "--overwrite"})
+
+    source = {}
+    if a.frames:
+        source["frames"] = os.path.abspath(a.frames)
+    if a.compare:
+        source["compare"] = os.path.abspath(a.compare)
+    if parsed_arms:
+        source["arms"] = {lbl: os.path.abspath(d) for lbl, d in parsed_arms}
+
+    record = {"tool": "measure_clip", "tool_version": TOOL_VERSION,
+              "source": source,
+              "arms": [measure(load(directory, flag=flag), lbl, band)
+                       for lbl, directory, flag in arm_specs],
+              "status": "DIAGNOSTIC — every number here gates nothing"}
 
     # ---- the summary is built BEFORE the record is written. It used to be built after,
     #      so a one-frame clip left a complete, well-formed measurements JSON on disk with

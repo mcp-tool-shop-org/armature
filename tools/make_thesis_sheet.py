@@ -85,7 +85,7 @@ def main(argv=None):
     # and a path that does not exist was accepted in silence
     # (`--meta=no/such/meta.json` returned 0, printed THESIS_SHEET and left the sheet on
     # disk). Its two siblings read the same flag and draw the run's provenance from it
-    # (`make_gate0_sheet.py:395`, `make_startframe_sheet.py:247`). A flag DECLARED and not
+    # (`make_gate0_sheet.py:429`, `make_startframe_sheet.py:274`). A flag DECLARED and not
     # READ is the mirror of the `--sheet-plate` regression `tests/test_sheet_argv_smoke.py`
     # exists for, and that census walks only the other direction.
     ap.add_argument("--meta", default=None,
@@ -101,6 +101,8 @@ def main(argv=None):
                     help="optional floor.json / seed_spread.json")
     ap.add_argument("--smoothness", default=None,  # F-79c25d9e
                     help="optional measure_smoothness.json")
+    ap.add_argument("--shot", default=None,
+                    help="optional measure_shot.json; camera diagnostics precede identity")
     ap.add_argument("--title", default=None,
                     help="the sheet's heading; default: derived from the arms")
     ap.add_argument("--control-label", default="CONTROL   depth, per-shot, near-bright",
@@ -206,14 +208,15 @@ def main(argv=None):
         measurements=load_measurements(a.measurements) if a.measurements else None,
         tracking=load_measurements(a.tracking) if a.tracking else None,
         floor=load_diagnostic_record(a.floor),
-        smoothness=load_diagnostic_record(a.smoothness))
+        smoothness=load_diagnostic_record(a.smoothness),
+        shot=load_diagnostic_record(a.shot))
     prov = (provenance_lines(meta, measurements=measurements)
             if meta is not None else [])
     if meta is None and measurements:
         # Diagnostics alone still print when --meta is omitted.
         from sheet_compose import diagnostic_lines as _diag  # noqa: PLC0415
-        prov = _diag(a.measurements, a.tracking, a.floor, a.smoothness,
-                     labels=["clip", "tracking", "floor", "smoothness"])
+        prov = _diag(a.shot, a.measurements, a.tracking, a.floor, a.smoothness,
+                     labels=["shot", "clip", "tracking", "floor", "smoothness"])
 
     ctl_by_number = by_number[rows[0][0]]
     tw = fit(_rgb(os.path.join(a.control, ctl_by_number[min(ctl_by_number)]),

@@ -116,10 +116,16 @@ def provenance_lines(rec, prompt_id=None, seeds_file=None, gates=None,
         meter = _get(rec, "estimate_credits")
     pose = rec.get("pose_video") if isinstance(rec.get("pose_video"), dict) else {}
     ref = rec.get("reference_image") if isinstance(rec.get("reference_image"), dict) else {}
+    resolved_prompt_id = (
+        prompt_id
+        or _get(rec, "prompt_id", default=None)
+        or _get(rec, "spend", "prompt_id", default=None)
+        or MISSING
+    )
 
     return [
         f"{_get(rec, 'experiment')} PROBE - provenance",
-        f"prompt_id           {prompt_id or MISSING}",
+        f"prompt_id           {resolved_prompt_id}",
         f"seed                {_get(rec, 'seed')}   ({seeds_file or MISSING})",
         f"model               {models.get('unet', MISSING)}",
         f"clip / vae          {models.get('clip', MISSING)} / {models.get('vae', MISSING)}",
@@ -175,10 +181,9 @@ def parse_args(argv=None):
     ap.add_argument("--provenance", default="outputs/E08/route/E08-probe-payload-record.json",
                     help="the run's payload record; every provenance line is READ off it, "
                          "never typed onto the sheet")
-    ap.add_argument("--prompt-id", required=True,
-                    help="the run this sheet shows. Required, and NOT defaulted: a sheet "
-                         "whose provenance block names another run's id is a placeholder "
-                         "shaped like evidence")
+    ap.add_argument("--prompt-id", default=None,
+                    help="the run this sheet shows when --provenance does not carry "
+                         "spend.prompt_id or prompt_id")
     ap.add_argument("--seeds-file", required=True,
                     help="the committed seed registry this run's seed was drawn from")
     ap.add_argument("--previz-label", default="previz (motion ground truth)",

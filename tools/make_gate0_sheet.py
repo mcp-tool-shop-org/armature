@@ -134,8 +134,22 @@ def reference_display(meta):
     return os.path.basename(str(ref))
 
 
+def _resolve_prompt_id(meta, prompt_id=None):
+    """Explicit prompt_id -> top-level meta.prompt_id -> spend.prompt_id -> MISSING."""
+    if prompt_id:
+        return prompt_id
+    if isinstance(meta, dict):
+        top = meta.get("prompt_id")
+        if top:
+            return top
+        spend = meta.get("spend")
+        if isinstance(spend, dict) and spend.get("prompt_id"):
+            return spend["prompt_id"]
+    return MISSING
+
+
 def provenance_lines(meta, output_sha=None, control_sha=None, reference_sha=None,
-                     measurements=None):
+                     measurements=None, prompt_id=None):
     """Every line of the provenance panel, derived from the run's record. A value the
     record does not carry prints `NOT RECORDED`. This panel used to bake E02-era
     literals — model, sampler line, a control denominator, a Gate R route claim and a
@@ -163,7 +177,7 @@ def provenance_lines(meta, output_sha=None, control_sha=None, reference_sha=None
 
     lines = [
         f"arm            {_get(meta, 'arm')}",
-        f"prompt_id      {_get(meta, 'prompt_id')}",
+        f"prompt_id      {_resolve_prompt_id(meta, prompt_id)}",
         f"model          {models.get('unet', MISSING)}",
         f"text encoder   {models.get('clip', MISSING)}",
         f"vae            {models.get('vae', MISSING)}",
@@ -194,7 +208,11 @@ def provenance_lines(meta, output_sha=None, control_sha=None, reference_sha=None
     if isinstance(measurements, dict) and measurements:
         lines += ["", "MEASURED (diagnostics; they gate nothing)"]
         for k, v in measurements.items():
-            lines.append(f"{k:<14} {v}")
+            if isinstance(v, (list, tuple)):
+                for item in v:
+                    lines.append(f"{k:<14} {item}")
+            else:
+                lines.append(f"{k:<14} {v}")
     return lines
 
 
@@ -227,12 +245,34 @@ def load_measurements(path):
     return out or None
 
 
+def _fold_diagnostic_lines(out, extra):
+    """Append diagnostic_lines rows into `out` preserving multi-line prefixes cleanly."""
+    for ln in extra:
+        if not ln or ln.startswith("MEASURED"):
+            continue
+        key, _, val = ln.partition(" ")
+        k = key.strip()
+        v = val.strip()
+        if k in out:
+            existing = out[k]
+            if isinstance(existing, list):
+                existing.append(v)
+            else:
+                out[k] = [existing, v]
+        else:
+            out[k] = v
+
+
 def merge_sheet_diagnostics(measurements=None, tracking=None, floor=None,
-                            smoothness=None, lift=None):
+                            smoothness=None, lift=None, shot=None):
     """Flatten clip/tracking headlines plus sheet_compose.diagnostic_lines (F-79c25d9e)."""
     from sheet_compose import diagnostic_lines  # noqa: PLC0415
 
-    out = dict(measurements or {})
+    out = {}
+    if shot is not None:
+        _fold_diagnostic_lines(out, diagnostic_lines(shot, labels=["shot"]))
+    if measurements:
+        out.update(measurements)
     if tracking:
         for k, v in tracking.items():
             if k == "r=" or k not in out:
@@ -240,18 +280,12 @@ def merge_sheet_diagnostics(measurements=None, tracking=None, floor=None,
     extra = diagnostic_lines(
         floor, smoothness, lift,
         labels=["floor", "smoothness", "lift"])
-    # diagnostic_lines returns a banner + lines; fold non-banner into the dict so
-    # provenance_lines' existing MEASURED block prints them.
-    for ln in extra:
-        if not ln or ln.startswith("MEASURED"):
-            continue
-        key, _, val = ln.partition(" ")
-        out[key.strip()] = val.strip()
+    _fold_diagnostic_lines(out, extra)
     return out or None
 
 
 def build(control_dir, frames_dir, reference, meta, frame_idx, tile_h=416, captions=None,
-          plate=SHEET_PLATE, measurements=None):
+          plate=SHEET_PLATE, measurements=None, prompt_id=None):
     """Assemble the panel.
 
     `reference` may be None. E03 runs with **no reference image at all** — held constant
@@ -312,7 +346,7 @@ def build(control_dir, frames_dir, reference, meta, frame_idx, tile_h=416, capti
     # default bitmap — overflow budgets must match what CI actually renders.
     f_body = sheet_font("arial.ttf", PROV_FONT_SIZE)
     f_hdr = sheet_font("arial.ttf", HDR_FONT_SIZE)
-    lines = provenance_lines(meta, measurements=measurements)
+    lines = provenance_lines(meta, measurements=measurements, prompt_id=prompt_id)
     # F-061259da: size the provenance column to the measured text, not a fixed +430.
     prov_w = int(max_text_width(
         [(ln, f_body) for ln in lines if ln]
@@ -413,6 +447,10 @@ def main(argv=None):
                     help="optional measure_smoothness.json; diagnostic only")
     ap.add_argument("--lift", default=None,  # F-79c25d9e
                     help="optional measure_lift.json; diagnostic only")
+    ap.add_argument("--shot", default=None,
+                    help="optional measure_shot.json; camera diagnostics precede identity")
+    ap.add_argument("--prompt-id", default=None,
+                    help="the run this sheet shows, when --meta does not carry it")
     a = ap.parse_args(argv)
 
     with open(a.meta, encoding="utf-8") as fh:
@@ -433,12 +471,13 @@ def main(argv=None):
         measurements=clip, tracking=tracking,
         floor=load_diagnostic_record(a.floor),
         smoothness=load_diagnostic_record(a.smoothness),
-        lift=load_diagnostic_record(a.lift))
+        lift=load_diagnostic_record(a.lift),
+        shot=load_diagnostic_record(a.shot))
     # ---- the output directory is created only once every in-tool andon above
     #      has fired -- the plate parse included.
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     sheet = build(a.run, a.frames_dir, reference, meta, idx, captions=captions,
-                  plate=plate, measurements=measurements)
+                  plate=plate, measurements=measurements, prompt_id=a.prompt_id)
     sheet.save(a.out)
     print(f"GATE0_SHEET {a.out} {sheet.width}x{sheet.height} "
           f"plate={tuple(int(v) for v in plate)}")
