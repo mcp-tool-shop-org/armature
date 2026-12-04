@@ -314,12 +314,11 @@ def main(argv=None):
                  "clause": "reference_clip_has_no_frames",
                  "ref_frames": os.path.abspath(a.ref_frames),
                  "png_files": []})
-        paths = [
-            os.path.join(a.ref_frames, name)
-            for name in sorted(os.listdir(a.ref_frames))
-            if name.lower().endswith(".png")
-            and os.path.isfile(os.path.join(a.ref_frames, name))
-        ]
+        with os.scandir(a.ref_frames) as _entries:
+            paths = sorted(
+                e.path for e in _entries
+                if e.name.lower().endswith(".png") and e.is_file()
+            )
         # ---- ANDON, before the listing is indexed and before anything is written.
         if not paths:
             raise E13SheetError(

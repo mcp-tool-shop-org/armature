@@ -356,11 +356,16 @@ def test_analyze_p3_handles_empty_masks_and_rejects_bad_frame_count(tmp_path):
 # --------------------------------------------------------------------------- F-8e666a70 & F-db241f91
 
 
-@pytest.mark.parametrize("bad_uploads", [{}, [], ["00000.png"], "not-a-dict"])
-def test_frame_order_rejects_empty_or_non_dict_uploads(bad_uploads):
+@pytest.mark.parametrize("bad_uploads,expected_clause", [
+    ({}, "no_frames_to_gate"),
+    ([], "uploads_not_a_nonempty_mapping"),
+    (["00000.png"], "uploads_not_a_nonempty_mapping"),
+    ("not-a-dict", "uploads_not_a_nonempty_mapping"),
+])
+def test_frame_order_rejects_empty_or_non_dict_uploads(bad_uploads, expected_clause):
     with pytest.raises(BAS.AS.AssemblyGate) as ei:
         BAS.frame_order(bad_uploads)
-    assert ei.value.evidence["clause"] == "uploads_not_a_nonempty_mapping"
+    assert ei.value.evidence["clause"] == expected_clause
 
 
 def test_builders_halt_on_unreadable_or_malformed_operator_json(tmp_path):

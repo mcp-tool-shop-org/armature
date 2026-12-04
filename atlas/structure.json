@@ -1130,7 +1130,7 @@
           "path": "specs/E14-seeds.json"
         },
         {
-          "hash": "2e355481ad861e8db1edad48dd362c46ad7abe5e653a5a8cf334549e044df964",
+          "hash": "2d3ac7b9a46c8026fab2a3b52bc0b989c890bedf2042d86922f6b6ffbb4c3b9a",
           "path": "specs/ceiling-why-machine-readable.md"
         },
         {
@@ -4549,7 +4549,7 @@
             "test_the_verdict_is_quoted_over_the_pairs_it_compared",
             "test_the_verdict_states_the_ages_it_read_and_the_window_it_read_them_against"
           ],
-          "hash": "5e48ae59de3f63f4ac1b839ba968e1b8e21894608b8e0fd53bd6254f367348de",
+          "hash": "310e94bb341bef235f3e9e15bf7eaf92848f4691abdc370cee3297e09d8c10f8",
           "importsFiles": [
             "tests/blender_stub.py",
             "tools/armature_core/__init__.py",
@@ -4561,13 +4561,16 @@
           ],
           "names": [
             "tools/armature_core/blender_scene.py",
+            "tools/armature_core/framing.py",
             "tools/armature_core/posearc.py",
             "tools/armature_core/rig_gates.py",
             "tools/armature_core/sitelist.py",
+            "tools/build_assembly_payload.py",
+            "tools/build_r2v_payload.py",
             "tools/composite_reference.py",
+            "tools/fit_reference.py",
             "tools/lift_clip.py",
             "tools/make_ab_clip.py",
-            "tools/make_sheet.py",
             "tools/measure_cascade_clip.py",
             "tools/measure_lift.py",
             "tools/preview_glb.py",
@@ -6046,7 +6049,7 @@
             "test_the_where_label_names_the_caller_and_decides_nothing",
             "test_the_writer_still_encodes_every_legal_plate_it_did_before"
           ],
-          "hash": "8df44f946aa788895e29fe8d962f7293b98938da2304ac6a5e565bbce2b5d71a",
+          "hash": "4853610ed7ad3b479610a6fa9a45df67278588e1de772b53152d264482b6d7e8",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/binding.py",
@@ -7602,7 +7605,7 @@
                   "inner": [
                     {
                       "branch": "gaps or missing or overlapping or outside",
-                      "line": 1074,
+                      "line": 1080,
                       "name": "AssemblyGate",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
@@ -7610,7 +7613,7 @@
                     },
                     {
                       "branch": "problems",
-                      "line": 1128,
+                      "line": 1134,
                       "name": "AssemblyGate",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
@@ -7634,7 +7637,7 @@
                   "inner": [
                     {
                       "branch": "gaps or missing or overlapping or outside",
-                      "line": 1074,
+                      "line": 1080,
                       "name": "AssemblyGate",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
@@ -7642,7 +7645,7 @@
                     },
                     {
                       "branch": "problems",
-                      "line": 1128,
+                      "line": 1134,
                       "name": "AssemblyGate",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
@@ -9690,7 +9693,7 @@
                   "inner": [
                     {
                       "branch": "gaps or missing or overlapping or outside",
-                      "line": 1074,
+                      "line": 1080,
                       "name": "AssemblyGate",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
@@ -9698,7 +9701,7 @@
                     },
                     {
                       "branch": "problems",
-                      "line": 1128,
+                      "line": 1134,
                       "name": "AssemblyGate",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
@@ -9723,7 +9726,7 @@
                   "inner": [
                     {
                       "branch": "gaps or missing or overlapping or outside",
-                      "line": 1074,
+                      "line": 1080,
                       "name": "AssemblyGate",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
@@ -9731,7 +9734,7 @@
                     },
                     {
                       "branch": "problems",
-                      "line": 1128,
+                      "line": 1134,
                       "name": "AssemblyGate",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
@@ -19005,7 +19008,7 @@
             "test_the_voxel_refusal_reaches_the_retopo_halt_line",
             "test_there_is_one_require_openable_and_two_callers"
           ],
-          "hash": "13b3563b4220f3c28eb7ddabdd71d3a1e1ee30af130c3b6ac1e96523b2b7b19e",
+          "hash": "41625ed069726793cfe7d81dd73ea5a69d07eae99c447fff9be2a573a92e1eb5",
           "importOrder": [
             "tests/blender_stub.py",
             "tools/armature_core/__init__.py",
@@ -20673,7 +20676,7 @@
                       "via": "gate_clip_rate"
                     },
                     {
-                      "line": 311,
+                      "line": 310,
                       "name": "decode",
                       "target": {
                         "file": "tools/encode_control.py"
@@ -20681,35 +20684,35 @@
                     },
                     {
                       "branch": "len(decoded) != a.expect_frames or len(sources) != a.expect…",
-                      "line": 339,
+                      "line": 338,
                       "name": "runtime_provenance",
                       "target": {
                         "file": "tools/encode_control.py"
                       }
                     },
                     {
-                      "line": 348,
+                      "line": 347,
                       "name": "frame_fidelity",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
                       }
                     },
                     {
-                      "line": 362,
+                      "line": 361,
                       "name": "gradient_split",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
                       }
                     },
                     {
-                      "line": 365,
+                      "line": 364,
                       "name": "order_check",
                       "target": {
                         "file": "tools/armature_core/__init__.py"
                       }
                     },
                     {
-                      "line": 370,
+                      "line": 369,
                       "name": "runtime_provenance",
                       "target": {
                         "file": "tools/encode_control.py"
@@ -20879,7 +20882,7 @@
             "test_the_walk_finds_a_paste_a_typed_family_list_could_not",
             "tree_under"
           ],
-          "hash": "1407711ea84663a879442820e9ab6290be081f986e3d6ffe0983836fc0949353",
+          "hash": "d9bd7079d3f56d69684eef41c44039cbb3f305426e9b63902882e0c83cd505ea",
           "importsFiles": [
             "tests/_census_nodes.py",
             "tests/blender_stub.py",
@@ -21214,7 +21217,7 @@
                   }
                 },
                 {
-                  "line": 616,
+                  "line": 617,
                   "name": "load_tool",
                   "target": {
                     "file": "tests/blender_stub.py"
@@ -21238,7 +21241,7 @@
                   "via": "_andon_of"
                 },
                 {
-                  "line": 616,
+                  "line": 617,
                   "name": "load_tool",
                   "target": {
                     "file": "tests/blender_stub.py"
@@ -21246,7 +21249,7 @@
                   "via": "_andon_of"
                 },
                 {
-                  "line": 641,
+                  "line": 642,
                   "name": "single_path_segment",
                   "target": {
                     "file": "tools/armature_core/parts.py"
@@ -21261,7 +21264,7 @@
             {
               "calls": [
                 {
-                  "line": 659,
+                  "line": 660,
                   "name": "TOOLS",
                   "passed": true,
                   "target": {
@@ -21269,21 +21272,21 @@
                   }
                 },
                 {
-                  "line": 672,
+                  "line": 673,
                   "name": "load_tool",
                   "target": {
                     "file": "tests/blender_stub.py"
                   }
                 },
                 {
-                  "line": 676,
+                  "line": 677,
                   "name": "single_path_segment",
                   "target": {
                     "file": "tools/armature_core/parts.py"
                   }
                 },
                 {
-                  "line": 676,
+                  "line": 677,
                   "name": "ArmatureError",
                   "passed": true,
                   "target": {
@@ -21443,7 +21446,7 @@
             "test_the_two_control_classes_declare_their_gate_id",
             "test_the_two_sentence_shaped_clauses_are_words_now_and_the_sentence_survives"
           ],
-          "hash": "e697d5c73d0b8e5519ecbe9d79c061b96a963894e7978c9dfd8a8375f85a40ea",
+          "hash": "46f57daf2d2f4d0c247b9205989fffcb00b0e0c319d0c987104cb819289bf573",
           "importOrder": [
             "tests/blender_stub.py",
             "tools/encode_control.py",
@@ -27519,7 +27522,7 @@
             "test_the_turnaround_andon_is_a_gate_failure_that_names_itself",
             "test_two_views_identical_in_pixels_at_a_NON_ADJACENT_distance_are_refused"
           ],
-          "hash": "a39f7fcf6eaa122cea82b990b40e59e9fd7d8cc3df1956466cca3e65acb57e04",
+          "hash": "198e98ea7efff5e06f40af360f5a3d5907cdcb3e5b56bb49622adadfcb19abc4",
           "importsFiles": [
             "tests/blender_stub.py",
             "tests/conftest.py",
@@ -28309,7 +28312,7 @@
             "test_submit_records_spend_in_ledger_before_poll_history_times_out",
             "test_video_tools_abspath_paths_and_guard_ffprobe_and_sources"
           ],
-          "hash": "0d12463de54987fa9a734531d56d098462a1bb18de010bac8c96bdb2a1777652",
+          "hash": "a3a9a846a61bd9c9d27ee1048476fd68b54fb1cd6863a8c19d47ef9b5a2a999e",
           "importOrder": [
             "tools/analyze_p3.py",
             "tools/build_animate_payload.py",
@@ -30471,7 +30474,7 @@
               "line": 1007
             }
           ],
-          "hash": "065c539f6e8341cc7497c46eecb53428f3094fcf9b910e9b5e7837a036c7c518",
+          "hash": "b9c28a279cd9523b1c677cf63a4f59e97343bab6687cc002255e35ed134b7e1e",
           "importsFiles": [
             "tools/armature_core/errors.py",
             "tools/armature_core/parts.py"
@@ -34629,10 +34632,10 @@
             {
               "in": "_pin_known_channels_to_conventions",
               "kind": "raise",
-              "line": 871
+              "line": 872
             }
           ],
-          "hash": "52e1854f95cf0b6bfb071b781d166abaad2984b3755af54989650947b8820b68",
+          "hash": "9cb1d84ad447f1c393beba588919fbc82d8dc39407bc89256e797352befa5323",
           "importOrder": [
             "tools/armature_core/errors.py",
             "tools/armature_core/parts.py",
@@ -35664,45 +35667,50 @@
             {
               "in": "frame_order",
               "kind": "raise",
-              "line": 940
+              "line": 935
             },
             {
               "in": "frame_order",
               "kind": "raise",
-              "line": 968
+              "line": 946
             },
             {
               "in": "frame_order",
               "kind": "raise",
-              "line": 985
+              "line": 974
+            },
+            {
+              "in": "frame_order",
+              "kind": "raise",
+              "line": 991
             },
             {
               "in": "gate_slot_frame_index",
               "kind": "raise",
-              "line": 1074
+              "line": 1080
             },
             {
               "in": "gate_slot_frame_index",
               "kind": "raise",
-              "line": 1128
+              "line": 1134
             },
             {
               "in": "subject_provenance",
               "kind": "raise",
-              "line": 1204
+              "line": 1210
             },
             {
               "in": "build_and_write",
               "kind": "raise",
-              "line": 1314
+              "line": 1320
             },
             {
               "in": "build_and_write",
               "kind": "raise",
-              "line": 1322
+              "line": 1328
             }
           ],
-          "hash": "9834053141031c6b665cf746fafdcda0546bc4fa057df59120ed5c8ab8511e34",
+          "hash": "6fd1ff5ab067f44392dbe30d67249b30dfbbc5165812b7b78984acff88660cf5",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/assembly.py",
@@ -35776,7 +35784,7 @@
             {
               "calls": [
                 {
-                  "branch": "not isinstance(uploads, dict) or not uploads",
+                  "branch": "not isinstance(uploads, dict)",
                   "line": 927,
                   "name": "AssemblyGate",
                   "target": {
@@ -35784,8 +35792,16 @@
                   }
                 },
                 {
+                  "branch": "not uploads",
+                  "line": 935,
+                  "name": "AssemblyGate",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                },
+                {
                   "branch": "malformed",
-                  "line": 940,
+                  "line": 946,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35793,7 +35809,7 @@
                 },
                 {
                   "branch": "len(suffixes) > 1",
-                  "line": 968,
+                  "line": 974,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35801,7 +35817,7 @@
                 },
                 {
                   "branch": "ordered != want",
-                  "line": 985,
+                  "line": 991,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35817,7 +35833,7 @@
               "calls": [
                 {
                   "branch": "gaps or missing or overlapping or outside",
-                  "line": 1074,
+                  "line": 1080,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35825,7 +35841,7 @@
                 },
                 {
                   "branch": "problems",
-                  "line": 1128,
+                  "line": 1134,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35883,7 +35899,7 @@
             {
               "calls": [
                 {
-                  "line": 1202,
+                  "line": 1208,
                   "name": "row",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35891,7 +35907,7 @@
                 },
                 {
                   "branch": "row is None",
-                  "line": 1204,
+                  "line": 1210,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35906,7 +35922,7 @@
             {
               "calls": [
                 {
-                  "line": 1202,
+                  "line": 1208,
                   "name": "row",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35915,7 +35931,7 @@
                 },
                 {
                   "branch": "row is None",
-                  "line": 1204,
+                  "line": 1210,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35924,14 +35940,14 @@
                 },
                 {
                   "branch": "err is not None",
-                  "line": 1314,
+                  "line": 1320,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "branch": "not isinstance(uploads, dict) or not uploads",
+                  "branch": "not isinstance(uploads, dict)",
                   "line": 927,
                   "name": "AssemblyGate",
                   "target": {
@@ -35940,8 +35956,17 @@
                   "via": "frame_order"
                 },
                 {
+                  "branch": "not uploads",
+                  "line": 935,
+                  "name": "AssemblyGate",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  },
+                  "via": "frame_order"
+                },
+                {
                   "branch": "malformed",
-                  "line": 940,
+                  "line": 946,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35950,7 +35975,7 @@
                 },
                 {
                   "branch": "len(suffixes) > 1",
-                  "line": 968,
+                  "line": 974,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35959,7 +35984,7 @@
                 },
                 {
                   "branch": "ordered != want",
-                  "line": 985,
+                  "line": 991,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -35968,7 +35993,7 @@
                 },
                 {
                   "branch": "len(set(names)) != len(names)",
-                  "line": 1322,
+                  "line": 1328,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36010,14 +36035,14 @@
                   "via": "gate_flat_slot_ceiling"
                 },
                 {
-                  "line": 1333,
+                  "line": 1339,
                   "name": "gate_no_paid_nodes",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 1340,
+                  "line": 1346,
                   "name": "gate_batch_topology",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36025,7 +36050,7 @@
                 },
                 {
                   "branch": "gaps or missing or overlapping or outside",
-                  "line": 1074,
+                  "line": 1080,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36034,7 +36059,7 @@
                 },
                 {
                   "branch": "problems",
-                  "line": 1128,
+                  "line": 1134,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36042,7 +36067,7 @@
                   "via": "gate_slot_frame_index"
                 },
                 {
-                  "line": 1354,
+                  "line": 1360,
                   "name": "verify",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36057,7 +36082,7 @@
             {
               "calls": [
                 {
-                  "line": 1202,
+                  "line": 1208,
                   "name": "row",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36066,7 +36091,7 @@
                 },
                 {
                   "branch": "row is None",
-                  "line": 1204,
+                  "line": 1210,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36075,7 +36100,7 @@
                 },
                 {
                   "branch": "err is not None",
-                  "line": 1314,
+                  "line": 1320,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36083,7 +36108,7 @@
                   "via": "build_and_write"
                 },
                 {
-                  "branch": "not isinstance(uploads, dict) or not uploads",
+                  "branch": "not isinstance(uploads, dict)",
                   "line": 927,
                   "name": "AssemblyGate",
                   "target": {
@@ -36092,8 +36117,17 @@
                   "via": "frame_order"
                 },
                 {
+                  "branch": "not uploads",
+                  "line": 935,
+                  "name": "AssemblyGate",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  },
+                  "via": "frame_order"
+                },
+                {
                   "branch": "malformed",
-                  "line": 940,
+                  "line": 946,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36102,7 +36136,7 @@
                 },
                 {
                   "branch": "len(suffixes) > 1",
-                  "line": 968,
+                  "line": 974,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36111,7 +36145,7 @@
                 },
                 {
                   "branch": "ordered != want",
-                  "line": 985,
+                  "line": 991,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36120,7 +36154,7 @@
                 },
                 {
                   "branch": "len(set(names)) != len(names)",
-                  "line": 1322,
+                  "line": 1328,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36163,7 +36197,7 @@
                   "via": "gate_flat_slot_ceiling"
                 },
                 {
-                  "line": 1333,
+                  "line": 1339,
                   "name": "gate_no_paid_nodes",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36171,7 +36205,7 @@
                   "via": "build_and_write"
                 },
                 {
-                  "line": 1340,
+                  "line": 1346,
                   "name": "gate_batch_topology",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36180,7 +36214,7 @@
                 },
                 {
                   "branch": "gaps or missing or overlapping or outside",
-                  "line": 1074,
+                  "line": 1080,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36189,7 +36223,7 @@
                 },
                 {
                   "branch": "problems",
-                  "line": 1128,
+                  "line": 1134,
                   "name": "AssemblyGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -36197,7 +36231,7 @@
                   "via": "gate_slot_frame_index"
                 },
                 {
-                  "line": 1354,
+                  "line": 1360,
                   "name": "verify",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -40417,15 +40451,15 @@
             {
               "in": "main",
               "kind": "raise",
-              "line": 325
+              "line": 324
             },
             {
               "in": "main",
               "kind": "raise",
-              "line": 360
+              "line": 359
             }
           ],
-          "hash": "de40589074bb85e21d1a952f90f7eeac1a4339363ae683cbdcd6dc5645e03ca0",
+          "hash": "c5e44b4c18e3a85f6cba36ee290698b5d8945ff5c5fdebb9eeed4768e716c8bf",
           "importOrder": [
             "tools/armature_core/errors.py",
             "tools/sheet_compose.py",
@@ -42487,25 +42521,25 @@
             {
               "in": "load_sources",
               "kind": "raise",
-              "line": 247
+              "line": 246
             },
             {
               "in": "main",
               "kind": "raise",
-              "line": 291
+              "line": 290
             },
             {
               "in": "main",
               "kind": "raise",
-              "line": 300
+              "line": 299
             },
             {
               "in": "main",
               "kind": "raise",
-              "line": 341
+              "line": 340
             }
           ],
-          "hash": "4472e8f90f9fe8a60f710791feda09ed3265f8fc0efdbdbad11c2d3d0f95bab3",
+          "hash": "0eb67fb92e88146c190620c21d165011de6e40b748b8bbb7d0a226761c6699fd",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/clipcompare.py",
@@ -42594,7 +42628,7 @@
                   "via": "gate_clip_rate"
                 },
                 {
-                  "line": 311,
+                  "line": 310,
                   "name": "decode",
                   "target": {
                     "file": "tools/encode_control.py"
@@ -42602,35 +42636,35 @@
                 },
                 {
                   "branch": "len(decoded) != a.expect_frames or len(sources) != a.expect…",
-                  "line": 339,
+                  "line": 338,
                   "name": "runtime_provenance",
                   "target": {
                     "file": "tools/encode_control.py"
                   }
                 },
                 {
-                  "line": 348,
+                  "line": 347,
                   "name": "frame_fidelity",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 362,
+                  "line": 361,
                   "name": "gradient_split",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 365,
+                  "line": 364,
                   "name": "order_check",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 370,
+                  "line": 369,
                   "name": "runtime_provenance",
                   "target": {
                     "file": "tools/encode_control.py"
@@ -42677,7 +42711,7 @@
                   "via": "gate_clip_rate"
                 },
                 {
-                  "line": 311,
+                  "line": 310,
                   "name": "decode",
                   "target": {
                     "file": "tools/encode_control.py"
@@ -42686,7 +42720,7 @@
                 },
                 {
                   "branch": "len(decoded) != a.expect_frames or len(sources) != a.expect…",
-                  "line": 339,
+                  "line": 338,
                   "name": "runtime_provenance",
                   "target": {
                     "file": "tools/encode_control.py"
@@ -42694,7 +42728,7 @@
                   "via": "main"
                 },
                 {
-                  "line": 348,
+                  "line": 347,
                   "name": "frame_fidelity",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -42702,7 +42736,7 @@
                   "via": "main"
                 },
                 {
-                  "line": 362,
+                  "line": 361,
                   "name": "gradient_split",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -42710,7 +42744,7 @@
                   "via": "main"
                 },
                 {
-                  "line": 365,
+                  "line": 364,
                   "name": "order_check",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -42718,7 +42752,7 @@
                   "via": "main"
                 },
                 {
-                  "line": 370,
+                  "line": 369,
                   "name": "runtime_provenance",
                   "target": {
                     "file": "tools/encode_control.py"
@@ -45833,25 +45867,30 @@
             {
               "in": "main",
               "kind": "raise",
-              "line": 802
+              "line": 798
+            },
+            {
+              "in": "main",
+              "kind": "raise",
+              "line": 806
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 827
+              "line": 831
             },
             {
               "in": "main",
               "kind": "raise",
-              "line": 836
+              "line": 840
             },
             {
               "in": "main",
               "kind": "raise",
-              "line": 850
+              "line": 854
             }
           ],
-          "hash": "5005e0a50606e77b5f74de0182e8e603ab287e2b49204506f0518db5e90c34b6",
+          "hash": "b47a62898450c8b87542d3a44ebd9c27d23f8049b90b2dcc51f70114c7eccdb2",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/blender_scene.py",
@@ -47766,7 +47805,7 @@
   ],
   "engine": "1.27.0",
   "generatedFrom": {
-    "commit": "f585eaa5de99f02848191c4d0d0048cf61e4df7f",
+    "commit": "aa33dcfbf3969922c195d97fed9a2d7d1adf981f",
     "tracked": 519
   },
   "landings": [

@@ -791,7 +791,11 @@ def main(argv=None):
         spec = shotspec.load_spec(args["spec"])
         if "asset" in args:
             spec["asset"]["path"] = args["asset"]
-    except OSError as exc:
+    except (OSError, shotspec.SpecError) as _raw_exc:
+        exc = _raw_exc if isinstance(_raw_exc, OSError) else (
+            _raw_exc.__cause__ if isinstance(_raw_exc.__cause__, OSError) else None)
+        if exc is None:
+            raise
         # A spec path that is not there is a refusal, not a crash: the operator mistyped a
         # flag. It reached no gate, so it carries no gate id (`gate: None` is the receipt).
         # WAVE 14 (F-8393e66c): the class is `_UnreadablePath`, not the bare base. On that

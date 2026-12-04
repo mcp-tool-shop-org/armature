@@ -181,7 +181,7 @@ def _merge(base, override):
     return out
 
 
-def _refuse(message, evidence):
+def _refuse(message, evidence, *, cause=None):
     """This module's ONE andon, in the shape `canon._raise` and `canon_census._refuse` use.
 
     ⚠ **23 of this module's 25 refusals raised with NO evidence dict at all**, so the halt
@@ -210,7 +210,7 @@ def _refuse(message, evidence):
     `SpecError` is not a gate, so it names no gate id and SAYS so rather than omitting the
     key.
     """
-    raise SpecError(message, dict(evidence, gate=None, andon="SpecError"))
+    raise SpecError(message, dict(evidence, gate=None, andon="SpecError")) from cause
 
 
 def _require(mapping, key, kind, where):
@@ -365,6 +365,7 @@ def load_spec(path):
         _refuse(
             f"could not read spec {path}: {err}",
             {"clause": "unreadable_spec", "path": str(path), "error": str(err)},
+            cause=err,
         )
     return normalise_spec(raw, spec_path=path)
 

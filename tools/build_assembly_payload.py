@@ -923,14 +923,20 @@ def frame_order(uploads):
 
     Both were measured on this tool on 2026-09-03 producing a clean topology verdict.
     """
-    if not isinstance(uploads, dict) or not uploads:
+    if not isinstance(uploads, dict):
         raise AS.AssemblyGate(
             "the upload map must be a non-empty JSON object mapping zero-padded frame "
             "names to server filenames",
             {"gate": "ASSEMBLY", "andon": "AssemblyGate",
              "clause": "uploads_not_a_nonempty_mapping",
              "read_as": type(uploads).__name__,
-             "n_items": len(uploads) if isinstance(uploads, (dict, list, tuple, str)) else None})
+             "n_items": len(uploads) if isinstance(uploads, (list, tuple, str)) else None})
+    if not uploads:
+        raise AS.AssemblyGate(
+            "the upload map holds zero frames — nothing to gate or assemble",
+            {"gate": "ASSEMBLY", "andon": "AssemblyGate",
+             "clause": "no_frames_to_gate",
+             "read_as": "dict", "n_items": 0})
     keys = list(uploads)
     malformed = sorted(k for k in keys if not FRAME_KEY.match(str(k)))
     ev = {"gate": "ASSEMBLY", "andon": "AssemblyGate",

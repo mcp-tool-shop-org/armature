@@ -113,7 +113,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tests",
-      "qualifyingSourceCommits": 516,
+      "qualifyingSourceCommits": 517,
       "rebaseline": null
     },
     {
@@ -285,8 +285,8 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 6,
-        "lines": 288,
+        "commits": 7,
+        "lines": 315,
         "path": "atlas/README.md"
       },
       {
@@ -295,18 +295,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 6,
-        "lines": 1445,
+        "commits": 7,
+        "lines": 1547,
         "path": "atlas/page.json"
       },
       {
-        "commits": 6,
-        "lines": 5501,
+        "commits": 7,
+        "lines": 6150,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 6,
-        "lines": 121587,
+        "commits": 7,
+        "lines": 126514,
         "path": "atlas/structure.json"
       },
       {
@@ -1760,8 +1760,8 @@
         "path": "tests/test_check_relift.py"
       },
       {
-        "commits": 96,
-        "lines": 12684,
+        "commits": 97,
+        "lines": 12685,
         "path": "tests/test_ci_workflows.py"
       },
       {
@@ -1795,8 +1795,8 @@
         "path": "tests/test_composite_reference.py"
       },
       {
-        "commits": 48,
-        "lines": 1588,
+        "commits": 49,
+        "lines": 1602,
         "path": "tests/test_core_solver_evidence.py"
       },
       {
@@ -1900,8 +1900,8 @@
         "path": "tests/test_gate_survives_optimize.py"
       },
       {
-        "commits": 87,
-        "lines": 5966,
+        "commits": 88,
+        "lines": 5973,
         "path": "tests/test_gates.py"
       },
       {
@@ -1915,13 +1915,13 @@
         "path": "tests/test_instrument_argv_smoke.py"
       },
       {
-        "commits": 34,
-        "lines": 3547,
+        "commits": 35,
+        "lines": 3551,
         "path": "tests/test_instrument_exits.py"
       },
       {
-        "commits": 54,
-        "lines": 4819,
+        "commits": 55,
+        "lines": 4844,
         "path": "tests/test_instrument_write_ordering.py"
       },
       {
@@ -2300,8 +2300,8 @@
         "path": "tests/test_record_index_binding.py"
       },
       {
-        "commits": 115,
-        "lines": 8040,
+        "commits": 116,
+        "lines": 8168,
         "path": "tests/test_refusal_clauses.py"
       },
       {
@@ -3085,9 +3085,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-04T07:27:35.513Z",
+  "generatedAt": "2026-12-04T08:05:16.623Z",
   "generatedFrom": {
-    "commit": "f585eaa5de99f02848191c4d0d0048cf61e4df7f"
+    "commit": "aa33dcfbf3969922c195d97fed9a2d7d1adf981f"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3529,16 +3529,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-04T02:17:20-05:00",
+    "headDate": "2026-12-04T02:27:45-05:00",
     "inScopeFiles": 524,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 779,
+    "qualifyingCommits": 780,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-07T07:17:20.000Z",
+    "since": "2026-06-07T07:27:45.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

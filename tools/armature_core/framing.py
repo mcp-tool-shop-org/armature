@@ -104,7 +104,7 @@ def _norm(a):
         vals = [float("nan") if isinstance(v, bool) else float(v) for v in a]
     except (TypeError, ValueError):
         vals = None
-    if vals is None or len(vals) != 3 or not all(math.isfinite(v) for v in vals):
+    if vals is None or len(vals) != 3 or not all(_finite(v) for v in vals):
         raw = [repr(v) for v in a] if hasattr(a, "__iter__") and not isinstance(a, (str, bytes)) else [repr(a)]
         raise FramingError(
             f"cannot normalise a non-finite direction: the vector "
@@ -112,7 +112,7 @@ def _norm(a):
             {"gate": None, "andon": "FramingError", "clause": "non_finite_direction",
              "vector": raw, "length": "nan"})
     n = math.sqrt(_dot(vals, vals))
-    if not math.isfinite(n) or n < 1e-12:
+    if not _finite(n) or n < 1e-12:
         n_ev = n if math.isfinite(n) else repr(n)
         raise FramingError(
             f"cannot normalise a zero-length direction: the vector "

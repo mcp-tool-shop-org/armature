@@ -237,12 +237,11 @@ def load_sources(frames_dir):
             {"gate": "CLIP_SHAPE", "andon": "ClipShapeError",
              "clause": "source_frames_dir_missing",
              "frames": os.path.abspath(frames_dir)})
-    paths = [
-        os.path.join(frames_dir, name)
-        for name in sorted(os.listdir(frames_dir))
-        if name.lower().endswith(".png")
-        and os.path.isfile(os.path.join(frames_dir, name))
-    ]
+    with os.scandir(frames_dir) as _entries:
+        paths = sorted(
+            e.path for e in _entries
+            if e.name.lower().endswith(".png") and e.is_file()
+        )
     if not paths:
         raise ClipShapeError(
             f"--frames {frames_dir!r} holds no PNG frames",
