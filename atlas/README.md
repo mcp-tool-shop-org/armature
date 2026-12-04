@@ -1,14 +1,14 @@
 # armature: how it works
 
-Mapped at 2026-12-04 from commit 38ef2a7 by Atlas 1.27.0.
+Mapped at 2026-12-04 from commit a32fe3a by Atlas 1.27.0.
 
 ## What this is
 
 8 parts, mostly Python (331 files), Astro (3), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-04 (213962b)
+## What changed since 2026-12-04 (38ef2a7)
 
-Nothing structural changed since 2026-12-04; 1 file changed content.
+Nothing structural changed since 2026-12-04; 3 files changed content.
 
 ## What comes in
 
@@ -60,7 +60,7 @@ ci writes nothing this map can see.
 - **tools/rig_bake.py** and **tools/rig_repair.py** changed together in 13 of 19 commits, inside the tools part.
 - **tools/preview_walk.py** and **tools/render_performer.py** changed together in 16 of 24 commits, inside the tools part.
 
-Window: 180 days; a pair counts from 10 shared commits, since 116 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do.
+Window: 180 days; a pair counts from 10 shared commits, since 117 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do.
 
 ## What no test touches
 

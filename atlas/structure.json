@@ -28613,6 +28613,7 @@
             "test_make_test_armature_glb_stubbed_functional",
             "test_measure_arm_guards_manifest_and_joints_errors",
             "test_measure_clip_bad_horizon_band_raises_armature_error",
+            "test_pack_pose_pack_from_motion_pipeline_end_to_end_and_out_help",
             "test_preview_glb_camera_path_stubbed_functional",
             "test_preview_glb_camera_path_validated_above_makedirs",
             "test_preview_walk_check_relift_glb_and_rig_parts_stubbed_functional",
@@ -28623,7 +28624,7 @@
             "test_resample_motion_functional_densify_and_decimate",
             "test_stage_b_additional_manifest_and_motion_refusal_clauses"
           ],
-          "hash": "c7a179b73b247765434227778673b5fb08918114d4f337c582e62ca825679381",
+          "hash": "53f26942a546e7b6ce9a1667874261d47620ab10611e487f0a087b178c3a7a49",
           "importOrder": [
             "tests/conftest.py",
             "tests/blender_stub.py",
@@ -28646,7 +28647,8 @@
             "tools/armature_core/shotspec.py",
             "tools/rig_character.py",
             "tools/armature_core/glb.py",
-            "tools/armature_core/parts.py"
+            "tools/armature_core/parts.py",
+            "tools/pack_pose_pack.py"
           ],
           "importsFiles": [
             "tests/blender_stub.py",
@@ -28666,6 +28668,7 @@
             "tools/lift_clip.py",
             "tools/measure_arm.py",
             "tools/measure_clip.py",
+            "tools/pack_pose_pack.py",
             "tools/project_pose_keypoints.py",
             "tools/render_performer.py",
             "tools/resample_motion.py",
@@ -45218,7 +45221,7 @@
               "line": 333
             }
           ],
-          "hash": "9070f1fb2f53d46c8739e2a20847d54ad3f1c6aa2462e63a3fd293884c28097c",
+          "hash": "0497d8dd9339b863c1fca8f9b615902ae6e61f0a261b04a0e2eeb56394ca48e5",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/errors.py",
@@ -45795,7 +45798,7 @@
               "line": 450
             }
           ],
-          "hash": "db929d8b2f25b6fc77202dd2bacef8baa21a12378f6e03eb00ce64b14746bfb2",
+          "hash": "c73609e4d63e4936b7b33aa3cf2c9e7a59dfc95f4c48b199a18f943d46ebab97",
           "importOrder": [
             "tools/encode_control.py",
             "tools/armature_core/__init__.py",
@@ -49394,7 +49397,7 @@
   ],
   "engine": "1.27.0",
   "generatedFrom": {
-    "commit": "38ef2a7ce0b872a5bf958c0877cc79e3e06fc3ac",
+    "commit": "a32fe3ac0a51aee3053e97606c9cd941f5d2c174",
     "tracked": 525
   },
   "landings": [
