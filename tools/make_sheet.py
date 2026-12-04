@@ -28,6 +28,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 """
 
 import json
+import math
 import os
 import sys
 
@@ -38,7 +39,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from armature_core.errors import ArmatureError  # noqa: E402
 from armature_core.parts import single_path_segment  # noqa: E402
-from sheet_compose import SHEET_PLATE, load_rgb_over_plate  # noqa: E402
+from sheet_compose import (SHEET_PLATE, font as sheet_font,  # noqa: E402
+                           load_rgb_over_plate, max_text_width, text_line_height)
 
 
 class MakeSheetError(ArmatureError):
@@ -186,11 +188,10 @@ def build_sheet(run_dir, frames=None, channels=None):
     first = _load_rgb(os.path.join(run_dir, channels[0], f"{frames[0]:05d}.png"))
     tw, th = first.size
 
-    cols, rows = len(channels), len(frames)
-    W = MARGIN + cols * (tw + MARGIN)
-    H = HEADER_H + MARGIN + rows * (th + LABEL_H + MARGIN)
-    sheet = Image.new("RGB", (W, H), (18, 18, 20))
-    draw = ImageDraw.Draw(sheet)
+    f_hdr = sheet_font("arial.ttf", 14)
+    f_lab = sheet_font("arial.ttf", 13)
+    hdr_step = max(16, text_line_height(f_hdr, pad=2))
+    label_h = max(LABEL_H, text_line_height(f_lab, pad=4))
 
     p3 = manifest.get("p3") or {}
     prov = manifest.get("provenance", {})
@@ -214,25 +215,49 @@ def build_sheet(run_dir, frames=None, channels=None):
             f"z-range swing {p3.get('z_range_swing'):.3f}x"
         ) if p3.get("pixel_weighted_mean_abs") is not None else "P3 NOT COMPUTED",
     ]
-    for i, line in enumerate(header):
-        draw.text((MARGIN, 6 + i * 16), line, fill=(215, 215, 220))
+    header_h = max(HEADER_H, 6 + len(header) * hdr_step + 4)
 
+    cell_labels = {}
     for r, f in enumerate(frames):
-        y = HEADER_H + MARGIN + r * (th + LABEL_H + MARGIN)
         for c, chan in enumerate(channels):
-            x = MARGIN + c * (tw + MARGIN)
-            path = os.path.join(run_dir, chan, f"{f:05d}.png")
-            if not os.path.isfile(path):
-                draw.rectangle([x, y, x + tw, y + th], outline=(90, 40, 40))
-                draw.text((x + 4, y + 4), "MISSING", fill=(220, 90, 90))
-            else:
-                sheet.paste(_load_rgb(path), (x, y))
             label = f"{chan}  f{f:03d}"
             if chan == "p3_diff":
                 stats = next((s for s in p3.get("per_frame", []) if s["frame"] == f), None)
                 if stats:
                     label += f"  mean {stats['mean_abs']:.3f}  max {stats['max_abs']:.3f}"
-            draw.text((x + 2, y + th + 3), label, fill=(170, 170, 178))
+            cell_labels[(r, c)] = label
+
+    col_widths = []
+    for c, _chan in enumerate(channels):
+        lbl_w = math.ceil(max_text_width(
+            [(cell_labels[(r, c)], f_lab) for r in range(len(frames))])) + 4
+        col_widths.append(max(tw, lbl_w))
+    col_xs, acc = [], MARGIN
+    for cw in col_widths:
+        col_xs.append(acc)
+        acc += cw + MARGIN
+
+    rows = len(frames)
+    hdr_w = math.ceil(max_text_width([(ln, f_hdr) for ln in header]))
+    W = max(acc, MARGIN + hdr_w + MARGIN)
+    H = header_h + MARGIN + rows * (th + label_h + MARGIN)
+    sheet = Image.new("RGB", (W, H), (18, 18, 20))
+    draw = ImageDraw.Draw(sheet)
+
+    for i, line in enumerate(header):
+        draw.text((MARGIN, 6 + i * hdr_step), line, fill=(215, 215, 220), font=f_hdr)
+
+    for r, f in enumerate(frames):
+        y = header_h + MARGIN + r * (th + label_h + MARGIN)
+        for c, chan in enumerate(channels):
+            x = col_xs[c]
+            path = os.path.join(run_dir, chan, f"{f:05d}.png")
+            if not os.path.isfile(path):
+                draw.rectangle([x, y, x + tw, y + th], outline=(90, 40, 40))
+                draw.text((x + 4, y + 4), "MISSING", fill=(220, 90, 90), font=f_lab)
+            else:
+                sheet.paste(_load_rgb(path), (x, y))
+            draw.text((x + 2, y + th + 3), cell_labels[(r, c)], fill=(170, 170, 178), font=f_lab)
     return sheet
 
 

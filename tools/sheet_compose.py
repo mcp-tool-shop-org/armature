@@ -46,6 +46,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 """
 
 import json
+import math
 import os
 import sys
 
@@ -542,6 +543,57 @@ def max_text_width(pairs):
     return max(widths) if widths else 0.0
 
 
+def text_line_height(face, pad=4):
+    """Vertical line step in pixels for a loaded Pillow font, covering ascent and descent."""
+    try:
+        ascent, descent = face.getmetrics()
+        return max(1, int(ascent + descent + pad))
+    except AttributeError:
+        box = ImageDraw.Draw(Image.new("RGB", (1, 1))).textbbox((0, 0), "Agypq", font=face)
+        return max(1, int(box[3] - box[1] + pad))
+
+
+def wrap_text_to_width(text, face, max_w):
+    """Word-wrap `text` into lines whose rendered width under `face` stays within `max_w`."""
+    words = str(text).split()
+    if not words:
+        return [""]
+    ruler = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    lines, cur = [], words[0]
+    for word in words[1:]:
+        cand = f"{cur} {word}"
+        if ruler.textlength(cand, font=face) <= max_w:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = word
+    lines.append(cur)
+    return lines
+
+
+def panel_col_stride(panel_w, label, face, pad=PAD, label_offset=6):
+    """Horizontal stride for one panel so long labels never collide with the next panel."""
+    if not label:
+        return panel_w + pad
+    lw = math.ceil(max_text_width([(label, face)]))
+    if lw <= panel_w + pad - label_offset:
+        return panel_w + pad
+    return max(panel_w, lw + label_offset) + pad
+
+
+def row_layout_width(panels, face, pad=PAD, label_offset=6):
+    """Total row width including padding and final-panel label margin."""
+    x = pad
+    right = pad
+    for im, label in panels:
+        if label:
+            lw = math.ceil(max_text_width([(label, face)]))
+            right = max(right, x + label_offset + lw + pad)
+        x += panel_col_stride(im.width, label, face, pad=pad, label_offset=label_offset)
+        right = max(right, x)
+    return right
+
+
 def _panel(spec):
     with Image.open(spec["body"]) as src:
         im = src.convert("RGBA")
@@ -644,7 +696,7 @@ def main(argv=None):
         + [(t, f_row) for t, _ in rows]
         + [(lab, f_lab) for _, panels in rows for _, lab in panels])
     width = max(
-        max(PAD + sum(im.width + PAD for im, _ in panels) for _, panels in rows),
+        max(row_layout_width(panels, f_lab, pad=PAD) for _, panels in rows),
         int(PAD + text_w + PAD) + 6)
     # A ROW is as tall as its tallest panel, not as its first. Panels are pasted at their
     # rendered size and never resampled (the rule this module exists for), so a row whose
@@ -667,7 +719,7 @@ def main(argv=None):
             sheet.paste(im, (x, y))
             if label:
                 d.text((x + 6, y + row_h + 12), label, font=f_lab, fill=SUB)
-            x += im.width + PAD
+            x += panel_col_stride(im.width, label, f_lab, pad=PAD)
         y += row_h + LABEL_H + PAD
 
     # Scripts create their own output directories — two facet runs died on this, and a

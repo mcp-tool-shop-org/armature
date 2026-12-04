@@ -28,6 +28,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -40,7 +41,7 @@ from composite_reference import parse_plate  # noqa: E402
 from measure_clip import round_or_none  # noqa: E402
 from sheet_compose import (SHEET_PLATE, SheetPopulationError,  # noqa: E402
                            font as sheet_font, frames_by_number, load_rgb_over_plate,
-                           require_frames)
+                           max_text_width, require_frames)
 
 MARGIN = 10
 LABEL_H = 18
@@ -163,45 +164,68 @@ def build(start_path, frame_paths, indices, meta, prompt_id=None, measurements=N
 
     per_row = 3
     rows = (len(otiles) + per_row - 1) // per_row
-    grid_w = per_row * (tw + MARGIN)
     lines = provenance_lines(meta, prompt_id, measurements)
 
     # F-7f9eb100: resolved TrueType face (sheet_compose), not PIL's default bitmap.
     f_body = sheet_font("arial.ttf", 13)
     f_hdr = sheet_font("arial.ttf", 15)
-    width = MARGIN + stile.width + MARGIN + grid_w + 470
-    height = max(HDR_H + MARGIN + LABEL_H + stile.height + MARGIN,
-                 HDR_H + MARGIN + rows * (LABEL_H + th + LABEL_H) + MARGIN,
-                 HDR_H + MARGIN + len(lines) * LINE_H + MARGIN)
+    title_text = (
+        f"{_get(meta, 'experiment')}  -  GATE 0 SHEET   "
+        f"start frame | output | provenance      "
+        f"(tiles at {scale:g}x of {start.width}x{start.height}; "
+        f"sheets locate, full size decides)"
+    )
+    start_hdr = "START FRAME  (the GLB, staged and rendered - the only image conditioning)"
+    start_cap = os.path.basename(start_path)
+    output_hdr = "OUTPUT  (everything below frame 0 is the model's)"
 
-    sheet = Image.new("RGB", (width, height), BG)
-    d = ImageDraw.Draw(sheet)
-    d.text((MARGIN, 6),
-           f"{_get(meta, 'experiment')}  -  GATE 0 SHEET   "
-           f"start frame | output | provenance      "
-           f"(tiles at {scale:g}x of {start.width}x{start.height}; "
-           f"sheets locate, full size decides)", fill=FG, font=f_hdr)
+    start_col_w = max(
+        stile.width,
+        math.ceil(max_text_width([(start_hdr, f_body), (start_cap, f_body)])),
+    )
+    gx = MARGIN + start_col_w + MARGIN
 
-    y0 = HDR_H + MARGIN
-    d.text((MARGIN, y0), "START FRAME  (the GLB, staged and rendered - the only image "
-                         "conditioning)", fill=DIM, font=f_body)
-    sheet.paste(stile, (MARGIN, y0 + LABEL_H))
-    d.text((MARGIN, y0 + LABEL_H + stile.height + 2),
-           os.path.basename(start_path), fill=DIM, font=f_body)
-
-    gx = MARGIN + stile.width + MARGIN
-    d.text((gx, y0), "OUTPUT  (everything below frame 0 is the model's)",
-           fill=DIM, font=f_body)
-    for i, (fi, im) in enumerate(otiles):
-        cx = gx + (i % per_row) * (tw + MARGIN)
-        cy = y0 + LABEL_H + (i // per_row) * (LABEL_H + th + LABEL_H)
-        sheet.paste(im, (cx, cy))
+    caps = []
+    n_cols = min(per_row, len(otiles))
+    col_widths = [tw] * n_cols
+    for i, (fi, _im) in enumerate(otiles):
         cap = f"f{fi:03d}"
         if captions and fi in captions:
             cap += f"  {captions[fi]}"
-        d.text((cx, cy + th + 2), cap, fill=DIM, font=f_body)
+        caps.append(cap)
+        c = i % per_row
+        col_widths[c] = max(col_widths[c], math.ceil(max_text_width([(cap, f_body)])))
+    col_xs, acc_x = [], 0
+    for cw in col_widths:
+        col_xs.append(gx + acc_x)
+        acc_x += cw + MARGIN
+    grid_w = max(acc_x, math.ceil(max_text_width([(output_hdr, f_body)])) + MARGIN)
 
     px = gx + grid_w + MARGIN
+    prov_w = math.ceil(max_text_width(
+        [(ln, f_body) for ln in lines if ln] + [("PROVENANCE", f_hdr)]))
+    title_w = math.ceil(max_text_width([(title_text, f_hdr)]))
+    width = max(px + prov_w + MARGIN, MARGIN + title_w + MARGIN)
+    height = max(HDR_H + MARGIN + LABEL_H + stile.height + LABEL_H + MARGIN,
+                 HDR_H + MARGIN + rows * (LABEL_H + th + LABEL_H) + MARGIN,
+                 HDR_H + MARGIN + LABEL_H + len(lines) * LINE_H + MARGIN)
+
+    sheet = Image.new("RGB", (width, height), BG)
+    d = ImageDraw.Draw(sheet)
+    d.text((MARGIN, 6), title_text, fill=FG, font=f_hdr)
+
+    y0 = HDR_H + MARGIN
+    d.text((MARGIN, y0), start_hdr, fill=DIM, font=f_body)
+    sheet.paste(stile, (MARGIN, y0 + LABEL_H))
+    d.text((MARGIN, y0 + LABEL_H + stile.height + 2), start_cap, fill=DIM, font=f_body)
+
+    d.text((gx, y0), output_hdr, fill=DIM, font=f_body)
+    for i, (fi, im) in enumerate(otiles):
+        cx = col_xs[i % per_row]
+        cy = y0 + LABEL_H + (i // per_row) * (LABEL_H + th + LABEL_H)
+        sheet.paste(im, (cx, cy))
+        d.text((cx, cy + th + 2), caps[i], fill=DIM, font=f_body)
+
     d.text((px, y0), "PROVENANCE", fill=DIM, font=f_hdr)
     yy = y0 + LABEL_H
     for ln in lines:

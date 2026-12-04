@@ -43,7 +43,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sheet_compose  # noqa: E402
 from armature_core import sitelist  # noqa: E402
 from armature_core.errors import ArmatureError  # noqa: E402
-from sheet_compose import max_text_width  # noqa: E402
+from sheet_compose import (max_text_width, panel_col_stride,  # noqa: E402
+                           row_layout_width)
 
 
 #: The keys `make_rig_sheet` writes into `panels.json` that this composer reads. Stated once
@@ -240,7 +241,7 @@ def main():
         [(title_text, f_title), (subtitle, f_lab)]
         + [(t, f_head) for t, _ in rows]
         + [(lab, f_lab) for _, row in rows for _, lab in row])
-    W = max(max(PAD + sum(im.width + PAD for im, _ in row) for _, row in rows),
+    W = max(max(row_layout_width(row, f_lab, pad=PAD) for _, row in rows),
             int(PAD + text_w + PAD) + 6)
     # A row is as tall as its TALLEST panel, not as its first: panels are never resampled.
     row_heights = [max(im.height for im, _ in row) for _, row in rows]
@@ -259,7 +260,7 @@ def main():
         for im, label in row:
             sheet.paste(im, (x, y))
             d.text((x + 6, y + row_h + 12), label, font=f_lab, fill=SUB)
-            x += im.width + PAD
+            x += panel_col_stride(im.width, label, f_lab, pad=PAD)
         y += row_h + LABEL_H + PAD
 
     os.makedirs(spec["out"], exist_ok=True)  # scripts create their own output directories

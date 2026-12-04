@@ -214,23 +214,41 @@ def main(argv=None):
         over = np.maximum(img.astype(np.int16), sticks.astype(np.int16))
         over = np.clip(over, 0, 255).astype(np.uint8)
 
-        # Ringed markers on the 20 body keypoints, so a joint landing off the body is
-        # visible as a ring in empty air rather than hidden inside a stick. Dark halo
-        # behind the index so it stays readable on the pale studio plate (F-f79959ea).
-        for j, (x, y, _c) in enumerate(rec["body"][i]):
-            jx, jy = int(round(x)) + a.dot + 2, int(round(y)) - 2
+        # Ringed markers on the 20 body keypoints at source resolution so `--dot` keeps
+        # source-pixel sizing; resize before drawing index numbers so labels stay crisp
+        # at small `--scale`.
+        for x, y, _c in rec["body"][i]:
             cv2.circle(over, (int(round(x)), int(round(y))), a.dot, (255, 255, 255), 1)
-            cv2.putText(over, str(j), (jx, jy), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+
+        over = cv2.resize(over, (tile_w, tile_h), interpolation=cv2.INTER_AREA)
+
+        idx_font = cv2.FONT_HERSHEY_SIMPLEX
+        idx_scale = 0.4
+        for j, (x, y, _c) in enumerate(rec["body"][i]):
+            tx = int(round(x * tile_w / width))
+            ty = int(round(y * tile_h / height))
+            r_px = max(1, int(round(a.dot * tile_w / width)))
+            lbl = str(j)
+            (tw_txt, th_txt), baseline = cv2.getTextSize(lbl, idx_font, idx_scale, 1)
+            jx = tx + r_px + 2
+            jy = ty - 2
+            max_jx = max(0, tile_w - tw_txt - 2)
+            jx = max(2 if max_jx >= 2 else 0, min(max_jx, jx))
+            min_jy = min(tile_h - 1, th_txt + 2)
+            max_jy = max(min_jy, tile_h - baseline - 2)
+            jy = max(min_jy, min(max_jy, jy))
+            cv2.putText(over, str(j), (jx, jy), idx_font, idx_scale,
                         (0, 0, 0), 3, cv2.LINE_AA)
-            cv2.putText(over, str(j), (jx, jy), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+            cv2.putText(over, str(j), (jx, jy), idx_font, idx_scale,
                         (255, 255, 255), 1, cv2.LINE_AA)
 
-        # Black caption bar then white text — `make_e08_sheet.label` LOOK (F-f79959ea).
-        cv2.rectangle(over, (0, 0), (over.shape[1], LABEL_BAR_H), (0, 0, 0), -1)
-        cv2.putText(over, f"frame {i}", (6, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+        # Prepend black caption bar above the resized tile so y < LABEL_BAR_H is never obscured.
+        titled = cv2.copyMakeBorder(
+            over, LABEL_BAR_H, 0, 0, 0, cv2.BORDER_CONSTANT, value=(0, 0, 0)
+        )
+        cv2.putText(titled, f"frame {i}", (6, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                     (255, 255, 255), 1, cv2.LINE_AA)
-        tiles.append(cv2.resize(over, (tile_w, tile_h),
-                                interpolation=cv2.INTER_AREA))
+        tiles.append(titled)
 
     # F-5b24109f: gutter between tiles so an edge stick does not read across frames.
     if len(tiles) == 1:

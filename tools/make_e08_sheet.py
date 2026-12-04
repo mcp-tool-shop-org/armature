@@ -189,10 +189,63 @@ def parse_args(argv=None):
     return ap.parse_args(argv)
 
 
+def _ellipsize_cv(text, cv2, font_face, font_scale, thickness, max_w):
+    if cv2.getTextSize(text, font_face, font_scale, thickness)[0][0] <= max_w:
+        return text
+    if max_w <= 0:
+        return ""
+    ell = "..."
+    if cv2.getTextSize(ell, font_face, font_scale, thickness)[0][0] > max_w:
+        return ""
+    lo, hi = 0, len(text)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        cand = text[:mid].rstrip() + ell
+        if cv2.getTextSize(cand, font_face, font_scale, thickness)[0][0] <= max_w:
+            lo = mid
+        else:
+            hi = mid - 1
+    return (text[:lo].rstrip() + ell) if lo else ell
+
+
+def _wrap_cv_lines(lines, cv2, font_face, font_scale, thickness, max_w):
+    out = []
+    for line in lines:
+        if not line or cv2.getTextSize(line, font_face, font_scale, thickness)[0][0] <= max_w:
+            out.append(line)
+            continue
+        indent = " " * (len(line) - len(line.lstrip(" ")))
+        words = line.strip().split(" ")
+        cur = indent + words[0]
+        for w in words[1:]:
+            cand = f"{cur} {w}" if cur.strip() else f"{indent}{w}"
+            if cv2.getTextSize(cand, font_face, font_scale, thickness)[0][0] <= max_w:
+                cur = cand
+            else:
+                if cur:
+                    out.append(cur)
+                cur = indent + w
+        while cur and cv2.getTextSize(cur, font_face, font_scale, thickness)[0][0] > max_w:
+            lo, hi = 1, len(cur)
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if cv2.getTextSize(cur[:mid], font_face, font_scale, thickness)[0][0] <= max_w:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            out.append(cur[:lo])
+            cur = indent + cur[lo:]
+        if cur:
+            out.append(cur)
+    return out
+
+
 def label(img, text, cv2):
     o = img.copy()
     cv2.rectangle(o, (0, 0), (o.shape[1], 26), (0, 0, 0), -1)
-    cv2.putText(o, text, (6, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1,
+    display = _ellipsize_cv(text, cv2, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1,
+                            max(1, o.shape[1] - 12))
+    cv2.putText(o, display, (6, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1,
                 cv2.LINE_AA)
     return o
 
@@ -229,8 +282,10 @@ def main(argv=None):
     # Every line below IS read from the run's own record — see `provenance_lines`, and the
     # docstring for what the five literals that used to live here asserted about runs they
     # had never consulted.
-    lines = provenance_lines(rec, prompt_id=a.prompt_id, seeds_file=a.seeds_file,
-                             gates=a.gates)
+    raw_lines = provenance_lines(rec, prompt_id=a.prompt_id, seeds_file=a.seeds_file,
+                                 gates=a.gates)
+    lines = _wrap_cv_lines(raw_lines, cv2, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 1,
+                           max(1, body.shape[1] - 24))
     panel = np.zeros((26 * len(lines) + 24, body.shape[1], 3), np.uint8)
     panel[:] = (18, 18, 20)
     for k, t in enumerate(lines):

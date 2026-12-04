@@ -82,6 +82,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 import argparse
 import itertools
 import json
+import math
 import os
 import statistics as st
 import sys
@@ -544,7 +545,7 @@ def build_floor_sheet(floor_rec, root, frame_idx, tile_h=240, plate=None):
     """
     from sheet_compose import (SHEET_PLATE, font as sheet_font,  # noqa: PLC0415
                                frames_by_number, load_rgb_over_plate, max_text_width,
-                               require_frames)
+                               require_frames, text_line_height)
     plate = SHEET_PLATE if plate is None else plate
     runs = list(floor_rec.get("runs") or [])
     if len(runs) < 2:
@@ -580,44 +581,53 @@ def build_floor_sheet(floor_rec, root, frame_idx, tile_h=240, plate=None):
     lines = floor_provenance_lines(floor_rec)
     f_body = sheet_font("arial.ttf", 13)
     f_hdr = sheet_font("arial.ttf", 15)
-    prov_w = int(max_text_width(
-        [(ln, f_body) for ln in lines if ln] + [("PROVENANCE", f_hdr),
-                                               ("FLOOR SHEET", f_hdr)]))
-    n_cols = len(runs)
+    hdr_h = max(_SHEET_HDR_H, text_line_height(f_hdr, pad=6))
+    lbl_h = max(_SHEET_LABEL_H, text_line_height(f_body, pad=4))
+    line_h = max(_SHEET_LINE_H, text_line_height(f_body, pad=2))
+    header = (f"FLOOR SHEET  {floor_rec.get('quantity', floor_rec.get('mode', ''))}  ·  "
+              f"{len(runs)} runs  ·  frames {','.join(str(i) for i in frame_idx)}")
+    prov_w = math.ceil(max_text_width(
+        [(ln, f_body) for ln in lines if ln] + [("PROVENANCE", f_hdr)]))
+    col_widths = [
+        max(tile_w, math.ceil(max_text_width([(r, f_body)])))
+        for r in runs
+    ]
+    if col_widths:
+        col_widths[0] = max(
+            col_widths[0],
+            math.ceil(max_text_width([(f"f{fi:03d}", f_body) for fi in frame_idx])),
+        )
     n_rows = len(frame_idx)
-    grid_w = _SHEET_MARGIN + n_cols * (tile_w + _SHEET_MARGIN)
-    width = grid_w + prov_w + _SHEET_MARGIN
+    grid_w = _SHEET_MARGIN + sum(cw + _SHEET_MARGIN for cw in col_widths)
+    header_w = math.ceil(max_text_width([(header, f_hdr)]))
+    width = max(grid_w + prov_w + _SHEET_MARGIN, _SHEET_MARGIN + header_w + _SHEET_MARGIN)
     height = max(
-        _SHEET_HDR_H + _SHEET_MARGIN + n_rows * (_SHEET_LABEL_H + tile_h + _SHEET_LABEL_H)
-        + _SHEET_MARGIN,
-        _SHEET_HDR_H + _SHEET_MARGIN + _SHEET_LABEL_H + _SHEET_LINE_H * len(lines)
-        + _SHEET_MARGIN,
+        hdr_h + _SHEET_MARGIN + n_rows * (lbl_h + tile_h + lbl_h) + _SHEET_MARGIN,
+        hdr_h + _SHEET_MARGIN + lbl_h + line_h * len(lines) + _SHEET_MARGIN,
     )
     sheet = Image.new("RGB", (width, height), _SHEET_BG)
     d = ImageDraw.Draw(sheet)
-    header = (f"FLOOR SHEET  {floor_rec.get('quantity', floor_rec.get('mode', ''))}  ·  "
-              f"{len(runs)} runs  ·  frames {','.join(str(i) for i in frame_idx)}")
     d.text((_SHEET_MARGIN, 6), header, fill=_SHEET_FG, font=f_hdr)
 
-    y = _SHEET_HDR_H + _SHEET_MARGIN
+    y = hdr_h + _SHEET_MARGIN
     for fi in frame_idx:
         d.text((_SHEET_MARGIN, y), f"f{fi:03d}", fill=_SHEET_DIM, font=f_body)
         x = _SHEET_MARGIN
-        for r in runs:
+        for r, cw in zip(runs, col_widths):
             rundir, by = run_by[r]
             tile = fit(_rgb(os.path.join(rundir, by[fi])))
-            sheet.paste(tile, (x, y + _SHEET_LABEL_H))
-            d.text((x, y + _SHEET_LABEL_H + tile_h + 2), r, fill=_SHEET_DIM, font=f_body)
-            x += tile_w + _SHEET_MARGIN
-        y += _SHEET_LABEL_H + tile_h + _SHEET_LABEL_H
+            sheet.paste(tile, (x, y + lbl_h))
+            d.text((x, y + lbl_h + tile_h + 2), r, fill=_SHEET_DIM, font=f_body)
+            x += cw + _SHEET_MARGIN
+        y += lbl_h + tile_h + lbl_h
 
     px = grid_w
-    d.text((px, _SHEET_HDR_H + _SHEET_MARGIN), "PROVENANCE", fill=_SHEET_DIM, font=f_hdr)
-    yy = _SHEET_HDR_H + _SHEET_MARGIN + _SHEET_LABEL_H
+    d.text((px, hdr_h + _SHEET_MARGIN), "PROVENANCE", fill=_SHEET_DIM, font=f_hdr)
+    yy = hdr_h + _SHEET_MARGIN + lbl_h
     for ln in lines:
         d.text((px, yy), ln, fill=_SHEET_FG if "bit-identical" in ln else _SHEET_DIM,
                font=f_body)
-        yy += _SHEET_LINE_H
+        yy += line_h
     return sheet
 
 
@@ -746,10 +756,11 @@ def main(argv=None):
                else "A0 — repeat variance on LOSSLESS frames (fixed seed)")
     print(f"{heading} · {len(runs)} runs · {n} frames · {len(pairs)} pairs")
     print()
+    pair_w = max(14, max(len(k) for k in pairs))
     print("P1 clause A — bit-identical pairs")
     for k, ps in pairs.items():
         ident = sum(1 for p in ps if p["identical"])
-        print(f"  {k:<14} frames identical: {ident:>2}/{n}   "
+        print(f"  {k:<{pair_w}} frames identical: {ident:>2}/{n}   "
               f"pair bit-identical overall: {'YES' if ident == n else 'NO'}")
     nbit = sum(1 for ps in pairs.values() if all(p['identical'] for p in ps))
     print(f"  => {nbit} of {len(pairs)} pairs are bit-identical")
@@ -757,13 +768,16 @@ def main(argv=None):
 
     # F-7586ba2d: band the table so an ordinary terminal keeps digit columns aligned.
     print("THE SHAPE — per-frame max |delta|, every frame, first pair listed per column")
+    label_w = max(12, max(len(k) for k in pairs))
+    col_w = max(3, len(str(n - 1)),
+                max(len(str(p["max"])) for ps in pairs.values() for p in ps))
     SHAPE_BAND = 16
     for start in range(0, n, SHAPE_BAND):
         end = min(n, start + SHAPE_BAND)
-        print("  frame :  " + " ".join(f"{i:>3}" for i in range(start, end)))
+        print(f"  {'frame':<{label_w}}: " + " ".join(f"{i:>{col_w}}" for i in range(start, end)))
         for k, ps in pairs.items():
-            print(f"  {k[:12]:<12}: "
-                  + " ".join(f"{p['max']:>3}" for p in ps[start:end]))
+            print(f"  {k:<{label_w}}: "
+                  + " ".join(f"{p['max']:>{col_w}}" for p in ps[start:end]))
         if end < n:
             print()
     print()

@@ -65,18 +65,20 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from encode_control import runtime_provenance  # noqa: E402
 
 from armature_core.errors import ArmatureError  # noqa: E402
-from sheet_compose import frames_by_number  # noqa: E402
+from sheet_compose import (font as sheet_font, frames_by_number,  # noqa: E402
+                           max_text_width, text_line_height)
 
 
 
@@ -412,20 +414,22 @@ def write_diff_sheet(path_a, path_b, report, out_path, mode="frames",
         tiles.append((name, a.astype(np.uint8), b.astype(np.uint8), d))
 
     scale = 255.0 / float(global_max) if global_max > 0 else 1.0
+    f_cap = sheet_font("arial.ttf", 13)
+    cap_h = max(18, text_line_height(f_cap, pad=4))
     rows = []
     for name, a, b, d in tiles:
         view = np.clip(d.astype(np.float32) * scale, 0, 255).astype(np.uint8)
         gap = 8
         h = max(a.shape[0], b.shape[0], view.shape[0])
-        w = a.shape[1] + gap + b.shape[1] + gap + view.shape[1]
-        canvas = Image.new("RGB", (w, h + 18), (18, 18, 20))
+        caption = f"{name}  max|d|={int(d.max())}  scale={scale:.3f}"
+        cap_w = math.ceil(max_text_width([(caption, f_cap)]))
+        w = max(a.shape[1] + gap + b.shape[1] + gap + view.shape[1], 4 + cap_w + 4)
+        canvas = Image.new("RGB", (w, h + cap_h), (18, 18, 20))
         canvas.paste(Image.fromarray(a), (0, 0))
         canvas.paste(Image.fromarray(b), (a.shape[1] + gap, 0))
         canvas.paste(Image.fromarray(view), (a.shape[1] + gap + b.shape[1] + gap, 0))
-        from PIL import ImageDraw
         ImageDraw.Draw(canvas).text(
-            (4, h + 2), f"{name}  max|d|={int(d.max())}  scale={scale:.3f}",
-            fill=(200, 200, 210))
+            (4, h + 2), caption, fill=(200, 200, 210), font=f_cap)
         rows.append(canvas)
 
     margin = 8

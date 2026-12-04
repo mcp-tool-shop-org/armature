@@ -74,6 +74,23 @@ def crop_box(cx, cy, size, width, height):
     return (x0c, y0c, x0c + size, y0c + size), (x0c != x0 or y0c != y0)
 
 
+def _wrap_zoom_caption(text, cv2, font_face, font_scale, thickness, max_w):
+    """Wrap zoom tile caption onto lines fitting `max_w` without truncating tokens."""
+    words = text.split()
+    if not words:
+        return [""]
+    lines, cur = [], words[0]
+    for word in words[1:]:
+        cand = f"{cur} {word}"
+        if cv2.getTextSize(cand, font_face, font_scale, thickness)[0][0] <= max_w:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = word
+    lines.append(cur)
+    return lines
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="native-resolution crops where structure is hardest, with the boxes "
@@ -192,10 +209,27 @@ def main(argv=None):
         cut = img[box[1]:box[3], box[0]:box[2]]
         big = cv2.resize(cut, (a.crop * a.scale, a.crop * a.scale),
                          interpolation=cv2.INTER_NEAREST)
-        cv2.rectangle(big, (0, 0), (big.shape[1] - 1, 26), (0, 0, 0), -1)
-        cv2.putText(big, f"f{i} {a.site}{' [clamped]' if moved else ''}", (6, 19),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
-        tiles.append(big)
+        caption = f"f{i} {a.site}{' [clamped]' if moved else ''}"
+        cap_font = cv2.FONT_HERSHEY_SIMPLEX
+        cap_scale = 0.5
+        cap_lines = _wrap_zoom_caption(
+            caption, cv2, cap_font, cap_scale, 1, max(1, big.shape[1] - 12)
+        )
+        max_line_w = max(
+            cv2.getTextSize(ln, cap_font, cap_scale, 1)[0][0] for ln in cap_lines
+        )
+        slot_w = max(big.shape[1], max_line_w + 12)
+        bar_h = max(26, 8 + len(cap_lines) * 20)
+        bar = np.zeros((bar_h, slot_w, 3), dtype=np.uint8)
+        for li, ln in enumerate(cap_lines):
+            cv2.putText(bar, ln, (6, 19 + li * 20), cap_font, cap_scale,
+                        (255, 255, 255), 1, cv2.LINE_AA)
+        if slot_w > big.shape[1]:
+            big = cv2.copyMakeBorder(
+                big, 0, 0, 0, slot_w - big.shape[1],
+                cv2.BORDER_CONSTANT, value=GUTTER_RGB,
+            )
+        tiles.append(np.vstack([bar, big]))
         cuts.append({"frame": i, "site": a.site, "keypoint_index": k,
                      "centre_px": [cx, cy], "crop_box": list(box),
                      "clamped_to_frame": moved, "scale": a.scale,
@@ -205,10 +239,16 @@ def main(argv=None):
     if len(tiles) == 1:
         sheet = tiles[0]
     else:
-        h = tiles[0].shape[0]
+        h = max(t.shape[0] for t in tiles)
+        padded = [
+            cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 0,
+                               cv2.BORDER_CONSTANT, value=GUTTER_RGB)
+            if t.shape[0] < h else t
+            for t in tiles
+        ]
         gap = np.full((h, TILE_GUTTER, 3), GUTTER_RGB, dtype=np.uint8)
         parts = []
-        for i, t in enumerate(tiles):
+        for i, t in enumerate(padded):
             if i:
                 parts.append(gap)
             parts.append(t)

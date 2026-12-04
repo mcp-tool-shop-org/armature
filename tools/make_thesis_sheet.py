@@ -26,6 +26,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -41,7 +42,8 @@ from composite_reference import parse_plate  # noqa: E402
 from make_gate0_sheet import provenance_lines  # noqa: E402
 from measure_lift import gate_listing_pairing  # noqa: E402
 from sheet_compose import (SHEET_PLATE, SheetPopulationError,  # noqa: E402
-                           frames_by_number, load_rgb_over_plate, require_frames)
+                           font as sheet_font, frames_by_number, load_rgb_over_plate,
+                           max_text_width, require_frames, text_line_height)
 
 MARGIN = 10
 #: Width reserved for the provenance column when `--meta` is given. The Gate 0 panel's own
@@ -218,35 +220,70 @@ def main(argv=None):
                   plate)).width
     # `none` is a real value: E03's arms deliberately carry no reference image.
     ref = None if a.reference.lower() == "none" else fit(_rgb(a.reference, plate))
-    ref_w = ref.width if ref is not None else 260
-    # The provenance column is only as wide as it is present: a run given no `--meta`
-    # composes the sheet it always composed, at the same size.
-    prov_w = (PROV_W + MARGIN) if prov else 0
-    width = MARGIN + len(idx) * (tw + MARGIN) + ref_w + MARGIN * 2 + prov_w
-    height = HDR + len(rows) * (LABEL_H + th + LABEL_H + MARGIN) + MARGIN
 
-    sheet = Image.new("RGB", (width, height), BG)
-    d = ImageDraw.Draw(sheet)
-    d.text((MARGIN, 6), a.title or ("E02 THESIS PANEL   -   same control, same prompt, "
-                                    "same reference.   A1a HAS control_video.  A2 HAS NONE."),
-           fill=FG)
-
-    y = HDR
-    for row_i, (title, ddir, names) in enumerate(rows):
-        d.text((MARGIN, y), title, fill=FG)
-        x = MARGIN
+    f_body = sheet_font("arial.ttf", 13)
+    f_hdr = sheet_font("arial.ttf", 15)
+    line_h = max(15, text_line_height(f_body, pad=1))
+    title_text = a.title or (
+        "E02 THESIS PANEL   -   same control, same prompt, "
+        "same reference.   A1a HAS control_video.  A2 HAS NONE."
+    )
+    captions_by_cell = {}
+    for row_i, (_title, _ddir, _names) in enumerate(rows):
         for fi in idx:
-            # Indexed by NUMBER, not by position in the listing.
-            t = fit(_rgb(os.path.join(ddir, by_number[title][fi]), plate))
-            sheet.paste(t, (x, y + LABEL_H))
             if captions is not None:
                 cap = f"f{fi:03d}  {captions.get(fi, '')}"
             elif a.azimuth_captions:
                 cap = f"f{fi:03d}  az {360.0 * fi / len(cn):.0f}d"
             else:
                 cap = f"f{fi:03d}"
-            d.text((x, y + LABEL_H + th + 2), cap, fill=DIM)
-            x += tw + MARGIN
+            captions_by_cell[(row_i, fi)] = cap
+
+    col_widths = [
+        max(tw, math.ceil(max_text_width(
+            [(captions_by_cell[(row_i, fi)], f_body) for row_i in range(len(rows))])))
+        for fi in idx
+    ]
+    grid_w = sum(cw + MARGIN for cw in col_widths)
+    no_ref_lines = (a.no_reference_note or "REFERENCE: NONE.").split("|")
+    if ref is not None:
+        ref_w = max(ref.width, math.ceil(max_text_width([("REFERENCE (all arms)", f_body)])))
+    else:
+        ref_w = max(260, math.ceil(max_text_width([(ln, f_body) for ln in no_ref_lines])))
+
+    # The provenance column is only as wide as it is present: a run given no `--meta`
+    # composes the sheet it always composed, at the same vertical geometry.
+    prov_w = (
+        math.ceil(max_text_width(
+            [(ln, f_body) for ln in prov if ln] + [("PROVENANCE", f_hdr)])) + MARGIN
+    ) if prov else 0
+    row_head_w = math.ceil(max_text_width([(t, f_hdr) for t, _d, _n in rows]))
+    title_w = math.ceil(max_text_width([(title_text, f_hdr)]))
+    width = max(
+        MARGIN + grid_w + ref_w + MARGIN * 2 + prov_w,
+        MARGIN + max(title_w, row_head_w) + MARGIN,
+    )
+    tile_rows_height = HDR + len(rows) * (LABEL_H + th + LABEL_H + MARGIN) + MARGIN
+    height = (
+        max(tile_rows_height, HDR + LABEL_H + line_h * len(prov) + MARGIN)
+        if prov else tile_rows_height
+    )
+
+    sheet = Image.new("RGB", (width, height), BG)
+    d = ImageDraw.Draw(sheet)
+    d.text((MARGIN, 6), title_text, fill=FG, font=f_hdr)
+
+    y = HDR
+    for row_i, (title, ddir, names) in enumerate(rows):
+        d.text((MARGIN, y), title, fill=FG, font=f_hdr)
+        x = MARGIN
+        for fi, col_w in zip(idx, col_widths):
+            # Indexed by NUMBER, not by position in the listing.
+            t = fit(_rgb(os.path.join(ddir, by_number[title][fi]), plate))
+            sheet.paste(t, (x, y + LABEL_H))
+            d.text((x, y + LABEL_H + th + 2), captions_by_cell[(row_i, fi)],
+                   fill=DIM, font=f_body)
+            x += col_w + MARGIN
         # The reference rides the FIRST row, whatever that row is called. This was
         # `title.startswith("CONTROL")` until E14, where the first row is a BASELINE rather
         # than a control — and the reference plate was silently not drawn at all. A sheet
@@ -255,19 +292,20 @@ def main(argv=None):
         if row_i == 0:
             if ref is not None:
                 sheet.paste(ref, (x, y + LABEL_H))
-                d.text((x, y + LABEL_H + th + 2), "REFERENCE (all arms)", fill=DIM)
+                d.text((x, y + LABEL_H + th + 2), "REFERENCE (all arms)",
+                       fill=DIM, font=f_body)
             else:
-                for i, ln in enumerate(
-                        (a.no_reference_note or "REFERENCE: NONE.").split("|")):
-                    d.text((x, y + LABEL_H + 4 + i * 15), ln, fill=DIM)
+                for i, ln in enumerate(no_ref_lines):
+                    d.text((x, y + LABEL_H + 4 + i * line_h), ln,
+                           fill=DIM, font=f_body)
             if prov:
                 px = x + ref_w + MARGIN
-                d.text((px, y), "PROVENANCE", fill=DIM)
+                d.text((px, y), "PROVENANCE", fill=DIM, font=f_hdr)
                 yy = y + LABEL_H
                 for ln in prov:
                     d.text((px, yy), ln,
-                           fill=FG if ln.startswith("Gate") else DIM)
-                    yy += 15
+                           fill=FG if ln.startswith("Gate") else DIM, font=f_body)
+                    yy += line_h
         y += LABEL_H + th + LABEL_H + MARGIN
 
     # scripts create their own output directories — matching make_lift_sheet.py
