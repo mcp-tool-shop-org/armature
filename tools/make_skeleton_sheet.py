@@ -206,8 +206,8 @@ def parse_args():
                    help="horizontal bands the silhouette is read in to place the pivots "
                         "(default 200); the same number make_skeleton_sheet's own "
                         "landmark derivation is bounded by")
-    p.add_argument("--compose", dest="compose", action="store_true", default=True,
-                   help="after panels.json is valid, spawn sheet_compose (default; F-938485d6)")
+    p.add_argument("--compose", dest="compose", action="store_true", default=True,  # F-938485d6
+                   help="after panels.json is valid, spawn sheet_compose (default)")
     p.add_argument("--no-compose", dest="compose", action="store_false",
                    help="stop after panels.json; operator runs sheet_compose by hand")
     return p.parse_args(argv)

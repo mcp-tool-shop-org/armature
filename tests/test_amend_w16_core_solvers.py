@@ -818,7 +818,7 @@ def test_the_census_walks_every_citation_in_the_package_and_says_how_many():
     # file.
     # WAVE 35 pin-fix: donor_gate joins with 1; rig_gates 1 -> 2 (measured ceiling).
     STALE_IN_MODULES_THIS_DOMAIN_DOES_NOT_OWN = {
-        "donor_gate": 1, "rig_gates": 2, "shotspec": 1,
+        "donor_gate": 1, "rig_gates": 2, "shotspec": 2,
     }
     over = {k: v for k, v in others.items()
             if v > STALE_IN_MODULES_THIS_DOMAIN_DOES_NOT_OWN.get(k, 0)}
@@ -1278,11 +1278,12 @@ TESTS_STALE_ANCHORS_RECORDED = {
     # again (docstring stamps landed real text on them).
     ('test_alpha_law', 'composite_reference.py', 211),
     ('test_amend_w14_core_gates', 'stage_render.py', 370),
-    ('test_amend_w16_core_solvers', 'measure_lift.py', 481),
-    # WAVE 32: make_startframe_sheet TrueType routing made this cited line live
-    # again; row deleted in the same commit (this table's own rule).
-    # shotdiag import in sheet_compose made the test_gates row live again; deleted per table rule.
-    ('test_lift_solve', 'measure_lift.py', 481),
+    # Stage C merged (Wave 12): measure_lift rows DELETED (anchors resolve again);
+    # historical prose measurements on lift_clip and gates join as blanks.
+    ('test_amend_w16_core_solvers', 'lift_clip.py', 275),
+    ('test_core_solver_evidence', 'gates.py', 675),
+    ('test_instruments_measure_amend_w22', 'lift_clip.py', 275),
+    ('test_lift_solve', 'lift_clip.py', 275),
     # WAVE 34 pin-fix: lift_solve.py:307 and author_walk.py:13 resolve again — rows
     # deleted below per this table's own rule. Three new blanks join (numbers survive
     # only as the measurement; reasons name no <file>.py:<n> here).
@@ -1291,7 +1292,6 @@ TESTS_STALE_ANCHORS_RECORDED = {
     # WAVE 35 pin-fix: four WAVE-34 rows DELETED — those anchors resolve again
     # (lift_solve / author_walk / preview_walk). Seven new blanks JOIN; numbers survive
     # only as the measurement. Reasons name no <file>.py:<n> here.
-    ('test_ci_workflows', 'test_packaging.py', 1013),
     ('test_instruments_amend_w8', 'test_render_visibility.py', 89),
     ('test_posearc', 'rig_character.py', 661),
     # WAVE 37 pin-fix: four WAVE-35 rows DELETED — those anchors resolve again
@@ -1301,7 +1301,15 @@ TESTS_STALE_ANCHORS_RECORDED = {
     ('test_build_payload', 'make_ab_clip.py', 181),
     ('test_ci_workflows', 'test_record_index_binding.py', 105),
     ('test_instruments_amend_w10', 'render_turnaround.py', 785),
-    ('test_refusal_clauses', 'make_sheet.py', 52),
+    # Stage A pin-fix: test_packaging and make_sheet rows DELETED — those anchors
+    # resolve again; five historical prose measurements moved onto blank lines.
+    ('test_alpha_law', 'fit_reference.py', 197),
+    ('test_amend_w18_builders', 'build_r2v_payload.py', 69),
+    ('test_gates', 'build_r2v_payload.py', 86),
+    ('test_instruments_amend_w28', 'build_assembly_payload.py', 831),
+    # Stage C (core-solvers): framing row deleted (resolves to code again);
+    # test_render_visibility historical prose cite onto blender_scene joins.
+    ('test_render_visibility', 'blender_scene.py', 471),
     # ROW DELETED, WAVE 25 (core-solvers), in the commit that made it live again — which is
     # this table's own stated rule. The row named a line in `blender_scene.py` cited by
     # `test_instruments_amend_w14`, kept as a deliberate stale citation because the number

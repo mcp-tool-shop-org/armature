@@ -30,7 +30,6 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 """
 
 import argparse
-import glob
 import json
 import os
 import sys
@@ -108,10 +107,16 @@ def provenance_lines(payload, prompt_id, output_sha, refs, extra=None):
         return cur if cur not in (None, "") else default
 
     p = payload.get("payload", {}) if isinstance(payload, dict) else {}
+    resolved_prompt_id = (
+        prompt_id
+        or g(payload, "prompt_id", default=None)
+        or g(payload, "spend", "prompt_id", default=None)
+        or "NOT RECORDED"
+    )
     lines = [
         f"experiment   {g(payload, 'experiment')}   arm {g(payload, 'arm')}",
         f"tier         {g(payload, 'tier')}",
-        f"prompt_id    {prompt_id or 'NOT RECORDED'}",
+        f"prompt_id    {resolved_prompt_id}",
         f"seed         {g(payload, 'seed')}   registered in {os.path.basename(str(g(payload, 'seed_registration', default='NOT RECORDED')))}",
         f"resolution   {p.get('model.resolution', 'NOT RECORDED')}  "
         f"ratio {p.get('model.ratio', 'NOT RECORDED')}  "
@@ -139,9 +144,14 @@ def provenance_lines(payload, prompt_id, output_sha, refs, extra=None):
     return lines
 
 
+def _open_rgb(path):
+    with Image.open(path) as im:
+        return im.convert("RGB")
+
+
 def build(arm, ref_images, ref_labels, frame_paths, frame_labels, prov_lines, title):
-    refs = [_fit(Image.open(p).convert("RGB"), REF_W) for p in ref_images]
-    outs = [_fit(Image.open(p).convert("RGB"), OUT_W) for p in frame_paths]
+    refs = [_fit(_open_rgb(p), REF_W) for p in ref_images]
+    outs = [_fit(_open_rgb(p), OUT_W) for p in frame_paths]
 
     ref_h = max((im.size[1] for im in refs), default=0)
     out_h = max((im.size[1] for im in outs), default=0)
@@ -230,6 +240,26 @@ def _sample_indices(text):
     return idx
 
 
+def _read_e13_json(path, *, flag):
+    resolved = os.path.abspath(path)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise E13SheetError(
+            f"{flag} {path!r} cannot be read ({type(exc).__name__}: {exc})",
+            {"gate": None, "andon": "E13SheetError",
+             "clause": "e13_input_unreadable", "flag": flag,
+             "path": resolved, "error": type(exc).__name__}) from exc
+    if not isinstance(doc, dict):
+        raise E13SheetError(
+            f"{flag} {path!r} must be a JSON object, got {type(doc).__name__}",
+            {"gate": None, "andon": "E13SheetError",
+             "clause": "e13_input_unreadable", "flag": flag,
+             "path": resolved, "read_as": type(doc).__name__})
+    return doc
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="E13's panel for the composed route: references | output | provenance",
@@ -253,31 +283,55 @@ def main(argv=None):
                          "shaped like evidence")
     ap.add_argument("--sample", default="0,37,75,112,149",
                     help="output frame indices (argparse eats leading minus signs)")
-    ap.add_argument("--measurements", default=None,
-                    help="optional measure_clip.json; diagnostics under provenance "
-                         "(F-79c25d9e)")
-    ap.add_argument("--tracking", default=None,
-                    help="optional measure_tracking.json (F-79c25d9e)")
-    ap.add_argument("--floor", default=None,
-                    help="optional floor.json / seed_spread.json (F-79c25d9e)")
-    ap.add_argument("--smoothness", default=None,
-                    help="optional measure_smoothness.json (F-79c25d9e)")
+    ap.add_argument("--measurements", default=None,  # F-79c25d9e
+                    help="optional measure_clip.json; diagnostics under "
+                         "provenance")
+    ap.add_argument("--tracking", default=None,  # F-79c25d9e
+                    help="optional measure_tracking.json")
+    ap.add_argument("--floor", default=None,  # F-79c25d9e
+                    help="optional floor.json / seed_spread.json")
+    ap.add_argument("--smoothness", default=None,  # F-79c25d9e
+                    help="optional measure_smoothness.json")
+    ap.add_argument("--shot", default=None,
+                    help="optional measure_shot.json; camera diagnostics precede identity")
     a = ap.parse_args(argv)
 
-    with open(a.payload, encoding="utf-8") as fh:
-        payload = json.load(fh)
-    fr = json.load(open(os.path.join(a.frames, "frames.json"), encoding="utf-8"))
+    payload = _read_e13_json(a.payload, flag="--payload")
+    fr = _read_e13_json(os.path.join(a.frames, "frames.json"), flag="--frames")
+    if "n_frames" not in fr or not isinstance(fr.get("stream"), dict):
+        raise E13SheetError(
+            f"{os.path.join(a.frames, 'frames.json')} lacks required n_frames/stream metadata",
+            {"gate": None, "andon": "E13SheetError",
+             "clause": "e13_input_unreadable", "flag": "--frames",
+             "path": os.path.abspath(os.path.join(a.frames, "frames.json"))})
 
     ref_images, ref_labels, ref_rows = [], [], []
     if a.refs:
-        rec = json.load(open(a.refs, encoding="utf-8"))
+        rec = _read_e13_json(a.refs, flag="--refs")
+        if not isinstance(rec.get("views"), list):
+            raise E13SheetError(
+                f"--refs {a.refs!r} must declare a `views` list",
+                {"gate": None, "andon": "E13SheetError",
+                 "clause": "e13_input_unreadable", "flag": "--refs",
+                 "path": os.path.abspath(a.refs)})
         for v in rec["views"]:
             ref_images.append(v["composited"])
             ref_labels.append(f"{v['slot']}  {v['view']}  az {v.get('azimuth_deg')}")
             ref_rows.append({"slot": v["slot"], "label": f"{v['view']} (kit)",
                              "sha": v["composited_sha256"]})
     elif a.ref_frames:
-        paths = sorted(glob.glob(os.path.join(a.ref_frames, "*.png")))
+        if not os.path.isdir(a.ref_frames):
+            raise E13SheetError(
+                f"--ref-frames {os.path.abspath(a.ref_frames)} is not a directory",
+                {"gate": None, "andon": "E13SheetError",
+                 "clause": "reference_clip_has_no_frames",
+                 "ref_frames": os.path.abspath(a.ref_frames),
+                 "png_files": []})
+        with os.scandir(a.ref_frames) as _entries:
+            paths = sorted(
+                e.path for e in _entries
+                if e.name.lower().endswith(".png") and e.is_file()
+            )
         # ---- ANDON, before the listing is indexed and before anything is written.
         if not paths:
             raise E13SheetError(
@@ -287,8 +341,7 @@ def main(argv=None):
                 {"gate": None, "andon": "E13SheetError",
                  "clause": "reference_clip_has_no_frames",
                  "ref_frames": os.path.abspath(a.ref_frames),
-                 "png_files": sorted(os.path.basename(p) for p in
-                                     glob.glob(os.path.join(a.ref_frames, "*.png")))})
+                 "png_files": []})
         picks = reference_picks(len(paths))
         for i in picks:
             ref_images.append(paths[i])
@@ -329,10 +382,11 @@ def main(argv=None):
     frame_labels = [f"f{i}  ({fr['stream']['width']}x{fr['stream']['height']} "
                     f"@ {fr['stream']['fps']} fps)" for i in idx]
 
-    from sheet_compose import diagnostic_lines  # noqa: PLC0415
+    from sheet_compose import diagnostic_lines, load_diagnostic_record  # noqa: PLC0415
     diag = diagnostic_lines(
+        load_diagnostic_record(a.shot),
         a.measurements, a.tracking, a.floor, a.smoothness,
-        labels=["clip", "tracking", "floor", "smoothness"])
+        labels=["shot", "clip", "tracking", "floor", "smoothness"])
     # Skip the blank + MEASURED banner; provenance_lines appends `extra` as-is.
     diag_extra = [ln for ln in diag if ln and not ln.startswith("MEASURED")]
     prov = provenance_lines(

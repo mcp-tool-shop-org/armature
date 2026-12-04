@@ -5,3 +5,108 @@
 @theme {
   --color-accent: #06b6d4;
 }
+
+/* Prevent DataTable's overflow-hidden wrapper from clipping wide content on
+ * narrow viewports or 400% zoom (WCAG 1.4.10) while keeping long identifiers wrappable.
+ */
+div:has(> table) {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+main table {
+  min-width: 100%;
+}
+
+main table th,
+main table td {
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+main table th:first-child,
+main table td:first-child {
+  min-width: 5.5rem;
+}
+
+main table th:nth-child(2),
+main table td:nth-child(2) {
+  min-width: 10rem;
+}
+
+@media (min-width: 40rem) {
+  main table th:first-child,
+  main table td:first-child {
+    min-width: 8rem;
+    overflow-wrap: normal;
+  }
+
+  main table th:nth-child(2),
+  main table td:nth-child(2) {
+    min-width: 14rem;
+  }
+}
+
+main > section:first-of-type p code {
+  overflow-wrap: anywhere;
+}
+
+/* Reserve button row height and trailing space before DOMContentLoaded enhancement
+ * so inserting .copy-snippet-btn causes zero post-paint layout shift.
+ */
+main > section:first-of-type .grid > div > p:first-child {
+  display: flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding-right: 5rem;
+}
+
+.snippet-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.75rem;
+}
+
+.snippet-card-header > p:first-child {
+  display: flex;
+  align-items: center;
+  min-height: 1.75rem;
+}
+
+.copy-snippet-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.25rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-dim) 65%, var(--color-surface-raised));
+  background-color: var(--color-surface-raised);
+  padding: 0 0.6rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--color-body);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.copy-snippet-btn:hover {
+  background-color: var(--color-surface-strong);
+  border-color: var(--color-dim);
+  color: var(--color-heading);
+}
+
+.copy-snippet-btn[data-copied='true'] {
+  border-color: var(--color-accent);
+  background-color: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface-raised));
+  color: var(--color-accent);
+}
+
+.copy-snippet-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

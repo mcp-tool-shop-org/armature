@@ -2137,7 +2137,13 @@ def _iter_definitions(container, path=None, declared=None):
         declared[("label", str(where))] = {"index": i, "id": bid}
         path.add(id(d))
         try:
-            nodes = d.get("nodes") or []
+            nodes = d.get("nodes")
+            if nodes is not None and not isinstance(nodes, list):
+                _unreadable_level(
+                    f"definitions.subgraphs[{i}].nodes", nodes,
+                    "a list of node objects", index=i, population=len(subs),
+                    extra={"subgraph_where": str(where), "subgraph_id": bid})
+            nodes = nodes or []
             for j, n in enumerate(nodes):
                 # · ANDON — the same refusal the top-level array carries, on the level the
                 # wave-12 fix did not reach. See `_readable_node`.
@@ -2270,6 +2276,80 @@ def licence_phrase_for(reading):
     return base
 
 
+def parse_as_of_date(as_of=None, *, flag="--as-of"):
+    """Parse an optional ISO YYYY-MM-DD date (defaulting to `_today()`)."""
+    if as_of is None:
+        return _today()
+    parsed = None
+    err_detail = None
+    if isinstance(as_of, datetime.date) and not isinstance(as_of, datetime.datetime):
+        parsed = as_of
+    elif isinstance(as_of, str):
+        text = as_of.strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            try:
+                parsed = datetime.date.fromisoformat(text)
+            except ValueError as err:
+                err_detail = str(err)
+    if parsed is None or parsed < datetime.date(2000, 1, 1):
+        msg = f"{flag} must be a valid ISO YYYY-MM-DD date >= 2000-01-01; got {as_of!r}"
+        if err_detail:
+            msg += f" ({err_detail})"
+        raise RouteGate(
+            msg,
+            {"gate": "ROUTE", "andon": "RouteGate", "clause": "invalid_as_of_date",
+             "flag": flag, "as_of": repr(as_of)})
+    return parsed
+
+
+def rulings_catalog(*, advisory_only=False, as_of=None):
+    """Return `RULED_COMPONENTS` and `GATED_WEIGHT_FAMILIES` with 90-day advisory status."""
+    as_of_date = parse_as_of_date(as_of, flag="--as-of")
+    ruled_rows = []
+    for key, rec in sorted(RULED_COMPONENTS.items()):
+        fetched = rec.get("fetched")
+        advisory_after = licence_advisory_after(fetched)
+        age_days = licence_age_days(fetched, today=as_of_date)
+        past_advisory = bool(age_days is not None and age_days > LICENCE_ADVISORY_DAYS)
+        if advisory_only and not past_advisory:
+            continue
+        row = {
+            "key": key,
+            "verdict": rec.get("verdict"),
+            "licence": rec.get("licence"),
+            "fetched": fetched,
+            "licence_advisory_after": advisory_after,
+            "advisory_after": advisory_after,
+            "age_days": age_days,
+            "past_advisory_days": past_advisory,
+            "source": rec.get("source"),
+            "reason": rec.get("reason"),
+        }
+        if rec.get("condition"):
+            row["condition"] = dict(rec["condition"])
+        ruled_rows.append(row)
+
+    family_rows = []
+    if not advisory_only:
+        for fam, spec in sorted(GATED_WEIGHT_FAMILIES.items()):
+            family_rows.append({
+                "family": fam,
+                "label": spec.get("label"),
+                "patterns": list(spec.get("patterns") or ()),
+                "cleared_patterns": list(spec.get("cleared_patterns") or ()),
+                "neutral_parent_patterns": list(spec.get("neutral_parent_patterns") or ()),
+            })
+
+    return {
+        "cmd": "rulings",
+        "as_of": as_of_date.isoformat(),
+        "advisory_days": LICENCE_ADVISORY_DAYS,
+        "advisory_only": bool(advisory_only),
+        "ruled_components": ruled_rows,
+        "gated_weight_families": family_rows,
+    }
+
+
 def _row_provenance(key):
     """`(fetched=…, source=…)` for a `RULED_COMPONENTS` key, for a refusal sentence."""
     row = RULED_COMPONENTS.get(key) or {}
@@ -2280,6 +2360,22 @@ def _row_provenance(key):
             + (f", advisory after {licence_advisory_after(fetched)}" if fetched else ""))
 
 
+def _stringify_graph_keys(obj, _seen=None):
+    """Stringify dict keys for `json.dumps(..., sort_keys=True)` without hiding non-finite floats."""
+    if isinstance(obj, dict):
+        if _seen is None:
+            _seen = set()
+        if id(obj) in _seen:
+            raise ValueError("Circular reference detected")
+        _seen = _seen | {id(obj)}
+        return {str(k): _stringify_graph_keys(v, _seen) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_stringify_graph_keys(v, _seen) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(_stringify_graph_keys(v, _seen) for v in obj)
+    return obj
+
+
 def graph_digest(graph):
     """A stable sha256 over the NORMALISED graph, so a stored receipt names what it ruled.
 
@@ -2287,12 +2383,23 @@ def graph_digest(graph):
     Gate ROUTE receipts in `outputs/<experiment>/` said which clauses passed and named
     neither the version that ruled nor the graph it ruled on. Computed after
     `normalise_graph`, so the same graph inside two different wrappers digests the same;
-    `default=repr` because a hand-built graph may carry a value JSON cannot encode and a
-    digest that raises is worse than a digest of a repr.
+    `default=repr` because a hand-built graph may carry a value JSON cannot encode, while
+    `allow_nan=False` refuses non-finite floats cleanly via `RouteGate`.
     """
-    return hashlib.sha256(
-        json.dumps(normalise_graph(graph), sort_keys=True, default=repr,
-                   separators=(",", ":")).encode("utf-8")).hexdigest()
+    try:
+        encoded = json.dumps(
+            _stringify_graph_keys(normalise_graph(graph)),
+            sort_keys=True, default=repr,
+            separators=(",", ":"), allow_nan=False,
+        )
+    except (TypeError, ValueError) as err:
+        raise RouteGate(
+            f"graph carries a non-finite or unserializable value that cannot be serialized as strict "
+            f"JSON: {err}",
+            {"gate": "ROUTE", "andon": "RouteGate",
+             "clause": "non_finite_graph_value", "error": str(err)},
+        ) from None
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def attribution_entry_for(key):
@@ -3177,8 +3284,14 @@ def _seed_population_andon(graph, found, ev, carries_no_sampler):
             "the seed clause is INDETERMINATE on this graph and therefore UNPROVEN: it "
             "found no seed at all, and 'no seed was found' and 'every seed is pinned' "
             "are not the same verdict — the second is what this module used to print. "
-            "Pass carries_no_sampler=True if the graph really carries none (the "
-            "assertion is checked), or add the sampler class's SEED_NODES row", ev)
+            "Pass --carries-no-sampler (or carries_no_sampler=True) if the graph really "
+            "carries none (the assertion is checked), or add the sampler class's "
+            "SEED_NODES row", ev)
+
+
+def _is_valid_seed_int(value):
+    """True when `value` is a real integer seed (`bool` and non-finite/non-ints excluded)."""
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def seeds(graph):
@@ -3187,18 +3300,15 @@ def seeds(graph):
     **Pinned means something different in each format, and both meanings are the honest
     one.** In save format the UI widget `control_after_generate` decides the next run's
     seed, so `randomize` is not pinned however concrete the current number looks. In API
-    format that widget does not exist at all: a seed is pinned when it is a literal, and
-    unpinned when it arrives over a link from a node that could compute anything.
+    format that widget does not exist at all: a seed is pinned when it is an integer
+    literal, and unpinned when it arrives over a link from a node that could compute
+    anything (or is missing / non-integer).
 
     **A third state exists and it used to read as the first.** `literal = not
-    isinstance(value, list)` is True for a key that is not there at all, so an API
-    `KSampler` carrying no `seed` input was recorded `seed=None, seed_is_literal=True,
-    pinned=True` — measured 2026-09-03, `verify` reported "1 seed(s) all pinned" on it.
-    An absent seed is not a pinned one: nothing in the graph says what will run, which is
-    the same thing a link says and worse. It is now `seed_is_literal=False,
-    pinned=False`, carrying `seed_input_present=False` so a reader can tell the missing
-    key from the link. (`gate_s_registration` did fail closed on the same graph, so this
-    was confined to `verify`'s pinned clause and its verdict string.)
+    isinstance(value, list)` was True for a key that is not there at all, and also for
+    `None`, `True`, strings like `'bad'`, or `float('nan')`. Only real non-bool integer
+    values are literal seeds; non-integer, missing, or linked seeds record
+    `seed=None, seed_is_literal=False, pinned=False`.
     """
     graph = normalise_graph(graph)
     api = is_api_format(graph)
@@ -3213,7 +3323,7 @@ def seeds(graph):
             inputs = n.get("inputs") or {}
             present = key in inputs
             value = inputs.get(key)
-            literal = present and not isinstance(value, list)
+            literal = present and _is_valid_seed_int(value)
             out.append({"node_id": n.get("id"), "class": cls, "where": where,
                         "seed": value if literal else None,
                         "control_after_generate": None,
@@ -3221,33 +3331,23 @@ def seeds(graph):
                         "seed_is_literal": literal, "pinned": literal})
             continue
         wv = n.get("widgets_values") or []
-        # The save-format branch answered `seed_is_literal: True` unconditionally —
-        # including when `widgets_values` is shorter than the class's seed slot and `seed`
-        # is therefore `None` — and emitted no `seed_input_present` key at all, so the two
-        # formats' records did not answer the same question. Nothing gates on the field
-        # (`pinned` is derived independently from `control_after_generate == "fixed"`, and
-        # is correctly False on a short widget list), but the value is quoted verbatim in
-        # Gate S's own refusal message (`literal={s['seed_is_literal']}`), so an operator
-        # reading a Gate S halt on a truncated save-format sampler was told the seed is a
-        # literal beside a `seed` of None. Mirrored on the API branch above: an absent seed
-        # is not a literal one.
         # · ANDON — the positional read is cross-checked against the node's own declared
-        # input names before it is trusted. See `_converted_widget_shift_andon`: a
-        # converted `add_noise` left this function reading the seed as the string
-        # `'fixed'`. `add_noise` rides the index set because `gate_s_registration` reads it
-        # off this same widget list, and the andon must bound every index the family reads.
+        # input names before it is trusted. See `_converted_widget_shift_andon`.
         _converted_widget_shift_andon(
             n, {name: spec[key] for name, key in
                 (("seed", "seed"), ("control_after_generate", "control"),
                  ("add_noise", "add_noise")) if isinstance(spec.get(key), int)},
             wv, "SEED_NODES")
         present = len(wv) > spec["seed"]
+        raw_seed = wv[spec["seed"]] if present else None
+        literal = present and _is_valid_seed_int(raw_seed)
         control = wv[spec["control"]] if len(wv) > spec["control"] else None
         out.append({"node_id": n.get("id"), "class": cls, "where": where,
-                    "seed": wv[spec["seed"]] if present else None,
+                    "seed": raw_seed if literal else None,
                     "control_after_generate": control,
                     "seed_input_present": present,
-                    "seed_is_literal": present, "pinned": control == "fixed"})
+                    "seed_is_literal": literal,
+                    "pinned": literal and control == "fixed"})
     return out
 
 
@@ -3517,7 +3617,8 @@ def _family_rules(family):
             return mapped, rules
     known = sorted(set(GENERATOR_RULES) | set(PROFILE_FAMILY))
     raise RouteGate(f"no recorded frame rules for generator family {family!r}; the "
-                    f"constraint is recorded per model in the spec that first uses it",
+                    f"constraint is recorded per model in the spec that first uses it "
+                    f"(known: {known})",
                     {"gate": "ROUTE", "andon": "RouteGate",
                      "clause": "unknown_generator_family",
                      "family": family, "known": known})
@@ -4015,6 +4116,60 @@ def gate_s_registration(graph, registered, *, carries_no_sampler=False):
     return ev
 
 
+def _normalise_allow(allow):
+    """Materialise `allow=` into a `frozenset[str]`, refusing non-sequences, non-str items,
+    and keys that are neither EXCLUDED nor BANNED in `RULED_COMPONENTS`."""
+    err_msg = None
+    invalid_keys = None
+    valid_excluded = sorted(
+        k for k, v in RULED_COMPONENTS.items() if v.get("verdict") == "EXCLUDED"
+    )
+    if isinstance(allow, (str, bytes, bytearray, dict)):
+        err_msg = (
+            f"expected a sequence of component-key strings, not {type(allow).__name__}"
+        )
+    else:
+        try:
+            items = tuple(allow)
+        except TypeError as exc:
+            err_msg = str(exc)
+        else:
+            bad = [x for x in items if not isinstance(x, str)]
+            if bad:
+                err_msg = f"entry {bad[0]!r} is {type(bad[0]).__name__}, expected str"
+            else:
+                # BANNED keys pass through `_normalise_allow` so `verify()` refuses them
+                # under `conditional_allow_on_a_banned_row` with full licence provenance;
+                # unrecognised or non-EXCLUDED/non-BANNED keys fail closed here.
+                invalid_keys = sorted(
+                    {
+                        x for x in items
+                        if RULED_COMPONENTS.get(x, {}).get("verdict")
+                        not in ("EXCLUDED", "BANNED")
+                    }
+                )
+                if not invalid_keys:
+                    return frozenset(items)
+                err_msg = (
+                    f"unrecognised or non-EXCLUDED component key(s) {invalid_keys!r}; "
+                    f"valid EXCLUDED keys: {valid_excluded}"
+                )
+    ev = {
+        "gate": "ROUTE",
+        "andon": "RouteGate",
+        "clause": "invalid_allow_argument",
+        "allow_type": type(allow).__name__,
+        "valid_excluded": valid_excluded,
+    }
+    if invalid_keys is not None:
+        ev["invalid_keys"] = invalid_keys
+    raise RouteGate(
+        f"verify() allow= (--allow) must be an iterable of EXCLUDED component-key strings: "
+        f"{err_msg}",
+        ev,
+    )
+
+
 def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=None,
            hosted_tier=None, carries_no_sampler=False, attribution=()):
     """The three questions at once. Raises on anything the record already ruled against.
@@ -4076,6 +4231,7 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
     """
     # · ANDON, before anything is read — the licence clause below asks
     # `RULED_COMPONENTS` a question, and an orphaned alias makes it the wrong question.
+    allow = _normalise_allow(allow)
     gate_alias_table()
     graph = normalise_graph(graph)
     if hosted_tier is not None and frame is not None:
@@ -4084,6 +4240,13 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             "to the same question and one of them would be the number nobody checked",
             {"gate": "ROUTE", "andon": "RouteGate", "clause": "two_answers",
              "hosted_tier": hosted_tier, "frame": frame})
+    if hosted_tier is not None and hosted_tier not in HOSTED_TIER_RULES:
+        raise RouteGate(
+            f"no recorded tier rules for {hosted_tier!r}; a hosted tier's constraints are "
+            f"recorded in the spec that first uses it, from that tier's own node contract "
+            f"(known: {sorted(HOSTED_TIER_RULES)})",
+            {"gate": "ROUTE", "andon": "RouteGate", "clause": "unknown_hosted_tier",
+             "hosted_tier": hosted_tier, "known": sorted(HOSTED_TIER_RULES)})
     comp = components(graph)
     sd = seeds(graph)
     lat = latents(graph)
@@ -4304,7 +4467,8 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             + ". The licence map's grant for this component is conditional on the credit; "
             "a spend recorded without it is a spend whose one governing clause nothing in "
             "the record says was met. Build the entry from the row with "
-            "`route_gates.attribution_entry_for(<key>)` and pass it as attribution=",
+            "`route_gates.attribution_entry_for(<key>)` and pass it via --attribution "
+            "(or attribution=)",
             dict(ev, clause="uncredited_conditional_component",
                  uncredited_conditional=uncredited))
 
@@ -4328,8 +4492,8 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             ". A credit line rides the provenance record and the public disclosure "
             "surface, so an entry left behind after an arm switch publishes a credit to a "
             "creator whose weights were never loaded — and the record then cannot be read "
-            "back to tell which. Build entries from the graph with "
-            "`route_gates.conditional_component_keys(graph)`",
+            "back to tell which. Pass matching entries via --attribution (or attribution=), "
+            "built from the graph with `route_gates.conditional_component_keys(graph)`",
             dict(ev, clause="orphan_attribution",
                  attribution_unmatched=unmatched))
 
@@ -4379,22 +4543,25 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
     # receipt; only the contradiction raises — the unproven directions would halt the two
     # assemblers, which reach here with no diffusion model at all.
     generator = generator_family_reading(graph)
-    ev["generator_family"] = dict(generator, declared=family)
-    if generator["families_read"] and family not in generator["families_read"]:
+    canonical_family = PROFILE_FAMILY.get(family, family)
+    ev["generator_family"] = dict(generator, declared=family, resolved=canonical_family)
+    if generator["families_read"] and canonical_family not in generator["families_read"]:
         ev["clause"] = "generator_family_contradicted"
         ev["declared_family"] = family
+        ev["resolved_family"] = canonical_family
         ev["families_read"] = generator["families_read"]
         ev["recorded_families"] = sorted(GENERATOR_FAMILIES)
         raise RouteGate(
-            f"verify() was called with family={family!r} and the graph loads " +
+            f"verify() was called with family={family!r} (resolved family "
+            f"{canonical_family!r}) and the graph loads " +
             ", ".join(f"{r['file']!r} ({r['where']}/{r['node_id']}, families "
                       f"{r['generator_families']})"
                       for r in generator["model_weights"]
                       if r["generator_families"]) +
             f". Gate L's divisibility rule, frame form and trained horizon come from "
-            f"GENERATOR_RULES[{family!r}], so the frame would be graded against one "
-            f"generator's constraints while a different one runs, and the receipt would "
-            f"name family {family!r} beside a weight file that is not it",
+            f"GENERATOR_RULES[{canonical_family!r}], so the frame would be graded against "
+            f"one generator's constraints while a different one runs, and the receipt would "
+            f"name family {canonical_family!r} beside a weight file that is not it",
             ev)
 
     # The verdict must describe what RAN. `require_pinned_seeds=False` skipped the clause
@@ -4434,10 +4601,12 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             ev["clause"] = "seed_not_pinned"
             raise RouteGate(
                 "Gate S cannot be armed on this graph: " + ", ".join(
-                    f"node {s['node_id']} ({s['class']}) has control_after_generate="
-                    f"{s['control_after_generate']!r}" for s in loose) +
-                ". A seed that randomises is a seed no committed list pre-registered, and "
-                "the experiment's number would be quoted against a run nobody can repeat",
+                    f"node {s['node_id']} ({s['class']}) has "
+                    f"control_after_generate={s['control_after_generate']!r}, "
+                    f"seed_is_literal={s['seed_is_literal']!r}" for s in loose) +
+                ". A seed that randomises or is non-integer is not a pinned literal "
+                "that any committed list pre-registered, and the experiment's number "
+                "would be quoted against a run nobody can repeat",
                 ev)
 
     illegal = [f for f in ev["frame_legality"] if not f["legal"]]
@@ -4494,8 +4663,8 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             raise RouteGate(
                 f"the graph carries {len(cams)} camera-trajectory node(s) but no single "
                 f"frame to check them against: the graph pins {sorted(graph_frames)} and "
-                f"the caller supplied none. Pass frame=(width, height, length) — the "
-                f"agreement is the whole point of the check", ev)
+                f"the caller supplied none. Pass --frame W,H,L (or frame=(width, height, "
+                f"length)) — the agreement is the whole point of the check", ev)
         off = [c for c in cams
                if (c["width"], c["height"], c["length"]) != target]
         if off:
@@ -4588,7 +4757,8 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
                 f"three things it bills and refuses on) is then not posed at all, and the "
                 f"graph is graded on the pixel rules of family {family!r} instead, which "
                 f"this function's own inapplicability text calls a category error on a "
-                f"hosted tier. Pass hosted_tier=<tier> (recorded tiers: {tiers})", ev)
+                f"hosted tier. Pass --hosted-tier <tier> (or hosted_tier=<tier>; recorded "
+                f"tiers: {tiers})", ev)
 
     # · ANDON — the clause E08 found passing vacuously. "Nothing to check" and "everything
     # checked out" must not be the same verdict. On a hosted tier the honest third answer
@@ -4662,9 +4832,9 @@ def verify(graph, *, family="wan", require_pinned_seeds=True, allow=(), frame=No
             f"Gate L is INDETERMINATE on this graph and therefore UNPROVEN: none of its "
             f"{len(lat)} latent-sizing node(s) pins width, height and length as literals, "
             f"and the caller supplied no frame. Measured on E08, 2026-08-12: a graph in "
-            f"this state was reported LEGAL having examined zero frames. Pass "
-            f"frame=(width, height, length) if you know the shape being generated — the "
-            f"gate then checks it against the generator's rules like any other", ev)
+            f"this state was reported LEGAL having examined zero frames. Pass --frame W,H,L "
+            f"(or frame=(width, height, length)) if you know the shape being generated — "
+            f"the gate then checks it against the generator's rules like any other", ev)
 
     ev["frame_legality_verdict"] = "PROVEN"
     ev["verdict"] = (f"{licence_phrase}, {seed_phrase}, "
@@ -4690,8 +4860,14 @@ def load_graph(path):
     through `normalise_graph`, so a file whose shape this module cannot read raises
     `RouteGate` naming the top-level keys instead of being handed on as an empty graph.
     """
-    with open(path, encoding="utf-8") as fh:
-        raw = fh.read()
+    try:
+        with open(path, encoding="utf-8") as fh:
+            raw = fh.read()
+    except (OSError, UnicodeDecodeError) as err:
+        raise RouteGate(
+            f"{path}: could not read graph file: {err}",
+            {"gate": "ROUTE", "andon": "RouteGate", "clause": "unparseable_file",
+             "path": str(path), "error": str(err)}) from None
     # The parse used to sit OUTSIDE the try below, so this function's own docstring
     # promise — "raises RouteGate naming the top-level keys" — did not hold for a file
     # that is not JSON at all. Measured 2026-09-04: a file containing `{ not json at all }`

@@ -22,6 +22,7 @@ Blender 5.2 API notes, all measured on this rig 2026-08-10 rather than inherited
 
 import hashlib
 import math
+import numbers
 import os
 
 import bpy
@@ -94,6 +95,7 @@ class MeasurementWithoutScene(ArmatureError):
 
 
 def scene_fps():
+    """Return the active Blender scene's effective frame rate (`fps / fps_base`)."""
     sc = bpy.context.scene
     return sc.render.fps / (sc.render.fps_base or 1.0)
 
@@ -102,18 +104,35 @@ def scene_fps():
 
 
 def reset_scene():
+    """Reset Blender to empty factory settings and return the fresh `bpy.context.scene`."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     return bpy.context.scene
 
 
 def set_frame_rate(scene, fps):
-    """Pin the scene's frame rate. MUST be called before `import_glb`.
+    """Pin the scene's integer frame rate (`fps_base = 1.0`). MUST be called before `import_glb`.
 
     glTF stores animation key times in **seconds**, and the importer converts them to
     frames using the scene's rate *at import time*. Setting the rate afterwards does not
-    move the keys — they are already on the wrong frames.
+    move the keys — they are already on the wrong frames. `fps` must be a positive
+    integer (or integral float); booleans, non-positive values, and fractional rates
+    are refused rather than silently truncated via `int(fps)`.
     """
-    scene.render.fps = int(fps)
+    fps_int = None
+    if not (isinstance(fps, bool) or type(fps).__name__ == "bool_"):
+        if isinstance(fps, numbers.Integral):
+            if int(fps) > 0:
+                fps_int = int(fps)
+        elif isinstance(fps, float):
+            if math.isfinite(fps) and fps > 0.0 and fps.is_integer():
+                fps_int = int(fps)
+    if fps_int is None:
+        raise ArmatureError(
+            f"set_frame_rate fps={fps!r} must be a positive integer frame rate "
+            f"(fractional or non-positive rates cannot be represented at fps_base=1.0)",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "scene_fps_not_positive_int", "fps": repr(fps)})
+    scene.render.fps = fps_int
     scene.render.fps_base = 1.0
     return scene
 
@@ -224,6 +243,13 @@ def render_visible_meshes(scene, objects):
 
 
 def configure_render(scene, spec, width, height):
+    """Apply `spec['render']`, resolution, integer `fps`, and timeline range to `scene`.
+
+    Configures CYCLES (deterministic seed 0, box pixel filter, denoising off) or EEVEE
+    sampling, pins `fps_base = 1.0` with integer `spec['frames']['fps']`, sets the frame
+    range (`1..count` for `per_frame` subject animation, `1..1` otherwise), and settles
+    the scene on frame 1.
+    """
     r = spec["render"]
     scene.render.engine = r["engine"]
     scene.render.resolution_x = width
@@ -339,18 +365,19 @@ def _evaluated_world_vertices(objects, census=None):
                             "reason": "to_mesh_raised_runtime_error",
                             "detail": str(exc)})
             continue
-        if me is None or len(me.vertices) == 0:
-            dropped.append({"name": str(getattr(ob, "name", ob)),
-                            "reason": ("to_mesh_returned_none" if me is None
-                                       else "evaluated_mesh_has_no_vertices")})
+        try:
+            if me is None or len(me.vertices) == 0:
+                dropped.append({"name": str(getattr(ob, "name", ob)),
+                                "reason": ("to_mesh_returned_none" if me is None
+                                           else "evaluated_mesh_has_no_vertices")})
+                continue
+            co = np.empty(len(me.vertices) * 3, dtype=np.float64)
+            me.vertices.foreach_get("co", co)
+            co = co.reshape(-1, 3)
+            M = np.array(ev.matrix_world, dtype=np.float64)
+            chunks.append(co @ M[:3, :3].T + M[:3, 3])
+        finally:
             ev.to_mesh_clear()
-            continue
-        co = np.empty(len(me.vertices) * 3, dtype=np.float64)
-        me.vertices.foreach_get("co", co)
-        co = co.reshape(-1, 3)
-        M = np.array(ev.matrix_world, dtype=np.float64)
-        chunks.append(co @ M[:3, :3].T + M[:3, 3])
-        ev.to_mesh_clear()
     pts = (np.zeros((0, 3), dtype=np.float64) if not chunks
            else np.concatenate(chunks, axis=0))
     if census is not None:
@@ -408,8 +435,28 @@ def _points_to_measure(objects, scene, census=None):
     return _evaluated_world_vertices(objects, census=census)
 
 
+def _require_finite_pts(pts, where):
+    """Validate that a vertex cloud is numeric and contains no NaN/Inf values."""
+    err = None
+    arr = None
+    try:
+        arr = np.asarray(pts, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        err = str(exc)
+    bad_count = 0 if arr is None else int((~np.isfinite(arr)).sum())
+    if err is not None or bad_count > 0:
+        raise ArmatureError(
+            f"{where}: vertex cloud is non-finite or unreadable"
+            + (f" ({err})" if err else f" ({bad_count} non-finite value(s))"),
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "vertex_cloud_not_finite", "where": where,
+             "n_non_finite": bad_count})
+    return arr
+
+
 def _sphere(pts):
     """(center, half_extent, bounding_sphere_radius) over a vertex cloud, or None."""
+    pts = _require_finite_pts(pts, "_sphere")
     if pts.shape[0] == 0:
         return None
     lo, hi = pts.min(axis=0), pts.max(axis=0)
@@ -597,7 +644,7 @@ def union_sphere(frame_points):
     n_first = 0
     for pts in frame_points():
         n_first += 1
-        pts = np.asarray(pts, dtype=np.float64)
+        pts = _require_finite_pts(pts, "union_sphere")
         if pts.shape[0] == 0:
             continue
         f_lo, f_hi = pts.min(axis=0), pts.max(axis=0)
@@ -614,7 +661,7 @@ def union_sphere(frame_points):
     n_second = 0
     for pts in frame_points():
         n_second += 1
-        pts = np.asarray(pts, dtype=np.float64)
+        pts = _require_finite_pts(pts, "union_sphere")
         if pts.shape[0] == 0:
             continue
         radius = max(radius, float(np.linalg.norm(pts - center, axis=1).max()))
@@ -785,33 +832,144 @@ def auto_radius(sphere_radius, lens_mm, sensor_mm, width, height, margin):
     sphere: framing does not breathe as the camera goes round, which would otherwise
     put a second variable inside P3's measurement.
     """
+    for _name, _v in (("sphere_radius", sphere_radius), ("margin", margin)):
+        try:
+            _f = float("nan") if isinstance(_v, bool) else float(_v)
+        except (TypeError, ValueError):
+            _f = float("nan")
+        if not (math.isfinite(_f) and _f > 0.0):
+            _ev = {"gate": None, "andon": "CameraGeometry",
+                   "sphere_radius": repr(sphere_radius) if isinstance(sphere_radius, bool) else sphere_radius,
+                   "margin": repr(margin) if isinstance(margin, bool) else margin}
+            if _name == "sphere_radius":
+                _ev["clause"] = "sphere_radius_not_finite_and_positive"
+            else:
+                _ev["clause"] = "margin_not_finite_and_positive"
+            raise CameraGeometry(
+                f"{_name}={_v!r} is not a finite positive camera framing number",
+                _ev)
     hx, hy = half_fovs(lens_mm, sensor_mm, width, height)
-    return float(sphere_radius / math.sin(min(hx, hy)) * margin)
+    return float(float(sphere_radius) / math.sin(min(hx, hy)) * float(margin))
 
 
 def orbit_azimuth(frame_index, count, start_deg, sweep_deg):
     """Azimuth of one frame. `sweep` is the angle of the closed path: frame `count`
     would coincide with frame 0, so a 360 sweep does not render the first pose twice."""
-    return start_deg + sweep_deg * (frame_index / float(count))
+    import math as _math
+
+    try:
+        _n = int(count)
+    except (TypeError, ValueError, OverflowError):
+        _n = 0
+    if isinstance(count, bool) or _n < 1 or (isinstance(count, float) and count != _n):
+        raise CameraGeometry(
+            f"orbit_azimuth needs count >= 1, got {count!r}",
+            {"gate": None, "andon": "CameraGeometry",
+             "clause": "orbit_count_not_positive", "count": repr(count)})
+    vals = {}
+    for _name, _raw in (("frame_index", frame_index),
+                        ("start_deg", start_deg),
+                        ("sweep_deg", sweep_deg)):
+        if isinstance(_raw, bool) or type(_raw).__name__ == "bool_":
+            _f = float("nan")
+        else:
+            try:
+                _f = float(_raw)
+            except (TypeError, ValueError, OverflowError):
+                _f = float("nan")
+        if not _math.isfinite(_f):
+            raise CameraGeometry(
+                f"orbit_azimuth {_name}={_raw!r} is not a finite non-bool number",
+                {"gate": None, "andon": "CameraGeometry",
+                 "clause": "orbit_angle_not_finite",
+                 "param": _name, "value": repr(_raw)})
+        vals[_name] = _f
+    return vals["start_deg"] + vals["sweep_deg"] * (vals["frame_index"] / float(_n))
 
 
 def orbit_matrix(target, radius, elevation_deg, azimuth_deg):
-    el = math.radians(elevation_deg)
-    az = math.radians(azimuth_deg)
+    """Build a 4x4 camera `matrix_world` orbiting `target` at `(radius, elevation_deg, azimuth_deg)`.
+
+    Places the camera in Blender's Z-up world frame and tracks `target` down the camera's
+    local `-Z` axis with `+Y` up (`to_track_quat('-Z', 'Y')`). Refuses non-finite targets,
+    non-positive radii, non-finite angles, and vertical gimbal lock (`|cos(el)| < 1e-9`)
+    with `CameraGeometry`.
+    """
+    t_vals = []
+    if not isinstance(target, (str, bytes, dict, set, frozenset)):
+        try:
+            raw_seq = tuple(target)
+        except TypeError:
+            raw_seq = ()
+        if len(raw_seq) == 3:
+            for v in raw_seq:
+                if isinstance(v, bool) or type(v).__name__ == "bool_":
+                    t_vals = []
+                    break
+                try:
+                    fv = float(v)
+                except (TypeError, ValueError, OverflowError):
+                    t_vals = []
+                    break
+                if not math.isfinite(fv):
+                    t_vals = []
+                    break
+                t_vals.append(fv)
+    if len(t_vals) != 3:
+        raise CameraGeometry(
+            f"orbit_matrix target={target!r} is not three finite non-bool numbers",
+            {"gate": None, "andon": "CameraGeometry",
+             "clause": "orbit_target_not_finite", "target": repr(target)})
+    try:
+        r = float("nan") if isinstance(radius, bool) or type(radius).__name__ == "bool_" else float(radius)
+    except (TypeError, ValueError, OverflowError):
+        r = float("nan")
+    if not (math.isfinite(r) and r > 0.0):
+        raise CameraGeometry(
+            f"orbit_matrix radius={radius!r} must be a finite positive distance",
+            {"gate": None, "andon": "CameraGeometry",
+             "clause": "orbit_radius_not_positive", "radius": repr(radius)})
+    ang = {}
+    for _name, _raw in (("elevation_deg", elevation_deg), ("azimuth_deg", azimuth_deg)):
+        try:
+            fv = float("nan") if isinstance(_raw, bool) or type(_raw).__name__ == "bool_" else float(_raw)
+        except (TypeError, ValueError, OverflowError):
+            fv = float("nan")
+        if not math.isfinite(fv):
+            raise CameraGeometry(
+                f"orbit_matrix {_name}={_raw!r} is not a finite non-bool angle",
+                {"gate": None, "andon": "CameraGeometry",
+                 "clause": "orbit_matrix_angle_not_finite",
+                 "param": _name, "value": repr(_raw)})
+        ang[_name] = fv
+    el = math.radians(ang["elevation_deg"])
+    az = math.radians(ang["azimuth_deg"])
+    if abs(math.cos(el)) < 1e-9:
+        raise CameraGeometry(
+            f"orbit_matrix elevation_deg={ang['elevation_deg']!r} looks straight up/down "
+            f"(cos(el)={math.cos(el):.3e}); camera roll is gimbal-degenerate",
+            {"gate": None, "andon": "CameraGeometry",
+             "clause": "orbit_elevation_gimbal_lock",
+             "elevation_deg": ang["elevation_deg"]})
     offset = mathutils.Vector(
         (
-            radius * math.cos(el) * math.cos(az),
-            radius * math.cos(el) * math.sin(az),
-            radius * math.sin(el),
+            r * math.cos(el) * math.cos(az),
+            r * math.cos(el) * math.sin(az),
+            r * math.sin(el),
         )
     )
-    pos = mathutils.Vector(tuple(target)) + offset
-    direction = mathutils.Vector(tuple(target)) - pos
+    pos = mathutils.Vector(tuple(t_vals)) + offset
+    direction = mathutils.Vector(tuple(t_vals)) - pos
     rot = direction.to_track_quat("-Z", "Y").to_matrix().to_4x4()
     return mathutils.Matrix.Translation(pos) @ rot
 
 
 def make_camera(scene, spec):
+    """Create and link `armature_cam` from `spec['camera']` (`lens_mm`, `sensor_mm`, clip range).
+
+    Uses `sensor_fit = 'AUTO'` to match `half_fovs` (`sensor_mm` spans `max(width, height)`),
+    links the camera object into `scene.collection`, and assigns `scene.camera`.
+    """
     cam_data = bpy.data.cameras.new("armature_cam")
     c = spec["camera"]
     cam_data.lens = float(c["lens_mm"])
@@ -835,6 +993,15 @@ def projected_bbox_px(cam, objects, width, height, scene=None):
     Pass `scene` and this filters by render visibility itself (F-0e29613a); omit it and
     the caller carries that obligation. See `_points_to_measure`.
     """
+    for _name, _raw in (("width", width), ("height", height)):
+        if (isinstance(_raw, bool) or type(_raw).__name__ == "bool_"
+                or not isinstance(_raw, numbers.Integral) or int(_raw) <= 0):
+            raise CameraGeometry(
+                f"projected_bbox_px {_name}={_raw!r} must be a positive integer",
+                {"gate": None, "andon": "CameraGeometry",
+                 "clause": "projected_bbox_frame_size_not_positive",
+                 _name: repr(_raw), "width": repr(width), "height": repr(height)})
+    width, height = int(width), int(height)
     depsgraph = bpy.context.evaluated_depsgraph_get()
     pts = _points_to_measure(objects, scene)
     if pts.shape[0] == 0:
@@ -1073,6 +1240,13 @@ def render_frame(scene, outputs, frame_index, exr_dir):
     now names has been shown to exist, to be non-empty, and to differ from whatever stood
     at that path before this call ran.
     """
+    if not outputs:
+        raise RenderedFrame(
+            f"frame {frame_index}: render_frame called with empty outputs",
+            {"gate": "FRAME", "andon": "RenderedFrame",
+             "clause": "no_render_outputs",
+             "frame_index": repr(frame_index) if isinstance(frame_index, bool) else int(frame_index),
+             "exr_dir": exr_dir})
     stem = f"{frame_index:05d}_"
     paths = {tag: os.path.join(exr_dir, tag, f"{stem}{tag}.exr") for tag in outputs}
     before = {tag: _channel_snapshot(p) for tag, p in paths.items()}
@@ -1151,6 +1325,7 @@ def read_exr(path):
 
 
 def blender_provenance():
+    """Return version, build hash/date, and numpy version metadata for run manifests."""
     return {
         "version": bpy.app.version_string,
         "version_tuple": list(bpy.app.version),

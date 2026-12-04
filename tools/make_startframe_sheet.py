@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""make_startframe_sheet — Gate 0 for a route whose only conditioning is one image.
 
-    python tools\make_startframe_sheet.py --start=<start_frame.png>
+    <venv-python> tools/make_startframe_sheet.py --start=<start_frame.png>
            --frames=<lossless dir> --meta=<payload record.json> --out=<sheet.png>
            [--at=0,8,16,32,48,64] [--measurements=<measure_clip.json>] [--prompt-id=...]
 
@@ -28,6 +28,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -35,11 +36,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PIL import Image, ImageDraw  # noqa: E402
 
+from armature_core.parts import require_finite  # noqa: E402
 from composite_reference import parse_plate  # noqa: E402
 from measure_clip import round_or_none  # noqa: E402
 from sheet_compose import (SHEET_PLATE, SheetPopulationError,  # noqa: E402
                            font as sheet_font, frames_by_number, load_rgb_over_plate,
-                           require_frames)
+                           max_text_width, require_frames)
 
 MARGIN = 10
 LABEL_H = 18
@@ -74,11 +76,26 @@ def _get(meta, *path, default=MISSING):
     return cur if cur is not None else default
 
 
-def provenance_lines(meta, prompt_id=None, measurements=None):
+def _resolve_prompt_id(meta, prompt_id=None):
+    """Explicit prompt_id -> top-level meta.prompt_id -> spend.prompt_id -> MISSING."""
+    if prompt_id:
+        return prompt_id
+    if isinstance(meta, dict):
+        top = meta.get("prompt_id")
+        if top:
+            return top
+        spend = meta.get("spend")
+        if isinstance(spend, dict) and spend.get("prompt_id"):
+            return spend["prompt_id"]
+    return MISSING
+
+
+def provenance_lines(meta, prompt_id=None, measurements=None, diagnostics=None):
     """Every line of the provenance column, derived from the record. No literals.
 
-    The one value not in the payload record is the `prompt_id`, which does not exist until
-    the run is submitted; it is passed in and prints `NOT RECORDED` when it is not.
+    The one value not in the payload record until submission is the `prompt_id`; when
+    --prompt-id and top-level prompt_id are absent, falls back to spend.prompt_id and
+    then prints `NOT RECORDED`.
     """
     models = _get(meta, "models", default={})
     models = models if isinstance(models, dict) else {}
@@ -92,7 +109,7 @@ def provenance_lines(meta, prompt_id=None, measurements=None):
     lines = [
         f"experiment     {_get(meta, 'experiment')}",
         f"route          {_get(meta, 'route')}",
-        f"prompt_id      {prompt_id or MISSING}",
+        f"prompt_id      {_resolve_prompt_id(meta, prompt_id)}",
         "",
         f"unet (high)    {models.get('unet_high_noise', models.get('unet', MISSING))}",
         f"unet (low)     {models.get('unet_low_noise', MISSING)}",
@@ -121,15 +138,31 @@ def provenance_lines(meta, prompt_id=None, measurements=None):
         "no reference image, no clip-vision. Checked in code by",
         "build_i2v_payload.verify_topology, not by reading.",
     ]
-    if isinstance(measurements, dict):
+    diag_lines = [
+        ln for ln in (diagnostics or [])
+        if ln and not ln.startswith("MEASURED")
+    ]
+    has_meas = isinstance(measurements, dict) and bool(measurements)
+    if has_meas or diag_lines:
         lines += ["", "MEASURED (diagnostics; they gate nothing)"]
-        for k, v in measurements.items():
-            lines.append(f"{k:<14} {v}")
+        for ln in diag_lines:
+            if ln.startswith("shot."):
+                lines.append(ln)
+        if has_meas:
+            for k, v in measurements.items():
+                lines.append(f"{k:<14} {v}")
+        for ln in diag_lines:
+            if not ln.startswith("shot."):
+                lines.append(ln)
     return lines
 
 
 def build(start_path, frame_paths, indices, meta, prompt_id=None, measurements=None,
-          captions=None, scale=0.5, plate=SHEET_PLATE):
+          captions=None, scale=0.5, plate=SHEET_PLATE, diagnostics=None):
+    scale = require_finite(
+        "scale", scale, SheetPopulationError,
+        {"gate": "ARGS", "andon": "SheetPopulationError", "flag": "--scale"},
+        positive=True)
     start = _rgb(start_path, plate)
     # ---- the family refusal (`sheet_compose.require_frames`): a requested index past the
     #      population was DROPPED, and only a total wipeout raised. A partial drop showed
@@ -158,45 +191,68 @@ def build(start_path, frame_paths, indices, meta, prompt_id=None, measurements=N
 
     per_row = 3
     rows = (len(otiles) + per_row - 1) // per_row
-    grid_w = per_row * (tw + MARGIN)
-    lines = provenance_lines(meta, prompt_id, measurements)
+    lines = provenance_lines(meta, prompt_id, measurements, diagnostics=diagnostics)
 
     # F-7f9eb100: resolved TrueType face (sheet_compose), not PIL's default bitmap.
     f_body = sheet_font("arial.ttf", 13)
     f_hdr = sheet_font("arial.ttf", 15)
-    width = MARGIN + stile.width + MARGIN + grid_w + 470
-    height = max(HDR_H + MARGIN + LABEL_H + stile.height + MARGIN,
-                 HDR_H + MARGIN + rows * (LABEL_H + th + LABEL_H) + MARGIN,
-                 HDR_H + MARGIN + len(lines) * LINE_H + MARGIN)
+    title_text = (
+        f"{_get(meta, 'experiment')}  -  GATE 0 SHEET   "
+        f"start frame | output | provenance      "
+        f"(tiles at {scale:g}x of {start.width}x{start.height}; "
+        f"sheets locate, full size decides)"
+    )
+    start_hdr = "START FRAME  (the GLB, staged and rendered - the only image conditioning)"
+    start_cap = os.path.basename(start_path)
+    output_hdr = "OUTPUT  (everything below frame 0 is the model's)"
 
-    sheet = Image.new("RGB", (width, height), BG)
-    d = ImageDraw.Draw(sheet)
-    d.text((MARGIN, 6),
-           f"{_get(meta, 'experiment')}  -  GATE 0 SHEET   "
-           f"start frame | output | provenance      "
-           f"(tiles at {scale:g}x of {start.width}x{start.height}; "
-           f"sheets locate, full size decides)", fill=FG, font=f_hdr)
+    start_col_w = max(
+        stile.width,
+        math.ceil(max_text_width([(start_hdr, f_body), (start_cap, f_body)])),
+    )
+    gx = MARGIN + start_col_w + MARGIN
 
-    y0 = HDR_H + MARGIN
-    d.text((MARGIN, y0), "START FRAME  (the GLB, staged and rendered - the only image "
-                         "conditioning)", fill=DIM, font=f_body)
-    sheet.paste(stile, (MARGIN, y0 + LABEL_H))
-    d.text((MARGIN, y0 + LABEL_H + stile.height + 2),
-           os.path.basename(start_path), fill=DIM, font=f_body)
-
-    gx = MARGIN + stile.width + MARGIN
-    d.text((gx, y0), "OUTPUT  (everything below frame 0 is the model's)",
-           fill=DIM, font=f_body)
-    for i, (fi, im) in enumerate(otiles):
-        cx = gx + (i % per_row) * (tw + MARGIN)
-        cy = y0 + LABEL_H + (i // per_row) * (LABEL_H + th + LABEL_H)
-        sheet.paste(im, (cx, cy))
+    caps = []
+    n_cols = min(per_row, len(otiles))
+    col_widths = [tw] * n_cols
+    for i, (fi, _im) in enumerate(otiles):
         cap = f"f{fi:03d}"
         if captions and fi in captions:
             cap += f"  {captions[fi]}"
-        d.text((cx, cy + th + 2), cap, fill=DIM, font=f_body)
+        caps.append(cap)
+        c = i % per_row
+        col_widths[c] = max(col_widths[c], math.ceil(max_text_width([(cap, f_body)])))
+    col_xs, acc_x = [], 0
+    for cw in col_widths:
+        col_xs.append(gx + acc_x)
+        acc_x += cw + MARGIN
+    grid_w = max(acc_x, math.ceil(max_text_width([(output_hdr, f_body)])) + MARGIN)
 
     px = gx + grid_w + MARGIN
+    prov_w = math.ceil(max_text_width(
+        [(ln, f_body) for ln in lines if ln] + [("PROVENANCE", f_hdr)]))
+    title_w = math.ceil(max_text_width([(title_text, f_hdr)]))
+    width = max(px + prov_w + MARGIN, MARGIN + title_w + MARGIN)
+    height = max(HDR_H + MARGIN + LABEL_H + stile.height + LABEL_H + MARGIN,
+                 HDR_H + MARGIN + rows * (LABEL_H + th + LABEL_H) + MARGIN,
+                 HDR_H + MARGIN + LABEL_H + len(lines) * LINE_H + MARGIN)
+
+    sheet = Image.new("RGB", (width, height), BG)
+    d = ImageDraw.Draw(sheet)
+    d.text((MARGIN, 6), title_text, fill=FG, font=f_hdr)
+
+    y0 = HDR_H + MARGIN
+    d.text((MARGIN, y0), start_hdr, fill=DIM, font=f_body)
+    sheet.paste(stile, (MARGIN, y0 + LABEL_H))
+    d.text((MARGIN, y0 + LABEL_H + stile.height + 2), start_cap, fill=DIM, font=f_body)
+
+    d.text((gx, y0), output_hdr, fill=DIM, font=f_body)
+    for i, (fi, im) in enumerate(otiles):
+        cx = col_xs[i % per_row]
+        cy = y0 + LABEL_H + (i // per_row) * (LABEL_H + th + LABEL_H)
+        sheet.paste(im, (cx, cy))
+        d.text((cx, cy + th + 2), caps[i], fill=DIM, font=f_body)
+
     d.text((px, y0), "PROVENANCE", fill=DIM, font=f_hdr)
     yy = y0 + LABEL_H
     for ln in lines:
@@ -231,7 +287,21 @@ def main(argv=None):
     ap.add_argument("--measurements", default=None,
                     help="a measure_clip record; a few of its headline numbers are "
                          "printed under the provenance, labelled as diagnostics")
+    ap.add_argument("--floor", default=None,
+                    help="optional floor.json / seed_spread.json; prints under provenance "
+                         "via sheet_compose.diagnostic_lines")
+    ap.add_argument("--tracking", default=None,
+                    help="optional measure_tracking.json; prints under provenance "
+                         "via sheet_compose.diagnostic_lines")
+    ap.add_argument("--smoothness", default=None,
+                    help="optional measure_smoothness.json; diagnostic only")
+    ap.add_argument("--shot", default=None,
+                    help="optional measure_shot.json; camera diagnostics precede identity")
     a = ap.parse_args(argv)
+    scale = require_finite(
+        "scale", a.scale, SheetPopulationError,
+        {"gate": "ARGS", "andon": "SheetPopulationError", "flag": "--scale"},
+        positive=True)
 
     with open(a.meta, encoding="utf-8") as fh:
         meta = json.load(fh)
@@ -260,6 +330,16 @@ def main(argv=None):
             "horizon": f"found on {arm['horizon']['n_found']}/{arm['n_frames']}",
         }
 
+    from sheet_compose import diagnostic_lines, load_diagnostic_record  # noqa: PLC0415
+
+    diag = diagnostic_lines(
+        load_diagnostic_record(a.shot),
+        load_diagnostic_record(a.floor),
+        load_diagnostic_record(a.tracking),
+        load_diagnostic_record(a.smoothness),
+        labels=["shot", "floor", "tracking", "smoothness"],
+    )
+
     captions = None
     if a.captions:
         captions = {}
@@ -269,12 +349,12 @@ def main(argv=None):
 
     idx = [int(v) for v in a.at.split(",") if v.strip()]
     plate = parse_plate(a.sheet_plate, SheetPopulationError, flag="--sheet-plate")
-    # ---- the output directory is created only once every in-tool andon above
-    #      has fired -- the plate parse included.
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     sheet = build(a.start, paths, idx, meta, prompt_id=a.prompt_id,
-                  measurements=measurements, captions=captions, scale=a.scale,
-                  plate=plate)
+                  measurements=measurements, captions=captions, scale=scale,
+                  plate=plate, diagnostics=diag)
+    # ---- the output directory is created only once every in-tool andon above
+    #      and the sheet build itself have succeeded (zero stranded directories).
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     sheet.save(a.out)
     print(f"STARTFRAME_SHEET {a.out} {sheet.width}x{sheet.height} "
           f"plate={tuple(int(v) for v in plate)}")

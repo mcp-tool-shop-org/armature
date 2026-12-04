@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""make_crop_strip — named native-resolution crops across frames, in one strip.
 
-    python tools\make_crop_strip.py --frames=<dir> --out=<strip.png> --scale=3
+    <venv-python> tools/make_crop_strip.py --frames=<dir> --out=<strip.png> --scale=3
            --boxes="0:380,4,470,96;32:352,12,442,112" [--title="face"]
 
 `make_zoom_sheet` locates its crops from a keypoint projection, which exists only on the
@@ -219,7 +219,8 @@ def build(by_number, boxes, scale, title):
                 f"publish a still whose provenance names a frame the run does not hold",
                 {"asked": number, "lo": lo, "hi": hi, "n_frames": len(by_number),
                  "frames": sorted(by_number)[:32]})
-        src = Image.open(path).convert("RGB")
+        with Image.open(path) as raw:
+            src = raw.convert("RGB")
         # ---- ANDON, before the crop: the box is INSIDE the frame it is cut from.
         #      `Image.crop` pads a box outside the image with zeros rather than raising,
         #      so a still that is wholly or partly black was published with a sidecar

@@ -198,11 +198,19 @@ def resolve_generator(name):
     """
     profile = GENERATOR_PROFILES.get(name)
     if profile is None:
+        known = sorted(GENERATOR_PROFILES)
+        family_note = (
+            f"; {name!r} is a Gate L generator family name rather than a concrete G1 "
+            f"profile — choose a profile such as 'wan-vace' or 'wan-i2v'"
+            if name == "wan"
+            else ""
+        )
         raise G1GeneratorLegality(
             f"unknown generator profile {name!r}; no legality constraints are known "
-            f"for it, so nothing would be checked",
+            f"for it, so nothing would be checked (known G1 profiles: {known})"
+            f"{family_note}",
             {"gate": "G1", "andon": "G1GeneratorLegality", "clause": "unknown_generator_profile",
-             "generator": name, "known": sorted(GENERATOR_PROFILES)},
+             "generator": name, "known": known},
         )
     return profile
 
@@ -918,7 +926,7 @@ def gate_b_batching(expected_frames, observed_batch_images, evidence=None):
     # argument for the SURPLUS direction ("a batch larger than submitted is as wrong as a
     # smaller one") and never put it under the population itself; `g2_completeness` on
     # this page raises on an empty expectation for exactly that reason, in these words.
-    # The single call site is `gate_b_frames.py:119`,
+    # The single call site is `gate_b_frames.py::main`,
     # `gates.gate_b_batching(len(src_paths), len(got_paths))` over two `frame_paths()`
     # listings, so two empty or mistyped directories give 0 == 0.
     #

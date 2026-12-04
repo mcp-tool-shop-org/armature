@@ -1,11 +1,11 @@
 #!/usr/bin/env python
 """build_payload — assemble a submission, with the gates that must fire first.
 
-    python tools/build_payload.py --experiment=E02 --arm=A1a --out=<payload.json> \
+    <venv-python> tools/build_payload.py --experiment=E02 --arm=A1a --out=<payload.json> \
         --subject=PERFORMER --no-canon
-    python tools/build_payload.py --experiment=E03 --arm=B1  --out=<payload.json> \
+    <venv-python> tools/build_payload.py --experiment=E03 --arm=B1  --out=<payload.json> \
         --subject=WIRE --no-canon
-    python tools/build_payload.py --experiment=E06 --arm=D1  --out=<payload.json> \
+    <venv-python> tools/build_payload.py --experiment=E06 --arm=D1  --out=<payload.json> \
         --subject=WIRE --no-canon
 
 `--subject` is not decoration on these lines: `add_spend_flags` arms Gate CANON, which
@@ -966,11 +966,11 @@ def main(argv=None):
                          "against another flag. 30 of the 40 pairs it accepts are invalid, "
                          "and `gate_experiment_arm` refuses them by name, listing the arms "
                          "that experiment actually carries")
-    output_opts.add_argument("--out", required=True,
+    output_opts.add_argument("--out", required=True,  # wave 37, F-61ffd3fa
                     help="the directory the graph and its metadata record are written into. "
                          "Gate OUT checks the two are distinct paths in one directory before "
                          "anything is created; an existing pair is refused unless "
-                         "--overwrite is passed (wave 37, F-61ffd3fa)")
+                         "--overwrite is passed")
     output_opts.add_argument("--overwrite", action="store_true",
                     help="replace an existing graph/record pair derived from --out. "
                          "Without it a rebuild refuses by name (`output_already_exists`)")

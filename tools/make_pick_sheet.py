@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""make_pick_sheet — Gate PLATE's instrument: candidate plates, side by side, for the eye.
 
-    python tools\make_pick_sheet.py --frames=<lossless dir> --at=12,20,24,30,38,57
+    <venv-python> tools/make_pick_sheet.py --frames=<lossless dir> --at=12,20,24,30,38,57
            --target=1024x576 --visible-rows=0,182 --out=<sheet.png> [--scale=0.6]
 
 Gate PLATE is a human gate: which picture of a world this generation is conditioned on is
@@ -31,6 +31,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -41,7 +42,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from armature_core import startframe as SF  # noqa: E402
 from armature_core.errors import ArmatureError  # noqa: E402
-from sheet_compose import font as sheet_font  # noqa: E402
+from armature_core.parts import require_finite  # noqa: E402
+from sheet_compose import font as sheet_font, max_text_width  # noqa: E402
 
 TOOL_VERSION = "E12.1"
 
@@ -184,7 +186,10 @@ def measure(frames_dir, indices):
                  "index": i, "frames": os.path.abspath(frames_dir),
                  "n_frames": len(paths), "first": lo, "last": hi})
     wanted = sorted({i for i in indices} | {i - 1 for i in indices if (i - 1) in paths})
-    sizes = {i: Image.open(paths[i]).size for i in wanted}
+    sizes = {}
+    for i in wanted:
+        with Image.open(paths[i]) as im:
+            sizes[i] = im.size
     distinct = sorted(set(sizes.values()))
     if len(distinct) != 1:
         raise PickSheetError(
@@ -196,11 +201,16 @@ def measure(frames_dir, indices):
 
     out = []
     for i in indices:
-        im = Image.open(paths[i])
-        g = _gray(im)
-        prev = _gray(Image.open(paths[i - 1])) if (i - 1) in paths else None
+        with Image.open(paths[i]) as im:
+            g = _gray(im)
+            sz = list(im.size)
+        if (i - 1) in paths:
+            with Image.open(paths[i - 1]) as prev_im:
+                prev = _gray(prev_im)
+        else:
+            prev = None
         out.append({
-            "index": i, "path": paths[i], "size": list(im.size),
+            "index": i, "path": paths[i], "size": sz,
             "sharpness": sharpness(g), "motion": motion(g, prev),
             "mean_luma": float(g.mean()),
             "motion_reference": (i - 1) if prev is not None else None,
@@ -283,9 +293,14 @@ def provenance_lines(rec):
 
 
 def build(cands, rec, scale=0.6, title=None, per_row=3):
+    scale = require_finite(
+        "scale", scale, PickSheetError,
+        {"gate": "ARGS", "andon": "PickSheetError", "flag": "--scale"},
+        positive=True)
     tiles = []
     for c in cands:
-        im = Image.open(c["path"]).convert("RGB")
+        with Image.open(c["path"]) as raw:
+            im = raw.convert("RGB")
         tiles.append((c, im.resize((max(1, round(im.width * scale)),
                                     max(1, round(im.height * scale))), Image.LANCZOS)))
     tw, th = tiles[0][1].width, tiles[0][1].height
@@ -295,17 +310,35 @@ def build(cands, rec, scale=0.6, title=None, per_row=3):
     # F-7f9eb100: resolved TrueType face (sheet_compose), not PIL's default bitmap.
     f_body = sheet_font("arial.ttf", 13)
     f_hdr = sheet_font("arial.ttf", 15)
-    grid_w = per_row * (tw + MARGIN)
-    width = MARGIN + grid_w + 400
+    title_text = (
+        (title or "GATE PLATE - candidate plates")
+        + f"      (tiles at {scale:g}x of "
+          f"{rec['source_size'][0]}x{rec['source_size'][1]}; "
+          f"sheets locate, full size decides)"
+    )
+    tile_caps = []
+    for c, _im in tiles:
+        mot = MISSING if c["motion"] is None else f"{c['motion']:.3f}"
+        cap_id = f"f{c['index']:03d}"
+        cap_stats = f"sharp {c['sharpness']:.0f}   motion {mot}   luma {c['mean_luma']:.1f}"
+        tile_caps.append((cap_id, cap_stats))
+
+    max_tile_label_w = max_text_width(
+        [(cap_id, f_body) for cap_id, _ in tile_caps]
+        + [(cap_stats, f_body) for _, cap_stats in tile_caps]
+    )
+    col_w = max(tw, math.ceil(max_tile_label_w))
+    grid_w = per_row * (col_w + MARGIN)
+    px = MARGIN + grid_w + MARGIN
+    prov_w = math.ceil(max_text_width([(ln, f_body) for ln in lines if ln]))
+    title_w = math.ceil(max_text_width([(title_text, f_hdr)]))
+    width = max(px + prov_w + MARGIN, MARGIN + title_w + MARGIN)
     height = max(HDR_H + MARGIN + rows * (th + 2 * LABEL_H + MARGIN) + MARGIN,
                  HDR_H + MARGIN + len(lines) * LINE_H + MARGIN)
 
     sheet = Image.new("RGB", (width, height), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((MARGIN, 6), (title or "GATE PLATE - candidate plates")
-           + f"      (tiles at {scale:g}x of "
-             f"{rec['source_size'][0]}x{rec['source_size'][1]}; "
-             f"sheets locate, full size decides)", fill=FG, font=f_hdr)
+    d.text((MARGIN, 6), title_text, fill=FG, font=f_hdr)
 
     g = rec["cover_fit"]
     sb = rec["visible_rows_source"]
@@ -316,7 +349,7 @@ def build(cands, rec, scale=0.6, title=None, per_row=3):
     crop_r = (g["crop_offset"][0] + g["target_size"][0]) / g["scale"]
 
     for i, (c, im) in enumerate(tiles):
-        cx = MARGIN + (i % per_row) * (tw + MARGIN)
+        cx = MARGIN + (i % per_row) * (col_w + MARGIN)
         cy = HDR_H + MARGIN + (i // per_row) * (th + 2 * LABEL_H + MARGIN)
         sheet.paste(im, (cx, cy))
         d.rectangle([cx + crop_l * scale, cy + crop_top * scale,
@@ -324,13 +357,10 @@ def build(cands, rec, scale=0.6, title=None, per_row=3):
                      cy + min(crop_bot, c["size"][1]) * scale - 1], outline=CROP_INK)
         d.rectangle([cx, cy + sb[0] * scale,
                      cx + tw - 1, cy + sb[1] * scale], outline=BAND_INK)
-        mot = MISSING if c["motion"] is None else f"{c['motion']:.3f}"
-        d.text((cx, cy + th + 2), f"f{c['index']:03d}", fill=FG, font=f_body)
-        d.text((cx, cy + th + 2 + LABEL_H),
-               f"sharp {c['sharpness']:.0f}   motion {mot}   luma {c['mean_luma']:.1f}",
-               fill=DIM, font=f_body)
+        cap_id, cap_stats = tile_caps[i]
+        d.text((cx, cy + th + 2), cap_id, fill=FG, font=f_body)
+        d.text((cx, cy + th + 2 + LABEL_H), cap_stats, fill=DIM, font=f_body)
 
-    px = MARGIN + grid_w + MARGIN
     yy = HDR_H + MARGIN
     for ln in lines:
         d.text((px, yy), ln,
@@ -366,6 +396,10 @@ def parse_args(argv=None):
 
 def main(argv=None):
     a = parse_args(argv)
+    scale = require_finite(
+        "scale", a.scale, PickSheetError,
+        {"gate": "ARGS", "andon": "PickSheetError", "flag": "--scale"},
+        positive=True)
     tw, _, thh = a.target.partition("x")
     target = (int(tw), int(thh))
     # F-3092e646's SIBLING, enumerated and read: the cast sat ABOVE its own length and
@@ -418,8 +452,9 @@ def main(argv=None):
                    "candidates or decides between them"),
     }
 
+    sheet = build(cands, rec, scale=scale, title=a.title)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    build(cands, rec, scale=a.scale, title=a.title).save(a.out)
+    sheet.save(a.out)
     rpath = os.path.splitext(a.out)[0] + ".json"
     with open(rpath, "w", encoding="utf-8") as fh:
         json.dump(rec, fh, indent=2)

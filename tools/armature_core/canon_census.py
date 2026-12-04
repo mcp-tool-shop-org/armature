@@ -173,12 +173,12 @@ def gate_census_table(census=None):
                 dict(base, clause="subject_is_not_a_name",
                      key_type=type(subject).__name__))
         if not isinstance(rec, dict):
+            # Every reader of this table calls `.get` on the row; without this guard a
+            # non-dict row would raise `AttributeError` instead of `GateCanon`.
             _refuse(
                 f"census row {subject!r} is a {type(rec).__name__} ({rec!r}), not a "
-                f"mapping. Every reader of this table calls `.get` on the row, so a "
-                f"string row raises `AttributeError` — not an `ArmatureError`, so the "
-                f"halt contract's exit-2 receipt branch is bypassed and a malformed "
-                f"census reads as an unhandled crash",
+                f"mapping; each subject entry must be an object with keys from "
+                f"{list(ROW_KEYS)}",
                 dict(base, clause="row_is_not_a_mapping",
                      row_type=type(rec).__name__, row=repr(rec)))
         unknown = sorted(k for k in rec if k not in ROW_KEYS)
@@ -219,6 +219,23 @@ def row(subject, census=None):
     """The census row for `subject`, or None if the name is unknown."""
     table = gate_census_table(census)
     return table.get(subject)
+
+
+def load_census(path):
+    """Read and validate an override canon census JSON file, or return None if omitted."""
+    if not path:
+        return None
+    import json
+
+    try:
+        with open(path, encoding="utf-8") as fh:
+            loaded = json.load(fh)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
+        _refuse(
+            f"could not read canon census {path}: {err}",
+            {"clause": "unreadable_census", "path": str(path), "error": str(err)},
+        )
+    return gate_census_table(loaded)
 
 
 # · ANDON at IMPORT — the half a run-time-only check does not have, and the shape

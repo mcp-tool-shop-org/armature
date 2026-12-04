@@ -195,6 +195,23 @@ def probe_one(path):
     return rec
 
 
+USAGE = "usage: blender -b -P tools/probe_subject.py -- --out=<dir> --glb=<path> [--glb=<path> ...]"
+
+
+def help_text():
+    """`--help` output in flag spellings (F-137febb7 / F-f31fc12f)."""
+    headline = ((__doc__ or "").strip().splitlines() or [None])[0]
+    return "\n".join([
+        USAGE,
+        "",
+        headline,
+        "",
+        "arguments:",
+        "  --out=<dir>   directory where subject_extents.json is written (given once)",
+        "  --glb=<path>  GLB file whose render-visible subject extents are measured (repeatable)",
+    ])
+
+
 def parse_argv(argv, *, known=("out", "glb")):
     """`--out=<dir>` once and `--glb=<path>` one or more times. Anything else RAISES.
 
@@ -217,29 +234,34 @@ def parse_argv(argv, *, known=("out", "glb")):
     `rig_character.parse_args` and `rig_parts.parse_args` already refuse an unknown token
     by name; this is that shape, carried.
     """
+    if any(t in ("--help", "-h") for t in argv):
+        print(help_text())
+        raise SystemExit(0)
+    known_flags = [f"--{k.replace('_', '-')}" for k in sorted(known)]
     out_dir, paths = None, []
     for token in argv:
         if not token.startswith("--"):
             raise ProbeArgError(
                 f"unexpected argument {token!r}: every value is attached to its flag with "
-                f"'=' ({' '.join('--' + k + '=<value>' for k in known)}). The space form "
+                f"'=' ({' '.join(f + '=<value>' for f in known_flags)}). The space form "
                 f"is not accepted, because `token[2:]` on a bare path silently produced a "
                 f"second empty member of the probed population",
                 {"clause": "argument_is_not_attached_with_equals", "andon": "ArmatureError",
-                 "token": token, "known": sorted(known)})
+                 "token": token, "known": known_flags})
         key, sep, value = token[2:].partition("=")
         key = key.replace("-", "_")
         if key not in known:
             raise ProbeArgError(
-                f"unknown argument {token!r}; known: {sorted(known)}",
+                f"unknown argument {token!r}; known: {known_flags}",
                 {"clause": "unknown_argument", "andon": "ArmatureError",
-                 "token": token, "known": sorted(known)})
+                 "token": token, "known": known_flags})
         if not sep or not value:
             raise ProbeArgError(
-                f"{token!r} carries no value; an empty --{key} would join the population "
-                f"as a file that does not exist and be counted in every denominator",
+                f"{token!r} carries no value; an empty --{key.replace('_', '-')} would join "
+                f"the population as a file that does not exist and be counted in every "
+                f"denominator",
                 {"clause": "argument_carries_no_value", "andon": "ArmatureError",
-                 "token": token, "flag": "--" + key})
+                 "token": token, "flag": "--" + key.replace("_", "-")})
         if key == "out":
             if out_dir is not None:
                 raise ProbeArgError(
@@ -280,10 +302,10 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, "subject_extents.json")
     with open(out_path, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, indent=2)
+        json.dump(payload, fh, indent=2, allow_nan=False)
     # The OK line reports what was OPENED, not what was named: `n_probed`, `n_measured`
     # and `n_errors` come from the records, the way `probe_glb.py:317` already does.
-    print("PROBE_SUBJECT_OK " + json.dumps(dict(summary, json=out_path)))
+    print("PROBE_SUBJECT_OK " + json.dumps(dict(summary, json=out_path), allow_nan=False))
 
 
 def _halt_keysafe(value, _seen=None):

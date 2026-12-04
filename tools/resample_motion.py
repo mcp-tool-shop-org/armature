@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """resample_motion — the same dance, more in-betweens.
 
-    python tools\\resample_motion.py --motion=<lifted_ema.motion.json> --frames=81
+    <venv-python> tools/resample_motion.py --motion=<lifted_ema.motion.json> --frames=81
            --out=<dir> [--fps-src=16]
 
 E10's commission. It resamples a motion record from its native sample count to another
@@ -93,15 +93,15 @@ class ResampleArgError(ArmatureError):
 
 
 def parse_args(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = argparse.ArgumentParser(  # F-2e3c2374
         description="the same dance, densified or decimated: --mode=densify (default) "
                     "resamples to more in-betweens; --mode=decimate keeps a geodesic "
-                    "budget of keyframes with endpoints exact (F-2e3c2374)",
+                    "budget of keyframes with endpoints exact",
         epilog=HALT_EPILOG)
-    ap.add_argument("--mode", default="densify", choices=("densify", "decimate"),
+    ap.add_argument("--mode", default="densify", choices=("densify", "decimate"),  # F-2e3c2374
                     help="densify (default): more samples over the same duration. "
-                         "decimate: keep --budget keyframes (endpoints always kept) "
-                         "(F-2e3c2374)")
+                         "decimate: keep --budget keyframes (endpoints always "
+                         "kept)")
     ap.add_argument("--motion", required=True,
                     help="a motion record: {frames: [{frame, local: {bone: 3x3}, root}]}")
     ap.add_argument("--frames", type=int, default=None,
@@ -340,7 +340,7 @@ def main(argv=None):
     os.makedirs(out_dir, exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         payload.update(runtime_provenance())
-        json.dump(payload, fh, indent=2)
+        json.dump(payload, fh, indent=2, allow_nan=False)
 
     med = {b: {"src": payload["diagnostics"]["step_angles_src_deg"][b]["median_deg"],
                "dst": payload["diagnostics"]["step_angles_dst_deg"][b]["median_deg"]}
@@ -351,7 +351,7 @@ def main(argv=None):
         "budget": a.budget, "kept_indices": kept_indices,
         "fps_src": a.fps_src, "fps_dst_true_tempo": fps_dst,
         "endpoints": gate_ends.get("verdict"), "timeline": gate_time.get("verdict"),
-        "median_step_deg_sample": med}))
+        "median_step_deg_sample": med}, allow_nan=False))
     return 0
 
 

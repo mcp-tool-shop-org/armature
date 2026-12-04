@@ -7,13 +7,13 @@ channels with a manifest that makes the run reproducible.
 Run it headless, through PowerShell (Git Bash mangles the paths):
 
     blender -b -P tools\\stage_render.py -- --spec=<spec.json> --out=<run dir>
-                                            [--asset=<subject.glb>]
+                                            [--asset=<subject.glb>] [--dry-run]
 
-`--asset` overrides the GLB named in the spec, and it is the whole of the optional
-surface: `KNOWN_FLAGS` below is the tool's flag set and `_parse_argv` refuses anything
-else BY NAME. `--views=-30,0,30` used to sit on this line as the example of the
-`--key=value` form; this tool has no `--views`, and the parser it was illustrating
-accepted it in silence and rendered the spec's own asset.
+`--asset` overrides the GLB and `--dry-run` validates without writing; `KNOWN_FLAGS`
+below is the tool's flag set and `_parse_argv` refuses anything else BY NAME.
+`--views=-30,0,30` used to sit on this line as the example of the `--key=value` form;
+this tool has no `--views`, and the parser it was illustrating accepted it in silence
+and rendered the spec's own asset.
 
 Note the `--key=value` form: argparse eats leading minus signs, so a value that begins
 with one (`--asset=-oddly-named.glb`) still survives.
@@ -601,8 +601,26 @@ def run_export(spec, out_dir, backend=None, progress=None):
 #: (`tests/test_instruments_measure_amend_w14.py` derives `main`'s subscripts from the AST
 #: and asserts the two sets are the same object).
 REQUIRED_FLAGS = ("spec", "out")
-OPTIONAL_FLAGS = ("asset",)
+OPTIONAL_FLAGS = ("asset", "dry-run")
 KNOWN_FLAGS = REQUIRED_FLAGS + OPTIONAL_FLAGS
+
+
+def help_text():
+    """`--help` output for stage_render (F-f31fc12f)."""
+    headline = ((__doc__ or "").strip().splitlines() or [None])[0]
+    return "\n".join([
+        "usage: blender -b -P tools/stage_render.py -- --spec=<spec.json> --out=<run dir> "
+        "[--asset=<subject.glb>] [--dry-run]",
+        "",
+        headline,
+        "",
+        "arguments:",
+        "  --spec=<spec.json>     shot spec JSON validated by shotspec.load_spec (required)",
+        "  --out=<run dir>        output directory for control channels and manifest.json (required)",
+        "  --asset=<subject.glb>  optional GLB overriding spec.asset.path",
+        "  --dry-run              validate spec, asset, G1, and planned channels without "
+        "creating --out or importing bpy",
+    ])
 
 
 def _parse_argv(argv, known=KNOWN_FLAGS, required=REQUIRED_FLAGS):
@@ -642,9 +660,15 @@ def _parse_argv(argv, known=KNOWN_FLAGS, required=REQUIRED_FLAGS):
     beside it now: `{gate, andon, clause, token, key, known}`, with `clause` one of
     `not_a_flag`, `unknown_flag`, `missing_required`.
     """
+    if any(t in ("--help", "-h") for t in argv):
+        print(help_text())
+        raise SystemExit(0)
     known = tuple(known)
     args = {}
     for token in argv:
+        if token == "--dry-run" and "dry-run" in known:
+            args["dry-run"] = "true"
+            continue
         if not token.startswith("--") or "=" not in token:
             raise SpecError(
                 f"expected --key=value, got {token!r}; stage_render takes "
@@ -715,6 +739,56 @@ class _UnreadablePath(ArmatureError):
     `getattr(exc, "gate", None)` — which is `None` here — to classify the halt as REFUSED
     rather than HALTED.
     """
+
+
+def _is_truthy_flag(raw, *, flag="--dry-run"):
+    if isinstance(raw, bool):
+        return raw
+    s = str(raw).strip().lower()
+    if s in ("1", "true", "yes"):
+        return True
+    if s in ("0", "false", "no"):
+        return False
+    raise SpecError(
+        f"expected boolean value for {flag}, got {raw!r}",
+        {"gate": None, "andon": "SpecError",
+         "clause": "spec_value_wrong_type", "key": flag, "value": repr(raw)})
+
+
+def _dry_run_plan(spec, out_dir, *, asset_overridden=False):
+    """Validate spec, asset existence, G1, and planned CHANNEL_DIRS without touching bpy."""
+    spec_norm = shotspec.normalise_spec(spec)
+    width = spec_norm["resolution"]["width"]
+    height = spec_norm["resolution"]["height"]
+    count = spec_norm["frames"]["count"]
+    profile = gates.g1_generator_legality(width, height, count, spec_norm["generator"])
+    requested = list(spec_norm["channels"])
+    if "pose" in requested:
+        openpose.require_drawing_convention()
+    if asset_overridden:
+        asset_path = os.path.abspath(spec_norm["asset"]["path"])
+        if not os.path.isfile(asset_path):
+            raise SpecError(
+                f"spec.asset.path does not exist: {asset_path}",
+                {"gate": None, "andon": "SpecError", "clause": "asset_missing",
+                 "where": "spec.asset", "key": "path",
+                 "path": asset_path, "declared": repr(spec_norm["asset"]["path"])})
+        asset_sha = shotspec.sha256_file(asset_path)
+    else:
+        asset_path, asset_sha = shotspec.resolve_asset(spec_norm)
+    channel_dirs = []
+    for channel in requested:
+        channel_dirs.extend(CHANNEL_DIRS[channel])
+    return {
+        "dry_run": True,
+        "run_dir": os.path.abspath(out_dir),
+        "frames": count,
+        "resolution": [width, height],
+        "generator": profile.as_dict()["name"],
+        "asset": asset_path,
+        "asset_sha256": asset_sha,
+        "channels": channel_dirs,
+    }
 
 
 def main(argv=None):
@@ -791,7 +865,11 @@ def main(argv=None):
         spec = shotspec.load_spec(args["spec"])
         if "asset" in args:
             spec["asset"]["path"] = args["asset"]
-    except OSError as exc:
+    except (OSError, shotspec.SpecError) as _raw_exc:
+        exc = _raw_exc if isinstance(_raw_exc, OSError) else (
+            _raw_exc.__cause__ if isinstance(_raw_exc.__cause__, OSError) else None)
+        if exc is None:
+            raise
         # A spec path that is not there is a refusal, not a crash: the operator mistyped a
         # flag. It reached no gate, so it carries no gate id (`gate: None` is the receipt).
         # WAVE 14 (F-8393e66c): the class is `_UnreadablePath`, not the bare base. On that
@@ -811,6 +889,11 @@ def main(argv=None):
              "os_error": type(exc).__name__},
         ) from exc
 
+    if _is_truthy_flag(args.get("dry-run", "0"), flag="--dry-run"):
+        plan = _dry_run_plan(spec, args["out"], asset_overridden=("asset" in args))
+        print("STAGE_RENDER_OK " + json.dumps(plan), flush=True)
+        return 0
+
     # The wait says it is alive (F-3dc24905, wave 28): a lowercase line per frame on
     # stderr, and the last one it reported is the count the write refusal below quotes.
     started = time.monotonic()
@@ -818,8 +901,9 @@ def main(argv=None):
 
     def _progress(stage, done, total):
         watch["stage"], watch["done"], watch["total"] = stage, done, total
-        print(f"stage_render {stage} {done}/{total}  "
-              f"elapsed {time.monotonic() - started:.1f}s  bound none",
+        pct = (100.0 * done / total) if total else 100.0
+        print(f"stage_render {stage} {done}/{total} ({pct:.0f}%)  "
+              f"elapsed {time.monotonic() - started:.1f}s",
               file=sys.stderr, flush=True)
 
     try:

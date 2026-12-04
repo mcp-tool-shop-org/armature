@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 r"""make_plate — turn a picked still into the plate that stands behind the performer.
 
-    python tools\make_plate.py --frames=<lossless dir> --index=32 --width=1024 --height=576
+    <venv-python> tools/make_plate.py --frames=<lossless dir> --index=32 --width=1024 --height=576
            --out=<dir> --why="..." [--prompt-id=...] [--source-note="..."]
-    python tools\make_plate.py --src=<photograph.png> --width=1024 --height=576
+    <venv-python> tools/make_plate.py --src=<photograph.png> --width=1024 --height=576
            --out=<dir> --why="..."
 
 E12's commission. A scene-bearing start frame needs a picture of the world to composite the
@@ -43,6 +43,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 
@@ -159,13 +160,25 @@ def parse_anchor(text):
              "flag": "--anchor", "supplied": text, "n_components": len(parts),
              "known": sorted(ANCHORS)})
     try:
-        return tuple(float(p) for p in parts)
+        vals = tuple(float(p) for p in parts)
     except ValueError:
         raise PlateError(
             f"--anchor carries a non-number: {text!r}",
             {"gate": "ARGS", "andon": "PlateError", "clause": "anchor_not_a_number",
              "flag": "--anchor", "supplied": text,
              "unreadable": [q for q in parts if not _is_number(q)]}) from None
+    if any(not math.isfinite(v) for v in vals):
+        raise PlateError(
+            f"--anchor must carry finite numbers in 0..1; got {text!r}",
+            {"gate": "ARGS", "andon": "PlateError", "clause": "anchor_not_a_number",
+             "flag": "--anchor", "supplied": text, "parsed": list(vals)})
+    if any(not (0.0 <= v <= 1.0) for v in vals):
+        raise PlateError(
+            f"--anchor values must lie in [0, 1]; got {text!r}",
+            {"gate": "ARGS", "andon": "PlateError",
+             "clause": "anchor_outside_unit_interval",
+             "flag": "--anchor", "supplied": text, "parsed": list(vals)})
+    return vals
 
 
 def _sha256(path):
@@ -199,6 +212,11 @@ def resolve_source(src, frames, index):
                  "src": os.path.abspath(src)})
         return os.path.abspath(src), {"kind": "file"}
 
+    if not os.path.isdir(frames):
+        raise PlateError(
+            f"--frames {frames!r} is not a directory",
+            {"gate": "ARGS", "andon": "PlateError", "clause": "frames_dir_missing",
+             "flag": "--frames", "frames": os.path.abspath(frames)})
     if index is None:
         raise PlateError(
             "--frames needs --index: which frame of the clip is the plate",
@@ -257,6 +275,12 @@ def cover(img, width, height, anchor=(0.5, 0.5)):
 
 def main(argv=None):
     a = parse_args(argv)
+    if a.width <= 0 or a.height <= 0:
+        raise PlateError(
+            f"--width={a.width} and --height={a.height} must both be positive",
+            {"gate": "ARGS", "andon": "PlateError",
+             "clause": "target_size_not_positive",
+             "width": a.width, "height": a.height})
     if not a.why or not a.why.strip():
         raise PlateError(
             "--why is required: the plate is the world this generation is conditioned on, "

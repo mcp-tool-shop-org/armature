@@ -333,3 +333,660 @@ def test_a_child_killed_by_a_signal_reaches_the_caller_as_that_signal(tmp_path):
     assert "SIGKILL" in got.stderr, (
         f"nothing on the caller's side names the signal that ended the run:\n{got.stderr}"
     )
+
+
+@requires_node
+def test_whitespace_armature_python_is_treated_as_unset(tmp_path):
+    """F-3a8af355: whitespace-only ARMATURE_PYTHON must not act as a broken executable pin."""
+    got = _drive_head(
+        tmp_path,
+        'process.stdout.write(JSON.stringify({ c: candidates() }));\n',
+        ARMATURE_PYTHON="   \t  ",
+    )
+    assert got.returncode == 0, f"stdout: {got.stdout}\nstderr: {got.stderr}"
+    cands = json.loads(got.stdout)["c"]
+    assert "   \t  " not in cands, cands
+    assert len(cands) >= 2 and "python" in cands, cands
+
+    # Also verify fail() does not claim ARMATURE_PYTHON is set to whitespace.
+    got_fail = _drive_head(
+        tmp_path,
+        'fail({ exe: null, pre: null, sawInterpreter: false, reason: "not-found" });\n',
+        ARMATURE_PYTHON="   ",
+    )
+    assert got_fail.returncode == 127
+    assert "ARMATURE_PYTHON is set to" not in got_fail.stderr, got_fail.stderr
+    assert "No Python interpreter was found on PATH" in got_fail.stderr, got_fail.stderr
+
+
+@requires_node
+def test_args_for_recognizes_py_exe_and_full_windows_paths(tmp_path):
+    """F-8194c141: argsFor(exe) passes -3 for py, py.exe, and full paths ending in py(.exe)."""
+    win_tools_py = "C" + ":\\tools\\py.exe"
+    win_sys_py = "C" + ":\\Windows\\py.exe"
+    got = _drive_head(
+        tmp_path,
+        "process.stdout.write(JSON.stringify({\n"
+        '  bare: argsFor("py"),\n'
+        '  exe: argsFor("py.exe"),\n'
+        '  upper: argsFor("PY.EXE"),\n'
+        f"  sys: argsFor({json.dumps(win_sys_py)}),\n"
+        f"  tools: argsFor({json.dumps(win_tools_py)}),\n"
+        '  python: argsFor("python"),\n'
+        '  mypy: argsFor("/usr/bin/mypy"),\n'
+        "}));\n",
+    )
+    assert got.returncode == 0, f"stdout: {got.stdout}\nstderr: {got.stderr}"
+    payload = json.loads(got.stdout)
+    for key in ("bare", "exe", "upper", "sys", "tools"):
+        assert payload[key] == ["-3"], (key, payload)
+    assert payload["python"] == [], payload
+    assert payload["mypy"] == [], payload
+
+
+@requires_node
+def test_broken_armature_python_pin_refuses_even_on_help(tmp_path):
+    """F-ae058c7f: explicit broken ARMATURE_PYTHON must exit 127 on --help/-h, not exit 0."""
+    missing = str(tmp_path / "no-such-python")
+    for flag in ("--help", "-h"):
+        got = _launch([flag], ARMATURE_PYTHON=missing)
+        assert got.returncode == 127, f"{flag}: exit {got.returncode}\n{got.stdout}\n{got.stderr}"
+        assert missing in got.stderr, got.stderr
+        assert "Node launcher" not in got.stdout, got.stdout
+
+    # With ARMATURE_PYTHON blank and no Python on PATH, --help still prints the launcher blurb.
+    empty_path = tmp_path / "empty_bin"
+    empty_path.mkdir()
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PATH"}
+    env["PATH"] = str(empty_path)
+    env["ARMATURE_PYTHON"] = "   "
+    got_unpinned = subprocess.run(
+        [NODE, LAUNCHER, "--help"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+    )
+    assert got_unpinned.returncode == 0, got_unpinned.stderr
+    assert "Node launcher" in got_unpinned.stdout, got_unpinned.stdout
+
+
+@requires_node
+@needs_posix_signals
+def test_launcher_forwards_sigterm_to_running_child(tmp_path):
+    """F-31d0c908: SIGTERM sent to the launcher reaches the Python child and returns 143."""
+    import signal
+
+    fake = tmp_path / "site"
+    package = fake / "armature_core"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "cli.py").write_text(
+        "import sys, time\n"
+        "sys.stdout.write('READY\\n')\n"
+        "sys.stdout.flush()\n"
+        "time.sleep(30)\n",
+        encoding="utf-8",
+    )
+    proc = subprocess.Popen(
+        [NODE, LAUNCHER, "anything"],
+        cwd=REPO,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env={**os.environ, "ARMATURE_PYTHON": sys.executable, "PYTHONPATH": str(fake)},
+    )
+    try:
+        ready = proc.stdout.readline()
+        assert ready.strip() == "READY", ready
+        os.kill(proc.pid, signal.SIGTERM)
+        _out, err = proc.communicate(timeout=10)
+        assert proc.returncode == 143, f"exit {proc.returncode}, stderr:\n{err}"
+        assert "SIGTERM" in err, err
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=5)
+
+
+def _zero_exit_non_python(tmp_path):
+    """Return an executable that ignores `-c ...` and exits 0 without printing the sentinel."""
+    if os.name != "nt":
+        stub = tmp_path / "zero_non_python.sh"
+        stub.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        stub.chmod(0o755)
+        return str(stub)
+    found = shutil.which("true")
+    if found:
+        return found
+    git_exe = shutil.which("git")
+    if git_exe:
+        candidate = os.path.normpath(
+            os.path.join(os.path.dirname(git_exe), "..", "usr", "bin", "true.exe")
+        )
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+@requires_node
+def test_hung_interpreter_probe_times_out_and_stdin_is_ignored(tmp_path):
+    """F-a05ab25d: a hung probe hits timeout (ETIMEDOUT) and stdin-reading binaries see EOF."""
+    # First prove stdin is ignored in pythonVersion(): reading stdin returns EOF immediately.
+    eof_site = tmp_path / "eof_site"
+    eof_site.mkdir()
+    (eof_site / "sitecustomize.py").write_text(
+        "import sys\n"
+        "if len(sys.argv) >= 2 and 'armature-python' in sys.argv[1]:\n"
+        "    sys.stdin.read()\n",
+        encoding="utf-8",
+    )
+    got_eof = _launch(
+        ["--version"],
+        ARMATURE_PYTHON=sys.executable,
+        PYTHONPATH=f"{eof_site}{os.pathsep}{os.path.join(REPO, 'tools')}",
+    )
+    assert got_eof.returncode == 0, f"stdout: {got_eof.stdout}\nstderr: {got_eof.stderr}"
+
+    # Next drive the real default 10s timeout end-to-end with a sleeping sitecustomize hook.
+    hang_site = tmp_path / "hang_site"
+    hang_site.mkdir()
+    (hang_site / "sitecustomize.py").write_text("import time; time.sleep(30)\n", encoding="utf-8")
+    got_timeout = _launch(
+        ["--version"],
+        ARMATURE_PYTHON=sys.executable,
+        PYTHONPATH=str(hang_site),
+    )
+    assert got_timeout.returncode == 127, f"stdout: {got_timeout.stdout}\nstderr: {got_timeout.stderr}"
+    assert "timed out" in got_timeout.stderr.lower(), got_timeout.stderr
+    assert "which this shell could not run" not in got_timeout.stderr, got_timeout.stderr
+    assert "pip install" not in got_timeout.stderr, got_timeout.stderr
+
+
+@requires_node
+def test_import_probe_timeout_and_signal_do_not_prescribe_pip_install(tmp_path):
+    """F-a05ab25d: locate()/fail() distinguish ETIMEDOUT and signal/spawn errors on Question 2."""
+    import_hang = tmp_path / "import_hang"
+    pkg = import_hang / "armature_core"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("import time; time.sleep(30)\n", encoding="utf-8")
+    got_imp = _drive_head(
+        tmp_path,
+        'const found = locate({ importTimeoutMs: 400 });\n'
+        'process.stderr.write("REASON=" + found.reason + "\\n");\n'
+        'fail(found);\n',
+        ARMATURE_PYTHON=sys.executable,
+        PYTHONPATH=str(import_hang),
+    )
+    assert got_imp.returncode == 127, got_imp.stdout + got_imp.stderr
+    assert "REASON=import-timed-out" in got_imp.stderr, got_imp.stderr
+    assert "timed out" in got_imp.stderr.lower(), got_imp.stderr
+    assert "pip install" not in got_imp.stderr, got_imp.stderr
+
+    # Signaled Question 2 probe and non-ENOENT Question 1 spawn error must also avoid pip install.
+    got_sig = _drive_head(
+        tmp_path,
+        'fail({ exe: null, pre: null, sawInterpreter: true, reason: "import-signaled", '
+        'signal: "SIGKILL", failedExe: process.execPath });\n',
+        ARMATURE_PYTHON=sys.executable,
+    )
+    assert got_sig.returncode == 127
+    assert "SIGKILL" in got_sig.stderr, got_sig.stderr
+    assert "pip install" not in got_sig.stderr, got_sig.stderr
+
+    got_eacces = _drive_head(
+        tmp_path,
+        'const err = new Error("spawn EACCES"); err.code = "EACCES";\n'
+        'fail({ exe: null, pre: null, sawInterpreter: false, reason: "spawn-error", '
+        'error: err, failedExe: process.execPath });\n',
+        ARMATURE_PYTHON=sys.executable,
+    )
+    assert got_eacces.returncode == 127
+    assert "EACCES" in got_eacces.stderr, got_eacces.stderr
+    assert "pip install" not in got_eacces.stderr, got_eacces.stderr
+
+
+@requires_node
+def test_no_sentinel_branch_in_python_version_and_fail(tmp_path):
+    """F-c659b69b (1): pythonVersion returns 'no-sentinel' on exit 0 without sentinel; fail formats it."""
+    non_py = _zero_exit_non_python(tmp_path)
+    if non_py is not None:
+        got_probe = _drive_head(
+            tmp_path,
+            f'const res = pythonVersion({json.dumps(non_py)}, []);\n'
+            'process.stdout.write(JSON.stringify(res));\n',
+        )
+        assert got_probe.returncode == 0, got_probe.stderr
+        assert json.loads(got_probe.stdout) == {"reason": "no-sentinel"}, got_probe.stdout
+
+    got_fail = _drive_head(
+        tmp_path,
+        'fail({ exe: null, pre: null, sawInterpreter: false, reason: "no-sentinel" });\n',
+        ARMATURE_PYTHON=str(tmp_path / "stub-zero"),
+    )
+    assert got_fail.returncode == 127
+    assert "it ran, and it is not a Python interpreter" in got_fail.stderr, got_fail.stderr
+    assert "python.org/downloads" in got_fail.stderr, got_fail.stderr
+
+
+@requires_node
+def test_unpinned_fail_when_saw_interpreter_is_true(tmp_path):
+    """F-c659b69b (2): unpinned fail() with sawInterpreter=true names Python on PATH lacking toolkit."""
+    module = tmp_path / "head_unpinned.mjs"
+    module.write_text(
+        launcher_head()
+        + '\nfail({ exe: null, pre: null, sawInterpreter: true, reason: "not-importable" });\n',
+        encoding="utf-8",
+    )
+    env = {k: v for k, v in os.environ.items() if k != "ARMATURE_PYTHON"}
+    got = subprocess.run(
+        [NODE, str(module)],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+    )
+    assert got.returncode == 127
+    assert "Python is installed, but the armature-studio toolkit is not importable from it." in got.stderr, got.stderr
+    assert "pip install armature-studio" in got.stderr, got.stderr
+    assert "Point at a specific interpreter with ARMATURE_PYTHON" in got.stderr, got.stderr
+
+
+@requires_node
+def test_exit_code_and_err_message_fallbacks(tmp_path):
+    """F-c659b69b (3): exitCodeFor(null, unknownSignal) -> 1; fail(found, err) falls back to err.message."""
+    got_sig = _drive_head(
+        tmp_path,
+        'process.stdout.write(JSON.stringify({ code: exitCodeFor(null, "SIG_ARMATURE_UNKNOWN") }));\n',
+    )
+    assert got_sig.returncode == 0, got_sig.stderr
+    assert json.loads(got_sig.stdout)["code"] == 1, got_sig.stdout
+
+    got_err = _drive_head(
+        tmp_path,
+        'fail({ exe: "/fake/python", pre: [], sawInterpreter: true, reason: null }, '
+        'new Error("synthetic launch error without code"));\n',
+    )
+    assert got_err.returncode == 127
+    assert "synthetic launch error without code" in got_err.stderr, got_err.stderr
+    assert ": undefined" not in got_err.stderr, got_err.stderr
+
+
+@requires_node
+def test_launcher_help_with_working_armature_python(tmp_path):
+    """F-c659b69b (4): --launcher-help prints launcher blurb even with a valid ARMATURE_PYTHON."""
+    got = _launch(["--launcher-help"], **_real_success_shape_env(tmp_path))
+    assert got.returncode == 0, f"stdout: {got.stdout}\nstderr: {got.stderr}"
+    assert "Node launcher for the armature-studio Python toolkit" in got.stdout, got.stdout
+    assert "--node-selftest" in got.stdout, got.stdout
+    assert "--launcher-help" in got.stdout, got.stdout
+
+
+@requires_node
+def test_locate_and_fail_report_candidate_version_pip_m_and_unsupported_bounds(tmp_path):
+    """F-bd5aeb05: locate()/fail() preserve failedExe/failedVersion, check >=3.11,<3.15, and emit <exe> -m pip install."""
+    # 1. Supported Python where armature_core is blocked -> names candidate, version, and `<exe> -m pip install`.
+    blocked_site = tmp_path / "blocked_site"
+    blocked_site.mkdir()
+    (blocked_site / "sitecustomize.py").write_text(
+        'import sys\nsys.modules["armature_core"] = None\n',
+        encoding="utf-8",
+    )
+    got_loc = _drive_head(
+        tmp_path,
+        "const found = locate();\nprocess.stdout.write(JSON.stringify(found));\n",
+        ARMATURE_PYTHON=sys.executable,
+        PYTHONPATH=str(blocked_site),
+    )
+    assert got_loc.returncode == 0, got_loc.stderr
+    loc_payload = json.loads(got_loc.stdout)
+    expected_ver = "%d.%d.%d" % sys.version_info[:3]
+    assert loc_payload["exe"] is None
+    assert loc_payload["reason"] == "not-importable", loc_payload
+    assert loc_payload["failedExe"] == sys.executable, loc_payload
+    assert loc_payload["failedVersion"] == expected_ver, loc_payload
+
+    # Unpinned fail() with failedExe + failedVersion includes probed candidate/version and `<exe> -m pip install`.
+    unpinned_mod = tmp_path / "unpinned_cand.mjs"
+    unpinned_mod.write_text(
+        launcher_head()
+        + '\nfail({ exe: null, pre: null, sawInterpreter: true, reason: "not-importable", '
+        'failedExe: "py", failedPre: ["-3"], failedVersion: "3.13.2", '
+        'attempts: [{ exe: "python", pre: [], status: "not-found" }, '
+        '{ exe: "py", pre: ["-3"], status: "Python 3.13.2 [not-importable]" }] });\n',
+        encoding="utf-8",
+    )
+    clean_env = {k: v for k, v in os.environ.items() if k != "ARMATURE_PYTHON"}
+    got_unpinned = subprocess.run(
+        [NODE, str(unpinned_mod)],
+        cwd=REPO, capture_output=True, text=True, env=clean_env, timeout=30,
+    )
+    assert got_unpinned.returncode == 127
+    assert "probed: py -3 (Python 3.13.2)" in got_unpinned.stderr, got_unpinned.stderr
+    assert "py -3 -m pip install armature-studio" in got_unpinned.stderr, got_unpinned.stderr
+    assert "Candidates probed:" in got_unpinned.stderr, got_unpinned.stderr
+
+    # 2. Unsupported Python versions (<3.11 and >=3.15) are caught before Question 2 and point to Python 3.11-3.14.
+    for fake_tuple, fake_str in (((3, 10, 14), "3.10.14"), ((3, 15, 0), "3.15.0")):
+        ver_site = tmp_path / f"ver_{fake_str}"
+        ver_site.mkdir()
+        (ver_site / "sitecustomize.py").write_text(
+            f"import sys\nsys.version_info = ({fake_tuple[0]}, {fake_tuple[1]}, {fake_tuple[2]}, 'final', 0)\n",
+            encoding="utf-8",
+        )
+        got_unsup = _launch(
+            ["--version"],
+            ARMATURE_PYTHON=sys.executable,
+            PYTHONPATH=f"{ver_site}{os.pathsep}{os.path.join(REPO, 'tools')}",
+        )
+        assert got_unsup.returncode == 127, f"{fake_str}: {got_unsup.stdout}\n{got_unsup.stderr}"
+        assert fake_str in got_unsup.stderr, got_unsup.stderr
+        assert "Python 3.11-3.14" in got_unsup.stderr, got_unsup.stderr
+        assert "python.org/downloads" in got_unsup.stderr, got_unsup.stderr
+
+    # 3. --node-selftest prints live bracketed status per candidate.
+    got_self = _launch(["--node-selftest"])
+    assert got_self.returncode == 0, got_self.stderr
+    assert "[" in got_self.stdout and "]" in got_self.stdout, got_self.stdout
+
+
+@requires_node
+def test_quoted_directory_and_missing_armature_python_pins(tmp_path):
+    """F-d84d3786: pinnedPython() strips outer quotes; directory/missing pins get targeted remedies without python.org."""
+    tools_path = os.path.join(REPO, "tools")
+    for quoted in (f'"{sys.executable}"', f"'{sys.executable}'"):
+        got_q = _launch(["--version"], ARMATURE_PYTHON=quoted, PYTHONPATH=tools_path)
+        assert got_q.returncode == 0, f"{quoted}: {got_q.stdout}\n{got_q.stderr}"
+        assert "armature-studio" in got_q.stdout, got_q.stdout
+
+    # Directory pin (e.g. .venv/Scripts or .venv/bin) points at the binary inside it.
+    scripts_dir = tmp_path / ".venv" / "Scripts"
+    scripts_dir.mkdir(parents=True)
+    expected_bin = scripts_dir / ("python.exe" if os.name == "nt" else "python")
+    expected_bin.write_bytes(b"")
+    got_dir = _launch(["--version"], ARMATURE_PYTHON=str(scripts_dir))
+    assert got_dir.returncode == 127, got_dir.stdout + got_dir.stderr
+    assert "points to a directory" in got_dir.stderr, got_dir.stderr
+    assert str(expected_bin) in got_dir.stderr, got_dir.stderr
+    assert "python.org/downloads" not in got_dir.stderr, got_dir.stderr
+
+    # Missing explicit pin path does NOT tell the user to download Python from python.org.
+    missing_pin = str(tmp_path / "mistyped-python-exe")
+    got_missing = _launch(["--version"], ARMATURE_PYTHON=missing_pin)
+    assert got_missing.returncode == 127
+    assert missing_pin in got_missing.stderr, got_missing.stderr
+    assert "No executable was found at that ARMATURE_PYTHON path" in got_missing.stderr, got_missing.stderr
+    assert "python.org/downloads" not in got_missing.stderr, got_missing.stderr
+
+
+@requires_node
+def test_subcommand_help_and_launcher_help_anywhere_before_double_dash(tmp_path):
+    """F-ebf2e779: --launcher-help and absent-toolkit <subcommand> --help/-h work anywhere before `--`."""
+    empty_bin = tmp_path / "empty_bin"
+    empty_bin.mkdir()
+    no_py_env = {k: v for k, v in os.environ.items() if k.upper() != "PATH" and k != "ARMATURE_PYTHON"}
+    no_py_env["PATH"] = str(empty_bin)
+
+    for argv in (["check", "--help"], ["canon", "-h"], ["-h", "verify"]):
+        got = subprocess.run(
+            [NODE, LAUNCHER, *argv],
+            cwd=REPO, capture_output=True, text=True, env=no_py_env, timeout=30,
+        )
+        assert got.returncode == 0, f"{argv}: exit {got.returncode}\n{got.stderr}"
+        out = got.stdout
+        assert "usage: armature" in out, out
+        assert "Node >=18" in out and "Python >=3.11,<3.15" in out, out
+        assert "export ARMATURE_PYTHON=" in out and "$env:ARMATURE_PYTHON" in out, out
+        assert "set ARMATURE_PYTHON=<python>" not in out, out
+        for sub in (
+            "check",
+            "modules",
+            "where",
+            "canon",
+            "gates",
+            "verify",
+            "spec",
+            "donor",
+            "weights",
+            "shot",
+            "routes",
+        ):
+            assert sub in out, (sub, out)
+        assert "--launcher-json" in out, out
+        assert "needs the Python toolkit installed" in out, out
+
+    # With a working Python toolkit, `armature check --launcher-help` still intercepts in Node,
+    # while `armature check --help` forwards to Python's argparse subcommand help.
+    got_lh = _launch(["check", "--launcher-help"], **_real_success_shape_env(tmp_path))
+    assert got_lh.returncode == 0, got_lh.stderr
+    assert "Node launcher for the armature-studio Python toolkit" in got_lh.stdout, got_lh.stdout
+
+    got_py_help = _launch(["check", "--help"], **_real_success_shape_env(tmp_path))
+    assert got_py_help.returncode == 0, got_py_help.stderr
+    assert "armature check" in got_py_help.stdout and "--json" in got_py_help.stdout, got_py_help.stdout
+    assert "Node launcher for the armature-studio Python toolkit" not in got_py_help.stdout
+
+    # Flags after `--` are NOT intercepted as launcher help.
+    for post_flag in ("--help", "--launcher-help"):
+        got_after = subprocess.run(
+            [NODE, LAUNCHER, "verify", "graph.json", "--", post_flag],
+            cwd=REPO, capture_output=True, text=True, env=no_py_env, timeout=30,
+        )
+        assert got_after.returncode == 127, (post_flag, got_after.stdout, got_after.stderr)
+
+
+@requires_node
+def test_selftest_formats_multiline_block_under_80_columns():
+    """F-c69a1fa5: --node-selftest prints structured multi-line output <= 80 cols per line."""
+    got = _launch(["--node-selftest"])
+    assert got.returncode == 0, got.stderr
+    lines = got.stdout.splitlines()
+    assert lines[0] == "armature launcher ok", lines
+    assert lines[1] == "  candidates:", lines
+    assert lines[-1] == "  signal exits: SIGKILL=137, SIGTERM=143, SIGINT=130", lines
+    cand_lines = lines[2:-1]
+    assert len(cand_lines) >= 2, lines
+    for ln in cand_lines:
+        assert ln.startswith("    ") and "[" in ln and "]" in ln, ln
+    for ln in lines:
+        assert len(ln) <= 80, f"selftest line exceeded 80 cols ({len(ln)}): {ln!r}"
+
+
+@requires_node
+def test_fail_layout_aligns_footer_splits_candidates_and_wraps_prose(tmp_path):
+    """F-4bc1ce14: fail() splits multi/long candidates, aligns Docs: at col 25, separates footer, and wraps <= 80 cols."""
+    cases = [
+        (
+            "err",
+            'fail({ exe: "python", pre: [], sawInterpreter: true }, '
+            'Object.assign(new Error("spawn EACCES"), { code: "EACCES" }));\n',
+            {},
+        ),
+        (
+            "directory",
+            'fail({ exe: null, pre: null, sawInterpreter: false, reason: "not-found", '
+            'attempts: [{ exe: process.env.ARMATURE_PYTHON, pre: [], status: "not-found" }] });\n',
+            {"ARMATURE_PYTHON": str(tmp_path)},
+        ),
+        (
+            "probeAbnormal",
+            'fail({ exe: null, pre: null, sawInterpreter: false, reason: "timed-out", '
+            'error: { code: "ETIMEDOUT" }, failedExe: "python", '
+            'attempts: [{ exe: "python", pre: [], status: "timed-out" }, '
+            '{ exe: "py", pre: ["-3"], status: "not-found" }] });\n',
+            {},
+        ),
+        (
+            "unsupportedPython",
+            'fail({ exe: null, pre: null, sawInterpreter: true, reason: "unsupported-python", '
+            'failedExe: "python", failedPre: [], failedVersion: "3.15.2", '
+            'attempts: [{ exe: "python", pre: [], status: "Python 3.15.2 (unsupported)" }, '
+            '{ exe: "py", pre: ["-3"], status: "not-found" }] });\n',
+            {"ARMATURE_PYTHON": "python"},
+        ),
+        (
+            "mainRefusal",
+            'fail({ exe: null, pre: null, sawInterpreter: false, reason: "not-found", '
+            'attempts: [{ exe: "python", pre: [], status: "not-found" }, '
+            '{ exe: "python3", pre: [], status: "not-found" }] });\n',
+            {},
+        ),
+    ]
+    for label, driver, extra_env in cases:
+        mod = tmp_path / f"fail_{label}.mjs"
+        mod.write_text(launcher_head() + "\n" + driver, encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k != "ARMATURE_PYTHON"}
+        env.update(extra_env)
+        got = subprocess.run(
+            [NODE, str(mod)], cwd=REPO, capture_output=True, text=True, env=env, timeout=30,
+        )
+        assert got.returncode == 127, (label, got.stdout, got.stderr)
+        err_text = got.stderr
+        lines = err_text.splitlines()
+        docs_line = next((ln for ln in lines if ln.startswith("  Docs:")), None)
+        diag_line = next((ln for ln in lines if ln.startswith("  Launcher diagnostics:")), None)
+        assert docs_line is not None and diag_line is not None, (label, err_text)
+        assert docs_line.index("https://") == 25, (label, docs_line)
+        assert diag_line.index("armature --node-selftest") == 25, (label, diag_line)
+        footer_anchor = "  Candidates probed:" if "  Candidates probed:" in err_text else "  Launcher diagnostics:"
+        idx = lines.index(footer_anchor) if footer_anchor in lines else next(
+            i for i, ln in enumerate(lines) if ln.startswith(footer_anchor)
+        )
+        assert idx > 0 and lines[idx - 1] == "", (label, lines[: idx + 1])
+        if label in ("probeAbnormal", "unsupportedPython", "mainRefusal"):
+            assert "  Candidates probed:\n    " in err_text, (label, err_text)
+        if label in ("err", "unsupportedPython"):
+            for ln in lines:
+                if not ln.startswith("  pin: "):
+                    assert len(ln) <= 80, (label, len(ln), ln)
+
+
+@requires_node
+def test_launcher_json_reports_resolved_and_refused_paths_and_respects_double_dash(tmp_path):
+    """F-b1b4c68c: --launcher-json emits deterministic probe/pin JSON before `--` and exits 0/127."""
+    pkg_version = json.loads(
+        open(os.path.join(REPO, "npm", "package.json"), encoding="utf-8").read()
+    )["version"]
+    expected_ver = "%d.%d.%d" % sys.version_info[:3]
+    expected_keys = {
+        "launcher_version",
+        "node_version",
+        "platform",
+        "python_bounds",
+        "node_bounds",
+        "armature_python",
+        "resolved",
+        "selected",
+        "reason",
+        "attempts",
+    }
+
+    # 1. Resolved path (both standalone and preceded by a subcommand before `--`).
+    for flag_argv in (["--launcher-json"], ["check", "--launcher-json"]):
+        got_ok = _launch(flag_argv, **_real_success_shape_env(tmp_path))
+        assert got_ok.returncode == 0, (flag_argv, got_ok.stdout, got_ok.stderr)
+        assert got_ok.stderr == "", got_ok.stderr
+        payload = json.loads(got_ok.stdout)
+        assert set(payload) == expected_keys, payload
+        assert payload["launcher_version"] == pkg_version, payload
+        assert payload["node_version"].startswith("v"), payload
+        assert payload["platform"], payload
+        assert payload["python_bounds"] == ">=3.11,<3.15", payload
+        assert payload["node_bounds"] == ">=18", payload
+        assert payload["armature_python"] == {
+            "raw_set": True,
+            "pinned": sys.executable,
+            "path_state": "file",
+        }, payload
+        assert payload["resolved"] is True, payload
+        assert payload["selected"] == {
+            "exe": sys.executable,
+            "pre": [],
+            "version": expected_ver,
+        }, payload
+        assert payload["reason"] is None, payload
+        assert len(payload["attempts"]) == 1, payload
+        assert payload["attempts"][0]["status"] == f"Python {expected_ver} [ok]", payload
+
+    # 2. Refused pin: missing path, directory path, non-Python executable, and not-importable.
+    missing_pin = str(tmp_path / "missing-python-exe")
+    got_miss = _launch(["--launcher-json"], ARMATURE_PYTHON=missing_pin)
+    assert got_miss.returncode == 127, got_miss.stdout + got_miss.stderr
+    miss_doc = json.loads(got_miss.stdout)
+    assert miss_doc["resolved"] is False and miss_doc["selected"] is None, miss_doc
+    assert miss_doc["reason"] == "not-found", miss_doc
+    assert miss_doc["armature_python"] == {
+        "raw_set": True,
+        "pinned": missing_pin,
+        "path_state": "missing",
+    }, miss_doc
+    assert len(miss_doc["attempts"]) == 1 and miss_doc["attempts"][0]["status"] == "not-found", miss_doc
+
+    dir_pin = tmp_path / "venv_scripts"
+    dir_pin.mkdir()
+    got_dir = _launch(["--launcher-json"], ARMATURE_PYTHON=str(dir_pin))
+    assert got_dir.returncode == 127
+    dir_doc = json.loads(got_dir.stdout)
+    assert dir_doc["resolved"] is False and dir_doc["selected"] is None, dir_doc
+    assert dir_doc["armature_python"]["path_state"] == "directory", dir_doc
+
+    got_non_py = _launch(["--launcher-json"], ARMATURE_PYTHON=NODE)
+    assert got_non_py.returncode == 127
+    non_py_doc = json.loads(got_non_py.stdout)
+    assert non_py_doc["resolved"] is False and non_py_doc["selected"] is None, non_py_doc
+    assert non_py_doc["armature_python"]["path_state"] == "file", non_py_doc
+    assert non_py_doc["reason"] in ("not-a-python", "no-sentinel"), non_py_doc
+
+    blocked_site = tmp_path / "blocked_json_site"
+    blocked_site.mkdir()
+    (blocked_site / "sitecustomize.py").write_text(
+        'import sys\nsys.modules["armature_core"] = None\n',
+        encoding="utf-8",
+    )
+    got_blocked = _launch(
+        ["--launcher-json"],
+        ARMATURE_PYTHON=sys.executable,
+        PYTHONPATH=str(blocked_site),
+    )
+    assert got_blocked.returncode == 127
+    blocked_doc = json.loads(got_blocked.stdout)
+    assert blocked_doc["resolved"] is False and blocked_doc["selected"] is None, blocked_doc
+    assert blocked_doc["reason"] == "not-importable", blocked_doc
+    assert blocked_doc["attempts"][0]["version"] == expected_ver, blocked_doc
+
+    # 3. Unpinned and whitespace-pinned on empty PATH walk candidates instead of failing early.
+    empty_bin = tmp_path / "empty_json_bin"
+    empty_bin.mkdir()
+    base_env = {k: v for k, v in os.environ.items() if k.upper() != "PATH" and k != "ARMATURE_PYTHON"}
+    base_env["PATH"] = str(empty_bin)
+
+    got_unset = subprocess.run(
+        [NODE, LAUNCHER, "--launcher-json"],
+        cwd=REPO, capture_output=True, text=True, env=base_env, timeout=30,
+    )
+    assert got_unset.returncode == 127
+    unset_doc = json.loads(got_unset.stdout)
+    assert unset_doc["armature_python"] == {"raw_set": False, "pinned": None, "path_state": None}, unset_doc
+    assert unset_doc["resolved"] is False and len(unset_doc["attempts"]) >= 2, unset_doc
+
+    ws_env = {**base_env, "ARMATURE_PYTHON": "   "}
+    got_ws = subprocess.run(
+        [NODE, LAUNCHER, "--launcher-json"],
+        cwd=REPO, capture_output=True, text=True, env=ws_env, timeout=30,
+    )
+    assert got_ws.returncode == 127
+    ws_doc = json.loads(got_ws.stdout)
+    assert ws_doc["armature_python"] == {"raw_set": True, "pinned": None, "path_state": None}, ws_doc
+    assert ws_doc["resolved"] is False and len(ws_doc["attempts"]) >= 2, ws_doc
+
+    # 4. --launcher-json after `--` must NOT be intercepted by Node.
+    got_after = subprocess.run(
+        [NODE, LAUNCHER, "verify", "graph.json", "--", "--launcher-json"],
+        cwd=REPO, capture_output=True, text=True, env=base_env, timeout=30,
+    )
+    assert got_after.returncode == 127
+    assert got_after.stdout == "", got_after.stdout
+    assert "No Python interpreter was found on PATH" in got_after.stderr, got_after.stderr
+

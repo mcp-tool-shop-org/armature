@@ -479,6 +479,13 @@ def link_table(saved_graph):
     raw = saved_graph.get("links")
     if raw is None:
         return None
+    if not isinstance(raw, list):
+        raise SavedAdmission(
+            f"the saved file's `links` field is a {type(raw).__name__} ({raw!r}), "
+            f"expected a list of link entries",
+            {"gate": "SAVED_ADMISSION", "andon": "SavedAdmission",
+             "clause": "link_table_not_a_list",
+             "links_type": type(raw).__name__, "links": repr(raw)})
     table = {}
     for entry in raw:
         if isinstance(entry, dict):
@@ -628,8 +635,17 @@ def link_round_trip(api_graph, saved_graph):
         # declared twice from one origin resolves to that origin either way; a node input
         # slot declared twice is a shape no converter emits, and the receipt's own
         # `n_links` counts fewer sockets than the file declares whatever the links say.
+        raw_inputs = s.get("inputs") or []
+        for idx, slot in enumerate(raw_inputs):
+            if not isinstance(slot, dict):
+                raise SavedAdmission(
+                    f"the saved file's node {node_id} input slot {idx} is a "
+                    f"{type(slot).__name__} ({slot!r}), expected a socket object",
+                    {"gate": "SAVED_ADMISSION", "andon": "SavedAdmission",
+                     "clause": "unreadable_input_slot", "node": str(node_id),
+                     "index": idx, "entry_type": type(slot).__name__})
         saved_slots = {}
-        for slot in (s.get("inputs") or []):
+        for slot in raw_inputs:
             slot_name = slot.get("name")
             if slot_name in saved_slots:
                 raise SavedAdmission(
@@ -643,8 +659,8 @@ def link_round_trip(api_graph, saved_graph):
                      "clause": "duplicate_socket_name", "node": str(node_id),
                      "name": slot_name,
                      "links": [saved_slots[slot_name].get("link"), slot.get("link")],
-                     "n_sockets_declared": len(s.get("inputs") or []),
-                     "declared_names": [x.get("name") for x in (s.get("inputs") or [])]})
+                     "n_sockets_declared": len(raw_inputs),
+                     "declared_names": [x.get("name") for x in raw_inputs]})
             saved_slots[slot_name] = slot
         names = list(saved_slots) + [n for n in node["inputs"] if n not in saved_slots]
         for name in names:
@@ -800,7 +816,7 @@ def payload_digests(doc):
 
 def _attribution_key(entry):
     """One canonical string per attribution entry, so two lists compare as SETS."""
-    return json.dumps(entry, sort_keys=True, default=str)
+    return json.dumps(entry, sort_keys=True, default=str, allow_nan=False)
 
 
 def route_facts(record_path, api_graph=None):
@@ -1148,11 +1164,11 @@ def main(argv=None):
             "and admit it for submission. Compares the two files value by value and link by "
             "link, re-runs Gates ROUTE / S / L on the saved side, and writes the admission "
             "record a spend is later reconciled against."),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        formatter_class=_ParagraphWrappingFormatter,
         epilog=(
-                "ROUTE: the last gate before a paid submission. Everything it checks, it checks on the file the CLOUD holds, not on the one the builder wrote - the two are different objects and only one of them gets generated from.\n"
-                "\n"
-                "WHAT A REFUSAL COSTS: the run does not submit, and no admission record is written; that is cheaper than the alternative, because a submission on this tree's paid tier is billed per attempt and spent credits have no compensator. Read the halt line's `clause` first - it names which of the checks fired."))
+                "ROUTE: the last gate before a paid submission. Everything it checks, it checks on the file the CLOUD holds, not on the one the builder wrote - the two are different objects and only one of them gets generated from.\n\n"
+                "WHAT A REFUSAL COSTS: the run does not submit, and no admission record is written; that is cheaper than the alternative, because a submission on this tree's paid tier is billed per attempt and spent credits have no compensator. Read the halt line's `clause` first - it names which of the checks fired.\n\n"
+                + HALT_EPILOG))
     ap.add_argument("--saved", required=True,
                     help="the SAVE-format .json the cloud converted and holds - the file "
                          "that will actually be run")
@@ -1174,8 +1190,7 @@ def main(argv=None):
                     help="recorded in the admission record, for the reader reconciling a "
                          "spend against it. Required when --record is omitted; when "
                          "--record is present, taken from the payload record and refused "
-                         "if this flag conflicts (wave 35, F-e5e57a59 — no silent E09 "
-                         "default on an E13/E14 admission)")
+                         "if this flag conflicts")
     ap.add_argument("--stage", default=None,
                     help="recorded in the admission record beside --experiment. Required "
                          "when --record is omitted; when --record is present, taken from "
@@ -1193,9 +1208,8 @@ def main(argv=None):
                          "from the licence row is the credit this admission checks. "
                          "Without it both facts are `verify`'s defaults and a free "
                          "assembly chain or a CONDITIONAL-component arm cannot be "
-                         "admitted at all (wave 14, F-2da88c51). Also supplies "
-                         "experiment/stage for the admission receipt (wave 35, "
-                         "F-e5e57a59)")
+                         "admitted at all. Also supplies experiment/stage for the "
+                         "admission receipt")
     ap.add_argument("--frame", default=None,
                     help="width,height,length — the shape the caller knows it is "
                          "generating. Gate L is INDETERMINATE and raises on a graph whose "
@@ -1332,11 +1346,10 @@ def main(argv=None):
 
     for flag, given in (("--saved", a.saved), ("--api", a.api)):
         if not os.path.isfile(given):
+            # Replaces a bare `FileNotFoundError` (which printed `"evidence": null` at
+            # exit 1 instead of a structured exit-2 admission refusal).
             raise SavedAdmission(
-                f"{flag} {given!r} is not a file. The last gate before a paid submission "
-                f"reads its two graphs off disk, and a path that names nothing supplies "
-                f"neither; the bare `FileNotFoundError` this replaces printed "
-                f"`\"evidence\": null` at the exit code this tool reserves for a crash",
+                f"{flag} {given!r} is not an existing file; pass a readable graph JSON path",
                 {"gate": "SAVED_ADMISSION", "andon": "SavedAdmission",
                  "clause": "graph_file_missing", "flag": flag,
                  "path": os.path.abspath(given),
@@ -1479,13 +1492,17 @@ def main(argv=None):
     gate_out = gate_out_writable(a.out, flag="--out",
                                  what="the admission record this gate writes")
 
+    with open(a.saved, "rb") as _fh_saved:
+        saved_sha256 = hashlib.sha256(_fh_saved.read()).hexdigest()
+    with open(a.api, "rb") as _fh_api:
+        api_sha256 = hashlib.sha256(_fh_api.read()).hexdigest()
     record = {
         "tool": "gate_saved_graph", "tool_version": TOOL_VERSION,
         "experiment": a.experiment, "stage": a.stage,
         "saved_file": {"path": os.path.abspath(a.saved),
-                       "sha256": hashlib.sha256(open(a.saved, "rb").read()).hexdigest()},
+                       "sha256": saved_sha256},
         "api_file": {"path": os.path.abspath(a.api),
-                     "sha256": hashlib.sha256(open(a.api, "rb").read()).hexdigest()},
+                     "sha256": api_sha256},
         "round_trip": equality,
         "topology_round_trip": topology,
         "route_facts": facts,
@@ -1510,13 +1527,16 @@ def main(argv=None):
     # alone: this tool created the directory before the round trip, the topology comparison
     # and Gates ROUTE / S / L, so a halted admission left an empty directory beside real
     # ones, to be read later as a run that happened.
+    from armature_core.parts import atomic_write_text, printable_halt_line
+
+    payload = json.dumps(record, indent=2, ensure_ascii=False, allow_nan=False)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    with open(a.out, "w", encoding="utf-8") as fh:
-        json.dump(record, fh, indent=2, ensure_ascii=False)
+    atomic_write_text(a.out, payload)
 
     # Wave 32, F-32072072 / F-402fd2b8 — sentinel alone; pretty body; ASCII dash; path key.
-    print("SAVED_ADMISSION_OK")
-    print(json.dumps({
+    # Render through `printable_halt_line` BEFORE printing `SAVED_ADMISSION_OK` so a
+    # non-cp1252 path or attribution string cannot raise `UnicodeEncodeError` mid-output.
+    ok_body = printable_halt_line(json.dumps({
         "path": a.out,
         "round_trip_values_compared": equality["n_values_compared"],
         "links_compared": topology["n_links"],
@@ -1536,8 +1556,36 @@ def main(argv=None):
                                 "hosted tier: pixel clause inapplicable"
                                 if a.hosted_tier else
                                 "graph alone, no independent frame supplied"),
-        "record": a.out}, indent=2, ensure_ascii=False))
+        "record": a.out}, indent=2, ensure_ascii=False, allow_nan=False))
+    print("SAVED_ADMISSION_OK")
+    print(ok_body)
     return 0
+
+
+HALT_EPILOG = (
+    "Halt contract: exit 0 on success (SAVED_ADMISSION_OK receipt), 2 on a "
+    "deliberate gate refusal (one SAVED_ADMISSION_HALT JSON line on stdout; "
+    "evidence.clause is the branch word) or argparse usage error, 1 on an "
+    "unhandled crash."
+)
+
+
+class _ParagraphWrappingFormatter(argparse.RawDescriptionHelpFormatter):
+    """Wrap prose paragraphs to <=78 cols while preserving blank-line breaks."""
+
+    def _fill_text(self, text, width, indent):
+        import textwrap
+
+        wrap_width = min(width, 78)
+        paragraphs = []
+        for para in text.strip("\n").split("\n\n"):
+            collapsed = " ".join(para.split())
+            if collapsed:
+                paragraphs.append(textwrap.fill(
+                    collapsed, width=wrap_width,
+                    initial_indent=indent, subsequent_indent=indent,
+                    break_long_words=False, break_on_hyphens=False))
+        return "\n\n".join(paragraphs) + "\n"
 
 
 if __name__ == "__main__":

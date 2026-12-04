@@ -626,19 +626,20 @@ def gate_rigid_arrival(observations, bbox_diagonal, epsilon_frac=None, rigidity_
     healthiest reading any of them can take.
     """
     ev = {"gate": "RIGID", "andon": "GateRigidArrival",
-          "bbox_diagonal": float(bbox_diagonal),
+          "bbox_diagonal": bbox_diagonal,
           "module_transform_frac": RIGID_TRANSFORM_FRAC,
           "module_rigidity_frac": RIGID_RIGIDITY_FRAC,
           "transform_frac_requested": epsilon_frac,
           "rigidity_frac_requested": rigidity_frac,
           "parts": observations}
-    require_finite("bbox_diagonal", bbox_diagonal, GateRigidArrival, ev)
+    bbox_diag = require_finite("bbox_diagonal", bbox_diagonal, GateRigidArrival, ev)
+    ev["bbox_diagonal"] = bbox_diag
     eps = _tightened("epsilon_frac", epsilon_frac, RIGID_TRANSFORM_FRAC,
                      GateRigidArrival, ev)
     rig = _tightened("rigidity_frac", rigidity_frac, RIGID_RIGIDITY_FRAC,
                      GateRigidArrival, ev)
-    tol = eps * float(bbox_diagonal)
-    rig_tol = rig * float(bbox_diagonal)
+    tol = eps * bbox_diag
+    rig_tol = rig * bbox_diag
     ev["transform_frac"], ev["rigidity_frac"] = eps, rig
     ev["transform_tolerance"], ev["rigidity_tolerance"] = tol, rig_tol
     problems = []
@@ -649,13 +650,18 @@ def gate_rigid_arrival(observations, bbox_diagonal, epsilon_frac=None, rigidity_
                                "check that cannot fail", ev)
     # The measurement side of the sweep, BEFORE any bound is asked of any of them, and
     # named per part so the refusal says which structure the bad number came from.
+    norm_obs = []
     for rec in observations:
+        coerced = dict(rec)
         for _field in ("max_transform_error", "max_pair_distance_change",
                        "max_displacement"):
-            require_finite(f"{rec.get('name')}.{_field}", rec[_field],
-                           GateRigidArrival, ev, positive=False)
+            coerced[_field] = require_finite(
+                f"{rec.get('name')}.{_field}", rec[_field],
+                GateRigidArrival, ev, positive=False)
+        norm_obs.append(coerced)
+    ev["parts"] = norm_obs
 
-    for rec in observations:
+    for rec in norm_obs:
         if rec["max_transform_error"] > tol:
             problems.append({
                 "clause": "part_did_not_land_on_its_bone_transform",
@@ -670,7 +676,7 @@ def gate_rigid_arrival(observations, bbox_diagonal, epsilon_frac=None, rigidity_
                           f"part is deforming, and this route promises no deformation "
                           f"anywhere"})
 
-    moved = max(r["max_displacement"] for r in observations)
+    moved = max(r["max_displacement"] for r in norm_obs)
     ev["figure_max_displacement"] = float(moved)
     if moved <= tol:
         problems.append({
@@ -741,12 +747,13 @@ def gate_parts_determinism(a, b, bbox_diagonal, length_frac=None):
     ev = {"gate": "D", "andon": "GatePartsDeterminism",
           "module_length_frac": DETERMINISM_LENGTH_FRAC,
           "length_frac_requested": length_frac,
-          "bbox_diagonal": float(bbox_diagonal),
+          "bbox_diagonal": bbox_diagonal,
           "n_parts_a": len(a), "n_parts_b": len(b), "n_parts_compared": len(shared)}
-    require_finite("bbox_diagonal", bbox_diagonal, GatePartsDeterminism, ev)
+    bbox_diag = require_finite("bbox_diagonal", bbox_diagonal, GatePartsDeterminism, ev)
+    ev["bbox_diagonal"] = bbox_diag
     frac = _tightened("length_frac", length_frac, DETERMINISM_LENGTH_FRAC,
                       GatePartsDeterminism, ev)
-    tol = frac * float(bbox_diagonal)
+    tol = frac * bbox_diag
     ev["length_frac"], ev["tolerance"] = frac, tol
     problems = []
 
@@ -980,6 +987,39 @@ def halt_outcome(exc):
     return 1, "FAILED — an unhandled error"
 
 
+def emit_halt(prefix, exc, *, tool=None):
+    """Format and print `<PREFIX>_HALT <json>` via `run_tool_main`, returning the exit code."""
+    def _reraise():
+        raise exc
+
+    try:
+        run_tool_main(_reraise, prefix, tool=tool)
+    except SystemExit as stop:
+        return int(stop.code) if isinstance(stop.code, int) else 1
+
+
+def atomic_write_text(path, text, *, encoding="utf-8"):
+    """Write `text` to `path` via a same-directory temp file and `os.replace`."""
+    import tempfile
+
+    target = os.path.abspath(os.fspath(path))
+    parent = os.path.dirname(target) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", suffix=".tmp", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding=encoding) as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, target)
+    except BaseException:
+        try:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
 def run_tool_main(main, prefix, tool=None):
     """Run `main()` under the halt contract and exit. NEVER RETURNS.
 
@@ -1151,3 +1191,55 @@ def single_path_segment(value, flag, exc, extra=None):
             f"gate above reports on the file that escaped",
             ev)
     return text
+
+
+def gate_out_writable(path, *, exc, flag="--out", what="the artifact", extra=None):
+    """Refuse an empty, directory-colliding, or unwritable output path upfront."""
+    def _refuse_out(clause, message, target_path, **fields):
+        ev = {"gate": getattr(exc, "gate", None), "andon": exc.__name__,
+              "clause": clause, "flag": flag, "path": target_path}
+        ev.update(fields)
+        if extra:
+            ev = dict(extra, **ev)
+        raise exc(message, ev)
+
+    if path is None or isinstance(path, bool) or not isinstance(path, (str, os.PathLike)):
+        _refuse_out("out_path_not_writable",
+                    f"{flag}={path!r} is not a valid file path for {what}",
+                    repr(path))
+    try:
+        raw_path = os.fspath(path)
+    except TypeError as err:
+        _refuse_out("out_path_not_writable",
+                    f"{flag}={path!r} is not a valid file path for {what}: {err}",
+                    repr(path), error=str(err))
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        _refuse_out("out_path_not_writable",
+                    f"{flag} must not be an empty path for {what}",
+                    repr(raw_path))
+    target = os.path.abspath(raw_path)
+    if os.path.isdir(target):
+        _refuse_out("out_path_is_a_directory",
+                    f"{flag} {target!r} is a DIRECTORY, so {what} cannot be written there",
+                    target, exists=True, is_dir=True)
+    unwritable = None
+    if os.path.exists(target) and not os.access(target, os.W_OK):
+        unwritable = f"target file {target!r} is not writable"
+    else:
+        cur = os.path.dirname(target)
+        while cur:
+            if os.path.exists(cur):
+                if not os.path.isdir(cur):
+                    unwritable = f"parent path {cur!r} is a file, not a directory"
+                elif not os.access(cur, os.W_OK):
+                    unwritable = f"parent directory {cur!r} is not writable"
+                break
+            nxt = os.path.dirname(cur)
+            if nxt == cur:
+                break
+            cur = nxt
+    if unwritable is not None:
+        _refuse_out("out_path_not_writable",
+                    f"{flag} {target!r} cannot be written ({unwritable})",
+                    target)
+    return {"path": target, "flag": flag, "exists": os.path.exists(target), "is_dir": False}

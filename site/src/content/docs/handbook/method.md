@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-armature is a few days old and runs under a discipline that looks disproportionate to its size.
+armature runs under a discipline that looks disproportionate to its size.
 This page explains where it came from and what it costs, because the discipline is the reason
 anything on this site can be read at face value.
 
@@ -130,7 +130,7 @@ the first submission, itemized per arm, and an arm whose cost exceeds its inform
 skipped rather than discounted.
 
 **Licences.** Nothing enters the pipeline without a retrieved licence document, including in
-experiments. That has its own page: [the license gate](/armature/handbook/license-gate/).
+experiments. That has its own page: [the license gate](../license-gate/).
 
 **Judgement.** Metrics are diagnostics; the maintainer's eye is the judge. Every generating
 experiment produces a **control | output | reference | provenance** sheet *before* any metric is

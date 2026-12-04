@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 import pytest
 
-from conftest import load_ok_payload
+from conftest import TOOLS, load_ok_payload
 
 from armature_core import framing
 from armature_core import pngio
@@ -1016,3 +1016,307 @@ def test_non_finite_parallax_and_gric_refuse_with_non_finite_direction():
                 SD.score_camera_trajectory(gt_poses, [unfired])
             assert unfired_exc.value.evidence["clause"] == "non_finite_direction"
             assert unfired_exc.value.evidence["field"] == field
+
+
+def test_measure_shot_aligns_subsampled_frames_and_rejects_mismatched_indices(tmp_path, capsys):
+    """F-ea66b8e1: validate mask/floor frame indices and align subsampled --frames via index_map."""
+    mats = _orbit_matrices(n_frames=4, elevation_deg=6.0, az_start_deg=-102.0, az_end_deg=-78.0)
+    frames, masks, _ = _render_synthetic_sequence(mats, include_character=True)
+
+    full_dir, run_dir = _write_stage_render_fixture(str(tmp_path / "full"), frames, masks, mats)
+
+    # Subsampled frames directory containing only frames 0 and 2 against 4-frame manifest [0, 1, 2, 3].
+    sub_frames = tmp_path / "sub_frames"
+    sub_frames.mkdir()
+    for idx in (0, 2):
+        pngio.write_png(str(sub_frames / f"{idx:05d}.png"), frames[idx])
+
+    bad_masks = tmp_path / "bad_masks"
+    bad_masks.mkdir()
+    for idx in (0, 1):
+        m_rgb = np.repeat((masks[idx].astype(np.uint8) * 255)[:, :, None], 3, axis=2)
+        pngio.write_png(str(bad_masks / f"{idx:05d}.png"), m_rgb)
+
+    with pytest.raises(ShotDiagError) as mask_exc:
+        MS.main([
+            "--frames", str(sub_frames),
+            "--masks", str(bad_masks),
+            "--static",
+            "--out", str(tmp_path / "mismatched_mask.json"),
+        ])
+    assert mask_exc.value.evidence["clause"] == "frame_count_mismatch"
+    assert mask_exc.value.evidence["mask_indices"] == [0, 1]
+
+    good_masks = tmp_path / "good_masks"
+    good_masks.mkdir()
+    for idx in (0, 2):
+        m_rgb = np.repeat((masks[idx].astype(np.uint8) * 255)[:, :, None], 3, axis=2)
+        pngio.write_png(str(good_masks / f"{idx:05d}.png"), m_rgb)
+
+    bad_floor = tmp_path / "bad_floor"
+    bad_floor.mkdir()
+    for idx in (0, 1):
+        pngio.write_png(str(bad_floor / f"{idx:05d}.png"), frames[idx])
+
+    with pytest.raises(ShotDiagError) as floor_exc:
+        MS.main([
+            "--frames", str(sub_frames),
+            "--masks", str(good_masks),
+            "--floor-frames", str(bad_floor),
+            "--static",
+            "--out", str(tmp_path / "mismatched_floor.json"),
+        ])
+    assert floor_exc.value.evidence["clause"] == "frame_count_mismatch"
+    assert floor_exc.value.evidence["floor_indices"] == [0, 1]
+
+    out_aligned = tmp_path / "aligned.json"
+    assert MS.main([
+        "--frames", str(sub_frames),
+        "--render-run", run_dir,
+        "--out", str(out_aligned),
+    ]) == 0
+    load_ok_payload(capsys.readouterr().out, "MEASURE_SHOT_OK")
+    rec_aligned = json.loads(out_aligned.read_text(encoding="utf-8"))
+    assert rec_aligned["source"]["frame_indices"] == [0, 2]
+    assert rec_aligned["camera"]["n_frames"] == 2
+
+    out_override = tmp_path / "aligned_override.json"
+    assert MS.main([
+        "--frames", str(sub_frames),
+        "--render-run", run_dir,
+        "--masks", str(good_masks),
+        "--out", str(out_override),
+    ]) == 0
+    load_ok_payload(capsys.readouterr().out, "MEASURE_SHOT_OK")
+    assert json.loads(out_override.read_text(encoding="utf-8"))["camera"]["n_frames"] == 2
+
+
+def test_measure_shot_clears_render_index_map_with_static_and_masks(tmp_path, capsys, monkeypatch):
+    """F-34b5b515: --render-run + --static + --masks clears stale render_index_map."""
+    mats = _orbit_matrices(n_frames=4, elevation_deg=6.0, az_start_deg=-102.0, az_end_deg=-78.0)
+    frames, masks, _ = _render_synthetic_sequence(mats, include_character=True)
+    _, run_dir = _write_stage_render_fixture(str(tmp_path / "full"), frames, masks, mats)
+
+    sub_frames = tmp_path / "sub_frames"
+    sub_masks = tmp_path / "sub_masks"
+    sub_frames.mkdir()
+    sub_masks.mkdir()
+    for idx in (0, 2):
+        pngio.write_png(str(sub_frames / f"{idx:05d}.png"), frames[idx])
+        m_rgb = np.repeat((masks[idx].astype(np.uint8) * 255)[:, :, None], 3, axis=2)
+        pngio.write_png(str(sub_masks / f"{idx:05d}.png"), m_rgb)
+
+    out_static = tmp_path / "static_override.json"
+    assert MS.main([
+        "--frames", str(sub_frames),
+        "--render-run", run_dir,
+        "--static",
+        "--masks", str(sub_masks),
+        "--out", str(out_static),
+    ]) == 0
+    load_ok_payload(capsys.readouterr().out, "MEASURE_SHOT_OK")
+    rec_static = json.loads(out_static.read_text(encoding="utf-8"))
+    assert rec_static["camera"]["n_frames"] == 2
+    assert rec_static["camera"]["gt_source"] == "static"
+    assert rec_static["source"]["frame_indices"] == [0, 2]
+    assert "render_index_map" not in rec_static["source"]
+
+    # Reordered manifest ([2, 0, 1, 3]) would yield render_index_map=[1, 0] and silently
+    # mis-pair masks onto wrong frames if render_index_map were not cleared.
+    manifest_path = os.path.join(run_dir, "manifest.json")
+    manifest = json.loads(open(manifest_path, encoding="utf-8").read())
+    by_num = {row["frame"]: row for row in manifest["frames"]}
+    manifest["frames"] = [by_num[2], by_num[0], by_num[1], by_num[3]]
+    with open(manifest_path, "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh, indent=2)
+
+    seen_index_maps = []
+    real_measure_cam = SD.measure_camera_from_frames
+
+    def _spy_measure_cam(*args, **kwargs):
+        seen_index_maps.append(kwargs.get("index_map"))
+        return real_measure_cam(*args, **kwargs)
+
+    monkeypatch.setattr(SD, "measure_camera_from_frames", _spy_measure_cam)
+    out_reordered = tmp_path / "static_reordered.json"
+    assert MS.main([
+        "--frames", str(sub_frames),
+        "--render-run", run_dir,
+        "--static",
+        "--masks", str(sub_masks),
+        "--out", str(out_reordered),
+    ]) == 0
+    load_ok_payload(capsys.readouterr().out, "MEASURE_SHOT_OK")
+    rec_reordered = json.loads(out_reordered.read_text(encoding="utf-8"))
+    assert seen_index_maps == [None]
+    assert "render_index_map" not in rec_reordered["source"]
+
+
+def test_measure_shot_refuses_bad_out_upfront_before_loading_frames(tmp_path, monkeypatch):
+    """F-a32c914f: validate --out before loading frames or computing diagnostics."""
+    calls = []
+    real_loader = SD.load_numbered_rgb_frames
+
+    def _spy_loader(*args, **kwargs):
+        calls.append(args)
+        return real_loader(*args, **kwargs)
+
+    monkeypatch.setattr(SD, "load_numbered_rgb_frames", _spy_loader)
+
+    existing_dir = tmp_path / "existing_out_dir"
+    existing_dir.mkdir()
+    with pytest.raises(ShotDiagError) as dir_exc:
+        MS.main(["--frames", str(tmp_path / "missing_frames"), "--static", "--out", str(existing_dir)])
+    assert dir_exc.value.evidence["clause"] == "out_path_is_a_directory"
+    assert calls == []
+
+    parent_file = tmp_path / "parent_is_file"
+    parent_file.write_text("file", encoding="utf-8")
+    for bad_out in ("", str(parent_file / "shot.json")):
+        with pytest.raises(ShotDiagError) as out_exc:
+            MS.main(["--frames", str(tmp_path / "missing_frames"), "--static", "--out", bad_out])
+        assert out_exc.value.evidence["clause"] == "out_path_not_writable"
+        assert calls == []
+
+
+def test_shotdiag_camera_validates_k_sigma_mask_dims_index_map_and_io(tmp_path):
+    """F-a9695feb: singular K, underflowing sigma_px, 3D masks, bool index_map, corrupt IO."""
+    pts = np.column_stack([np.linspace(20, 200, 12), np.linspace(20, 200, 12)])
+    singular_k = np.zeros((3, 3), dtype=np.float64)
+    with pytest.raises(ShotDiagError) as k_exc:
+        SD.estimate_pair_pose(pts, pts + 1.0, singular_k)
+    assert k_exc.value.evidence["clause"] == "invalid_camera_intrinsics"
+
+    for bad_sigma in (0.0, -1.0, 1e-200, float("nan")):
+        with pytest.raises(ShotDiagError) as sig_exc:
+            SD._gric_score(np.ones(12), bad_sigma, 2, 7, 12)
+        assert sig_exc.value.evidence["clause"] == "invalid_camera_intrinsics"
+
+    rgb_frames = [np.zeros((32, 32, 3), dtype=np.uint8), np.zeros((32, 32, 3), dtype=np.uint8)]
+    mask_3d = [np.ones((32, 32, 3), dtype=bool), np.ones((32, 32, 3), dtype=bool)]
+    with pytest.raises(ShotDiagError) as mask3d_exc:
+        SD.measure_camera_from_frames(rgb_frames, masks=mask_3d, is_static=True)
+    assert mask3d_exc.value.evidence["clause"] == "mask_shape_invalid"
+
+    mats = _orbit_matrices(n_frames=2)
+    for bad_idx in ([True, False], ["0", "1"]):
+        with pytest.raises(ShotDiagError) as idx_exc:
+            SD.measure_camera_from_frames(rgb_frames, mats, index_map=bad_idx)
+        assert idx_exc.value.evidence["clause"] == "frame_count_mismatch"
+
+    bad_frames_dir = tmp_path / "corrupt_frames"
+    bad_frames_dir.mkdir()
+    (bad_frames_dir / "00000.png").write_bytes(b"corrupt")
+    with pytest.raises(ShotDiagError) as fr_exc:
+        SD.load_numbered_rgb_frames(str(bad_frames_dir))
+    assert fr_exc.value.evidence["clause"] == "unreadable_frame_image"
+
+    bad_run = tmp_path / "corrupt_run"
+    bad_run.mkdir()
+    (bad_run / "manifest.json").write_text("{corrupt json", encoding="utf-8")
+    with pytest.raises(ShotDiagError) as run_exc:
+        SD.load_stage_render_run(str(bad_run))
+    assert run_exc.value.evidence["clause"] == "render_run_missing_manifest"
+
+
+def test_shotdiag_camera_nan_correspondences_float_frames_resolution_and_measure_shot_halt(tmp_path):
+    """F-88fd3043, F-e62b5874, F-f12adea9: NaN correspondences, float frames, spec.resolution fallback, superscripts, and measure_shot CLI HALT."""
+    import subprocess
+    import sys
+
+    # 1. NaN / inf in estimate_pair_pose refuses with non_finite_direction.
+    pts = np.column_stack([np.linspace(20, 200, 12), np.linspace(20, 200, 12)])
+    pts_nan = pts.copy()
+    pts_nan[0, 0] = float("nan")
+    k_mat = SD.intrinsics_from_spec(50.0, 36.0, 832, 480)["K"]
+    with pytest.raises(ShotDiagError) as nan_pts_exc:
+        SD.estimate_pair_pose(pts_nan, pts, k_mat)
+    assert nan_pts_exc.value.evidence["clause"] == "non_finite_direction"
+
+    # 2. Non-uint8 (normalized float) frames refuse instead of silently truncating to 0.
+    float_frames = [np.full((32, 32, 3), 0.5, dtype=np.float32) for _ in range(2)]
+    with pytest.raises(ShotDiagError) as flt_exc:
+        SD.measure_camera_from_frames(float_frames, is_static=True)
+    assert flt_exc.value.evidence["clause"] == "frame_shape_invalid"
+
+    # 3. Superscript '².png' in frames or masks is handled without raw ValueError.
+    sup_frames = tmp_path / "sup_rgb"
+    sup_frames.mkdir()
+    pngio.write_png(str(sup_frames / "00000.png"), np.zeros((16, 16, 3), dtype=np.uint8))
+    pngio.write_png(str(sup_frames / "\u00b2.png"), np.zeros((16, 16, 3), dtype=np.uint8))
+    with pytest.raises(ShotDiagError) as sup_exc:
+        SD.load_numbered_rgb_frames(str(sup_frames))
+    assert sup_exc.value.evidence["clause"] == "frames_not_numerically_named"
+
+    # 4. load_stage_render_run checks spec['resolution'] when manifest lacks resolution.
+    run_dir = tmp_path / "render_run_res"
+    run_dir.mkdir()
+    mask_dir = run_dir / "mask"
+    mask_dir.mkdir()
+    (run_dir / "manifest.json").write_text(json.dumps({
+        "frames": [{"frame": 0, "camera_matrix": np.eye(4).tolist()}],
+    }), encoding="utf-8")
+    (run_dir / "spec.json").write_text(json.dumps({
+        "camera": {"lens_mm": 35.0, "sensor_mm": 36.0},
+        "resolution": {"width": 640, "height": 360},
+    }), encoding="utf-8")
+    pngio.write_png(str(mask_dir / "00000.png"), np.full((16, 16), 255, dtype=np.uint8))
+    pngio.write_png(str(mask_dir / "\u00b2.png"), np.full((16, 16), 255, dtype=np.uint8))
+    run_info = SD.load_stage_render_run(str(run_dir))
+    assert run_info["spec_width"] == 640
+    assert run_info["spec_height"] == 360
+    assert len(run_info["masks"]) == 1
+
+    # 5. measure_shot.py subprocess MEASURE_SHOT_HALT contract & MeasureWeightGate propagation.
+    repo = os.path.dirname(TOOLS)
+    env = dict(os.environ, PYTHONPATH=TOOLS)
+    proc_missing = subprocess.run(
+        [sys.executable, os.path.join(TOOLS, "measure_shot.py"),
+         "--frames", str(tmp_path / "no_frames"), "--static",
+         "--out", str(tmp_path / "out_shot.json")],
+        capture_output=True, text=True, env=env, cwd=repo,
+    )
+    assert proc_missing.returncode == 2
+    assert "Traceback" not in proc_missing.stderr
+    halt_lines = [ln for ln in proc_missing.stdout.splitlines() if ln.startswith("MEASURE_SHOT_HALT ")]
+    assert len(halt_lines) == 1
+    halt_rec = json.loads(halt_lines[0][len("MEASURE_SHOT_HALT "):])
+    assert set(halt_rec) == {"tool", "outcome", "gate", "error", "message", "evidence"}
+    assert halt_rec["evidence"]["clause"] == "empty_frames"
+
+    # MeasureWeightGate CLI propagation through --reference + --masks + --dinov2-weights.
+    frames_ok = tmp_path / "ok_frames"
+    frames_ok.mkdir()
+    masks_ok = tmp_path / "ok_masks"
+    masks_ok.mkdir()
+    for i in range(2):
+        pngio.write_png(str(frames_ok / f"{i:05d}.png"), np.full((32, 32, 3), 80 + i * 20, dtype=np.uint8))
+        mask_arr = np.zeros((32, 32, 3), dtype=np.uint8)
+        mask_arr[8:24, 8:24] = 255
+        pngio.write_png(str(masks_ok / f"{i:05d}.png"), mask_arr)
+    ref_ok = tmp_path / "subj_ref.png"
+    decoy_ok = tmp_path / "decoy_ref.png"
+    rgba_a = np.zeros((32, 32, 4), dtype=np.uint8)
+    rgba_a[4:28, 4:28] = (200, 50, 50, 255)
+    rgba_b = np.zeros((32, 32, 4), dtype=np.uint8)
+    rgba_b[4:28, 4:28] = (50, 50, 200, 255)
+    from PIL import Image
+    Image.fromarray(rgba_a).save(ref_ok)
+    Image.fromarray(rgba_b).save(decoy_ok)
+    banned_weights = tmp_path / "monst3r_bad.safetensors"
+    banned_weights.write_bytes(b"fake-banned-weights")
+    proc_mw = subprocess.run(
+        [sys.executable, os.path.join(TOOLS, "measure_shot.py"),
+         "--frames", str(frames_ok), "--masks", str(masks_ok), "--static",
+         "--reference", str(ref_ok), "--decoy-reference", str(decoy_ok),
+         "--dinov2-weights", str(banned_weights),
+         "--out", str(tmp_path / "out_mw.json")],
+        capture_output=True, text=True, env=env, cwd=repo,
+    )
+    assert proc_mw.returncode == 2
+    mw_halts = [ln for ln in proc_mw.stdout.splitlines() if ln.startswith("MEASURE_SHOT_HALT ")]
+    assert len(mw_halts) == 1
+    mw_rec = json.loads(mw_halts[0][len("MEASURE_SHOT_HALT "):])
+    assert mw_rec["gate"] == "MEASURE_WEIGHT"
+    assert mw_rec["error"] == "MeasureWeightGate"
+    assert mw_rec["evidence"]["clause"] == "weight_banned"

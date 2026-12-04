@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""pack_pose_webp — the pose-stick frames as ONE lossless animated WebP.
+"""pack_pose_pack — the pose-stick frames as ONE lossless animated WebP.
 
-    python tools\\pack_pose_webp.py --frames=<sticks dir> --out=<dir> [--fps=16]
+    <venv-python> tools/pack_pose_pack.py --frames=<sticks dir> --out=<dir> [--fps=16]
 
 **Why this bridge instead of N x LoadImage.** E02's bridge was 33 `LoadImage` nodes into a
 `BatchImagesNode`, and it works. At 65 frames on a hosted session it is 65 minted upload
@@ -47,7 +47,9 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import sys
+import tempfile
 
 import numpy as np
 
@@ -87,17 +89,17 @@ MIN_FPS_EXCLUSIVE = 0
 
 
 def parse_args(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = argparse.ArgumentParser(  # F-e4e327b1
         description="pack the pose-stick frames into ONE lossless animated file, the "
                     "single artefact the pose route uploads. --from-motion + --manifest "
-                    "runs project→render→pack in-process (F-e4e327b1)",
+                    "runs project→render→pack in-process",
         epilog=HALT_EPILOG)
     ap.add_argument("--frames", default=None, help="directory of NNNNN.png stick frames "
                                                    "(required unless --from-motion)")
-    ap.add_argument("--from-motion", default=None,
+    ap.add_argument("--from-motion", default=None,  # F-e4e327b1
                     help="motion record; with --manifest, runs project_pose_keypoints → "
                          "render_pose_sticks → pack in-process and refuses fps/size drift "
-                         "(F-e4e327b1)")
+                         "before writing")
     ap.add_argument("--manifest", default=None,
                     help="rig manifest; required with --from-motion")
     ap.add_argument("--width", type=int, default=832,
@@ -130,7 +132,7 @@ def from_motion_pipeline(motion, manifest, out_dir, fps, width, height):
     sticks_dir = os.path.join(out_dir, "sticks")
     os.makedirs(out_dir, exist_ok=True)
     PPK.main([
-        f"--motion={motion}", f"--manifest={manifest}", f"--out={kp_path}",
+        f"--motion={motion}", f"--manifest={manifest}", f"--out={out_dir}",
         f"--width={width}", f"--height={height}", f"--fps={fps}",
     ])
     with open(kp_path, encoding="utf-8") as fh:
@@ -164,6 +166,12 @@ def frame_paths(directory):
     performance — E09 measured the cost of frame order going unnoticed and built an order
     discriminator for it.
     """
+    if not os.path.isdir(directory):
+        raise PosePackError(
+            f"--frames {directory!r} is not a directory",
+            {"gate": "FRAMES", "andon": "PosePackError",
+             "clause": "frames_dir_is_not_a_directory",
+             "flag": "--frames", "frames": os.path.abspath(directory)})
     names = [f for f in os.listdir(directory)
              if f.lower().endswith(".png") and os.path.splitext(f)[0].isdigit()]
     if not names:
@@ -233,6 +241,11 @@ def read_pack(path):
     return out
 
 
+def _sha256_file(path):
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
 def main(argv=None):
     a = parse_args(argv)
     out_dir = os.path.abspath(a.out)
@@ -298,38 +311,51 @@ def main(argv=None):
     single_path_segment(a.name, "--name", PosePackError,
                         extra={"tool": "pack_pose_pack", "out": out_dir})
 
-    frames_dir = a.frames
-    if a.from_motion:
-        pipeline = from_motion_pipeline(
-            a.from_motion, a.manifest, out_dir, a.fps, a.width, a.height)
-        frames_dir = pipeline["sticks"]
+    stage_ctx = (tempfile.TemporaryDirectory(prefix="armature-pose-pack-")
+                 if a.from_motion else None)
+    try:
+        frames_dir = a.frames
+        if a.from_motion:
+            stage_dir = stage_ctx.name
+            pipeline = from_motion_pipeline(
+                a.from_motion, a.manifest, stage_dir, a.fps, a.width, a.height)
+            frames_dir = pipeline["sticks"]
 
-    paths = frame_paths(frames_dir)
-    frames = load_frames(paths, alpha_over=parse_plate(a.alpha_over, PosePackError))
-    from_motion_meta = None
-    if pipeline is not None:
-        # Refuse size drift above the pack write — a refused run must not leave a pack
-        # directory that reads as an attempt that produced nothing (wave-37 pin-fix).
-        stick_w = int(frames[0].shape[1])
-        stick_h = int(frames[0].shape[0])
-        if stick_w != int(a.width) or stick_h != int(a.height):
-            raise PosePackError(
-                f"--from-motion size drift after render: sticks are {stick_w}x{stick_h}, "
-                f"pipeline asked {a.width}x{a.height}",
-                {"gate": "ARGS", "andon": "PosePackError",
-                 "clause": "from_motion_stick_size_drift",
-                 "stick_resolution": [stick_w, stick_h],
-                 "asked": [a.width, a.height]})
-        from_motion_meta = {
-            "motion": os.path.abspath(a.from_motion),
-            "manifest": os.path.abspath(a.manifest),
-            "keypoints": pipeline["keypoints"],
-            "sticks": pipeline["sticks"],
-            "width": a.width, "height": a.height, "fps": a.fps,
-        }
-    # WAVE-12 MERGE (coordinator, 2026-09-04): created below the frame refusals (a missing or unreadable frame leaves
-    # nothing on disk); Gate R below reads back the pack this tool writes.
-    os.makedirs(out_dir, exist_ok=True)
+        paths = frame_paths(frames_dir)
+        frames = load_frames(paths, alpha_over=parse_plate(a.alpha_over, PosePackError))
+        from_motion_meta = None
+        if pipeline is not None:
+            # Refuse size drift above the pack write — a refused run must not leave a pack
+            # directory that reads as an attempt that produced nothing (wave-37 pin-fix).
+            stick_w = int(frames[0].shape[1])
+            stick_h = int(frames[0].shape[0])
+            if stick_w != int(a.width) or stick_h != int(a.height):
+                raise PosePackError(
+                    f"--from-motion size drift after render: sticks are {stick_w}x{stick_h}, "
+                    f"pipeline asked {a.width}x{a.height}",
+                    {"gate": "ARGS", "andon": "PosePackError",
+                     "clause": "from_motion_stick_size_drift",
+                     "stick_resolution": [stick_w, stick_h],
+                     "asked": [a.width, a.height]})
+        # WAVE-12 MERGE (coordinator, 2026-09-04): created below all frame & size-drift refusals
+        # (a missing or unreadable frame leaves nothing on disk); Gate R reads back the pack.
+        os.makedirs(out_dir, exist_ok=True)
+        if pipeline is not None:
+            final_kp = os.path.join(out_dir, "keypoints.json")
+            shutil.copy2(pipeline["keypoints"], final_kp)
+            final_sticks = os.path.join(out_dir, "sticks")
+            shutil.copytree(pipeline["sticks"], final_sticks, dirs_exist_ok=True)
+            paths = [os.path.join(final_sticks, os.path.basename(p)) for p in paths]
+            from_motion_meta = {
+                "motion": os.path.abspath(a.from_motion),
+                "manifest": os.path.abspath(a.manifest),
+                "keypoints": final_kp,
+                "sticks": final_sticks,
+                "width": a.width, "height": a.height, "fps": a.fps,
+            }
+    finally:
+        if stage_ctx is not None:
+            stage_ctx.cleanup()
     ext = "apng.png" if a.format == "apng" else "webp"
     dst = os.path.join(out_dir, f"{a.name}.{ext}")
     write_pack(frames, dst, a.fps, a.format)
@@ -354,7 +380,7 @@ def main(argv=None):
                      "webp_rejected_by_endpoint": ("422 INVALID_IMAGE from the Comfy Cloud "
                                                   "upload endpoint, measured 2026-08-12")},
         "source_frames": [{"path": p,
-                           "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()}
+                           "sha256": _sha256_file(p)}
                           for p in paths],
         "gates": {"R": gate_r},
         "what_this_does_not_prove": (

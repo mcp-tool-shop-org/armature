@@ -1,10 +1,13 @@
-"""rig_sheet_compose — assemble the panels `make_rig_sheet.py` rendered into the sheet.
+"""rig_sheet_compose — assemble legacy 3-row rig-sheet panels into a single sheet PNG.
 
-    <venv-python> tools\\rig_sheet_compose.py <out-dir>/panels.json
+    <venv-python> tools/rig_sheet_compose.py <out-dir>/panels.json
 
-Separate from the renderer because Blender's bundled Python carries no PIL. The renderer
-writes `panels.json`; this reads it and composites. Nothing irreversible waits on this step,
-which is why a two-step is acceptable here and would not be for a gate.
+Separate from the renderer because Blender's bundled Python carries no PIL. Composes the
+legacy `geometry` / `full` / `views` / `arc` / `insets` `panels.json` layout; current
+`make_rig_sheet.py` (and `make_skeleton_sheet.py` / `make_binding_sheet.py` /
+`make_parts_sheet.py`) emits the generic `rows` schema consumed by `tools/sheet_compose.py`.
+Nothing irreversible waits on this step, which is why a two-step is acceptable here and
+would not be for a gate.
 
 **Panels are pasted at their rendered size and never resampled.** Every camera in a row
 shares one orthographic scale, so a millimetre of character is the same number of pixels in
@@ -40,7 +43,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sheet_compose  # noqa: E402
 from armature_core import sitelist  # noqa: E402
 from armature_core.errors import ArmatureError  # noqa: E402
-from sheet_compose import max_text_width  # noqa: E402
+from sheet_compose import (max_text_width, panel_col_stride,  # noqa: E402
+                           row_layout_width)
 
 
 #: The keys `make_rig_sheet` writes into `panels.json` that this composer reads. Stated once
@@ -127,21 +131,52 @@ def subtitle_text(spec):
             f"{_probe_value(p, 'fps')} fps")
 
 
+def _open_mode(path, mode):
+    with Image.open(path) as im:
+        return im.convert(mode)
+
+
 def over(body_path, bones_path, alpha=0.92):
-    a = Image.open(body_path).convert("RGBA")
-    b = Image.open(bones_path).convert("RGBA")
+    a = _open_mode(body_path, "RGBA")
+    b = _open_mode(bones_path, "RGBA")
     b.putalpha(b.getchannel("A").point(lambda v: int(v * alpha)))
     return Image.alpha_composite(a, b).convert("RGB")
 
 
+def help_text():
+    """`--help` output for rig_sheet_compose (F-26d788b8 / F-f31fc12f)."""
+    headline = ((__doc__ or "").strip().splitlines() or [None])[0]
+    return "\n".join([
+        "usage: <venv-python> tools/rig_sheet_compose.py <out-dir>/panels.json",
+        "",
+        headline,
+        "",
+        "arguments:",
+        "  <panels.json>  legacy 3-row panels document (geometry/full/views/arc/insets/out).",
+        "                 For rows-schema panels.json (from make_rig_sheet.py), run",
+        "                 `<venv-python> tools/sheet_compose.py <out-dir>/panels.json`.",
+    ])
+
+
 def gate_spec(argv):
     """ANDON - the panels document named on the command line exists and is this one."""
+    tail = [str(t) for t in argv[1:]]
+    if any(t in ("--help", "-h") for t in tail):
+        print(help_text())
+        raise SystemExit(0)
     if len(argv) < 2 or not str(argv[1]).strip():
         raise RigSheetComposeError(
-            "rig_sheet_compose takes the panels document `make_rig_sheet` wrote: "
-            "`<venv-python> tools/rig_sheet_compose.py <out-dir>/panels.json`",
+            "rig_sheet_compose takes one legacy panels.json path: "
+            "`<venv-python> tools/rig_sheet_compose.py <out-dir>/panels.json` "
+            "(for rows-schema panels.json from make_rig_sheet.py, use `tools/sheet_compose.py`)",
             {"gate": "ARGS", "andon": "RigSheetComposeError",
-             "clause": "panels_document_not_named", "argv": [str(t) for t in argv[1:]]})
+             "clause": "panels_document_not_named", "argv": tail})
+    if len(argv) > 2:
+        raise RigSheetComposeError(
+            f"rig_sheet_compose takes a single <panels.json> path; got {len(tail)} "
+            f"arguments ({tail!r})",
+            {"gate": "ARGS", "andon": "RigSheetComposeError",
+             "clause": "unexpected_extra_arguments", "argv": tail})
     path = str(argv[1])
     if not os.path.isfile(path):
         raise RigSheetComposeError(
@@ -159,14 +194,22 @@ def gate_spec(argv):
              "file": path, "type": type(spec).__name__})
     absent = [k for k in REQUIRED_SPEC_KEYS if k not in spec]
     if absent:
+        rows_hint = (
+            " `rows` is present — `make_rig_sheet.py` emits the generic `rows` schema "
+            "composed by `<venv-python> tools/sheet_compose.py <panels.json>`."
+            if "rows" in spec else
+            " For `rows`-schema panels.json (emitted by `make_rig_sheet.py`), run "
+            "`<venv-python> tools/sheet_compose.py <panels.json>`."
+        )
         raise RigSheetComposeError(
             f"{path} carries no {', '.join(absent)}; every one is read by a bare subscript "
             f"below, and a KeyError names one word and neither the document nor the step "
-            f"that wrote it",
+            f"that wrote it.{rows_hint}",
             {"gate": "INPUT", "andon": "RigSheetComposeError",
              "clause": "panels_document_is_missing_a_key",
              "file": path, "missing": absent,
-             "expected_keys": list(REQUIRED_SPEC_KEYS), "given": sorted(spec)})
+             "expected_keys": list(REQUIRED_SPEC_KEYS), "given": sorted(spec),
+             "compose_tool_for_rows_schema": "tools/sheet_compose.py"})
     return spec
 
 
@@ -180,8 +223,8 @@ def main():
         _font("arial.ttf", 26)
 
     row_a = [(over(*spec["full"][tag]), label) for tag, _, label in spec["views"]]
-    row_b = [(Image.open(spec["arc"]["1"]).convert("RGB"), "frame 1 — the bind pose"),
-             (Image.open(spec["arc"][str(last)]).convert("RGB"),
+    row_b = [(_open_mode(spec["arc"]["1"], "RGB"), "frame 1 — the bind pose"),
+             (_open_mode(spec["arc"][str(last)], "RGB"),
               f"frame {last} — the end of the authored arc")]
     row_c = [(over(*spec["insets"][n]), n) for n in spec["joint_order"]]
 
@@ -198,7 +241,7 @@ def main():
         [(title_text, f_title), (subtitle, f_lab)]
         + [(t, f_head) for t, _ in rows]
         + [(lab, f_lab) for _, row in rows for _, lab in row])
-    W = max(max(PAD + sum(im.width + PAD for im, _ in row) for _, row in rows),
+    W = max(max(row_layout_width(row, f_lab, pad=PAD) for _, row in rows),
             int(PAD + text_w + PAD) + 6)
     # A row is as tall as its TALLEST panel, not as its first: panels are never resampled.
     row_heights = [max(im.height for im, _ in row) for _, row in rows]
@@ -217,7 +260,7 @@ def main():
         for im, label in row:
             sheet.paste(im, (x, y))
             d.text((x + 6, y + row_h + 12), label, font=f_lab, fill=SUB)
-            x += im.width + PAD
+            x += panel_col_stride(im.width, label, f_lab, pad=PAD)
         y += row_h + LABEL_H + PAD
 
     os.makedirs(spec["out"], exist_ok=True)  # scripts create their own output directories

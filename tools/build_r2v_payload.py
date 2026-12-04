@@ -45,7 +45,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import build_cascade_payload as CASCADE  # noqa: E402
 from build_assembly_payload import (  # noqa: E402
-    canonical_payload_digest, disclosure_lines, fetch_recipe, read_seed_registration)
+    canonical_payload_digest, disclosure_lines, fetch_recipe, read_json_doc,
+    read_seed_registration)
 from armature_core import assembly as AS  # noqa: E402
 from armature_core import route_gates as RG  # noqa: E402
 from armature_core.route_gates import RouteGate  # noqa: E402
@@ -107,6 +108,33 @@ class SpendCeiling(RouteGate):
     """
 
     gate = "CEILING"
+
+
+def _read_r2v_json(path, *, flag, required_keys=(), expect_dict=True):
+    doc, err = read_json_doc(path, flag=flag, required_keys=required_keys,
+                             expect_dict=expect_dict)
+    if err is not None:
+        if err["clause"] == "input_json_not_a_mapping":
+            raise RG.RouteGate(
+                err["message"],
+                {"gate": "ROUTE", "andon": "RouteGate",
+                 "clause": "input_json_not_a_mapping",
+                 "flag": err["flag"], "path": err["path"],
+                 "read_as": err["read_as"]})
+        if err["clause"] == "input_json_missing_keys":
+            raise RG.RouteGate(
+                err["message"],
+                {"gate": "ROUTE", "andon": "RouteGate",
+                 "clause": "input_json_missing_keys",
+                 "flag": err["flag"], "path": err["path"],
+                 "missing_keys": err["missing_keys"]})
+        raise RG.RouteGate(
+            err["message"],
+            {"gate": "ROUTE", "andon": "RouteGate",
+             "clause": "input_json_unreadable",
+             "flag": err["flag"], "path": err["path"],
+             "error": err["error"]})
+    return doc
 
 
 #: What each arm's ONE input is: the flag that supplies it, the `build()` keyword and the
@@ -533,8 +561,18 @@ def build_and_write(argv=None):
     # ONE reader, eight callers (wave 16, F-0682bd00): the bare `registration["seeds"]`
     # below used to raise a stdlib KeyError on a registration with no `seeds` key.
     registered = read_seed_registration(a.seeds, flag="--seeds")
-    with open(a.prompt_file, encoding="utf-8") as fh:
-        prompt_spec = json.load(fh)
+    prompt_spec = _read_r2v_json(
+        a.prompt_file, flag="--prompt-file",
+        required_keys=("prompt", "negative_prompt"))
+    if (not isinstance(prompt_spec["prompt"], str)
+            or not isinstance(prompt_spec["negative_prompt"], str)):
+        raise RG.RouteGate(
+            f"--prompt-file {a.prompt_file!r} must map `prompt` and `negative_prompt` to strings",
+            {"gate": "ROUTE", "andon": "RouteGate",
+             "clause": "input_json_missing_keys", "flag": "--prompt-file",
+             "path": os.path.abspath(a.prompt_file),
+             "missing_keys": [k for k in ("prompt", "negative_prompt")
+                              if not isinstance(prompt_spec.get(k), str)]})
     # The SHIPPED prompt is what is gated. `--canon-prompt` used to be gated in its place
     # while `build()` always sent `prompt_spec["prompt"]`, so an operator who hit a canon
     # refusal could paste the ratified phrases into the flag and send the very text the
@@ -546,12 +584,19 @@ def build_and_write(argv=None):
 
     refs = ref_record = upload_names = frame_order = None
     if a.arm == "A1":
-        with open(a.refs, encoding="utf-8") as fh:
-            ref_record = json.load(fh)
-        refs = [v["upload_name"] for v in ref_record["views"]]
+        ref_record = _read_r2v_json(a.refs, flag="--refs", required_keys=("views",))
+        views = ref_record["views"]
+        if not isinstance(views, list) or not all(
+                isinstance(v, dict) and isinstance(v.get("upload_name"), str)
+                for v in views):
+            raise RG.RouteGate(
+                f"--refs {a.refs!r} must declare `views` as a list of objects each carrying a string `upload_name`",
+                {"gate": "ROUTE", "andon": "RouteGate",
+                 "clause": "input_json_missing_keys", "flag": "--refs",
+                 "path": os.path.abspath(a.refs), "missing_keys": ["views[].upload_name"]})
+        refs = [v["upload_name"] for v in views]
     else:
-        with open(a.uploads, encoding="utf-8") as fh:
-            uploads = json.load(fh)
+        uploads = _read_r2v_json(a.uploads, flag="--uploads", expect_dict=False)
         # LOCAL names carry the frame order, and the shape that makes that true is now
         # checked rather than assumed: an unpadded key sorts lexicographically and a
         # non-frame key is absorbed as an extra frame, both into the reference slot of a

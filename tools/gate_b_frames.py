@@ -48,7 +48,8 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 from armature_core import gates  # noqa: E402
-from armature_core.errors import ArmatureError, GateFailure  # noqa: E402
+from armature_core.errors import ArmatureError  # noqa: E402
+from armature_core.parts import atomic_write_text, gate_out_writable  # noqa: E402
 
 TOOL_VERSION = "E10.1"
 
@@ -65,21 +66,70 @@ def frame_paths(directory):
     message about batching that has nothing to do with what went wrong. Caught by this
     gate on its own first run, 2026-08-12, which is the cheap place to catch it.
     """
-    if not os.path.isdir(directory):
-        raise ArmatureError(f"{directory} is not a directory of frames")
-    names = [n for n in os.listdir(directory)
-             if n.lower().endswith(".png") and os.path.splitext(n)[0].isdigit()]
-    if not names:
+    if not directory or not os.path.isdir(directory):
         raise ArmatureError(
-            f"{directory} carries no NNNNN.png frames; a comparison over zero frames "
-            f"proves nothing and would report a passing gate")
+            f"{directory} is not a directory of frames",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "missing_frames_dir", "directory": str(directory)},
+        )
+    try:
+        listing = os.listdir(directory)
+    except OSError as err:
+        raise ArmatureError(
+            f"{directory} could not be listed: {err}",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "missing_frames_dir", "directory": str(directory),
+             "error": str(err)},
+        ) from None
+    png_names = [n for n in listing if n.lower().endswith(".png")]
+    names = [
+        n for n in png_names
+        if os.path.splitext(n)[0].isascii()
+        and os.path.splitext(n)[0].isdigit()
+    ]
+    skipped_png = sorted(set(png_names) - set(names))
+    if not names:
+        skipped_note = (
+            f" (skipped {len(skipped_png)} non-numeric .png file(s): {skipped_png[:5]})"
+            if skipped_png
+            else ""
+        )
+        raise ArmatureError(
+            f"{directory} carries no NNNNN.png frames{skipped_note}; a comparison over "
+            f"zero frames proves nothing and would report a passing gate",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "empty_frames", "directory": str(directory),
+             "skipped_non_numeric_png_count": len(skipped_png),
+             "skipped_non_numeric_png_examples": skipped_png[:10]},
+        )
     return [os.path.join(directory, n)
             for n in sorted(names, key=lambda n: int(os.path.splitext(n)[0]))]
 
 
+def _skipped_non_numeric_pngs(directory):
+    """Non-numeric `.png` filenames present in `directory` (e.g. contact sheets or un-renumbered files)."""
+    try:
+        listing = os.listdir(directory)
+    except OSError:
+        return []
+    return sorted(
+        n for n in listing
+        if n.lower().endswith(".png")
+        and not (os.path.splitext(n)[0].isascii() and os.path.splitext(n)[0].isdigit())
+    )
+
+
 def load_rgb(path):
-    with Image.open(path) as im:
-        return np.asarray(im.convert("RGB"), dtype=np.uint8)
+    try:
+        with Image.open(path) as im:
+            return np.asarray(im.convert("RGB"), dtype=np.uint8)
+    except (OSError, ValueError) as err:
+        raise ArmatureError(
+            f"frame image {path!r} could not be decoded: {err}",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "unreadable_frame_image", "path": str(path),
+             "error": str(err)},
+        ) from None
 
 
 def distinct_count(paths):
@@ -96,6 +146,15 @@ def mean_abs_frame_deltas(paths):
     prev = load_rgb(paths[0]).astype(np.int16)
     for p in paths[1:]:
         cur = load_rgb(p).astype(np.int16)
+        if cur.shape != prev.shape:
+            raise ArmatureError(
+                f"frame {os.path.basename(p)} has shape {cur.shape[:2]}, expected {prev.shape[:2]}",
+                {"gate": None, "andon": "ArmatureError",
+                 "clause": "frame_sizes_differ",
+                 "frame": os.path.basename(p),
+                 "shape": list(cur.shape),
+                 "expected_shape": list(prev.shape)},
+            )
         out.append(float(np.abs(cur - prev).mean()))
         prev = cur
     return out
@@ -124,11 +183,22 @@ def main(argv=None):
     ap.add_argument("--decoded-label", default=None,
                     help="what the SERVER side actually is, into the evidence file")
     a = ap.parse_args(argv)
+    gate_out_writable(a.out, exc=ArmatureError, flag="--out", what="the gate evidence JSON")
 
     src_paths = frame_paths(a.sticks)
     got_paths = frame_paths(a.batchprobe)
+    src_skipped = _skipped_non_numeric_pngs(a.sticks)
+    got_skipped = _skipped_non_numeric_pngs(a.batchprobe)
+    count_evidence = {
+        "sticks_skipped_non_numeric_png_count": len(src_skipped),
+        "sticks_skipped_non_numeric_png_examples": src_skipped[:10],
+        "batchprobe_skipped_non_numeric_png_count": len(got_skipped),
+        "batchprobe_skipped_non_numeric_png_examples": got_skipped[:10],
+    }
 
-    gate_count = gates.gate_b_batching(len(src_paths), len(got_paths))
+    gate_count = gates.gate_b_batching(
+        len(src_paths), len(got_paths), evidence=count_evidence
+    )
     src = [load_rgb(p) for p in src_paths]
     got = [load_rgb(p) for p in got_paths]
     gate_px = gates.gate_r_round_trip(
@@ -138,8 +208,18 @@ def main(argv=None):
 
     record = {
         "tool": "gate_b_frames", "tool_version": TOOL_VERSION,
-        "sticks": {"dir": os.path.abspath(a.sticks), "n": len(src_paths)},
-        "batchprobe": {"dir": os.path.abspath(a.batchprobe), "n": len(got_paths)},
+        "sticks": {
+            "dir": os.path.abspath(a.sticks),
+            "n": len(src_paths),
+            "skipped_non_numeric_png_count": len(src_skipped),
+            "skipped_non_numeric_png_examples": src_skipped[:10],
+        },
+        "batchprobe": {
+            "dir": os.path.abspath(a.batchprobe),
+            "n": len(got_paths),
+            "skipped_non_numeric_png_count": len(got_skipped),
+            "skipped_non_numeric_png_examples": got_skipped[:10],
+        },
         "gate_B_count": gate_count,
         "gate_B_pixels": gate_px,
         "note": ("every frame compared, not a sample: the pack bridge's local Gate R proves "
@@ -157,27 +237,19 @@ def main(argv=None):
             "status": "DIAGNOSTIC — gates nothing",
         }
 
+    payload = json.dumps(record, indent=2, allow_nan=False)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    with open(a.out, "w", encoding="utf-8") as fh:
-        json.dump(record, fh, indent=2)
+    atomic_write_text(a.out, payload)
 
     print("GATE_B_OK " + json.dumps({
         "out": os.path.abspath(a.out),
         "count": gate_count["verdict"], "pixels": gate_px["verdict"],
-        "painted": record.get("painted", {}).get("distinct_frames")}))
+        "painted": record.get("painted", {}).get("distinct_frames")},
+        allow_nan=False))
     return 0
 
 
 if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except SystemExit:
-        raise
-    except BaseException as exc:  # noqa: BLE001 - the halt must be legible and loud
-        import traceback
-        traceback.print_exc()
-        detail = getattr(exc, "evidence", None)
-        print("GATE_B_HALT " + json.dumps({
-            "error": type(exc).__name__, "message": str(exc),
-            "evidence": detail if isinstance(detail, dict) else None}, default=str))
-        sys.exit(2 if isinstance(exc, (GateFailure, ArmatureError)) else 1)
+    from armature_core.parts import run_tool_main  # noqa: E402
+
+    run_tool_main(main, "GATE_B")

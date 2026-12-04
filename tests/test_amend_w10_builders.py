@@ -191,7 +191,7 @@ def test_canon_gates_dispatch_targets_all_return_int_literals():
     handlers = [n for n in tree.body
                 if isinstance(n, ast.FunctionDef) and n.name.startswith("cmd_")]
     assert {h.name for h in handlers} == {"cmd_resolve", "cmd_coverage", "cmd_check",
-                                          "cmd_spend"}
+                                          "cmd_spend", "cmd_subjects"}
     for h in handlers:
         forms = [ast.unparse(r.value) if r.value is not None else "None"
                  for r in direct_returns(h)]

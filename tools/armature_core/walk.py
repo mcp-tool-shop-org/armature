@@ -42,6 +42,7 @@ double support) is then a *measurement*, reported by `foot_slip`, not a hope.
 """
 
 import math
+import numbers
 
 from .errors import ArmatureError, GateFailure
 from .parts import require_finite
@@ -180,6 +181,39 @@ NAMED_GAITS = {
 }
 
 
+def _finite_float(name, value):
+    raw = repr(value) if isinstance(value, bool) else value
+    return require_finite(
+        name, raw, WalkError,
+        {"gate": None, "andon": "WalkError", "clause": "param_not_finite",
+         "param": name},
+        positive=False)
+
+
+def _require_phase_counts(n_walk, n_decel, n_gesture, n_hold, where="GaitParams"):
+    counts = {}
+    for name, raw in (("n_walk", n_walk), ("n_decel", n_decel),
+                      ("n_gesture", n_gesture), ("n_hold", n_hold)):
+        if (isinstance(raw, bool) or type(raw).__name__ == "bool_"
+                or not isinstance(raw, numbers.Integral)):
+            raise WalkError(
+                f"{name}={raw!r} ({where}) must be a non-bool integer",
+                {"gate": None, "andon": "WalkError",
+                 "clause": "phase_count_not_an_integer",
+                 "where": where, "param": name, "value": repr(raw)})
+        counts[name] = int(raw)
+    if min(counts.values()) < 1:
+        raise WalkError(
+            f"every phase must be at least one frame long, and this gait was given "
+            f"n_walk={counts['n_walk']} n_decel={counts['n_decel']} "
+            f"n_gesture={counts['n_gesture']} n_hold={counts['n_hold']}",
+            {"gate": None, "andon": "WalkError", "clause": "phase_shorter_than_a_frame",
+             "where": where,
+             "n_walk": counts["n_walk"], "n_decel": counts["n_decel"],
+             "n_gesture": counts["n_gesture"], "n_hold": counts["n_hold"]})
+    return counts
+
+
 def require_at_least_one_step(steps, where="GaitParams"):
     """Refuse a step count a walk cannot be authored from. One implementation, two callers.
 
@@ -192,11 +226,12 @@ def require_at_least_one_step(steps, where="GaitParams"):
     lives in a function both callers use, the way `gate_stance_frac_is_modelled` already
     does for its own attribute, and `where` says which door it fired at.
     """
-    if int(steps) < 1:
+    if (isinstance(steps, bool) or type(steps).__name__ == "bool_"
+            or not isinstance(steps, numbers.Integral) or int(steps) < 1):
         raise WalkError(
-            f"a walk needs at least one step ({where}); {steps} was asked for",
+            f"a walk needs at least one step ({where}); integer {steps!r} was asked for",
             {"gate": None, "andon": "WalkError", "clause": "no_steps",
-             "where": where, "steps": steps})
+             "where": where, "steps": repr(steps)})
     return int(steps)
 
 
@@ -236,12 +271,19 @@ def gate_stance_frac_is_modelled(stance_frac, where="GaitParams"):
     support blend and hip_z from `stance_frac`, so every value in (0, 1) is modelled.
     Values outside that interval still cannot describe a leg cycle. Raises `GaitGate`.
     """
-    sf = float(stance_frac)
-    if not (0.0 < sf < 1.0) or sf != sf:
+    sf = None
+    if not (isinstance(stance_frac, bool) or type(stance_frac).__name__ == "bool_"):
+        try:
+            sf = float(stance_frac)
+        except (TypeError, ValueError, OverflowError):
+            sf = None
+    if sf is None or not math.isfinite(sf) or not (0.0 < sf < 1.0):
+        sf_disp = repr(stance_frac) if sf is None else str(sf)
+        sf_ev = repr(stance_frac) if (sf is None or not math.isfinite(sf)) else sf
         raise GaitGate(
-            f"stance_frac={sf} ({where}); a leg cycle needs stance_frac in (0, 1)",
+            f"stance_frac={sf_disp} ({where}); a leg cycle needs stance_frac in (0, 1)",
             {"clause": "stance_frac_outside_0_1",
-             "gate": "GAIT", "andon": "GaitGate", "stance_frac": sf,
+             "gate": "GAIT", "andon": "GaitGate", "stance_frac": sf_ev,
              "where": where})
     phases = gait_phase_fractions(sf)
     named = [n for n, v in NAMED_GAITS.items() if v == sf]
@@ -418,11 +460,12 @@ class GaitParams:
         gesture_wrist_deg=12.0,
         heading_deg=None,
     ):
-        self.n_walk = int(n_walk)
-        self.n_decel = int(n_decel)
-        self.n_gesture = int(n_gesture)
-        self.n_hold = int(n_hold)
-        self.steps = int(steps)
+        counts = _require_phase_counts(n_walk, n_decel, n_gesture, n_hold, where="GaitParams")
+        self.n_walk = counts["n_walk"]
+        self.n_decel = counts["n_decel"]
+        self.n_gesture = counts["n_gesture"]
+        self.n_hold = counts["n_hold"]
+        self.steps = require_at_least_one_step(steps, where="GaitParams")
         if named_gait is not None:
             if named_gait not in NAMED_GAITS:
                 raise WalkError(
@@ -431,45 +474,46 @@ class GaitParams:
                      "named_gait": named_gait, "known": sorted(NAMED_GAITS)})
             stance_frac = NAMED_GAITS[named_gait]
         self.named_gait = named_gait
-        self.stance_frac = float(stance_frac)
+        raw_stance_frac = stance_frac
+        sf_parsed = None
+        if not (isinstance(stance_frac, bool) or type(stance_frac).__name__ == "bool_"):
+            try:
+                sf_parsed = float(stance_frac)
+            except (TypeError, ValueError, OverflowError):
+                sf_parsed = None
+        self.stance_frac = float("nan") if sf_parsed is None else sf_parsed
         self.contralateral_offset = float(CONTRALATERAL_OFFSET)
-        self.hip_swing_deg = float(hip_swing_deg)
-        self.knee_flex_deg = float(knee_flex_deg)
-        self.arm_swing_deg = float(arm_swing_deg)
-        self.elbow_base_deg = float(elbow_base_deg)
-        self.elbow_swing_deg = float(elbow_swing_deg)
-        self.ankle_level_frac = float(ankle_level_frac)
-        self.sway_frac = float(sway_frac)
-        self.chest_twist_deg = float(chest_twist_deg)
-        self.nod_peak_deg = float(nod_peak_deg)
-        self.nod_settle_deg = float(nod_settle_deg)
-        self.gesture_lift_deg = float(gesture_lift_deg)
-        self.gesture_abduct_deg = float(gesture_abduct_deg)
-        self.gesture_elbow_deg = float(gesture_elbow_deg)
-        self.gesture_wrist_deg = float(gesture_wrist_deg)
+        self.hip_swing_deg = _finite_float("hip_swing_deg", hip_swing_deg)
+        self.knee_flex_deg = _finite_float("knee_flex_deg", knee_flex_deg)
+        self.arm_swing_deg = _finite_float("arm_swing_deg", arm_swing_deg)
+        self.elbow_base_deg = _finite_float("elbow_base_deg", elbow_base_deg)
+        self.elbow_swing_deg = _finite_float("elbow_swing_deg", elbow_swing_deg)
+        self.ankle_level_frac = _finite_float("ankle_level_frac", ankle_level_frac)
+        self.sway_frac = _finite_float("sway_frac", sway_frac)
+        self.chest_twist_deg = _finite_float("chest_twist_deg", chest_twist_deg)
+        self.nod_peak_deg = _finite_float("nod_peak_deg", nod_peak_deg)
+        self.nod_settle_deg = _finite_float("nod_settle_deg", nod_settle_deg)
+        self.gesture_lift_deg = _finite_float("gesture_lift_deg", gesture_lift_deg)
+        self.gesture_abduct_deg = _finite_float("gesture_abduct_deg", gesture_abduct_deg)
+        self.gesture_elbow_deg = _finite_float("gesture_elbow_deg", gesture_elbow_deg)
+        self.gesture_wrist_deg = _finite_float("gesture_wrist_deg", gesture_wrist_deg)
         # Optional planar heading (F-7f15fb7f). None → straight-Y default. Scalar =
         # constant yaw; sequence of floats = per-frame yaw; list of {frame,heading_deg}
         # = keyframed bearing (held between keys).
         self.heading_deg = heading_deg
 
-        if min(self.n_walk, self.n_decel, self.n_gesture, self.n_hold) < 1:
+        if sf_parsed is None or not math.isfinite(self.stance_frac) or not (0.0 < self.stance_frac < 1.0):
+            sf_disp = repr(raw_stance_frac) if sf_parsed is None else str(self.stance_frac)
+            sf_ev = (repr(raw_stance_frac)
+                     if (sf_parsed is None or not math.isfinite(self.stance_frac))
+                     else self.stance_frac)
             raise WalkError(
-                f"every phase must be at least one frame long, and this gait was given "
-                f"n_walk={self.n_walk} n_decel={self.n_decel} "
-                f"n_gesture={self.n_gesture} n_hold={self.n_hold}",
-                {"gate": None, "andon": "WalkError", "clause": "phase_shorter_than_a_frame",
-                 "n_walk": self.n_walk, "n_decel": self.n_decel,
-                 "n_gesture": self.n_gesture, "n_hold": self.n_hold})
-        require_at_least_one_step(self.steps)
-        if not 0.0 < self.stance_frac < 1.0:
-            raise WalkError(
-                f"stance_frac={self.stance_frac}; a leg must spend part of the cycle on "
-                f"the ground and part of it in the air",
+                f"stance_frac={sf_disp} must be in (0, 1); a leg must spend part of "
+                f"the cycle on the ground and part of it in the air",
                 {"gate": None, "andon": "WalkError",
                  "clause": "stance_frac_outside_0_1",
-                 "stance_frac": self.stance_frac},
+                 "stance_frac": sf_ev},
             )
-        gate_stance_frac_is_modelled(self.stance_frac, where="GaitParams")
 
     @property
     def n_frames(self):
@@ -498,9 +542,28 @@ class Performer:
                 {"gate": None, "andon": "WalkError", "clause": "landmarks_missing",
                  "missing": missing, "n_given": len(landmarks)}
             )
-        self.landmarks = {k: [float(v) for v in p] for k, p in landmarks.items()}
-        self.facing_y_sign = float(facing_y_sign)
-        self.left_x_sign = float(left_x_sign)
+        validated = {}
+        for k, p in landmarks.items():
+            coords = None
+            if not isinstance(p, (str, bytes, dict)):
+                try:
+                    coords = list(p)
+                except TypeError:
+                    coords = None
+            if coords is None or len(coords) != 3:
+                raise WalkError(
+                    f"landmark {k!r} is {p!r}, expected a finite 3-vector",
+                    {"gate": None, "andon": "WalkError", "clause": "landmark_not_a_3_vector",
+                     "landmark": k})
+            validated[k] = [_finite_float(f"landmarks[{k!r}][{idx}]", v)
+                            for idx, v in enumerate(coords)]
+        self.landmarks = validated
+        try:
+            self.facing_y_sign = float("nan") if isinstance(facing_y_sign, bool) else float(facing_y_sign)
+            self.left_x_sign = float("nan") if isinstance(left_x_sign, bool) else float(left_x_sign)
+        except (TypeError, ValueError):
+            self.facing_y_sign = float("nan")
+            self.left_x_sign = float("nan")
         if self.facing_y_sign not in (1.0, -1.0) or self.left_x_sign not in (1.0, -1.0):
             raise WalkError(
                 f"facing_y_sign={facing_y_sign} left_x_sign={left_x_sign}; both are "
@@ -524,19 +587,21 @@ class Performer:
         # completeness check above is what makes this span mean anything.
         zs = [p[2] for p in self.landmarks.values()]
         self.height = max(zs) - min(zs)
-        if self.leg_length <= 0.0 or self.height <= 0.0:
+        if (not math.isfinite(self.leg_length) or self.leg_length <= 0.0
+                or not math.isfinite(self.height) or self.height <= 0.0):
             # F-9dbfdf8f, wave 28. The evidence held BOTH numbers and the sentence named
             # NEITHER — and because the condition is a DISJUNCTION the operator was not
             # even told which of the two failed, on the authored ground truth every
             # downstream measurement is graded against. The sentence now carries both
             # values and says which side fired.
             _failed = ([n for n, v in (("leg_length", self.leg_length),
-                                       ("height", self.height)) if v <= 0.0])
+                                       ("height", self.height))
+                        if not math.isfinite(v) or v <= 0.0])
             raise WalkError(
-                f"the measured {' and '.join(_failed)} is not positive "
+                f"the measured {' and '.join(_failed)} is not finite and positive "
                 f"(leg_length={self.leg_length}, height={self.height}); the gait scales "
                 f"itself against this character's own measurements and both must be "
-                f"greater than zero",
+                f"finite and greater than zero",
                 {"gate": None, "andon": "WalkError", "clause": "measurement_not_positive",
                  "leg_length": self.leg_length, "height": self.height,
                  "not_positive": _failed})
@@ -621,11 +686,32 @@ def _stance_delta(s_of, L, a, b, amp_a, amp_b, key):
 
 
 def resolve_heading_schedule(heading_deg, n_frames):
-    """Expand heading_deg into a per-frame yaw list (degrees). None → all zeros."""
+    """Expand `heading_deg` into a per-frame yaw list (degrees) of length `n_frames`.
+
+    Accepted forms:
+      * `None` -> `[0.0] * n_frames`.
+      * finite scalar (`int` / `float`, non-bool) -> `[float(heading_deg)] * n_frames`.
+      * sequence of finite floats -> per-frame yaw list; length must equal `n_frames`
+        (including `[]` when `n_frames > 0`, which raises `heading_length_mismatch`).
+      * non-empty sequence of `{frame, heading_deg}` keyframe dicts -> sorted by integer
+        `frame`, extended with `(0, first_yaw)` when the earliest key has `frame > 0`
+        and `(n_frames - 1, last_yaw)` when the latest key has `frame < n_frames - 1`.
+        Yaws step-hold (never lerp) from each `frame <= fi` until the next key; out-of-
+        range negative frames apply from frame 0, frames `>= n_frames` never fire, and
+        duplicate `frame` entries keep the last yaw in input order.
+    """
+    if (isinstance(n_frames, bool) or type(n_frames).__name__ == "bool_"
+            or not isinstance(n_frames, numbers.Integral) or int(n_frames) < 0):
+        raise WalkError(
+            f"n_frames={n_frames!r} must be a non-negative integer",
+            {"gate": None, "andon": "WalkError", "clause": "heading_n_frames_invalid",
+             "n_frames": repr(n_frames)})
     n = int(n_frames)
     if heading_deg is None:
         return [0.0] * n
-    if isinstance(heading_deg, (int, float)):
+    if (isinstance(heading_deg, (int, float))
+            and not isinstance(heading_deg, bool)
+            and type(heading_deg).__name__ != "bool_"):
         yaw = float(heading_deg)
         if not math.isfinite(yaw):
             raise WalkError(
@@ -633,8 +719,9 @@ def resolve_heading_schedule(heading_deg, n_frames):
                 {"gate": None, "andon": "WalkError",
                  "clause": "heading_not_finite", "heading_deg": heading_deg})
         return [yaw] * n
-    if isinstance(heading_deg, (list, tuple)) and heading_deg:
-        if all(isinstance(v, (int, float)) for v in heading_deg):
+    if isinstance(heading_deg, (list, tuple)):
+        if all(isinstance(v, (int, float)) and not isinstance(v, bool)
+               and type(v).__name__ != "bool_" for v in heading_deg):
             if len(heading_deg) != n:
                 raise WalkError(
                     f"heading_deg sequence length {len(heading_deg)} != n_frames {n}",
@@ -648,12 +735,19 @@ def resolve_heading_schedule(heading_deg, n_frames):
                     {"gate": None, "andon": "WalkError",
                      "clause": "heading_not_finite"})
             return out
-        if all(isinstance(v, dict) for v in heading_deg):
+        if heading_deg and all(isinstance(v, dict) for v in heading_deg):
             keys = []
             for i, raw in enumerate(heading_deg):
                 try:
-                    fr = int(raw["frame"])
-                    yaw = float(raw["heading_deg"])
+                    raw_fr = raw["frame"]
+                    raw_yaw = raw["heading_deg"]
+                    if (isinstance(raw_fr, bool) or type(raw_fr).__name__ == "bool_"
+                            or not isinstance(raw_fr, numbers.Integral)):
+                        raise TypeError("frame must be a non-bool integer")
+                    if isinstance(raw_yaw, bool) or type(raw_yaw).__name__ == "bool_":
+                        raise TypeError("heading_deg must not be bool")
+                    fr = int(raw_fr)
+                    yaw = float(raw_yaw)
                 except (KeyError, TypeError, ValueError) as exc:
                     raise WalkError(
                         f"heading key {i} is missing or unreadable ({exc})",
@@ -771,9 +865,9 @@ def _integrate_forward(performer, p, phase, speed, legs, headings=None):
             xs.append(x)
             ys.append(y + dy)
         else:
-            # Rotate the character-forward step by heading: 0° stays +Y.
+            # Rotate character-forward travel (0, dy, 0) by right-handed +yaw about Z.
             yaw = math.radians(headings[i])
-            xs.append(x + dy * math.sin(yaw))
+            xs.append(x - dy * math.sin(yaw))
             ys.append(y + dy * math.cos(yaw))
     if headings is None:
         return ys
@@ -799,6 +893,10 @@ def build_gait(performer, params):
     # (F-bed000c4). `steps` reaches `_phase_schedule` as omega's numerator, so a value
     # mutated after construction sets the cadence of the authored ground truth.
     require_at_least_one_step(getattr(p, "steps", 1), where="build_gait")
+    _require_phase_counts(
+        getattr(p, "n_walk", None), getattr(p, "n_decel", None),
+        getattr(p, "n_gesture", None), getattr(p, "n_hold", None),
+        where="build_gait")
     fy = performer.facing_y_sign
     lx = performer.left_x_sign
     L = performer.leg_length
@@ -849,23 +947,18 @@ def build_gait(performer, params):
         kn_L, kn_R = st["kn_L"], st["kn_R"]
         stance_L, stance_R = st["stance_L"], st["stance_R"]
         yaw = headings[i]
-        # Facing signs rotate with heading so swing stays character-forward (F-7f15fb7f).
+        # hips.rz applies +yaw to the whole body, so character-local swing signs stay
+        # driven by fy and lx while hip translation rotates into world XY by Rz(+yaw).
         yaw_rad = math.radians(yaw)
-        fy_h = fy * math.cos(yaw_rad) + lx * math.sin(yaw_rad)
-        # Keep a unit-ish sign for swing amplitudes: use the dominant cardinal of the
-        # rotated facing rather than a vanishing projection at 90°.
-        if abs(fy_h) < 1e-9:
-            fy_h = 1.0 if math.cos(yaw_rad) >= 0 else -1.0
-        fy_h = 1.0 if fy_h >= 0 else -1.0
 
         # ---- legs. `fy` puts the swing in the direction the character actually faces:
         # positive about +X carries a hanging limb toward +Y, so forward is fy's sign.
-        th_hip_L = p.hip_swing_deg * amp * fy_h * psi_L
-        th_hip_R = p.hip_swing_deg * amp * fy_h * psi_R
+        th_hip_L = p.hip_swing_deg * amp * fy * psi_L
+        th_hip_R = p.hip_swing_deg * amp * fy * psi_R
         # A knee bends backward: positive about +X carries the shin toward +Y, which is
         # backward when the character faces -Y, so the sign follows -fy.
-        knee_L = p.knee_flex_deg * amp * kn_L * -fy_h
-        knee_R = p.knee_flex_deg * amp * kn_R * -fy_h
+        knee_L = p.knee_flex_deg * amp * kn_L * -fy
+        knee_R = p.knee_flex_deg * amp * kn_R * -fy
         th_ankle_L = -p.ankle_level_frac * (th_hip_L + knee_L)
         th_ankle_R = -p.ankle_level_frac * (th_hip_R + knee_R)
 
@@ -880,21 +973,21 @@ def build_gait(performer, params):
         hip_z = L * (math.cos(math.radians(th_stance)) - 1.0)
         sway = (p.sway_frac * performer.hip_half_separation * lx * amp
                 * math.sin(2.0 * math.pi * u_L))
-        # Sway stays lateral in character space; rotate into world with heading.
+        # Sway is lateral (+X in character frame); rotate into world XY by Rz(+yaw).
         hip_x = hips_x_path[i] + sway * math.cos(yaw_rad)
-        hip_y = hips_y[i] - sway * math.sin(yaw_rad)
+        hip_y = hips_y[i] + sway * math.sin(yaw_rad)
 
         # ---- arms counter-swing the same-side leg, on that leg's own profile.
-        th_sh_L = -p.arm_swing_deg * amp * fy_h * psi_L
-        th_sh_R = -p.arm_swing_deg * amp * fy_h * psi_R
+        th_sh_L = -p.arm_swing_deg * amp * fy * psi_L
+        th_sh_R = -p.arm_swing_deg * amp * fy * psi_R
         # The elbow bends the forearm forward, so its sign is fy; the extra bend rides
         # the forward half of that arm's swing.
-        el_L = fy_h * (p.elbow_base_deg + p.elbow_swing_deg * amp * max(0.0, -psi_L))
-        el_R = fy_h * (p.elbow_base_deg + p.elbow_swing_deg * amp * max(0.0, -psi_R))
+        el_L = fy * (p.elbow_base_deg + p.elbow_swing_deg * amp * max(0.0, -psi_L))
+        el_R = fy * (p.elbow_base_deg + p.elbow_swing_deg * amp * max(0.0, -psi_R))
 
         # ---- torso counter-twist about Z. Sign derived, not guessed: the forward-going
         # shoulder must travel toward `fy`, and +Z carries the +X shoulder toward +Y.
-        twist = p.chest_twist_deg * amp * -psi_L * lx * (-fy_h)
+        twist = p.chest_twist_deg * amp * -psi_L * lx * (-fy)
 
         pose = {b: {"rx": 0.0, "ry": 0.0, "rz": 0.0} for b in GAIT_BONES}
         pose["hips"].update(rz=-0.5 * twist + yaw)
@@ -1059,6 +1152,29 @@ def foot_slip(fk, ground_margin_frac=0.25):
     Both gate nothing. The maintainer's eye on the preview is the judge; these say where to
     look.
     """
+    fk_list = (list(fk)
+               if not isinstance(fk, (str, bytes, dict)) and hasattr(fk, "__iter__")
+               else None)
+    if not fk_list:
+        raise WalkError(
+            f"foot_slip requires a non-empty sequence of FK frame records, got {type(fk).__name__}",
+            {"gate": None, "andon": "WalkError", "clause": "empty_fk_frames",
+             "n_frames": 0})
+    fk = fk_list
+    try:
+        margin = (
+            float("nan")
+            if isinstance(ground_margin_frac, bool) or type(ground_margin_frac).__name__ == "bool_"
+            else float(ground_margin_frac)
+        )
+    except (TypeError, ValueError):
+        margin = float("nan")
+    if not math.isfinite(margin) or not (0.0 <= margin <= 1.0):
+        raise WalkError(
+            f"ground_margin_frac={ground_margin_frac!r} must be a finite number in [0, 1]",
+            {"gate": None, "andon": "WalkError",
+             "clause": "ground_margin_frac_out_of_range",
+             "ground_margin_frac": repr(ground_margin_frac)})
     report = {}
     speeds = []
     for a, b in zip(fk, fk[1:]):
@@ -1111,7 +1227,7 @@ def foot_slip(fk, ground_margin_frac=0.25):
         zs = [f[key][2] for f in fk]
         lo, hi = min(zs), max(zs)
         span = hi - lo
-        threshold = lo + ground_margin_frac * span if span > 0 else lo
+        threshold = lo + margin * span if span > 0 else lo
         contacts, run = [], []
         for f in fk:
             if f[key][2] <= threshold:

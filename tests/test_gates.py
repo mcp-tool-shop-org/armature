@@ -1282,8 +1282,13 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # measure_weights.py, +45 ShotDiagError in shotdiag.py).
     # post-#26 licence-gate gaps: 558 -> 559 (+1 RouteGate unclassified_in_gated_family in route_gates.py).
     # conditional rulings and review lows: 559 -> 575 (measured across armature_core).
-    assert total == 575, (
-        f"{total} family raises in armature_core; this pin asserts 575, MEASURED on fix/conditional-rulings-and-review-lows. "
+    # 2026-12-04 Stage A merged (Wave 2 + Wave 4): 575 -> 677, MEASURED on merged tree.
+    # 2026-12-04 Stage B merged (Wave 7): 677 -> 793, MEASURED on merged tree.
+    # 2026-12-04 Stage C merged (Wave 12): 793 -> 803, MEASURED on merged tree.
+    # 2026-12-04 Wave 18 merged (v0.6.0): 803 -> 829, MEASURED on merged tree
+    # (+16 core-gates-cli in shotdiag/measure_weights/route_gates/cli, +10 core-solvers in framing).
+    assert total == 829, (
+        f"{total} family raises in armature_core; this pin asserts 829, MEASURED on Wave 18 merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 
@@ -2177,10 +2182,11 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
     # cli/canon/openpose deltas move modules and core-only counts.
     # WAVE-35 MERGE pin-fix: MEASURED on merged main @ d932ebc with the helpers above.
     # +1 name / +1 definition / +1 module outside core; core-only counts unchanged.
+    # Stage C merged (Wave 12): +1 ClipMeasureError in measure_clip.py -> 155 / 162 / 92.
     assert measured == {
-        "names": 154,
-        "definitions": 161,
-        "modules": 91,
+        "names": 155,
+        "definitions": 162,
+        "modules": 92,
         "defined_more_than_once": {
             "ConventionError": 2, "DetectionGate": 2, "PayloadError": 5, "RenderGate": 2,
         },
@@ -2188,4 +2194,4 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
         "core_only_modules": 23,
     }, measured
     # WAVE-35 MERGE pin-fix: MEASURED on the merged tree (definitions minus core-only).
-    assert measured["definitions"] - measured["core_only_definitions"] == 98
+    assert measured["definitions"] - measured["core_only_definitions"] == 99

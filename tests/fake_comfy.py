@@ -39,7 +39,7 @@ class FakeComfy:
         self.submitted = []
         self._prompt_n = 0
         self._by_prompt = {}
-        self.base_url = "http://127.0.0.1:0"  # rewritten by serve()
+        self.base_url = "http://127.0.0.1:8188"  # rewritten by serve()
 
     def queue_prompt(self, graph):
         """Record `graph` and return a prompt_id receipt."""

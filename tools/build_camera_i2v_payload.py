@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""build_camera_i2v_payload — E11's camera-held graph, built in this repo.
 
-    python tools\build_camera_i2v_payload.py --uploads=<uploads.json> --out=<dir> --subject=PERFORMER --no-canon
+    <venv-python> tools/build_camera_i2v_payload.py --uploads=<uploads.json> --out=<dir> --subject=PERFORMER --no-canon
            --negative-source=<wan22_shared_config.py> --seeds-registry=specs\E11-seeds.json
            --w1-record=<E11-probe-payload-record.json> --start-frame=<start.png>
            [--seed=2026081233 | --seeds-registry=specs\\E12-seeds.json]
@@ -126,7 +126,8 @@ from armature_core.errors import ArmatureError  # noqa: E402
 from build_assembly_payload import (  # noqa: E402
     canonical_payload_digest, comfy_cloud_oss_disclosure, disclosure_lines,
     fetch_recipe, gate_create_video_fps, gate_output_not_overwritten,
-    read_seed_registration, single_path_segment)
+    read_json_doc, read_seed_registration, single_path_segment)
+from armature_core.parts import require_finite  # noqa: E402
 
 import build_animate_payload as E08  # noqa: E402  - the identity clause's source of record
 import build_i2v_payload as W1  # noqa: E402  - wave 1's trajectory, weights and frame
@@ -404,11 +405,11 @@ def parse_args(argv=None):
                          "the tool computes from --start-frame, or the build halts. It is "
                          "never the recorded value: a digest nothing checks is worse than "
                          "an absent one")
-    build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", default=None,
+    build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", default=None,  # wave 37, F-49ed6f1d
                     help="the committed seed registration Gate S checks --seed against, and "
                          "the list the default seed is taken from. "
-                         "--seeds-registry is a deprecated alias for one wave "
-                         "(wave 37, F-49ed6f1d)")
+                         "--seeds-registry is a deprecated alias "
+                         "for --seeds")
     build_opts.add_argument("--experiment", default=EXPERIMENT,
                     help="names the output files and the server-side filename prefixes "
                          "(default: %(default)s)")
@@ -453,11 +454,14 @@ def build_prompt():
 
     perf_words = word_count(PERFORMANCE_CLAUSE)
     dress_words = word_count(SET_DRESSING_CLAUSE)
-    ratio = perf_words / dress_words if dress_words else float("inf")
-    if ratio < PROMPT_DOMINANCE["min_ratio"]:
+    ratio = (perf_words / dress_words) if dress_words else None
+    dominates = (perf_words > 0 and ratio is None) or (
+        ratio is not None and ratio >= PROMPT_DOMINANCE["min_ratio"])
+    if not dominates:
+        ratio_text = f"{ratio:.2f}" if ratio is not None else "unbounded (0 perf/0 dress)"
         raise PayloadError(
             f"the performance clause does not dominate: {perf_words} words against the set "
-            f"dressing's {dress_words} (ratio {ratio:.2f}, floor "
+            f"dressing's {dress_words} (ratio {ratio_text}, floor "
             f"{PROMPT_DOMINANCE['min_ratio']}). The wave exists to invert wave 1's "
             f"proportion, and a prompt that did not would be measuring the camera lever "
             f"alone while the report described two",
@@ -465,6 +469,19 @@ def build_prompt():
              "clause": "performance_clause_does_not_dominate",
              "performance_words": perf_words, "dressing_words": dress_words,
              "ratio": ratio, "min_ratio": PROMPT_DOMINANCE["min_ratio"]})
+
+    dominance_block = {
+        "performance_words": perf_words,
+        "set_dressing_words": dress_words,
+        "ratio": round(ratio, 2) if ratio is not None else None,
+        "floor": PROMPT_DOMINANCE["min_ratio"],
+        "wave_1_for_comparison": {
+            "performance_words": 1, "scene_words": word_count(E08.SCENE_CLAUSE),
+            "note": ("wave 1's performance was the single word 'dancing' "
+                     "inside the scene clause counted here")}}
+    if ratio is None:
+        dominance_block["ratio_note"] = (
+            "set_dressing_words == 0; dominance ratio recorded as null for strict JSON")
 
     log = {
         "carried_verbatim": {"identity_clause": ident,
@@ -481,12 +498,7 @@ def build_prompt():
                     "why": ("the embedding holds the camera mechanically; wave 1 measured "
                             "this sentence failing, and it argues with 静态 in the "
                             "unedited negative")},
-        "dominance": {"performance_words": perf_words, "set_dressing_words": dress_words,
-                      "ratio": round(ratio, 2), "floor": PROMPT_DOMINANCE["min_ratio"],
-                      "wave_1_for_comparison": {
-                          "performance_words": 1, "scene_words": word_count(E08.SCENE_CLAUSE),
-                          "note": ("wave 1's performance was the single word 'dancing' "
-                                   "inside the scene clause counted here")}},
+        "dominance": dominance_block,
         "identity_clause_original": ident_original,
         "identity_drops": drops,
     }
@@ -731,8 +743,21 @@ def ledger_against_wave1(positive, uploads, length, w1_record_path,
     So the gate raises both when something that should have moved did not, and when the one
     thing that should have held did not.
     """
-    with open(w1_record_path, encoding="utf-8") as fh:
-        w1 = json.load(fh)
+    w1, err = read_json_doc(w1_record_path, flag="--w1-record")
+    if err is not None:
+        if err["clause"] == "input_json_not_a_mapping":
+            raise PayloadError(
+                err["message"],
+                {"gate": "PAYLOAD", "andon": "PayloadError",
+                 "clause": "input_json_not_a_mapping",
+                 "flag": "--w1-record", "path": err["path"],
+                 "read_as": err["read_as"]})
+        raise PayloadError(
+            err["message"],
+            {"gate": "PAYLOAD", "andon": "PayloadError",
+             "clause": "input_json_unreadable",
+             "flag": "--w1-record", "path": err["path"],
+             "error": err["error"]})
     ev = {"gate": "LEDGER_W3", "andon": "PayloadError",
           "wave_1_record": os.path.abspath(w1_record_path),
           "wave_1_seed": w1.get("seed"),
@@ -866,6 +891,19 @@ def ledger_against_wave1(positive, uploads, length, w1_record_path,
 OVERRIDABLE = ("cfg", "sampler_name")
 
 
+def _validate_cfg(value):
+    if isinstance(value, bool):
+        raise PayloadError(
+            f"cfg={value!r} is a bool, not a finite positive number",
+            {"gate": "PAYLOAD", "andon": "PayloadError",
+             "clause": "value_not_finite", "flag": "--cfg",
+             "cfg_raw": repr(value)})
+    return require_finite(
+        "cfg", value, PayloadError,
+        {"gate": "PAYLOAD", "andon": "PayloadError", "flag": "--cfg"},
+        positive=True)
+
+
 def effective_trajectory(overrides=None):
     """`W1.TRAJECTORY` with named fields replaced, each replacement carrying its own source.
 
@@ -892,8 +930,9 @@ def effective_trajectory(overrides=None):
                 {"gate": "PAYLOAD", "andon": "PayloadError",
                  "clause": "override_field_is_structural",
                  "field": field, "overridable": list(OVERRIDABLE)})
+        val = _validate_cfg(spec["value"]) if field == "cfg" else spec["value"]
         was = out[field]["value"]
-        if spec["value"] == was:
+        if val == was:
             raise PayloadError(
                 f"the override for {field!r} sets it to {was!r}, which is what it already "
                 f"was. A break that did not happen is wave 2's failure shape: the report "
@@ -901,7 +940,7 @@ def effective_trajectory(overrides=None):
                 {"gate": "PAYLOAD", "andon": "PayloadError",
                  "clause": "override_does_not_move_the_field",
                  "field": field, "value": was})
-        out[field] = {"value": spec["value"], "source": spec["source"],
+        out[field] = {"value": val, "source": spec["source"],
                       "was": was, "moved_by": "an explicit override on this wave"}
     return out
 
@@ -1279,9 +1318,24 @@ def main(argv=None):
                                         "<out>/{experiment}-w{wave}-payload-record.json",
                                         "the server-side filename prefixes"]})
     out = os.path.abspath(a.out)
+    if a.cfg is not None:
+        _validate_cfg(a.cfg)
 
-    with open(a.uploads, encoding="utf-8") as fh:
-        uploads = json.load(fh)
+    uploads, err = read_json_doc(a.uploads, flag="--uploads")
+    if err is not None:
+        if err["clause"] == "input_json_not_a_mapping":
+            raise PayloadError(
+                err["message"],
+                {"gate": "PAYLOAD", "andon": "PayloadError",
+                 "clause": "input_json_not_a_mapping",
+                 "flag": "--uploads", "path": err["path"],
+                 "read_as": err["read_as"]})
+        raise PayloadError(
+            err["message"],
+            {"gate": "PAYLOAD", "andon": "PayloadError",
+             "clause": "input_json_unreadable",
+             "flag": "--uploads", "path": err["path"],
+             "error": err["error"]})
     if "start_frame" not in uploads:
         raise PayloadError(
             f"{a.uploads} carries no `start_frame` upload name",
@@ -1349,9 +1403,9 @@ def main(argv=None):
     meta["overwrote"] = gate_overwrite["overwrote"]
     os.makedirs(out, exist_ok=True)
     with open(gpath, "w", encoding="utf-8") as fh:
-        json.dump(wf, fh, indent=2, ensure_ascii=False)
+        json.dump(wf, fh, indent=2, ensure_ascii=False, allow_nan=False)
     with open(mpath, "w", encoding="utf-8") as fh:
-        json.dump(meta, fh, indent=2, ensure_ascii=False)
+        json.dump(meta, fh, indent=2, ensure_ascii=False, allow_nan=False)
 
     print(canon_line(canon_ev))
     for line in disclosure_lines(meta["disclosure"]):
@@ -1365,7 +1419,7 @@ def main(argv=None):
         "gate_LEDGER_W3": gate_ledger["verdict"],
         "gate_PAIR": meta["gate_ROUTE_built"]["pairing"]["verdict"],
         "gate_L": meta["gate_L"]["verdict"], "gate_S": meta["gate_S"].get("verdict"),
-        "gate_ROUTE_built": meta["gate_ROUTE_built"]["verdict"]}, ensure_ascii=False))
+        "gate_ROUTE_built": meta["gate_ROUTE_built"]["verdict"]}, ensure_ascii=False, allow_nan=False))
     return 0
 
 

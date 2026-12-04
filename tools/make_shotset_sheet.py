@@ -131,7 +131,8 @@ def rule_rows(sets):
 
 def composite_cell(src, dst, rules):
     """One RGBA master over the recorded field, bordered, ruled. Never resampled."""
-    im = Image.open(src).convert("RGBA")
+    with Image.open(src) as raw:
+        im = raw.convert("RGBA")
     out = Image.new("RGB", im.size, CELL_FIELD)
     out.paste(im, (0, 0), im)
     d = ImageDraw.Draw(out)
@@ -351,8 +352,9 @@ def main(argv=None):
     #      produced nothing rather than one that was refused.
     os.makedirs(out_dir, exist_ok=True)          # scripts create their own directories
     path, rules = build(sets, tags, out_dir, filename, title, subtitle)
-    im = Image.open(path)
-    print(f"SHOTSET_SHEET_OK {path}  {im.size[0]}x{im.size[1]}  rules={rules}")
+    with Image.open(path) as im:
+        w, h = im.size
+    print(f"SHOTSET_SHEET_OK {path}  {w}x{h}  rules={rules}")
     return path
 
 

@@ -52,6 +52,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -63,7 +64,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from composite_reference import parse_plate  # noqa: E402
 from measure_lift import as_pairing_rows, gate_listing_pairing  # noqa: E402
 from sheet_compose import (SHEET_PLATE, SheetPopulationError,  # noqa: E402
-                           frames_by_number, load_rgb_over_plate, require_frames)
+                           font as sheet_font, frames_by_number, load_rgb_over_plate,
+                           max_text_width, require_frames, text_line_height,
+                           wrap_text_to_width)
 
 MARGIN = 12
 LABEL_H = 20
@@ -282,35 +285,57 @@ def main(argv=None):
                tile(os.path.join(a.lifted, lby[i]), box_l)]
         rows.append((i, row))
 
-    widths = [max(r[1][c].width for r in rows) for c in range(3)]
+    f_hdr = sheet_font("arial.ttf", 15)
+    f_body = sheet_font("arial.ttf", 13)
+    hdr_h = max(LABEL_H, text_line_height(f_hdr, pad=6))
+    row_lbl_h = max(LABEL_H, text_line_height(f_body, pad=6))
+    line_h = text_line_height(f_body, pad=4)
+
+    labels = a.labels.split(",") if a.labels else default_labels(full_size)
+    headings = [name.strip() for name in labels[:3]]
+    tile_widths = [max(r[1][c].width for r in rows) for c in range(3)]
+    col_widths = []
+    for c in range(3):
+        cw = tile_widths[c]
+        if c < len(headings) and headings[c]:
+            cw = max(cw, math.ceil(max_text_width([(headings[c], f_hdr)])))
+        if c == 0:
+            cw = max(cw, math.ceil(max_text_width(
+                [(f"frame {i:03d}", f_body) for i, _ in rows])))
+        col_widths.append(cw)
     xs, acc = [], MARGIN
-    for w in widths:
+    for w in col_widths:
         xs.append(acc)
         acc += w + MARGIN
-    W = acc
-    H = MARGIN + LABEL_H + len(rows) * (a.tile_h + LABEL_H + MARGIN)
-    sheet = Image.new("RGB", (W, H), BG)
-    d = ImageDraw.Draw(sheet)
-    labels = a.labels.split(",") if a.labels else default_labels(full_size)
-    for c, name in enumerate(labels[:3]):
-        d.text((xs[c], 4), name.strip(), fill=FG)
 
-    y = MARGIN + LABEL_H
-    for i, row in rows:
-        for c, im in enumerate(row):
-            sheet.paste(im, (xs[c], y))
-            if c == 0:
-                d.text((xs[c] + 4, y + a.tile_h + 3), f"frame {i:03d}", fill=DIM)
-        y += a.tile_h + LABEL_H + MARGIN
     note = (f"source shown UNCROPPED at {full_size[0]}x{full_size[1]} (a generated clip has "
             f"no empty plate to difference against); lifted cropped "
             f"x{box_l[0]}-{box_l[2]} y{box_l[1]}-{box_l[3]}"
             if a.source_uncropped else
             f"crop x{box_s[0]}-{box_s[2]} y{box_s[1]}-{box_s[3]} — union of subject pixels "
             f"vs the empty plate")
-    d.text((MARGIN, H - LABEL_H + 2),
-           note + "; " + camera_note(a.source_camera, a.lifted_camera)
-           + "; full frames on disk uncropped", fill=DIM)
+    footer_text = (note + "; " + camera_note(a.source_camera, a.lifted_camera)
+                   + "; full frames on disk uncropped")
+    footer_lines = wrap_text_to_width(footer_text, f_body, max(acc - 2 * MARGIN, 480))
+    footer_w = math.ceil(max_text_width([(ln, f_body) for ln in footer_lines]))
+    W = max(acc, MARGIN + footer_w + MARGIN)
+    rows_end_y = MARGIN + hdr_h + len(rows) * (a.tile_h + row_lbl_h + MARGIN)
+    footer_y = rows_end_y + MARGIN
+    H = footer_y + len(footer_lines) * line_h + MARGIN
+    sheet = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(sheet)
+    for c, name in enumerate(headings):
+        d.text((xs[c], 4), name, fill=FG, font=f_hdr)
+
+    y = MARGIN + hdr_h
+    for i, row in rows:
+        for c, im in enumerate(row):
+            sheet.paste(im, (xs[c], y))
+            if c == 0:
+                d.text((xs[c] + 4, y + a.tile_h + 3), f"frame {i:03d}", fill=DIM, font=f_body)
+        y += a.tile_h + row_lbl_h + MARGIN
+    for k, ln in enumerate(footer_lines):
+        d.text((MARGIN, footer_y + k * line_h), ln, fill=DIM, font=f_body)
     sheet.save(a.out)
 
     with open(os.path.splitext(a.out)[0] + ".json", "w", encoding="utf-8") as fh:

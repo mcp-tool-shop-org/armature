@@ -180,10 +180,10 @@ def parse_args():
                    help="replace this run's own files where --out already holds them "
                         "from an earlier run. WITHOUT it the run REFUSES rather than "
                         "overwriting, by name, before the output directory is touched")
-    p.add_argument("--camera-path", default=None,
+    p.add_argument("--camera-path", default=None,  # F-813d7a7f
                    help="optional keyframed orbit JSON (framing.normalize_camera_keys); "
-                        "reuses render_performer.load_camera_path / sample_camera_at "
-                        "(F-813d7a7f). Default: this tool's hard-coded preview orbits")
+                        "reuses render_performer.load_camera_path / sample_camera_at. "
+                        "Default: this tool's hard-coded preview orbits")
     p.add_argument("--name", required=True,
                    help="ONE path component — it is pasted into every written "
                         "filename, so a separator, an absolute path or a dot name "
@@ -464,13 +464,19 @@ def main():
         print("[overwrite] " + json.dumps(
             {"out": os.path.abspath(args.out), "overwrote": already_present}))
 
-    os.makedirs(args.out, exist_ok=True)
     # F-813d7a7f: optional authored camera path drives full_a / full_b orbits.
+    # Load and sample above os.makedirs so a missing/malformed camera path leaves no empty --out.
     cam_keys = None
     if getattr(args, "camera_path", None):
         from render_performer import load_camera_path
         from armature_core import framing as _framing
-        cam_keys = load_camera_path(args.camera_path)
+        try:
+            cam_keys = load_camera_path(args.camera_path)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            raise PreviewGlbGate(
+                f"camera path {args.camera_path!r} could not be loaded: {exc}",
+                {"clause": "camera_path_unreadable", "path": args.camera_path,
+                 "error": type(exc).__name__}) from exc
         sample_a = _framing.sample_camera_at(cam_keys, 0)
         sample_b = _framing.sample_camera_at(cam_keys, cam_keys[-1]["frame"])
         full_a_az, full_a_el = sample_a["azimuth_deg"], sample_a["elevation_deg"]
@@ -480,6 +486,8 @@ def main():
     else:
         full_a_az, full_a_el, full_b_az, full_b_el = 30, 10, -30, 10
         path_radius = radius
+
+    os.makedirs(args.out, exist_ok=True)
     stats["camera_path"] = getattr(args, "camera_path", None)
     written = [
         add_camera_render("full_a", center, path_radius, full_a_az, full_a_el,
@@ -501,14 +509,15 @@ def main():
     stats["unexpected_files_rule"] = ("every file in --out whose name ends in .png, compared case-INSENSITIVELY, that this run did not plan to write. A DIAGNOSTIC: it gates nothing. The sibling renderers render_performer.py and preview_walk.py derive the same population")
 
     with open(os.path.join(args.out, f"{args.name}_stats.json"), "w", encoding="utf-8") as f:
-        json.dump(stats, f, indent=2)
+        json.dump(stats, f, indent=2, allow_nan=False)
     print("PREVIEW_GLB_OK " + json.dumps({"name": args.name, "engine": stats["engine"],
                                       "triangles": tris,
                                       # F-8b7f48a8: two runs into one --out are
                                       # distinguishable in a scrollback.
                                       "out_dir_pre_existed": out_dir_pre_existed,
                                       "overwrote": already_present,
-                                      "unexpected_files_in_out_dir": strays}))
+                                      "unexpected_files_in_out_dir": strays},
+                                     allow_nan=False))
     return 0
 
 

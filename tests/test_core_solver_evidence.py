@@ -297,12 +297,19 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
         #   route_gates 50 -> 53  F-ebb1ebb4 / F-6fcab339 / F-f1234354:
         #                       `ruled_name_with_unknown_suffix`, `hosted_nodes_without_a_tier`
         #                       and `generator_family_contradicted`.
-        "assembly": 23, "blender_scene": 8, "canon": 1, "cli": 2, "donor_gate": 17, "framing": 6,
+        # Stage A (core-solvers + core-gates-cli merged): assembly 23 -> 26, framing 6 -> 9,
+        # lift_solve 8 -> 13 (+1 Stage A, +4 F-9c921c7c), cli 2 -> 4, donor_gate 17 -> 18,
+        # measure_weights 13 -> 14, route_gates 54 -> 57.
+        # Stage B (core-solvers): assembly 26 -> 39, blender_scene 8 -> 9, lift_solve 13 -> 16,
+        # startframe 21 -> 23, turnaround 17 -> 24.
+        # Stage C merged (Wave 12): startframe 23 -> 24, cli 4 -> 6, donor_gate 18 -> 21, route_gates 57 -> 58.
+        # Wave 18 feature-execute (v0.6.0): cli 6 -> 9, route_gates 58 -> 59, measure_weights 14 -> 16.
+        "assembly": 39, "blender_scene": 9, "canon": 1, "cli": 9, "donor_gate": 21, "framing": 9,
         # WAVE 34 pin-fix: gates 28 -> 29 (measured); cli 0 -> 2 GateCanon raises via
         # function-local imports, now visible to `_gate_raises` after the errors fallback.
         # WAVE 35 pin-fix: donor_gate 15 -> 17, lift_solve 5 -> 8, turnaround 16 -> 17
         # (measured on the merged MEDIUM-execute tree).
-        "gates": 29, "glb": 4, "landmarks": 2, "lift_solve": 8, "parts": 8,
+        "gates": 29, "glb": 4, "landmarks": 2, "lift_solve": 16, "parts": 8,
                 # WAVE 20 (core-gates, 2026-09-05): +3 in `route_gates.RouteGate`, RE-DERIVED with
         # `==` in this worktree against the merged base `475f4eb`, which every census here read
         # GREEN first. BRANCH-LOCAL — the coordinator re-measures at the merge.
@@ -329,13 +336,13 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
 
         # WAVE-22 MERGE (coordinator, 2026-09-05): every row on this line MEASURED on the merged tree by this walk (core-solvers and core-gates
         # each moved different rows branch-local; neither line was a merged measurement).
-        "resample": 8, "rig_gates": 17, "route_gates": 54, "startframe": 21, "turnaround": 17,
+        "resample": 8, "rig_gates": 17, "route_gates": 59, "startframe": 24, "turnaround": 24,
         "walk": 3,
         # WAVE 22 (core-gates, F-682ce228): `canon_census` joins the population with its
         # first gate raise — `gate_census_table`'s `_refuse`, six clauses through one site.
         # RE-DERIVED with `==` in this worktree against `e8263a3`; BRANCH-LOCAL.
         "canon_census": 1,
-        "measure_weights": 13,
+        "measure_weights": 16,
     }, with_gates
     # WAVE-10 MERGE (coordinator, 2026-09-04): core-gates' branch moved rig_gates 12 -> 15 and
     # route_gates 34 -> 35 in the same wave; merged = 155 + 3 + 1 = 159, MEASURED on the merged tree.
@@ -379,7 +386,11 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
     # Shot diagnostics (feat/shot-diagnostics, 2026-11-11): 228 -> 235 (+7 MeasureWeightGate in measure_weights).
     # post-#26 licence-gate gaps: 235 -> 236 (+1 route_gates unclassified_in_gated_family).
     # conditional rulings and review lows: 236 -> 242 (+6 MeasureWeightGate in measure_weights).
-    assert sum(with_gates.values()) == 242
+    # Stage A merged (core-solvers + core-gates-cli): 242 -> 256; Wave 4 core-solvers F-9c921c7c: 256 -> 260.
+    # Stage B (core-solvers): 260 -> 286 (+13 assembly, +1 blender_scene, +3 lift_solve, +2 startframe, +7 turnaround).
+    # Stage C merged (Wave 12): 286 -> 293 (+1 startframe, +2 cli, +3 donor_gate, +1 route_gates).
+    # Wave 18 feature-execute (v0.6.0): 293 -> 299 (+3 cli, +1 route_gates, +2 measure_weights).
+    assert sum(with_gates.values()) == 299
 
 
 def test_the_exemptions_are_real_members_and_outside_this_domain():

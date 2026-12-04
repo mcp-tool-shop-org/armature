@@ -53,14 +53,23 @@ needs_pwsh = pytest.mark.skipif(PWSH is None, reason="no PowerShell to run verif
 
 
 def _pwsh_capture_encoding():
-    """Encoding for redirected pwsh stdout on this host (F-9071bbb4).
+    """Encoding for redirected pwsh stdout on this host (F-9071bbb4, F-e130bf8e).
 
-    Windows OEM (cp437 here) emits box-drawing U+2500 / U+2550 as single bytes 0xC4 / 0xCD.
-    `encoding='utf-8', errors='replace'` turned those into U+FFFD and destroyed the Cyan
-    rule banners every red probe reprints. cp1252 once raised inside the reader thread
-    (measured 2026-09-04); OEM does not.
+    Windows consoles emit OEM (e.g. cp437) or UTF-8 (code page 65001) depending on the
+    active console output code page. Hardcoding cp437 turns UTF-8 box-drawing bytes into
+    mojibake on code page 65001 hosts.
     """
-    return "cp437" if os.name == "nt" else "utf-8"
+    if os.name != "nt":
+        return "utf-8"
+    import ctypes
+
+    cp = ctypes.windll.kernel32.GetConsoleOutputCP()
+    if cp == 65001:
+        return "utf-8"
+    if cp:
+        return f"cp{cp}"
+    oem = ctypes.windll.kernel32.GetOEMCP()
+    return "utf-8" if oem == 65001 else (f"cp{oem}" if oem else "utf-8")
 
 
 def invoke_leg_source():
@@ -1762,3 +1771,434 @@ def test_both_clean_rooms_state_the_dependency_set_they_exercised():
         f"verify.ps1 reports {_freezes(VERIFY)} for its two clean-room installs")
     assert len(_freezes(clean_room_script())) == 2, (
         f"the clean-room action reports {_freezes(clean_room_script())} for its two rooms")
+
+
+def test_pwsh_capture_encoding_tracks_windows_console_codepage(monkeypatch):
+    """F-e130bf8e: code page 65001 resolves to utf-8, OEM code pages resolve to cp<N>."""
+    if os.name != "nt":
+        assert _pwsh_capture_encoding() == "utf-8"
+        return
+    import ctypes
+
+    monkeypatch.setattr(ctypes.windll.kernel32, "GetConsoleOutputCP", lambda: 65001)
+    assert _pwsh_capture_encoding() == "utf-8"
+    monkeypatch.setattr(ctypes.windll.kernel32, "GetConsoleOutputCP", lambda: 437)
+    assert _pwsh_capture_encoding() == "cp437"
+    monkeypatch.setattr(ctypes.windll.kernel32, "GetConsoleOutputCP", lambda: 0)
+    monkeypatch.setattr(ctypes.windll.kernel32, "GetOEMCP", lambda: 437)
+    assert _pwsh_capture_encoding() == "cp437"
+
+
+@needs_pwsh
+def test_receipt_flags_include_pip_audit():
+    """F-b321324b + F-5580ce53: JSON receipt flags record NoSite, NoPackage, PipAudit, Filter, and Json."""
+    m = re.search(r"flags\s*=\s*@\{[^\}]+\}", VERIFY)
+    assert m is not None, "could not find flags hashtable in verify.ps1"
+    flags_expr = m.group(0).split("=", 1)[1].strip()
+    for val, expected in (("$false", False), ("$true", True)):
+        script = (
+            f"$NoSite = $false; $NoPackage = $false; $PipAudit = {val}; "
+            f"$Filter = ''; $Json = $false; "
+            f"({flags_expr}) | ConvertTo-Json -Compress"
+        )
+        got = _pwsh_json(script)
+        assert got == {
+            "NoSite": False,
+            "NoPackage": False,
+            "PipAudit": expected,
+            "Filter": "",
+            "Json": False,
+        }, got
+
+    script_fj = (
+        "$NoSite = $true; $NoPackage = $false; $PipAudit = $false; "
+        "$Filter = 'test_launcher'; $Json = $true; "
+        f"({flags_expr}) | ConvertTo-Json -Compress"
+    )
+    got_fj = _pwsh_json(script_fj)
+    assert got_fj == {
+        "NoSite": True,
+        "NoPackage": False,
+        "PipAudit": False,
+        "Filter": "test_launcher",
+        "Json": True,
+    }, got_fj
+
+
+def font_report_source():
+    """The summary block that resolves CI vs rig fonts, lifted by its own marker."""
+    start = VERIFY.index("$fontReport = @(")
+    end = VERIFY.index("foreach ($line in @($fontReport))")
+    return VERIFY[start:VERIFY.index("\n", end) + 1]
+
+
+def _assert_modules_json_source():
+    """`$assertModulesJson = { ... }` lifted verbatim by brace depth."""
+    start = VERIFY.index("$assertModulesJson = {")
+    depth, i = 0, VERIFY.index("{", start)
+    for j in range(i, len(VERIFY)):
+        if VERIFY[j] == "{":
+            depth += 1
+        elif VERIFY[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return VERIFY[start : j + 1]
+    raise AssertionError("$assertModulesJson is unbalanced")
+
+
+@needs_pwsh
+def test_summary_pin_and_font_reports_fall_back_to_unreadable_on_empty_or_nonzero(tmp_path):
+    """F-5e917889: empty stdout or non-zero exit must keep @('(unreadable)'), never [null]."""
+    empty_repo = tmp_path / "empty_repo"
+    empty_repo.mkdir()
+    py = sys.executable.replace("\\", "/")
+
+    # Case 1: ci.yml missing -> Python exits 0 with empty stdout; $pinReport must stay readable fallback.
+    pin_empty_script = (
+        f"$repo = '{str(empty_repo).replace(chr(92), '/')}'\n"
+        f"$python = '{py}'\n"
+        + pin_report_source()
+        + "\nConvertTo-Json -InputObject @($pinReport) -Compress\n"
+    )
+    pin_path = tmp_path / "pin_empty.ps1"
+    pin_path.write_text(pin_empty_script, encoding="utf-8")
+    proc_empty = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(pin_path)],
+        capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+    )
+    assert proc_empty.returncode == 0, proc_empty.stderr
+    assert json.loads(proc_empty.stdout.splitlines()[-1]) == ["(unreadable)"], proc_empty.stdout
+
+    # Case 2: non-zero exit from native probe -> both reports stay @('(unreadable)').
+    fail_probe = shutil.which("node") or shutil.which("git")
+    if fail_probe is not None:
+        fail_exe = fail_probe.replace("\\", "/")
+        for label, block in (("pin", pin_report_source()), ("font", font_report_source())):
+            var = "$pinReport" if label == "pin" else "$fontReport"
+            fail_script = (
+                f"$repo = '{REPO.replace(chr(92), '/')}'\n"
+                f"$python = '{fail_exe}'\n"
+                + block
+                + f"\nConvertTo-Json -InputObject @({var}) -Compress\n"
+            )
+            p = tmp_path / f"{label}_fail.ps1"
+            p.write_text(fail_script, encoding="utf-8")
+            got = subprocess.run(
+                [PWSH, "-NoProfile", "-NonInteractive", "-File", str(p)],
+                capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+            )
+            assert got.returncode == 0, got.stderr
+            assert json.loads(got.stdout.splitlines()[-1]) == ["(unreadable)"], (label, got.stdout)
+
+
+@needs_pwsh
+def test_clean_room_modules_json_is_captured_and_validated(tmp_path):
+    """F-a9298c2d: both clean rooms validate `modules --json` instead of discarding stdout."""
+    code = _code_only(VERIFY)
+    assert re.search(r"modules --json\s*>\s*\$null", code) is None, (
+        "verify.ps1 still discards `modules --json` stdout to $null"
+    )
+    assert "ConvertFrom-Json" in _assert_modules_json_source()
+
+    script = (
+        _assert_modules_json_source()
+        + "\n$global:LASTEXITCODE = 0\n"
+        + "$okEmpty = & $assertModulesJson 'sdist' ''\n"
+        + "$codeEmpty = $global:LASTEXITCODE\n"
+        + "$global:LASTEXITCODE = 0\n"
+        + "$okBad = & $assertModulesJson 'wheel' 'WARNING: stray\n{}'\n"
+        + "$codeBad = $global:LASTEXITCODE\n"
+        + "$global:LASTEXITCODE = 0\n"
+        + "$okGood = & $assertModulesJson 'wheel' '{\"modules\":[\"a\"]}'\n"
+        + "$codeGood = $global:LASTEXITCODE\n"
+        + "[pscustomobject]@{ okEmpty=$okEmpty; codeEmpty=$codeEmpty; "
+        + "okBad=$okBad; codeBad=$codeBad; okGood=$okGood; codeGood=$codeGood } | ConvertTo-Json -Compress\n"
+    )
+    proc = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+    )
+    assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
+    assert "produced empty output" in proc.stdout, proc.stdout
+    assert "returned invalid JSON" in proc.stdout, proc.stdout
+    got = json.loads(proc.stdout.splitlines()[-1])
+    assert got["okEmpty"] is False and got["codeEmpty"] == 1, got
+    assert got["okBad"] is False and got["codeBad"] == 1, got
+    assert got["okGood"] is True and got["codeGood"] == 0, got
+
+
+def test_npm_clean_room_verifies_clear_derives_tarball_and_cleans_in_outer_finally():
+    """F-f9ceea63: npm clean room checks zero stale .tgz, derives name from package.json, and wraps npm pack."""
+    code = _code_only(VERIFY)
+    assert "Sort-Object LastWriteTime" not in code, (
+        "npm clean room still picks tarball by LastWriteTime instead of deriving from package.json"
+    )
+    assert "$staleTarballs" in code, "npm clean room does not verify zero *.tgz remain after clean"
+    assert "package.json" in code and "$expectedTarball" in code, (
+        "npm clean room does not derive expected tarball name from npm/package.json"
+    )
+    # Outer try/finally must wrap `npm pack` before cleanup.
+    npm_section = code[code.index("Push-Location (Join-Path $repo 'npm')"):]
+    assert npm_section.index("try {") < npm_section.index("npm pack") < npm_section.index("Remove-Item $expectedTarball"), (
+        "npm pack is not wrapped by the outer try/finally tarball cleanup"
+    )
+
+
+@needs_pwsh
+def test_verify_comment_based_help_parses_synopsis_description_parameters_and_examples(tmp_path):
+    """F-ed354be4 + F-5580ce53: ScriptBlockAst.GetHelpContent() resolves Synopsis, Description, 5 Examples, and 5 Parameters."""
+    path_lit = VERIFY_PATH.replace("'", "''")
+    script = (
+        f"$ast = [System.Management.Automation.Language.Parser]::ParseFile('{path_lit}', [ref]$null, [ref]$null)\n"
+        "$help = $ast.GetHelpContent()\n"
+        "if ($null -eq $help) { Write-Output 'null'; exit 0 }\n"
+        "$params = @{}\n"
+        "foreach ($k in $help.Parameters.Keys) { $params[[string]$k] = [string]$help.Parameters[$k] }\n"
+        "[pscustomobject]@{\n"
+        "  synopsis = [string]$help.Synopsis\n"
+        "  description = [string]$help.Description\n"
+        "  examples = @($help.Examples | ForEach-Object { [string]$_ })\n"
+        "  parameters = $params\n"
+        "} | ConvertTo-Json -Depth 5 -Compress\n"
+    )
+    parsed = _pwsh_json(script)
+    assert parsed is not None, "ScriptBlockAst.GetHelpContent() returned $null on verify.ps1"
+    assert parsed["synopsis"].strip(), parsed
+    assert "clean" in parsed["description"].lower() and "audit" in parsed["description"].lower(), parsed
+    assert len(parsed["examples"]) == 5, parsed["examples"]
+    params_upper = {k.upper(): v.strip() for k, v in parsed["parameters"].items()}
+    for name in ("NOSITE", "NOPACKAGE", "PIPAUDIT", "FILTER", "JSON"):
+        assert params_upper.get(name), f"missing parameter help for {name}: {params_upper}"
+
+    # Reverted-red proof: without the blank line after `#requires -Version 7.4`, GetHelpContent() is $null.
+    broken_src = VERIFY.replace("#requires -Version 7.4\n\n<#", "#requires -Version 7.4\n<#", 1)
+    assert broken_src != VERIFY, "expected blank line between #requires and <# in verify.ps1"
+    broken = tmp_path / "broken_help.ps1"
+    broken.write_text(broken_src, encoding="utf-8")
+    broken_lit = str(broken).replace("'", "''")
+    broken_help = _pwsh_json(
+        f"$ast = [System.Management.Automation.Language.Parser]::ParseFile('{broken_lit}', [ref]$null, [ref]$null); "
+        "ConvertTo-Json -InputObject ($null -ne $ast.GetHelpContent()) -Compress"
+    )
+    assert broken_help is False, "Parser resolved help even without blank line after #requires"
+
+
+@needs_pwsh
+def test_missing_interpreter_andon_prints_concrete_setup_commands(tmp_path):
+    """F-250e292c (1): missing-venv ANDON prints concrete venv + editable install commands."""
+    root = _scratch_verify(tmp_path, interpreter=False)
+    got = _run_verify(root)
+    assert got.returncode == 2, f"exit {got.returncode}\n{got.stdout}\n{got.stderr}"
+    assert "ANDON: no interpreter at" in got.stdout, got.stdout
+    assert "py -3 -m venv .venv" in got.stdout, got.stdout
+    assert 'pip install -e ".[dev,media]"' in got.stdout, got.stdout
+    assert "point CI's python" not in got.stdout, got.stdout
+
+
+@needs_pwsh
+def test_invoke_leg_and_receipt_preserve_per_leg_failure_detail(tmp_path):
+    """F-250e292c (2-3): Invoke-Leg records failure cause, receipt Detail is non-null, and $assertModulesJson previews $Raw."""
+    py = sys.executable.replace("\\", "/")
+    harness = (
+        "$ErrorActionPreference = 'Continue'\n"
+        "$results = [System.Collections.Generic.List[object]]::new()\n"
+        f"$PY = '{py}'\n"
+        f"{invoke_leg_source()}\n"
+        "Invoke-Leg -Name 'pass-leg' -Body { & $PY -c 'raise SystemExit(0)' }\n"
+        "Invoke-Leg -Name 'native-fail' -Body { & $PY -c 'raise SystemExit(7)' }\n"
+        f"Invoke-Leg -Name 'raised-fail' -Body {{ {ABSENT} }}\n"
+        "Invoke-Leg -Name 'hand-refusal' -Body { $script:lastLegFailure = 'custom hand refusal'; $global:LASTEXITCODE = 1; return }\n"
+        "ConvertTo-Json -InputObject @($results) -Depth 4 -Compress\n"
+    )
+    h_path = tmp_path / "detail_harness.ps1"
+    h_path.write_text(harness, encoding="utf-8")
+    proc = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(h_path)],
+        capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+    )
+    assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
+    rows = {r["Leg"]: r for r in json.loads(proc.stdout.splitlines()[-1])}
+    assert rows["pass-leg"]["Failure"] is None, rows["pass-leg"]
+    assert "non-zero exit code: 7" in rows["native-fail"]["Failure"], rows["native-fail"]
+    assert "armature-no-such-binary-8481819" in rows["raised-fail"]["Failure"], rows["raised-fail"]
+    assert "At " in rows["raised-fail"]["Failure"] and "char:" in rows["raised-fail"]["Failure"], rows["raised-fail"]
+    assert not re.search(r"At .+?:\d+ char:\d+", "\n".join(proc.stdout.splitlines()[:-1])), proc.stdout
+    assert rows["hand-refusal"]["Failure"] == "custom hand refusal", rows["hand-refusal"]
+
+    # End-to-end receipt Detail on a failing verify.ps1 partial run.
+    root = _scratch_verify(tmp_path)
+    got_verify = _run_verify(root, "-NoSite", "-NoPackage")
+    assert got_verify.returncode == 1, got_verify.stdout + got_verify.stderr
+    receipts = list((root / "outputs" / "verify").glob("*.json"))
+    assert len(receipts) == 1, receipts
+    receipt = json.loads(receipts[0].read_text(encoding="utf-8-sig"))
+    assert all(leg["Detail"] for leg in receipt["legs"]), receipt["legs"]
+
+    # $assertModulesJson previews truncated first non-empty line of $Raw.
+    long_line = "X" * 150
+    preview_script = (
+        _assert_modules_json_source()
+        + f"\n$null = & $assertModulesJson 'wheel' \"`n  {long_line}`n{{}}\"\n"
+        + "[pscustomobject]@{ failure = $script:lastLegFailure } | ConvertTo-Json -Compress\n"
+    )
+    proc_prev = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-Command", preview_script],
+        capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+    )
+    assert proc_prev.returncode == 0, proc_prev.stderr
+    prev_out = json.loads(proc_prev.stdout.splitlines()[-1])["failure"]
+    assert "(first line: " in prev_out and prev_out.endswith("...)"), prev_out
+
+
+@needs_pwsh
+def test_verify_console_wraps_detail_formats_tenths_and_keeps_receipt_full(tmp_path):
+    """F-cc50d058: console strips At-location & wraps <= 90 cols, prints F1 seconds, wraps footer <= 88 cols, and keeps Get-Help."""
+    root = _scratch_verify(tmp_path)
+    if os.name != "nt":
+        # On POSIX hosts, pwsh's NativeCommandProcessor checks executable mode bits (`IsExecutable`);
+        # a 0644 file falls through to `UseShellExecute = true` (`FAIL (no outcome)`) instead of
+        # `Process.Start` raising `ApplicationFailedException` (`FAIL (raised)` with `At ... char:`).
+        for cand in (root / ".venv" / "Scripts" / "python.exe", root / r".venv\Scripts\python.exe"):
+            cand.write_bytes(b"#!/nonexistent/armature-bad-shebang-999\n")
+            cand.chmod(0o755)
+    got = _run_verify(root, "-NoSite", "-NoPackage")
+    assert got.returncode == 1, got.stdout + got.stderr
+    out = got.stdout
+    # Summary elapsed column uses F1 tenths (e.g. `0.0s` / `0.1s`, never ragged `0s`).
+    summary_rows = [
+        ln for ln in out.splitlines()
+        if re.search(r"\bFAIL\s*\(", ln)
+    ]
+    assert len(summary_rows) == 2, summary_rows
+    for row in summary_rows:
+        assert re.search(r"\b\d+\.\ds\s+FAIL", row), row
+    # Console output strips PowerShell's `At <path>:<line> char:<col>` clause and wraps lines.
+    assert not re.search(r"At .+?:\d+ char:\d+", out), out
+    for ln in out.splitlines():
+        if ln.startswith("  leg raised:") or (ln.startswith("    ") and "command in the leg" in ln):
+            assert len(ln) <= 90, f"detail line > 90 cols ({len(ln)}): {ln!r}"
+        if "pinned dependencies" in ln or "python dep audit" in ln or "(-PipAudit;" in ln or "(pass -PipAudit;" in ln:
+            assert len(ln) <= 88, f"footer line > 88 cols ({len(ln)}): {ln!r}"
+    # JSON receipt preserves full untruncated Detail (including At <path>:<line> char:<col>).
+    receipts = list((root / "outputs" / "verify").glob("*.json"))
+    assert len(receipts) == 1, receipts
+    receipt = json.loads(receipts[0].read_text(encoding="utf-8-sig"))
+    assert all("At " in leg["Detail"] and "char:" in leg["Detail"] for leg in receipt["legs"]), receipt["legs"]
+
+    # Get-Help .\verify.ps1 -Full still parses cleanly.
+    help_got = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-Command",
+         f"$h = Get-Help '{VERIFY_PATH}' -Full; if (-not $h.Synopsis) {{ exit 1 }}; "
+         "$names = @($h.parameters.parameter | ForEach-Object { $_.name }); "
+         "Write-Output ($h.Name + '|' + ($names -join ','))"],
+        capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+    )
+    assert help_got.returncode == 0, help_got.stdout + help_got.stderr
+    assert "verify.ps1" in help_got.stdout, help_got.stdout
+    for param_name in ("NoSite", "NoPackage", "PipAudit", "Filter", "Json"):
+        assert param_name in help_got.stdout, (param_name, help_got.stdout)
+
+
+def _scratch_pytest_verify_root(tmp_path):
+    """Scratch repo root with a working `.venv` pytest interpreter and two mini tests."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    root = _scratch_verify(tmp_path, interpreter=False)
+    if os.name == "nt":
+        made = subprocess.run(
+            [sys.executable, "-m", "venv", "--without-pip", str(root / ".venv")],
+            capture_output=True, text=True,
+        )
+        assert made.returncode == 0, made.stdout + made.stderr
+        site_pkgs = next((root / ".venv").rglob("site-packages"))
+        (site_pkgs / "host_pytest.pth").write_text(
+            "\n".join(os.path.abspath(p) for p in sys.path if p) + "\n",
+            encoding="utf-8",
+        )
+    else:
+        import shlex
+
+        nested = root / ".venv" / "Scripts"
+        nested.mkdir(parents=True, exist_ok=True)
+        shim_body = f"#!/bin/sh\nexec {shlex.quote(sys.executable)} \"$@\"\n"
+        for target in (nested / "python.exe", root / r".venv\Scripts\python.exe"):
+            target.write_text(shim_body, encoding="utf-8")
+            target.chmod(0o755)
+
+    tests_dir = root / "tests"
+    tests_dir.mkdir(exist_ok=True)
+    (tests_dir / "test_mini.py").write_text(
+        "def test_alpha_ok():\n"
+        "    assert True\n\n"
+        "def test_beta_unwanted():\n"
+        "    raise AssertionError('unfiltered test executed despite -Filter')\n",
+        encoding="utf-8",
+    )
+    return root
+
+
+@needs_pwsh
+def test_verify_filter_sets_pass_partial_and_json_emits_clean_stdout(tmp_path):
+    """F-5580ce53: -Filter passes -k to both pytest legs, enforces PASS_PARTIAL, and -Json emits receipt on stdout."""
+    # 1. Passing filtered run with -Json: stdout is ONLY parseable JSON, stderr holds console notice,
+    #    overall is PASS_PARTIAL (never PASS), and receipt file matches stdout.
+    root = _scratch_pytest_verify_root(tmp_path / "pass_json")
+    got_json = _run_verify(root, "-Filter", "test_alpha_ok", "-NoSite", "-NoPackage", "-Json")
+    assert got_json.returncode == 0, f"stdout:\n{got_json.stdout}\nstderr:\n{got_json.stderr}"
+    payload = json.loads(got_json.stdout)
+    assert payload["overall"] == "PASS_PARTIAL", payload
+    assert payload["flags"] == {
+        "NoSite": True,
+        "NoPackage": True,
+        "PipAudit": False,
+        "Filter": "test_alpha_ok",
+        "Json": True,
+    }, payload["flags"]
+    assert len(payload["legs"]) == 2, payload["legs"]
+    assert all(leg["Outcome"] == "PASS" and leg["ExitCode"] == 0 for leg in payload["legs"]), payload["legs"]
+    assert "PASS_PARTIAL (-Filter test_alpha_ok)" in got_json.stderr, got_json.stderr
+
+    receipts = list((root / "outputs" / "verify").glob("*.json"))
+    assert len(receipts) == 1, receipts
+    disk_payload = json.loads(receipts[0].read_text(encoding="utf-8-sig"))
+    assert disk_payload == payload
+
+    # 2. Passing filtered run WITHOUT -Json prints PASS_PARTIAL (-Filter ...) notice on stdout.
+    root_text = _scratch_pytest_verify_root(tmp_path / "pass_text")
+    got_text = _run_verify(root_text, "-Filter", "test_alpha_ok", "-NoSite", "-NoPackage")
+    assert got_text.returncode == 0, f"stdout:\n{got_text.stdout}\nstderr:\n{got_text.stderr}"
+    assert "PASS_PARTIAL (-Filter test_alpha_ok)" in got_text.stdout, got_text.stdout
+    disk_text = json.loads(
+        next((root_text / "outputs" / "verify").glob("*.json")).read_text(encoding="utf-8-sig")
+    )
+    assert disk_text["overall"] == "PASS_PARTIAL" and disk_text["flags"]["Json"] is False, disk_text
+
+    # 3. Failing filtered run with -Json exits 1, emits REFUSED JSON on stdout, and runs no unfiltered test.
+    root_fail = _scratch_pytest_verify_root(tmp_path / "fail_json")
+    got_fail = _run_verify(root_fail, "-Filter", "test_beta_unwanted", "-NoSite", "-NoPackage", "-Json")
+    assert got_fail.returncode == 1, f"stdout:\n{got_fail.stdout}\nstderr:\n{got_fail.stderr}"
+    fail_payload = json.loads(got_fail.stdout)
+    assert fail_payload["overall"] == "REFUSED", fail_payload
+    assert all(leg["Outcome"] == "FAIL" for leg in fail_payload["legs"]), fail_payload["legs"]
+
+    # 4. Overall verdict expression never returns PASS when -Filter is non-empty, even with all 4 legs.
+    overall_start = VERIFY.index("$failed = @($results")
+    overall_end = VERIFY.index("# The run as JSON", overall_start)
+    overall_src = VERIFY[overall_start:overall_end]
+    for failed_cnt, no_site, no_pkg, has_flt, expected in (
+        (0, False, False, False, "PASS"),
+        (0, False, False, True, "PASS_PARTIAL"),
+        (0, True, False, False, "PASS_PARTIAL"),
+        (0, False, True, False, "PASS_PARTIAL"),
+        (1, False, False, True, "REFUSED"),
+    ):
+        results_init = "[pscustomobject]@{ Outcome = 'FAIL' }" if failed_cnt else ""
+        verdict = _pwsh_json(
+            f"$results = @({results_init})\n"
+            f"$NoSite = ${str(no_site).lower()}; $NoPackage = ${str(no_pkg).lower()}; "
+            f"$hasFilter = ${str(has_flt).lower()}\n"
+            + overall_src
+            + "\nConvertTo-Json -InputObject $overall -Compress\n"
+        )
+        assert verdict == expected, (failed_cnt, no_site, no_pkg, has_flt, verdict)
+
+

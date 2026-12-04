@@ -160,18 +160,29 @@ def load(path):
     fires inside the irreversible write. The sentence now catches up to the receipt, in
     the shape `route_gates.load_graph` already uses for the same job (`f"{path}: …"`).
     """
-    embedded = getattr(canon_census, "EMBEDDED_SURFACES", {}).get(os.path.basename(path))
-    if embedded is not None:
-        doc = json.loads(json.dumps(embedded))
-    elif not os.path.isfile(path):
-        _raise(f"no canon file {path}", {"path": path, "clause": "missing_file"})
-    else:
+    if isinstance(path, bool) or not isinstance(path, (str, os.PathLike)):
+        _raise(f"no canon file {path!r}", {"path": repr(path), "clause": "missing_file"})
+    try:
+        path = os.fspath(path)
+    except TypeError:
+        _raise(f"no canon file {path!r}", {"path": repr(path), "clause": "missing_file"})
+    if not isinstance(path, str) or not path.strip():
+        _raise(f"no canon file {path!r}", {"path": repr(path), "clause": "missing_file"})
+    if os.path.isfile(path):
         try:
             with open(path, encoding="utf-8") as fh:
                 doc = json.load(fh)
-        except (OSError, json.JSONDecodeError) as err:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
             _raise(f"could not read canon {path}: {err}",
                    {"path": path, "clause": "unreadable"})
+    else:
+        embedded = None
+        if os.path.abspath(os.path.dirname(os.path.abspath(path))) == os.path.abspath(DEFAULT_ROOT):
+            embedded = getattr(canon_census, "EMBEDDED_SURFACES", {}).get(os.path.basename(path))
+        if embedded is not None:
+            doc = json.loads(json.dumps(embedded))
+        else:
+            _raise(f"no canon file {path}", {"path": path, "clause": "missing_file"})
     if not isinstance(doc, dict):
         _raise(f"{path}: canon must be an object, got {type(doc).__name__}",
                {"path": path, "clause": "not_object"})
@@ -216,6 +227,12 @@ def load(path):
                        {"path": path, "id": s["id"], "kind": kind,
                         "known": list(OCCUPANT_KINDS),
                         "clause": "unknown_occupant_kind"})
+            if "phrase" in occ and (not isinstance(occ["phrase"], str)
+                                    or not occ["phrase"].strip()):
+                _raise(f"{path}: surface {s['id']} occupant.phrase must be a non-empty "
+                       f"string, got {occ['phrase']!r}",
+                       {"path": path, "id": s["id"],
+                        "clause": "occupant_phrase_invalid"})
             _check_forbidden(s["id"], occ, path)
         spatial = s.get("spatial")
         if spatial is not None:
@@ -241,6 +258,11 @@ def load(path):
         if not isinstance(c, dict) or "id" not in c or "phrase" not in c:
             _raise(f"{path}: legal_clause {i} needs id and phrase",
                    {"path": path, "index": i,
+                    "clause": "legal_clause_needs_id_and_phrase"})
+        if not isinstance(c["phrase"], str) or not c["phrase"].strip():
+            _raise(f"{path}: legal_clause {i} (id {c['id']!r}) phrase must be a non-empty "
+                   f"string, got {c['phrase']!r}",
+                   {"path": path, "index": i, "id": c["id"],
                     "clause": "legal_clause_needs_id_and_phrase"})
         if c["id"] in cids:
             _raise(f"{path}: duplicate legal_clause id {c['id']}",
@@ -411,6 +433,7 @@ def resolve(subject, *, census=None, search_roots=None):
         tried.append(path)
         if os.path.isfile(path) or (
             not os.path.isabs(rel)
+            and os.path.abspath(root) == os.path.abspath(DEFAULT_ROOT)
             and rel in getattr(canon_census, "EMBEDDED_SURFACES", {})
         ):
             doc = load(path)
@@ -820,19 +843,45 @@ def _gate_out_dir(out_dir):
     """
     if out_dir is None:
         return None
-    path = str(out_dir)
-    if not os.path.exists(path):
-        return path
-    if not os.path.isdir(path):
+    if isinstance(out_dir, bool) or not isinstance(out_dir, (str, os.PathLike)):
         _raise(
-            f"--out {path!r} exists and is not a directory, so the spend cannot land "
-            f"there and `os.listdir` on it raises `NotADirectoryError` — not an "
-            f"`ArmatureError`, so the halt contract's exit-2 receipt branch would be "
-            f"bypassed",
+            f"--out {out_dir!r} is not a valid directory path",
+            {"clause": "out_dir_is_not_a_directory", "out_dir": repr(out_dir),
+             "entries": None},
+        )
+    try:
+        path = os.fspath(out_dir)
+    except TypeError as err:
+        _raise(
+            f"--out {out_dir!r} is not a valid directory path: {err}",
+            {"clause": "out_dir_is_not_a_directory", "out_dir": repr(out_dir),
+             "entries": None, "error": str(err)},
+        )
+    if not isinstance(path, str) or not path.strip():
+        _raise(
+            f"--out must not be an empty or whitespace directory path ({path!r})",
             {"clause": "out_dir_is_not_a_directory", "out_dir": path,
              "entries": None},
         )
-    entries = sorted(os.listdir(path))
+    if not os.path.exists(path):
+        return path
+    if not os.path.isdir(path):
+        # Plain `os.listdir` on an existing file raises `NotADirectoryError` (not an
+        # `ArmatureError`), which would bypass the exit-2 halt receipt branch.
+        _raise(
+            f"--out {path!r} exists and is a file, not a spend directory; "
+            f"pass a fresh or empty directory path",
+            {"clause": "out_dir_is_not_a_directory", "out_dir": path,
+             "entries": None},
+        )
+    try:
+        entries = sorted(os.listdir(path))
+    except OSError as err:
+        _raise(
+            f"--out {path!r} could not be listed: {err}",
+            {"clause": "out_dir_is_not_a_directory", "out_dir": path,
+             "entries": None, "error": str(err)},
+        )
     if entries:
         _raise(
             f"--out {path!r} already holds {len(entries)} entr"

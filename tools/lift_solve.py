@@ -135,13 +135,13 @@ def parse_args(argv=None):
                     help="the SOLVED motion record (armature_core.lift_solve's output): "
                          "landmarks already turned into rotations, with no bpy involved. "
                          "Required unless --retarget is set")
-    ap.add_argument("--retarget", default=None,
-                    help="BVH / FBX / GLB mocap clip to retarget onto the performer "
-                         "(F-97da5a40). Mutually exclusive with --motion; requires "
+    ap.add_argument("--retarget", default=None,  # F-97da5a40
+                    help="BVH / FBX / GLB mocap clip to retarget onto the performer. "
+                         "Mutually exclusive with --motion; requires "
                          "--bone-map and --licence-row")
-    ap.add_argument("--bone-map", default=None,
+    ap.add_argument("--bone-map", default=None,  # F-c743fc7d
                     help="JSON object path OR preset alias (mixamo|gltf-humanoid) mapping "
-                         "sitelist bone name -> source armature bone name (F-c743fc7d). "
+                         "sitelist bone name -> source armature bone name. "
                          "Required with --retarget. Unmapped sitelist bones hold IDENTITY")
     ap.add_argument("--licence-row", default=None,
                     help="license-map.md row id for the clip (required with --retarget); "
@@ -151,10 +151,10 @@ def parse_args(argv=None):
                     help="whether hips translation from the source root survives the "
                          "retarget (default hips_delta_world) or is stripped. Movement-"
                          "library §4: this is a retargeter setting, not a clip property")
-    ap.add_argument("--foot-plant", default="off", choices=("off", "speed"),
+    ap.add_argument("--foot-plant", default="off", choices=("off", "speed"),  # F-63fdb149
                     help="after retarget sampling, pin ankle locals when root speed is "
                          "below threshold (speed) or leave as sampled (off, default) "
-                         "(F-63fdb149 / movement-library §4)")
+                         "(movement-library §4)")
     ap.add_argument("--foot-plant-speed", type=float, default=0.02,
                     help="root travel per frame below which ankles plant when "
                          "--foot-plant=speed (default 0.02 world units)")
@@ -165,9 +165,9 @@ def parse_args(argv=None):
                     help="the GLB to write, carrying the lifted action. Compensator: "
                          "delete it; owner: the executor session")
     # argparse eats leading minus signs: pass any negative value as --key=value.
-    ap.add_argument("--hand-mode", default="mitten", choices=("mitten", "articulated"),
+    ap.add_argument("--hand-mode", default="mitten", choices=("mitten", "articulated"),  # F-30f9bf58
                     help="mitten holds unused finger landmarks; articulated keys HAND_CHAIN "
-                         "sites when the motion record carries them (F-30f9bf58)")
+                         "sites when the motion record carries them")
     ap.add_argument("--fps", type=int, default=16,
                     help="frame rate the action is keyed at (default 16); glTF key times "
                          "are SECONDS, so this must match the record's own rate")
@@ -271,8 +271,14 @@ def resolve_bone_map(path_or_alias):
                 f"({list(BONE_MAP_PRESET_ALIASES)}) nor an existing JSON file",
                 {"clause": "bone_map_not_an_object", "path": os.path.abspath(path)
                  if path else None, "known_presets": list(BONE_MAP_PRESET_ALIASES)})
-        with open(path, encoding="utf-8") as fh:
-            raw = json.load(fh)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                raw = json.load(fh)
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ArmatureError(
+                f"--bone-map={path_or_alias!r} could not be read: {exc}",
+                {"clause": "bone_map_unreadable", "path": os.path.abspath(path),
+                 "error": type(exc).__name__}) from exc
     if not isinstance(raw, dict) or not raw:
         raise ArmatureError(
             f"--bone-map={path_or_alias!r} must be a non-empty JSON object "
@@ -306,8 +312,13 @@ def apply_foot_plant(frames, *, mode="off", speed_threshold=0.02):
             f"--foot-plant={mode!r} is not one of ['off', 'speed']",
             {"clause": "unknown_foot_plant", "foot_plant": mode,
              "known": ["off", "speed"]})
-    thr = float(speed_threshold)
-    if not (thr >= 0.0) or thr != thr:  # NaN guard
+    try:
+        thr = float(speed_threshold)
+    except (TypeError, ValueError) as exc:
+        raise ArmatureError(
+            f"--foot-plant-speed={speed_threshold!r} must be a finite >= 0",
+            {"clause": "foot_plant_speed_not_finite", "speed": speed_threshold}) from exc
+    if not math.isfinite(thr) or thr < 0.0:
         raise ArmatureError(
             f"--foot-plant-speed={speed_threshold!r} must be a finite >= 0",
             {"clause": "foot_plant_speed_not_finite", "speed": speed_threshold})
@@ -813,7 +824,7 @@ def main():
                       else os.path.splitext(out_path)[0] + ".motion.json")
         os.makedirs(os.path.dirname(motion_out) or ".", exist_ok=True)
         with open(motion_out, "w", encoding="utf-8") as fh:
-            json.dump(record, fh, indent=2)
+            json.dump(record, fh, indent=2, allow_nan=False)
         motion_path_abs = motion_out
         motion_sha = _sha256(motion_out)
     else:
@@ -892,7 +903,7 @@ def main():
         side_body["source"]["root_translation_representation"] = (
             retarget_meta["root_translation_representation"])
     with open(side, "w", encoding="utf-8") as fh:
-        json.dump(side_body, fh, indent=2)
+        json.dump(side_body, fh, indent=2, allow_nan=False)
 
     ok = {
         "glb": out_path, "sha256": out_sha, "frames": len(frames), "fps": a.fps,
@@ -901,7 +912,7 @@ def main():
     }
     if motion_path_abs:
         ok["motion"] = motion_path_abs
-    print("LIFT_SOLVE_OK " + json.dumps(ok))
+    print("LIFT_SOLVE_OK " + json.dumps(ok, allow_nan=False))
     return 0
 
 

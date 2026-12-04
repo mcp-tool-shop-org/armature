@@ -969,7 +969,9 @@ PNG_REFUSALS = [
 ]
 
 #: WAVE 37 pin-fix: write_png + read_png both raise PngWriteError; measured raise sites.
-PNG_WRITE_ERROR_RAISE_COUNT = 23
+#: Stage A: _read_chunk propagates path and read_png adds limit/IEND/zlib guards.
+#: Stage B: non-bool/int bit_depth check and atomic write failure wrapper -> 30.
+PNG_WRITE_ERROR_RAISE_COUNT = 30
 
 @pytest.mark.parametrize("clause,arr,depth", PNG_REFUSALS,
                          ids=[c for c, _, _ in PNG_REFUSALS])
@@ -1015,4 +1017,4 @@ def test_the_png_refusal_population_is_derived_and_complete():
         keys = [k.value for k in ev.keys if isinstance(k, ast.Constant)]
         if "path" not in keys:
             pathless.append(owner.get(node, "?"))
-    assert sorted(pathless) == ["_read_chunk"] * 3, pathless
+    assert sorted(pathless) == [], pathless

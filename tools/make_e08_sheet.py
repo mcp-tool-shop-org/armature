@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""make_e08_sheet — the Gate 0 sheet: previz | control | output | reference | provenance.
 
-    python tools\make_e08_sheet.py --previz=<dir> --out=outputs/E08/sheets/E08-gate0.png
+    <venv-python> tools/make_e08_sheet.py --previz=<dir> --out=outputs/E08/sheets/E08-gate0.png
 
 facet ran four arms and two gates before it built a sheet like this, and when the sheet
 finally existed the maintainer read the whole thesis off one panel. So it is built BEFORE any
@@ -116,10 +116,16 @@ def provenance_lines(rec, prompt_id=None, seeds_file=None, gates=None,
         meter = _get(rec, "estimate_credits")
     pose = rec.get("pose_video") if isinstance(rec.get("pose_video"), dict) else {}
     ref = rec.get("reference_image") if isinstance(rec.get("reference_image"), dict) else {}
+    resolved_prompt_id = (
+        prompt_id
+        or _get(rec, "prompt_id", default=None)
+        or _get(rec, "spend", "prompt_id", default=None)
+        or MISSING
+    )
 
     return [
         f"{_get(rec, 'experiment')} PROBE - provenance",
-        f"prompt_id           {prompt_id or MISSING}",
+        f"prompt_id           {resolved_prompt_id}",
         f"seed                {_get(rec, 'seed')}   ({seeds_file or MISSING})",
         f"model               {models.get('unet', MISSING)}",
         f"clip / vae          {models.get('clip', MISSING)} / {models.get('vae', MISSING)}",
@@ -175,10 +181,9 @@ def parse_args(argv=None):
     ap.add_argument("--provenance", default="outputs/E08/route/E08-probe-payload-record.json",
                     help="the run's payload record; every provenance line is READ off it, "
                          "never typed onto the sheet")
-    ap.add_argument("--prompt-id", required=True,
-                    help="the run this sheet shows. Required, and NOT defaulted: a sheet "
-                         "whose provenance block names another run's id is a placeholder "
-                         "shaped like evidence")
+    ap.add_argument("--prompt-id", default=None,
+                    help="the run this sheet shows when --provenance does not carry "
+                         "spend.prompt_id or prompt_id")
     ap.add_argument("--seeds-file", required=True,
                     help="the committed seed registry this run's seed was drawn from")
     ap.add_argument("--previz-label", default="previz (motion ground truth)",
@@ -189,10 +194,63 @@ def parse_args(argv=None):
     return ap.parse_args(argv)
 
 
+def _ellipsize_cv(text, cv2, font_face, font_scale, thickness, max_w):
+    if cv2.getTextSize(text, font_face, font_scale, thickness)[0][0] <= max_w:
+        return text
+    if max_w <= 0:
+        return ""
+    ell = "..."
+    if cv2.getTextSize(ell, font_face, font_scale, thickness)[0][0] > max_w:
+        return ""
+    lo, hi = 0, len(text)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        cand = text[:mid].rstrip() + ell
+        if cv2.getTextSize(cand, font_face, font_scale, thickness)[0][0] <= max_w:
+            lo = mid
+        else:
+            hi = mid - 1
+    return (text[:lo].rstrip() + ell) if lo else ell
+
+
+def _wrap_cv_lines(lines, cv2, font_face, font_scale, thickness, max_w):
+    out = []
+    for line in lines:
+        if not line or cv2.getTextSize(line, font_face, font_scale, thickness)[0][0] <= max_w:
+            out.append(line)
+            continue
+        indent = " " * (len(line) - len(line.lstrip(" ")))
+        words = line.strip().split(" ")
+        cur = indent + words[0]
+        for w in words[1:]:
+            cand = f"{cur} {w}" if cur.strip() else f"{indent}{w}"
+            if cv2.getTextSize(cand, font_face, font_scale, thickness)[0][0] <= max_w:
+                cur = cand
+            else:
+                if cur:
+                    out.append(cur)
+                cur = indent + w
+        while cur and cv2.getTextSize(cur, font_face, font_scale, thickness)[0][0] > max_w:
+            lo, hi = 1, len(cur)
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if cv2.getTextSize(cur[:mid], font_face, font_scale, thickness)[0][0] <= max_w:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            out.append(cur[:lo])
+            cur = indent + cur[lo:]
+        if cur:
+            out.append(cur)
+    return out
+
+
 def label(img, text, cv2):
     o = img.copy()
     cv2.rectangle(o, (0, 0), (o.shape[1], 26), (0, 0, 0), -1)
-    cv2.putText(o, text, (6, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1,
+    display = _ellipsize_cv(text, cv2, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1,
+                            max(1, o.shape[1] - 12))
+    cv2.putText(o, display, (6, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1,
                 cv2.LINE_AA)
     return o
 
@@ -229,8 +287,10 @@ def main(argv=None):
     # Every line below IS read from the run's own record — see `provenance_lines`, and the
     # docstring for what the five literals that used to live here asserted about runs they
     # had never consulted.
-    lines = provenance_lines(rec, prompt_id=a.prompt_id, seeds_file=a.seeds_file,
-                             gates=a.gates)
+    raw_lines = provenance_lines(rec, prompt_id=a.prompt_id, seeds_file=a.seeds_file,
+                                 gates=a.gates)
+    lines = _wrap_cv_lines(raw_lines, cv2, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 1,
+                           max(1, body.shape[1] - 24))
     panel = np.zeros((26 * len(lines) + 24, body.shape[1], 3), np.uint8)
     panel[:] = (18, 18, 20)
     for k, t in enumerate(lines):

@@ -275,6 +275,19 @@ MODEL = {
 }
 
 
+def _validate_face_and_foot_modes(face_mode, foot_mode):
+    if face_mode not in FACE_MODES:
+        raise SolveError(
+            f"face_mode={face_mode!r} is not one of {list(FACE_MODES)}",
+            {"gate": None, "andon": "SolveError", "clause": "unknown_face_mode",
+             "face_mode": face_mode, "known": list(FACE_MODES)})
+    if foot_mode not in FOOT_MODES:
+        raise SolveError(
+            f"foot_mode={foot_mode!r} is not one of {list(FOOT_MODES)}",
+            {"gate": None, "andon": "SolveError", "clause": "unknown_foot_mode",
+             "foot_mode": foot_mode, "known": list(FOOT_MODES)})
+
+
 def model_for(obs, face_mode="hold", foot_mode="ankle_as_toe"):
     """MODEL with optional mid-torso / crown / face / heel unlocks.
 
@@ -287,6 +300,13 @@ def model_for(obs, face_mode="hold", foot_mode="ankle_as_toe"):
     the mapped face sites are present (F-1beb140b). `foot_mode='heel'` gives ankle bones
     a heel twist datum instead of the underdetermined ankle-as-toe default (F-4c9a4d9e).
     """
+    _validate_face_and_foot_modes(face_mode, foot_mode)
+    if obs is not None and not isinstance(obs, dict):
+        raise SolveError(
+            f"model_for obs must be None or a dict of site positions, got "
+            f"{type(obs).__name__}",
+            {"gate": None, "andon": "SolveError",
+             "clause": "model_obs_not_a_dict", "got_type": type(obs).__name__})
     model = dict(MODEL)
     if obs is not None and "mid_torso" in obs:
         model["spine"] = ("direction", "mid_torso", "shoulder_mid", LATERAL_AXIS)
@@ -337,9 +357,34 @@ def _norm(a):
     return math.sqrt(_dot(a, a))
 
 
+def _require_finite_vec3(v, what):
+    ok = (
+        hasattr(v, "__len__")
+        and not isinstance(v, (str, bytes, dict))
+        and len(v) == 3
+    )
+    coords = None
+    if ok:
+        try:
+            vals = (v[0], v[1], v[2])
+            if not any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in vals):
+                fvals = (float(vals[0]), float(vals[1]), float(vals[2]))
+                if all(math.isfinite(c) for c in fvals):
+                    coords = fvals
+        except (TypeError, ValueError, OverflowError):
+            coords = None
+    if coords is None:
+        raise SolveError(
+            f"{what} is not a finite 3-vector: {v!r}",
+            {"gate": None, "andon": "SolveError",
+             "clause": "direction_not_finite", "what": what, "value": repr(v)})
+    return coords
+
+
 def _unit(a, what="a direction"):
+    a = _require_finite_vec3(a, what)
     n = _norm(a)
-    if n < 1e-12:
+    if not math.isfinite(n) or n < 1e-12:
         raise SolveError(f"{what} has zero length; it cannot be normalised",
             {"gate": None, "andon": "SolveError",
              "clause": "vector_has_zero_length"})
@@ -404,6 +449,11 @@ def geodesic_deg(a, b):
     """
     r = mat_mul(mat_t(a), b)
     tr = r[0][0] + r[1][1] + r[2][2]
+    if not math.isfinite(tr):
+        raise SolveError(
+            f"geodesic_deg received non-finite rotation trace {tr!r}",
+            {"gate": None, "andon": "SolveError",
+             "clause": "geodesic_trace_not_finite", "trace": repr(tr)})
     return math.degrees(math.acos(max(-1.0, min(1.0, (tr - 1.0) / 2.0))))
 
 
@@ -415,8 +465,11 @@ def frame_from(x_hint, y_hint, what="a frame"):
     they share, and wrong the moment they stop sharing it.
     """
     ex = _unit(x_hint, f"{what}: the x hint")
+    y_hint = _require_finite_vec3(y_hint, f"{what}: the y hint")
     y = _sub(y_hint, _scale(ex, _dot(y_hint, ex)))
-    if _norm(y) < 1e-9 * max(_norm(y_hint), 1e-12):
+    yn = _norm(y)
+    yhn = _norm(y_hint)
+    if not math.isfinite(yn) or not math.isfinite(yhn) or yn < 1e-9 * max(yhn, 1e-12):
         raise SolveError(f"{what}: the y hint is parallel to the x hint, so the frame is "
                          f"degenerate and any rotation read from it would be noise",
             {"gate": None, "andon": "SolveError",
@@ -488,6 +541,14 @@ def sites_from_landmarks(world_landmarks):
     the caller's business — `convert_axes` is where that is dealt with, and it is measured
     rather than assumed.
     """
+    if (isinstance(world_landmarks, (str, bytes, dict))
+            or not hasattr(world_landmarks, "__len__")):
+        raise SolveError(
+            f"expected a sequence of {len(POSE_LANDMARKS)} world landmarks, got "
+            f"{type(world_landmarks).__name__}",
+            {"gate": None, "andon": "SolveError",
+             "clause": "landmark_list_not_a_sequence",
+             "got_type": type(world_landmarks).__name__})
     if len(world_landmarks) != len(POSE_LANDMARKS):
         raise SolveError(
             f"expected {len(POSE_LANDMARKS)} world landmarks, got {len(world_landmarks)}; "
@@ -496,8 +557,8 @@ def sites_from_landmarks(world_landmarks):
              "clause": "landmark_list_is_partial"})
     out = {}
     for site, idx in SITE_FROM_LANDMARK.items():
-        p = world_landmarks[idx]
-        out[site] = (float(p[0]), float(p[1]), float(p[2]))
+        out[site] = _require_finite_vec3(
+            world_landmarks[idx], f"world_landmarks[{idx}] ({site})")
     return out
 
 
@@ -522,6 +583,43 @@ def hip_center(sites):
 
 # ------------------------------------------------------------------------ the solve
 
+def _require_root_vec3(raw_root, source):
+    """Validate a root_provider 3-vector: length 3, non-bool, numeric, and finite."""
+    if (
+        not hasattr(raw_root, "__len__")
+        or isinstance(raw_root, (str, bytes, dict))
+        or len(raw_root) != 3
+    ):
+        raise SolveError(
+            f"root_provider root must be length 3, got {raw_root!r}",
+            {"gate": None, "andon": "SolveError",
+             "clause": "root_provider_root_not_3vector", "root": repr(raw_root)})
+    coords = []
+    for v in raw_root:
+        if isinstance(v, bool) or type(v).__name__ == "bool_":
+            raise SolveError(
+                f"root_provider root {raw_root!r} is not a finite 3-vector",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_root_not_finite",
+                 "source": source, "root": repr(raw_root)})
+        try:
+            fv = float(v)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise SolveError(
+                f"root_provider root {raw_root!r} is not a finite 3-vector",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_root_not_finite",
+                 "source": source, "root": repr(raw_root)}) from exc
+        if not math.isfinite(fv):
+            raise SolveError(
+                f"root_provider root {raw_root!r} is not a finite 3-vector",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_root_not_finite",
+                 "source": source, "root": repr(raw_root)})
+        coords.append(fv)
+    return coords
+
+
 def resolve_root_provider(root_provider, rest, obs, hips_delta):
     """Resolve an optional metric root stream (F-e1d071d0).
 
@@ -538,8 +636,15 @@ def resolve_root_provider(root_provider, rest, obs, hips_delta):
     if root_provider is None:
         return list(hips_delta), "hips_delta_non_metric"
     if callable(root_provider):
-        root, source = root_provider(rest, obs, hips_delta)
-        return [float(v) for v in root], str(source)
+        try:
+            root_raw, source_raw = root_provider(rest, obs, hips_delta)
+        except (TypeError, ValueError) as exc:
+            raise SolveError(
+                f"root_provider callable must return (root_xyz, source_name): {exc}",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_unreadable"}) from exc
+        source = str(source_raw)
+        return _require_root_vec3(root_raw, source), source
     if not isinstance(root_provider, dict) or "source" not in root_provider:
         raise SolveError(
             f"root_provider must be None, a dict with 'source', or a callable; got "
@@ -554,16 +659,32 @@ def resolve_root_provider(root_provider, rest, obs, hips_delta):
             f"root_provider source={source!r} needs a 'root' [x,y,z] vector",
             {"gate": None, "andon": "SolveError",
              "clause": "root_provider_missing_root", "source": source})
-    root = [float(v) for v in root_provider["root"]]
-    if len(root) != 3:
-        raise SolveError(
-            f"root_provider root must be length 3, got {root!r}",
-            {"gate": None, "andon": "SolveError",
-             "clause": "root_provider_root_not_3vector", "root": root})
+    root = _require_root_vec3(root_provider["root"], source)
     if source == "image_trajectory" and "scale" in root_provider:
-        scale = float(root_provider["scale"])
-        root = [v * scale for v in root]
-        return root, "image_trajectory_scaled"
+        raw_scale = root_provider["scale"]
+        try:
+            scale = (
+                float("nan")
+                if isinstance(raw_scale, bool) or type(raw_scale).__name__ == "bool_"
+                else float(raw_scale)
+            )
+        except (TypeError, ValueError, OverflowError):
+            scale = float("nan")
+        if not math.isfinite(scale) or scale <= 0.0:
+            raise SolveError(
+                f"root_provider image_trajectory scale={raw_scale!r} must be a positive "
+                f"finite number",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_scale_not_positive",
+                 "source": source, "scale": repr(raw_scale)})
+        scaled = [v * scale for v in root]
+        if not all(math.isfinite(v) for v in scaled):
+            raise SolveError(
+                "root_provider image_trajectory scaled root overflowed to non-finite",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "root_provider_root_not_finite",
+                 "source": source, "root": repr(root), "scale": scale})
+        return scaled, "image_trajectory_scaled"
     if source in ("walk_gait", "image_trajectory", "depth_hips"):
         return root, source
     raise SolveError(
@@ -573,23 +694,18 @@ def resolve_root_provider(root_provider, rest, obs, hips_delta):
          "clause": "root_provider_unknown_source", "source": source})
 
 
-def site_map_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_as_toe"):
-    """SITE_FROM_LANDMARK, extended for articulated hands / face landmarks / heels."""
+def _validate_hand_mode(hand_mode):
     if hand_mode not in ("mitten", "articulated"):
         raise SolveError(
             f"hand_mode={hand_mode!r} is not one of ['mitten', 'articulated']",
             {"gate": None, "andon": "SolveError", "clause": "unknown_hand_mode",
              "hand_mode": hand_mode})
-    if face_mode not in FACE_MODES:
-        raise SolveError(
-            f"face_mode={face_mode!r} is not one of {list(FACE_MODES)}",
-            {"gate": None, "andon": "SolveError", "clause": "unknown_face_mode",
-             "face_mode": face_mode, "known": list(FACE_MODES)})
-    if foot_mode not in FOOT_MODES:
-        raise SolveError(
-            f"foot_mode={foot_mode!r} is not one of {list(FOOT_MODES)}",
-            {"gate": None, "andon": "SolveError", "clause": "unknown_foot_mode",
-             "foot_mode": foot_mode, "known": list(FOOT_MODES)})
+
+
+def site_map_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_as_toe"):
+    """SITE_FROM_LANDMARK, extended for articulated hands / face landmarks / heels."""
+    _validate_hand_mode(hand_mode)
+    _validate_face_and_foot_modes(face_mode, foot_mode)
     mapping = dict(SITE_FROM_LANDMARK)
     if hand_mode == "articulated":
         # Index→name kept for landmark-index callers (wave-34 pin); site→index is what
@@ -615,6 +731,8 @@ def site_map_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_as_toe")
 
 def unused_landmarks_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_as_toe"):
     """UNUSED_LANDMARKS with mode-unlocked indices removed."""
+    _validate_hand_mode(hand_mode)
+    _validate_face_and_foot_modes(face_mode, foot_mode)
     unused = dict(UNUSED_LANDMARKS)
     if hand_mode == "articulated":
         for idx in HAND_SITES_WHEN_ARTICULATED:
@@ -628,6 +746,34 @@ def unused_landmarks_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_
     return unused
 
 
+def _require_finite_sites(sites, site_map, table_name):
+    site_names = [s for s in site_map if isinstance(s, str)]
+    names = list(dict.fromkeys(
+        site_names + [opt for opt in OPTIONAL_TORSO_LANDMARKS if opt in sites]
+    ))
+    for s in names:
+        v = sites[s]
+        ok = (
+            hasattr(v, "__len__")
+            and not isinstance(v, (str, bytes, dict))
+            and len(v) == 3
+        )
+        finite = False
+        if ok:
+            try:
+                vals = (v[0], v[1], v[2])
+                if not any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in vals):
+                    finite = all(math.isfinite(float(c)) for c in vals)
+            except (TypeError, ValueError, OverflowError):
+                finite = False
+        if not finite:
+            raise SolveError(
+                f"{table_name} site {s!r} coordinate {v!r} is not a finite 3-vector",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "site_not_finite", "table": table_name,
+                 "site": s, "value": repr(v)})
+
+
 def solve_frame(rest, obs, root_provider=None, hand_mode="mitten",
                 face_mode="hold", foot_mode="ankle_as_toe"):
     """Joint rotations on the 22-bone rig from one frame of observed site positions.
@@ -639,10 +785,19 @@ def solve_frame(rest, obs, root_provider=None, hand_mode="mitten",
                    `armature_core.walk.rotation_matrix` produces, so the applier, the
                    authored ground truth and this solve all speak one language;
       * `total`  — bone -> 3x3 accumulated rotation (parent-composed);
-      * `root`   — the hips' translation, which root source produced it, and what it
-                   does and does not mean (F-e1d071d0);
+      * `root`   — `{hips_delta_translation, translation, source, means}`: the hips'
+                   translation, which root source produced it, and what it does and does
+                   not mean (F-e1d071d0);
       * `underdetermined` — bone -> why its twist was not recovered;
-      * `held`   — bone -> why it carries no rotation at all.
+      * `twist_conditioning` — bone -> sine of the observed bend angle (`[0, 1]`);
+      * `held`   — bone -> why it carries no rotation at all;
+      * `solved` — bone -> solve rule (`"frame"` or `"direction"`);
+      * `held_bones` / `solved_bones` — sorted bone-name lists for held vs solved sets;
+      * `face_held` / `face_solved` — sorted subsets of `FACE_BONES` held vs solved;
+      * `optional_landmarks_used` — sorted optional torso landmarks (`mid_torso`, `crown`)
+                   present in `obs`;
+      * `hand_mode`, `face_mode`, `foot_mode`, `foot_provenance`, `tool_version` — active
+                   mode flags and provenance tags.
 
     `root_provider` supplies optional metric locomotion (walk gait root, image-space
     trajectory + scale, or depth-metered hips). Resample already lerps `root` — this
@@ -660,17 +815,18 @@ def solve_frame(rest, obs, root_provider=None, hand_mode="mitten",
     Nothing here is a gate. `round_trip_report` is where a defect raises.
     """
     site_map = site_map_for(hand_mode, face_mode=face_mode, foot_mode=foot_mode)
-    missing = [s for s in site_map if s not in obs]
+    site_names = [s for s in site_map if isinstance(s, str)]
+    missing = [s for s in site_names if s not in obs]
     if missing:
         raise SolveError(f"observed sites missing: {sorted(missing)}; the solve would place "
                          f"those joints at invented positions with nothing pointing at it",
             {"gate": None, "andon": "SolveError",
-             "clause": "observed_sites_missing"})
-    rest_missing = [s for s in site_map if s not in rest]
+             "clause": "observed_sites_missing", "missing": sorted(missing)})
+    rest_missing = [s for s in site_names if s not in rest]
     if rest_missing:
         raise SolveError(f"the rest landmark table is missing {sorted(rest_missing)}",
             {"gate": None, "andon": "SolveError",
-             "clause": "rest_landmarks_missing"})
+             "clause": "rest_landmarks_missing", "missing": sorted(rest_missing)})
 
     # Optional mid_torso / crown must exist on BOTH rest and obs when unlocking spine/neck.
     for opt in OPTIONAL_TORSO_LANDMARKS:
@@ -680,6 +836,9 @@ def solve_frame(rest, obs, root_provider=None, hand_mode="mitten",
                 f"not; unlocking spine/neck needs the same site on both sides",
                 {"gate": None, "andon": "SolveError",
                  "clause": "optional_landmark_missing_from_rest", "site": opt})
+
+    _require_finite_sites(rest, site_map, "rest")
+    _require_finite_sites(obs, site_map, "obs")
 
     r = _derived_points(rest)
     o = _derived_points(obs)
@@ -926,7 +1085,7 @@ def round_trip_report(rest, obs, solved, diagonal, tol_frac=ROUND_TRIP_TOL_FRAC,
     grep result. `tests/test_lift_solve.py` now derives the anchors from `tools/` and
     asserts these docstrings name them, so the fifth stale one cannot be written.
 
-    `raise_on_fail` survives only to REFUSE: passing True raises `TypeError` naming the
+    `raise_on_fail` survives only to REFUSE: passing True raises `SolveError` naming the
     gate, so an old call cannot quietly get a diagnostic where it asked for an andon.
 
     The tolerance is a fraction of the character's own bbox diagonal. `within_tolerance`
@@ -940,8 +1099,35 @@ def round_trip_report(rest, obs, solved, diagonal, tol_frac=ROUND_TRIP_TOL_FRAC,
             "round_trip_report is a diagnostic and cannot be armed; call "
             "gate_round_trip(rest, obs, solved, diagonal[, tol_frac]) - it has no flag",
             {"gate": None, "andon": "SolveError", "clause": "diagnostic_cannot_be_armed"})
-    got = fk_sites(rest, solved)
+    diagonal = require_finite(
+        "bbox_diagonal",
+        repr(diagonal) if isinstance(diagonal, bool) or type(diagonal).__name__ == "bool_" else diagonal,
+        SolveError,
+        {"gate": None, "andon": "SolveError",
+         "clause": "round_trip_diagonal_not_positive"},
+        positive=True,
+    )
+    tol_frac = require_finite(
+        "tol_frac",
+        repr(tol_frac) if isinstance(tol_frac, bool) or type(tol_frac).__name__ == "bool_" else tol_frac,
+        SolveError,
+        {"gate": None, "andon": "SolveError",
+         "clause": "round_trip_tol_frac_not_finite"},
+        positive=False,
+    )
+    if tol_frac < 0.0:
+        raise SolveError(
+            f"round_trip_report tol_frac={tol_frac!r} must be non-negative",
+            {"gate": None, "andon": "SolveError",
+             "clause": "round_trip_tol_frac_negative", "tol_frac": tol_frac})
     tol = tol_frac * diagonal
+    if not math.isfinite(tol):
+        raise SolveError(
+            f"round_trip_report tol_frac={tol_frac!r} * diagonal={diagonal!r} is not finite",
+            {"gate": None, "andon": "SolveError",
+             "clause": "round_trip_tolerance_overflow",
+             "tol_frac": tol_frac, "diagonal": diagonal})
+    got = fk_sites(rest, solved)
     # The population this report claims to cover, written down before it is walked
     # (F-1831f75d). `n_sites` used to ride the evidence alone and nothing compared it to
     # the registered population, so a shrinking comparison carried an unchanged verdict:
@@ -1099,6 +1285,11 @@ def bone_length_residuals(rest, obs):
     skeleton. Reported per structure and as a fraction of that bone's own rest length —
     never as a length in metres, and never as one number for the whole figure.
     """
+    if not isinstance(rest, dict) or not isinstance(obs, dict):
+        raise SolveError(
+            "bone_length_residuals requires dict site tables for rest and obs",
+            {"gate": None, "andon": "SolveError",
+             "clause": "residuals_sites_not_a_dict"})
     out = {}
     for bone in _bones():
         rule = MODEL.get(bone.name)
@@ -1108,12 +1299,25 @@ def bone_length_residuals(rest, obs):
         head = bone.head
         if head not in obs or tail not in obs:
             continue
-        rest_len = _norm(_sub(rest[tail], rest[head]))
-        obs_len = _norm(_sub(obs[tail], obs[head]))
-        if rest_len <= 0:
-            raise SolveError(f"bone {bone.name!r} has zero rest length",
+        if head not in rest or tail not in rest:
+            raise SolveError(
+                f"rest landmarks missing {head!r} or {tail!r} for bone {bone.name!r}",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "residuals_missing_rest_site", "bone": bone.name})
+        r_head = _require_finite_vec3(rest[head], f"rest[{head!r}]")
+        r_tail = _require_finite_vec3(rest[tail], f"rest[{tail!r}]")
+        o_head = _require_finite_vec3(obs[head], f"obs[{head!r}]")
+        o_tail = _require_finite_vec3(obs[tail], f"obs[{tail!r}]")
+        rest_len = _norm(_sub(r_tail, r_head))
+        obs_len = _norm(_sub(o_tail, o_head))
+        if not math.isfinite(rest_len) or rest_len <= 0:
+            raise SolveError(f"bone {bone.name!r} has non-positive or non-finite rest length",
                 {"gate": None, "andon": "SolveError",
                  "clause": "bone_has_zero_rest_length"})
+        if not math.isfinite(obs_len):
+            raise SolveError(f"bone {bone.name!r} observed segment overflowed float range",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "observed_bone_length_not_finite", "bone": bone.name})
         out[bone.name] = {
             "rest_length": rest_len, "observed_length": obs_len,
             "residual_fraction": (obs_len - rest_len) / rest_len,
@@ -1131,20 +1335,35 @@ def validate_motion_record(frames):
     Either produces a clip that plays, exports, and passes every count-based check, and
     the stutter reads as the lift being noisy rather than as a frame that never arrived.
     """
+    if not isinstance(frames, list):
+        raise SolveGate(
+            f"the motion record 'frames' must be a list of frame dicts, got "
+            f"{type(frames).__name__}",
+            {"clause": "motion_record_frames_not_a_list",
+             "gate": "SOLVE", "andon": "SolveGate",
+             "got_type": type(frames).__name__})
     if not frames:
         raise SolveGate(f"the motion record carries no frames (n={len(frames)})",
                         {"clause": "motion_record_has_no_frames",
              "gate": "SOLVE", "andon": "SolveGate", "n": 0})
     for i, fr in enumerate(frames):
-        if fr.get("frame") != i:
+        if not isinstance(fr, dict):
+            raise SolveGate(
+                f"motion record entry {i} must be a dict, got {type(fr).__name__}",
+                {"clause": "motion_record_frame_not_a_dict",
+                 "gate": "SOLVE", "andon": "SolveGate",
+                 "index": i, "got_type": type(fr).__name__})
+        frame_idx = fr.get("frame")
+        if isinstance(frame_idx, bool) or frame_idx != i:
             raise SolveGate(
                 f"the solved frames are not a contiguous run from 0: entry {i} says frame "
-                f"{fr.get('frame')!r}. A gap filled by the neighbouring pose would play as "
+                f"{frame_idx!r}. A gap filled by the neighbouring pose would play as "
                 f"a stutter and be read as detector noise",
                 {"clause": "frames_are_not_contiguous",
                  "gate": "SOLVE", "andon": "SolveGate",
-                 "index": i, "says": fr.get("frame"), "n": len(frames)})
-        local = fr.get("local") or {}
+                 "index": i, "says": frame_idx, "n": len(frames)})
+        raw_local = fr.get("local")
+        local = raw_local if isinstance(raw_local, dict) else {}
         missing = [b for b in sitelist.ALL_NAMES if b not in local]
         if missing:
             raise SolveGate(
@@ -1152,14 +1371,63 @@ def validate_motion_record(frames):
                 f"hold its previous pose while every gate downstream stayed green",
                 {"clause": "frame_is_missing_a_bone",
                  "gate": "SOLVE", "andon": "SolveGate", "frame": i, "missing": missing})
+        root = fr.get("root")
+        root_ok = isinstance(root, (list, tuple)) and len(root) == 3
+        if root_ok:
+            try:
+                root_ok = not any(
+                    isinstance(v, bool) or type(v).__name__ == "bool_"
+                    for v in root
+                ) and all(math.isfinite(float(v)) for v in root)
+            except (TypeError, ValueError, OverflowError):
+                root_ok = False
+        if not root_ok:
+            raise SolveGate(
+                f"frame {i} root {root!r} is not a finite 3-vector; a missing or "
+                f"non-finite root leaves translation unanchored across the clip",
+                {"clause": "root_is_not_a_3_vector",
+                 "gate": "SOLVE", "andon": "SolveGate", "frame": i,
+                 "root": repr(root)})
     return {"gate": "SOLVE", "andon": "SolveGate", "n_frames": len(frames),
             "verdict": f"{len(frames)} contiguous frames, all {len(sitelist.ALL_NAMES)} "
                        f"registered bones present on each"}
 
 
-def _as_rotation_matrix(m):
-    """Accept a 3x3 nested list/tuple as the motion-record stores it."""
-    return tuple(tuple(float(v) for v in row) for row in m)
+def _as_rotation_matrix(m, where=None, frame=None, bone=None):
+    """Accept a 3x3 nested list/tuple or a (3, 3) numeric array."""
+    is_array_3x3 = (
+        getattr(m, "shape", None) == (3, 3)
+        and getattr(getattr(m, "dtype", None), "kind", None) != "b"
+    )
+    ok = is_array_3x3 or (isinstance(m, (list, tuple)) and len(m) == 3)
+    rows = []
+    if ok:
+        for row in m:
+            row_ok = (
+                is_array_3x3
+                or (isinstance(row, (list, tuple)) and len(row) == 3)
+                or (getattr(row, "shape", None) == (3,)
+                    and getattr(getattr(row, "dtype", None), "kind", None) != "b")
+            )
+            if not row_ok:
+                ok = False
+                break
+            if any(isinstance(v, bool) or type(v).__name__ == "bool_" for v in row):
+                ok = False
+                break
+            try:
+                rows.append(tuple(float(v) for v in row))
+            except (TypeError, ValueError, OverflowError):
+                ok = False
+                break
+    if not ok:
+        prefix = f"{where}: " if where is not None else ""
+        raise SolveGate(
+            f"{prefix}rotation matrix {m!r} is not a numeric 3x3 sequence or (3, 3) array",
+            {"clause": "motion_record_unreadable",
+             "gate": "SOLVE", "andon": "SolveGate",
+             "where": where, "frame": frame, "bone": bone})
+    return tuple(rows)
 
 
 def require_motion_rotations(frames):
@@ -1168,12 +1436,24 @@ def require_motion_rotations(frames):
     Lazy-imports `resample.require_rotation` so this module stays importable without
     pulling the resampler's andons into every lift caller.
     """
+    if not isinstance(frames, (list, tuple)) or not frames:
+        raise SolveGate(
+            f"require_motion_rotations requires a non-empty list of frame dicts, got "
+            f"{type(frames).__name__} of len {len(frames) if hasattr(frames, '__len__') and not isinstance(frames, (str, bytes, dict)) else 0}",
+            {"clause": "motion_rotations_empty",
+             "gate": "SOLVE", "andon": "SolveGate"})
     from .resample import require_rotation
     for i, fr in enumerate(frames):
-        local = fr.get("local") or {}
+        if not isinstance(fr, dict) or not isinstance(fr.get("local"), dict):
+            raise SolveGate(
+                f"require_motion_rotations frame {i} must be a dict with a 'local' dict",
+                {"clause": "motion_rotations_frame_invalid",
+                 "gate": "SOLVE", "andon": "SolveGate", "frame": i})
+        local = fr["local"]
         for name, mat in local.items():
-            require_rotation(_as_rotation_matrix(mat), f"frame {i}, bone {name!r}")
-    return {"n_frames": len(frames), "n_bones": len(frames[0].get("local") or {})}
+            loc = f"frame {i}, bone {name!r}"
+            require_rotation(_as_rotation_matrix(mat, where=loc, frame=i, bone=name), loc)
+    return {"n_frames": len(frames), "n_bones": len(frames[0]["local"])}
 
 
 def dump_motion_record(frames, *, tool=None, tool_version=None, extra=None):
@@ -1191,29 +1471,68 @@ def dump_motion_record(frames, *, tool=None, tool_version=None, extra=None):
         "frames": frames,
         "validate": gate,
     }
+    reserved = ("motion_schema", "tool", "tool_version", "frames", "validate")
     if extra:
         for k, v in extra.items():
             if k in out:
                 raise SolveError(
-                    f"dump_motion_record extra key {k!r} collides with the schema",
+                    f"dump_motion_record extra key {k!r} collides with reserved schema "
+                    f"keys {list(reserved)}",
                     {"gate": None, "andon": "SolveError",
-                     "clause": "motion_record_extra_key_collision", "key": k})
+                     "clause": "motion_record_extra_key_collision", "key": k,
+                     "reserved": list(reserved)})
             out[k] = v
     return out
 
 
 def save_motion_record(path, frames, *, tool=None, tool_version=None, extra=None):
-    """Write a validated motion record JSON. Creates parent dirs."""
+    """Write a validated motion record JSON atomically. Creates parent dirs."""
     import json
     import os
+    import tempfile
     record = dump_motion_record(
         frames, tool=tool, tool_version=tool_version, extra=extra)
-    parent = os.path.dirname(os.path.abspath(path))
-    if parent:
+    try:
+        payload = json.dumps(record, indent=2, allow_nan=False)
+    except (ValueError, TypeError) as exc:
+        raise SolveError(
+            f"{path}: motion record cannot be serialised as strict JSON ({exc})",
+            {"gate": None, "andon": "SolveError",
+             "clause": "motion_record_not_json_serialisable",
+             "path": str(path)}) from exc
+    tmp_path = None
+    try:
+        abs_path = os.path.abspath(os.fspath(path))
+        parent = os.path.dirname(abs_path) or "."
+        base = os.path.basename(abs_path)
         os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(record, fh, indent=2)
+        fd, tmp_path = tempfile.mkstemp(prefix=f".{base}.", suffix=".tmp", dir=parent)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+        os.replace(tmp_path, abs_path)
+        tmp_path = None
+    except (OSError, TypeError) as exc:
+        raise SolveError(
+            f"{path}: failed to write motion record ({exc})",
+            {"gate": None, "andon": "SolveError",
+             "clause": "motion_record_write_failed",
+             "path": str(path)}) from exc
+    finally:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
     return record
+
+
+def _reject_motion_json_constant(tok, path):
+    raise SolveGate(
+        f"{path}: motion record contains non-finite JSON constant {tok!r}",
+        {"clause": "motion_record_non_finite_constant",
+         "gate": "SOLVE", "andon": "SolveGate",
+         "constant": tok, "path": str(path)})
 
 
 def load_motion_record(path):
@@ -1224,18 +1543,27 @@ def load_motion_record(path):
     next save is versioned. A future schema (> MOTION_SCHEMA) is refused by name.
     """
     import json
-    with open(path, encoding="utf-8") as fh:
-        doc = json.load(fh)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(
+                fh,
+                parse_constant=lambda tok: _reject_motion_json_constant(tok, path),
+            )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise SolveGate(
+            f"{path}: failed to read motion record JSON ({exc})",
+            {"clause": "motion_record_unreadable",
+             "gate": "SOLVE", "andon": "SolveGate", "path": str(path)}) from exc
     if not isinstance(doc, dict) or "frames" not in doc:
         raise SolveGate(
             f"{path}: motion record is not an object with a 'frames' list",
             {"clause": "motion_record_unreadable",
              "gate": "SOLVE", "andon": "SolveGate", "path": str(path)})
     schema = doc.get("motion_schema", 1)
-    try:
-        schema_i = int(schema)
-    except (TypeError, ValueError):
+    if isinstance(schema, bool) or not isinstance(schema, int):
         schema_i = -1
+    else:
+        schema_i = schema
     if schema_i < 1:
         raise SolveGate(
             f"{path}: motion_schema {schema!r} is not a positive integer",

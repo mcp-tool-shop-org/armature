@@ -1,4 +1,5 @@
 #requires -Version 7.4
+
 <#
 .SYNOPSIS
   One command that runs everything CI runs, plus the site build, and refuses on any leg.
@@ -103,22 +104,46 @@
   summary prints exercised vs not so a green run without this flag cannot be read as
   having cleared the CI pip-audit gate.
 
+.PARAMETER Filter
+  Optional pytest `-k` expression passed to Leg 1 (`tests`) and Leg 2 (`tests under -O`).
+  When non-empty, `overall` in the verification receipt is always `PASS_PARTIAL` (never
+  `PASS`), with a console notice so a filtered run cannot be read as full-suite clearance.
+
+.PARAMETER Json
+  Emit the verification receipt JSON object to stdout after writing
+  `outputs/verify/<stamp>.json`. Normal console output is routed to stderr so stdout
+  stays cleanly parseable JSON.
+
 .EXAMPLE
   pwsh -NoProfile -File .\verify.ps1
+
+.EXAMPLE
   pwsh -NoProfile -File .\verify.ps1 -NoSite
+
+.EXAMPLE
   pwsh -NoProfile -File .\verify.ps1 -PipAudit
+
+.EXAMPLE
+  pwsh -NoProfile -File .\verify.ps1 -Filter test_launcher -NoSite -NoPackage
+
+.EXAMPLE
+  pwsh -NoProfile -File .\verify.ps1 -Filter test_launcher -NoSite -NoPackage -Json
 #>
 [CmdletBinding()]
 param(
     [switch]$NoSite,
     [switch]$NoPackage,
-    [switch]$PipAudit
+    [switch]$PipAudit,
+    [string]$Filter = '',
+    [switch]$Json
 )
 
 $ErrorActionPreference = 'Continue'
 $repo = $PSScriptRoot
 $python = Join-Path $repo '.venv\Scripts\python.exe'
 $verifyStartedUtc = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+$hasFilter = -not [string]::IsNullOrWhiteSpace($Filter)
+if (-not $hasFilter) { $Filter = '' }
 
 $results = [System.Collections.Generic.List[object]]::new()
 
@@ -127,8 +152,13 @@ function Invoke-Leg {
         [string]$Name,
         [scriptblock]$Body
     )
-    Write-Host ''
-    Write-Host "──────── $Name" -ForegroundColor Cyan
+    if ($script:Json) {
+        [Console]::Error.WriteLine('')
+        [Console]::Error.WriteLine("──────── $Name")
+    } else {
+        Write-Host ''
+        Write-Host "──────── $Name" -ForegroundColor Cyan
+    }
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
 
     # A leg's outcome is RECORDED, never inherited. PowerShell does not clear $LASTEXITCODE
@@ -192,18 +222,71 @@ function Invoke-Leg {
     # command that failed, which is the claim a leg makes about all of its commands.
     $NO_OUTCOME = 253
     $global:LASTEXITCODE = $null
+    $script:lastLegFailure = $null
     $code = $null
     $raised = $false
+    $failureMessage = $null
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $true
     try {
-        & $Body
+        if ($script:Json) {
+            & $Body 6>&1 | ForEach-Object { [Console]::Error.WriteLine($_) }
+        } else {
+            & $Body
+        }
         $code = $global:LASTEXITCODE
+        if (($null -ne $code) -and ($code -ne 0) -and (-not $failureMessage)) {
+            $failureMessage = if ($script:lastLegFailure) {
+                $script:lastLegFailure
+            } else {
+                "command exited $code"
+            }
+        }
     } catch [System.Management.Automation.NativeCommandExitException] {
         $code = $_.Exception.ExitCode
-        Write-Host "  command exited $code : $($_.Exception.Message)" -ForegroundColor Red
+        $loc = if ($_.InvocationInfo -and $_.InvocationInfo.Line) {
+            ($_.InvocationInfo.Line -split '\r?\n')[0].Trim()
+        } elseif ($_.ScriptStackTrace) {
+            ($_.ScriptStackTrace -split '\r?\n')[0].Trim()
+        } else {
+            ''
+        }
+        $failureMessage = if ($loc) {
+            "$($_.Exception.Message) [$loc]"
+        } else {
+            $_.Exception.Message
+        }
+        if ($script:Json) {
+            [Console]::Error.WriteLine("  command exited $code : $($_.Exception.Message)")
+        } else {
+            Write-Host "  command exited $code : $($_.Exception.Message)" -ForegroundColor Red
+        }
     } catch {
-        Write-Host "  leg raised: $($_.Exception.Message)" -ForegroundColor Red
+        $msgHead = ($_.Exception.Message -split '\r?\n')[0].Trim()
+        $posHead = if ($_.InvocationInfo -and $_.InvocationInfo.PositionMessage) {
+            ($_.InvocationInfo.PositionMessage -split '\r?\n')[0].Trim()
+        } else {
+            ''
+        }
+        $failureMessage = if ($posHead -and ($msgHead -notmatch 'At (?:line|[^\r\n]+?):\d+ char:\d+')) {
+            "$msgHead $posHead"
+        } else {
+            $msgHead
+        }
+        $msgLine = ($failureMessage -creplace '\s*At (?:line|[^\r\n]+?):\d+ char:\d+', '').Trim()
+        $line = '  leg raised:'
+        foreach ($word in ($msgLine -split '\s+')) {
+            if (-not $word) { continue }
+            if (($line.Length + 1 + $word.Length) -gt 90 -and $line.Trim().Length -gt 0) {
+                if ($script:Json) { [Console]::Error.WriteLine($line) } else { Write-Host $line -ForegroundColor Red }
+                $line = '    ' + $word
+            } else {
+                $line = if ($line -eq '    ') { '    ' + $word } else { $line + ' ' + $word }
+            }
+        }
+        if ($line.Trim()) {
+            if ($script:Json) { [Console]::Error.WriteLine($line) } else { Write-Host $line -ForegroundColor Red }
+        }
         $raised = $true
     }
     $established = (-not $raised) -and ($null -ne $code)
@@ -216,13 +299,30 @@ function Invoke-Leg {
         Outcome     = if ($code -eq 0) { 'PASS' } else { 'FAIL' }
         Established = $established
         Raised      = $raised
+        Failure     = $failureMessage
         Seconds     = [math]::Round($sw.Elapsed.TotalSeconds, 1)
     })
 }
 
+function Write-VerifyLine {
+    param(
+        [string]$Message = '',
+        [string]$ForegroundColor = ''
+    )
+    if ($Json) {
+        [Console]::Error.WriteLine($Message)
+    } elseif ($ForegroundColor) {
+        Write-Host $Message -ForegroundColor $ForegroundColor
+    } else {
+        Write-Host $Message
+    }
+}
+
 if (-not (Test-Path $python)) {
-    Write-Host "ANDON: no interpreter at $python" -ForegroundColor Red
-    Write-Host "The suite runs on the repo venv. Create it, or point CI's python at this tree."
+    Write-VerifyLine "ANDON: no interpreter at $python" -ForegroundColor Red
+    Write-VerifyLine 'The suite runs on the repo venv (.venv\Scripts\python.exe). Create and populate it first:'
+    Write-VerifyLine ('  py -3 -m {0} .venv' -f 'venv')
+    Write-VerifyLine '  .\.venv\Scripts\python.exe -m pip install -e ".[dev,media]"'
     exit 2
 }
 
@@ -248,10 +348,10 @@ $absent = @($needed | Sort-Object -Unique | Where-Object {
     -not (Get-Command $_ -ErrorAction SilentlyContinue)
 })
 if ($absent.Count -gt 0) {
-    Write-Host "ANDON: not on PATH: $($absent -join ', ')" -ForegroundColor Red
-    Write-Host "The launcher self-test and the site build shell out to these. Install them, or"
-    Write-Host "skip those legs deliberately with -NoPackage / -NoSite — a run that could not"
-    Write-Host "start a leg is not a run that passed it."
+    Write-VerifyLine "ANDON: not on PATH: $($absent -join ', ')" -ForegroundColor Red
+    Write-VerifyLine "The launcher self-test and the site build shell out to these. Install them, or"
+    Write-VerifyLine "skip those legs deliberately with -NoPackage / -NoSite — a run that could not"
+    Write-VerifyLine "start a leg is not a run that passed it."
     exit 2
 }
 
@@ -267,19 +367,24 @@ Invoke-Leg -Name 'tests' -Body {
         & $python -m pip_audit --progress-spinner off
         if ($LASTEXITCODE -ne 0) { return }
     }
-    & $python -m pytest $(Join-Path $repo 'tests') -q
+    $pytestArgs = @((Join-Path $repo 'tests'), '-q')
+    if ($hasFilter) { $pytestArgs += @('-k', $Filter) }
+    & $python -m pytest @pytestArgs
 }
 
 Invoke-Leg -Name 'tests under -O (gates must still raise)' -Body {
     $prior = $env:PYTHONOPTIMIZE
     $env:PYTHONOPTIMIZE = '1'
-    try { & $python -O -m pytest $(Join-Path $repo 'tests') -q }
-    finally { $env:PYTHONOPTIMIZE = $prior }
+    try {
+        $pytestArgs = @((Join-Path $repo 'tests'), '-q')
+        if ($hasFilter) { $pytestArgs += @('-k', $Filter) }
+        & $python -O -m pytest @pytestArgs
+    } finally { $env:PYTHONOPTIMIZE = $prior }
 }
 
 if ($NoPackage) {
-    Write-Host ''
-    Write-Host '──────── package build — SKIPPED (-NoPackage)' -ForegroundColor Yellow
+    Write-VerifyLine ''
+    Write-VerifyLine '──────── package build — SKIPPED (-NoPackage)' -ForegroundColor Yellow
 } else {
     Invoke-Leg -Name 'package build (wheel+sdist+twine+clean installs)' -Body {
         Push-Location $repo
@@ -341,6 +446,7 @@ if ($NoPackage) {
                 Remove-Item (Join-Path $dist '*') -Recurse -Force -ErrorAction SilentlyContinue
                 $left = @(Get-ChildItem $dist -Force -ErrorAction SilentlyContinue)
                 if ($left.Count -gt 0) {
+                    $script:lastLegFailure = "dist/ could not be cleared; $($left.Count) item(s) remain"
                     Write-Host "  dist/ could not be cleared; $($left.Count) item(s) remain:" -ForegroundColor Red
                     $left | ForEach-Object { Write-Host "    $($_.Name)" -ForegroundColor Red }
                     Write-Host '  every verdict below is a claim about what THIS run built; refusing.' -ForegroundColor Red
@@ -375,6 +481,7 @@ if ($NoPackage) {
             $sdistPath = Join-Path $dist "$distName-$version.tar.gz"
             foreach ($expected in @($wheelPath, $sdistPath)) {
                 if (-not (Test-Path $expected)) {
+                    $script:lastLegFailure = "the build produced no $(Split-Path $expected -Leaf)"
                     Write-Host "  the build produced no $(Split-Path $expected -Leaf); dist/ holds:" -ForegroundColor Red
                     Get-ChildItem $dist -ErrorAction SilentlyContinue |
                         ForEach-Object { Write-Host "    $($_.Name)" -ForegroundColor Red }
@@ -434,6 +541,34 @@ if ($NoPackage) {
             # wheel room's full probe, for the action's stated reason: the question here is
             # whether the ARCHIVE builds and the command it installs runs, and the room below
             # already resolves and exercises the runtime dependency set.
+            $assertModulesJson = {
+                param([string]$Label, [string]$Raw)
+                if ([string]::IsNullOrWhiteSpace($Raw)) {
+                    $msg = "$Label armature modules --json produced empty output"
+                    Write-Host "  $msg" -ForegroundColor Red
+                    $script:lastLegFailure = $msg
+                    $global:LASTEXITCODE = 1
+                    return $false
+                }
+                try {
+                    $null = $Raw | ConvertFrom-Json -ErrorAction Stop
+                    return $true
+                } catch {
+                    $nonEmptyLines = @($Raw -split '\r?\n' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                    $firstLine = if ($nonEmptyLines.Count -gt 0) { $nonEmptyLines[0].Trim() } else { '' }
+                    $preview = if ($firstLine.Length -gt 120) {
+                        $firstLine.Substring(0, 117) + '...'
+                    } else {
+                        $firstLine
+                    }
+                    $msg = "$Label armature modules --json returned invalid JSON: $($_.Exception.Message) (first line: $preview)"
+                    Write-Host "  $msg" -ForegroundColor Red
+                    $script:lastLegFailure = $msg
+                    $global:LASTEXITCODE = 1
+                    return $false
+                }
+            }
+
             $sdistRoom = Join-Path ([System.IO.Path]::GetTempPath()) "armature-cleanroom-sdist-$([guid]::NewGuid().ToString('N').Substring(0,8))"
             try {
                 & $python -m venv $sdistRoom
@@ -445,12 +580,14 @@ if ($NoPackage) {
                 & $sdistPython -m pip freeze
                 if ($LASTEXITCODE -ne 0) { return }
                 if (-not (Test-Path $sdistArmature)) {
+                    $script:lastLegFailure = "the sdist install provides no armature command at $sdistArmature"
                     Write-Host "  the sdist install provides no armature command at $sdistArmature" -ForegroundColor Red
                     $global:LASTEXITCODE = 1
                     return
                 }
-                & $sdistArmature modules --json > $null
+                $sdistModulesJson = (& $sdistArmature modules --json | Out-String).Trim()
                 if ($LASTEXITCODE -ne 0) { return }
+                if (-not (& $assertModulesJson 'sdist' $sdistModulesJson)) { return }
             } finally {
                 if (Test-Path $sdistRoom) {
                     Remove-Item $sdistRoom -Recurse -Force -ErrorAction SilentlyContinue
@@ -488,8 +625,9 @@ if ($NoPackage) {
                 if ($LASTEXITCODE -ne 0) { return }
                 & $cleanArmature check
                 if ($LASTEXITCODE -ne 0) { return }
-                & $cleanArmature modules --json > $null
+                $cleanModulesJson = (& $cleanArmature modules --json | Out-String).Trim()
                 if ($LASTEXITCODE -ne 0) { return }
+                if (-not (& $assertModulesJson 'wheel' $cleanModulesJson)) { return }
 
                 # THE PROBE IS THE SAME FILE THE RELEASE GATE RUNS, not a here-string
                 # copy of it. It was a copy: `.github/actions/clean-room/action.yml`'s
@@ -525,56 +663,74 @@ if ($NoPackage) {
                 # self-test passed, `npm pack` passed, the install reported `added 1 package`,
                 # and no `armature` command existed anywhere. The package is published
                 # irreversibly, so the command it installs is what has to be run.
-                Get-ChildItem -Path . -Filter '*.tgz' -ErrorAction SilentlyContinue |
+                Get-ChildItem -Path . -Filter '*.tgz' -Force -ErrorAction SilentlyContinue |
                     Remove-Item -Force -ErrorAction SilentlyContinue
-                npm pack --silent
-                if ($LASTEXITCODE -ne 0) { return }
-                $tarball = Get-ChildItem -Path . -Filter '*.tgz' |
-                    Sort-Object LastWriteTime | Select-Object -Last 1
-                if (-not $tarball) {
-                    Write-Host '  npm pack produced no tarball' -ForegroundColor Red
+                $staleTarballs = @(Get-ChildItem -Path . -Filter '*.tgz' -Force -ErrorAction SilentlyContinue)
+                if ($staleTarballs.Count -gt 0) {
+                    $script:lastLegFailure = "npm/ could not be cleared of stale tarballs; $($staleTarballs.Count) item(s) remain"
+                    Write-Host "  npm/ could not be cleared of stale tarballs; $($staleTarballs.Count) item(s) remain:" -ForegroundColor Red
+                    $staleTarballs | ForEach-Object { Write-Host "    $($_.Name)" -ForegroundColor Red }
                     $global:LASTEXITCODE = 1
                     return
                 }
+                $npmPkg = Get-Content -Path 'package.json' -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop
+                $npmTarballSlug = ($npmPkg.name -replace '^@', '' -replace '/', '-')
+                $expectedTarball = Join-Path (Get-Location) "$npmTarballSlug-$($npmPkg.version).tgz"
                 $npmroom = Join-Path ([System.IO.Path]::GetTempPath()) "armature-npmroom-$([guid]::NewGuid().ToString('N').Substring(0,8))"
                 try {
-                    New-Item -ItemType Directory -Path $npmroom -Force | Out-Null
-                    npm install --prefix $npmroom $tarball.FullName
+                    npm pack --silent
                     if ($LASTEXITCODE -ne 0) { return }
-                    # The sixth platform branch, deleted with the other five and for the
-                    # same measured reason: this script cannot start on a host where the
-                    # other arm would be the right one.
-                    $shim = Join-Path $npmroom (Join-Path 'node_modules/.bin' 'armature.cmd')
-                    if (-not (Test-Path $shim)) {
-                        Write-Host "  the installed package provides no armature command at $shim" -ForegroundColor Red
-                        Write-Host '  check bin/ and files/ in npm/package.json' -ForegroundColor Red
+                    if (-not (Test-Path $expectedTarball)) {
+                        $script:lastLegFailure = "npm pack produced no $(Split-Path $expectedTarball -Leaf)"
+                        Write-Host "  npm pack produced no $(Split-Path $expectedTarball -Leaf); npm/ holds:" -ForegroundColor Red
+                        Get-ChildItem -Path . -Filter '*.tgz' -Force -ErrorAction SilentlyContinue |
+                            ForEach-Object { Write-Host "    $($_.Name)" -ForegroundColor Red }
                         $global:LASTEXITCODE = 1
                         return
                     }
-                    & $shim --node-selftest
-                    if ($LASTEXITCODE -ne 0) { return }
-                    # Handoff mirror of `.github/actions/npm-clean-room`'s optional python
-                    # input: the packed shim must reach a real CLI through ARMATURE_PYTHON
-                    # (the repo venv here; the wheel room on CI), not only --node-selftest.
-                    $priorPin = $env:ARMATURE_PYTHON
                     try {
-                        $env:ARMATURE_PYTHON = $python
-                        & $shim --version
+                        New-Item -ItemType Directory -Path $npmroom -Force | Out-Null
+                        npm install --prefix $npmroom $expectedTarball
                         if ($LASTEXITCODE -ne 0) { return }
-                        & $shim check
+                        # The sixth platform branch, deleted with the other five and for the
+                        # same measured reason: this script cannot start on a host where the
+                        # other arm would be the right one.
+                        $shim = Join-Path $npmroom (Join-Path 'node_modules/.bin' 'armature.cmd')
+                        if (-not (Test-Path $shim)) {
+                            $script:lastLegFailure = "the installed package provides no armature command at $shim"
+                            Write-Host "  the installed package provides no armature command at $shim" -ForegroundColor Red
+                            Write-Host '  check bin/ and files/ in npm/package.json' -ForegroundColor Red
+                            $global:LASTEXITCODE = 1
+                            return
+                        }
+                        & $shim --node-selftest
                         if ($LASTEXITCODE -ne 0) { return }
+                        # Handoff mirror of `.github/actions/npm-clean-room`'s optional python
+                        # input: the packed shim must reach a real CLI through ARMATURE_PYTHON
+                        # (the repo venv here; the wheel room on CI), not only --node-selftest.
+                        $priorPin = $env:ARMATURE_PYTHON
+                        try {
+                            $env:ARMATURE_PYTHON = $python
+                            & $shim --version
+                            if ($LASTEXITCODE -ne 0) { return }
+                            & $shim check
+                            if ($LASTEXITCODE -ne 0) { return }
+                        } finally {
+                            if ($null -eq $priorPin) {
+                                Remove-Item Env:ARMATURE_PYTHON -ErrorAction SilentlyContinue
+                            } else {
+                                $env:ARMATURE_PYTHON = $priorPin
+                            }
+                        }
                     } finally {
-                        if ($null -eq $priorPin) {
-                            Remove-Item Env:ARMATURE_PYTHON -ErrorAction SilentlyContinue
-                        } else {
-                            $env:ARMATURE_PYTHON = $priorPin
+                        if (Test-Path $npmroom) {
+                            Remove-Item $npmroom -Recurse -Force -ErrorAction SilentlyContinue
                         }
                     }
                 } finally {
-                    if (Test-Path $npmroom) {
-                        Remove-Item $npmroom -Recurse -Force -ErrorAction SilentlyContinue
-                    }
-                    Remove-Item $tarball.FullName -Force -ErrorAction SilentlyContinue
+                    Remove-Item $expectedTarball -Force -ErrorAction SilentlyContinue
+                    Get-ChildItem -Path . -Filter '*.tgz' -Force -ErrorAction SilentlyContinue |
+                        Remove-Item -Force -ErrorAction SilentlyContinue
                 }
             } finally { Pop-Location }
         } finally { Pop-Location }
@@ -582,8 +738,8 @@ if ($NoPackage) {
 }
 
 if ($NoSite) {
-    Write-Host ''
-    Write-Host '──────── site build — SKIPPED (-NoSite)' -ForegroundColor Yellow
+    Write-VerifyLine ''
+    Write-VerifyLine '──────── site build — SKIPPED (-NoSite)' -ForegroundColor Yellow
 } else {
     Invoke-Leg -Name 'site build (audit + npm ci + build)' -Body {
         Push-Location (Join-Path $repo 'site')
@@ -605,8 +761,8 @@ if ($NoSite) {
     }
 }
 
-Write-Host ''
-Write-Host '════════ verify' -ForegroundColor Cyan
+Write-VerifyLine ''
+Write-VerifyLine '════════ verify' -ForegroundColor Cyan
 
 # WHICH INTERPRETER THE CLAIM WAS MADE ON. The DESCRIPTION equates a green run here with a
 # green CI run; that holds for the legs and their order and NOT for the interpreter. Every
@@ -626,7 +782,7 @@ try {
     $reported = (& $python --version 2>&1 | Out-String).Trim()
     if ($reported -match '^Python\s+\S+') { $interpreter = "$python -- $reported" }
 } catch { }
-Write-Host ("  interpreter: {0}" -f $interpreter)
+Write-VerifyLine ("  interpreter: {0}" -f $interpreter)
 
 # WHICH NODE THE CLAIM WAS MADE ON -- the SECOND runtime axis, and the one that moved without
 # this block. Leg 3 runs `node bin\armature.mjs --node-selftest`, `npm pack --silent`,
@@ -656,8 +812,8 @@ if (-not ($NoPackage -and $NoSite)) {
         if ($said -match '^\d+\.\d+\.\d+') { $npmReport = $Matches[0] }
     } catch { }
 }
-Write-Host ("  node:        {0}" -f $nodeReport)
-Write-Host ("  npm:         {0}" -f $npmReport)
+Write-VerifyLine ("  node:        {0}" -f $nodeReport)
+Write-VerifyLine ("  npm:         {0}" -f $npmReport)
 
 # WHICH BUILD OF THE PINNED SUITE DEPENDENCIES THE CLAIM WAS MADE ON -- the THIRD runtime
 # axis, and the one the summary named nothing about. The two lines above report the
@@ -681,7 +837,7 @@ Write-Host ("  npm:         {0}" -f $npmReport)
 $pinReport = @('(unreadable)')
 try {
     $ciYml = Join-Path $repo '.github/workflows/ci.yml'
-    $pinReport = & $python -c @'
+    $pinOut = @(& $python -c @'
 import io, os, re, sys
 try:
     from importlib.metadata import PackageNotFoundError, version
@@ -740,10 +896,13 @@ try:
     print("cv2 %s is provided by %s" % (cv2.__version__, provider))
 except Exception as exc:
     print("cv2 could not be imported: %s" % exc)
-'@ $ciYml (Join-Path $repo 'verify.ps1')
+'@ $ciYml (Join-Path $repo 'verify.ps1') | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($LASTEXITCODE -eq 0 -and $pinOut.Count -gt 0) {
+        $pinReport = $pinOut
+    }
 } catch { }
-Write-Host '  pinned dependencies (ci.yml + leg-3 toolchain, bounded specifiers, resolved on this venv):'
-foreach ($line in @($pinReport)) { Write-Host ("    {0}" -f $line) }
+if ($Json) { [Console]::Error.WriteLine('  pinned dependencies (ci.yml + leg-3 toolchain, bounded specifiers,'); [Console]::Error.WriteLine('    resolved on this venv):') } else { Write-Host '  pinned dependencies (ci.yml + leg-3 toolchain, bounded specifiers,'; Write-Host '    resolved on this venv):' }
+foreach ($line in @($pinReport)) { if ($Json) { [Console]::Error.WriteLine(("    {0}" -f $line)) } else { Write-Host ("    {0}" -f $line) } }
 
 # WHICH FONT FACE THE CLAIM WAS MADE ON — the FOURTH runtime axis. CI installs Liberation
 # via `.github/actions/sheet-fonts`; this rig resolves Arial from Windows Fonts first.
@@ -752,7 +911,7 @@ $fontReport = @('(unreadable)')
 try {
     $sheetFonts = Join-Path $repo '.github/actions/sheet-fonts/action.yml'
     $composePy = Join-Path $repo 'tools/sheet_compose.py'
-    $fontReport = & $python -c @'
+    $fontOut = @(& $python -c @'
 import io, os, re, sys
 action = sys.argv[1]
 compose = sys.argv[2]
@@ -780,22 +939,30 @@ for requested, aliases in FONT_ALIASES.items():
         print("rig %s -> %s (aliases %s)" % (requested, path, ", ".join(aliases)))
     except Exception:
         print("rig %s -> (unresolved) (aliases %s)" % (requested, ", ".join(aliases)))
-'@ $sheetFonts $composePy
+'@ $sheetFonts $composePy | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($LASTEXITCODE -eq 0 -and $fontOut.Count -gt 0) {
+        $fontReport = $fontOut
+    }
 } catch { }
-Write-Host '  fonts (rig vs CI):'
-foreach ($line in @($fontReport)) { Write-Host ("    {0}" -f $line) }
-Write-Host '  (the legs and their order are ci.yml''s; the runtimes are this rig''s venv and PATH)'
+if ($Json) { [Console]::Error.WriteLine('  fonts (rig vs CI):') } else { Write-Host '  fonts (rig vs CI):' }
+foreach ($line in @($fontReport)) { if ($Json) { [Console]::Error.WriteLine(("    {0}" -f $line)) } else { Write-Host ("    {0}" -f $line) } }
+Write-VerifyLine '  (the legs and their order are ci.yml''s; the runtimes are this rig''s venv and PATH)'
 # RELEASE GATES — named here so a green summary cannot be read as "ready to tag". The three
 # pure-shell gates in release.yml's verify job (tag/ref, visibility, pre-release) never run
 # in this script; only a release event or `workflow_dispatch` with rehearse reaches them.
-Write-Host '  release gates: NOT exercised here (tag/ref, visibility, pre-release — release.yml only)'
-Write-Host '    rehearse: gh workflow run release.yml --ref <tag-carrying-actions> -f rehearse=true'
+Write-VerifyLine '  release gates: NOT exercised here (tag/ref, visibility, pre-release — release.yml only)'
+Write-VerifyLine '    rehearse: gh workflow run release.yml --ref <tag-carrying-actions> -f rehearse=true'
 if ($PipAudit) {
-    Write-Host '  python dep audit (pip-audit): exercised in tests leg (-PipAudit; same pin as ci.yml / release.yml)'
+    Write-VerifyLine '  python dep audit (pip-audit): exercised in tests leg'
+    Write-VerifyLine '    (-PipAudit; same pin as ci.yml / release.yml)'
 } else {
-    Write-Host '  python dep audit (pip-audit): NOT exercised here — pass -PipAudit (ci.yml / release.yml always run it)'
+    Write-VerifyLine '  python dep audit (pip-audit): NOT exercised here'
+    Write-VerifyLine '    (pass -PipAudit; ci.yml / release.yml always run it)'
 }
-Write-Host ''
+if ($hasFilter) {
+    Write-VerifyLine "  pytest filter: -Filter $Filter (PASS_PARTIAL — not full suite)"
+}
+Write-VerifyLine ''
 
 $legRows = @()
 foreach ($r in $results) {
@@ -813,16 +980,39 @@ foreach ($r in $results) {
     $detail = if ($r.Outcome -eq 'PASS') {
         $null
     } elseif ($r.Raised) {
-        'a command in the leg raised — the commands after it never ran, so the leg established no outcome'
+        if ($r.Failure) {
+            "a command in the leg raised ($($r.Failure)) — the commands after it never ran, so the leg established no outcome"
+        } else {
+            'a command in the leg raised — the commands after it never ran, so the leg established no outcome'
+        }
     } elseif (-not $r.Established) {
-        'the leg established no outcome — nothing it shells out to ran'
+        if ($r.Failure) {
+            "the leg established no outcome — $($r.Failure)"
+        } else {
+            'the leg established no outcome — nothing it shells out to ran'
+        }
     } else {
-        $null
+        if ($r.Failure) { $r.Failure } else { "command exited $($r.ExitCode)" }
     }
     $colour = if ($r.Outcome -eq 'PASS') { 'Green' } else { 'Red' }
-    Write-Host ("  {0,-52} {1,7}s  {2}" -f $r.Leg, $r.Seconds, $verdict) -ForegroundColor $colour
+    Write-VerifyLine ("  {0,-52} {1,7:F1}s  {2}" -f $r.Leg, $r.Seconds, $verdict) -ForegroundColor $colour
     if ($detail) {
-        Write-Host ("    {0}" -f $detail) -ForegroundColor $colour
+        $displayDetail = ($detail -creplace '\s*At (?:line|[^\r\n]+?):\d+ char:\d+', '').Trim()
+        $line = '   '
+        foreach ($word in ($displayDetail -split '\s+')) {
+            if (-not $word) { continue }
+            if ($line -eq '   ') {
+                $line = '    ' + $word
+            } elseif (($line.Length + 1 + $word.Length) -le 90) {
+                $line = $line + ' ' + $word
+            } else {
+                Write-VerifyLine $line -ForegroundColor $colour
+                $line = '    ' + $word
+            }
+        }
+        if ($line -ne '   ') {
+            Write-VerifyLine $line -ForegroundColor $colour
+        }
     }
     $legRows += [pscustomobject]@{
         Leg         = $r.Leg
@@ -839,7 +1029,7 @@ foreach ($r in $results) {
 $failed = @($results | Where-Object { $_.Outcome -ne 'PASS' })
 $overall = if ($failed.Count -gt 0) {
     'REFUSED'
-} elseif ($NoSite -or $NoPackage) {
+} elseif ($NoSite -or $NoPackage -or $hasFilter) {
     'PASS_PARTIAL'
 } else {
     'PASS'
@@ -851,43 +1041,59 @@ $overall = if ($failed.Count -gt 0) {
 $stamp = [datetime]::UtcNow.ToString('yyyyMMddTHHmmssZ')
 $receiptDir = Join-Path $repo 'outputs/verify'
 $receiptPath = Join-Path $receiptDir "$stamp.json"
+$receipt = [ordered]@{
+    started_utc   = $verifyStartedUtc
+    finished_utc  = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    flags         = @{
+        NoSite    = [bool]$NoSite
+        NoPackage = [bool]$NoPackage
+        PipAudit  = [bool]$PipAudit
+        Filter    = $Filter
+        Json      = [bool]$Json
+    }
+    interpreter   = $interpreter
+    node          = $nodeReport
+    npm           = $npmReport
+    pinned        = @($pinReport)
+    fonts         = @($fontReport)
+    legs          = @($legRows)
+    overall       = $overall
+}
+$receiptJson = $receipt | ConvertTo-Json -Depth 6
 try {
     New-Item -ItemType Directory -Force -Path $receiptDir | Out-Null
-    $receipt = [ordered]@{
-        started_utc   = $verifyStartedUtc
-        finished_utc  = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-        flags         = @{ NoSite = [bool]$NoSite; NoPackage = [bool]$NoPackage }
-        interpreter   = $interpreter
-        node          = $nodeReport
-        npm           = $npmReport
-        pinned        = @($pinReport)
-        fonts         = @($fontReport)
-        legs          = @($legRows)
-        overall       = $overall
-    }
-    ($receipt | ConvertTo-Json -Depth 6) | Set-Content -Path $receiptPath -Encoding utf8
+    $receiptJson | Set-Content -Path $receiptPath -Encoding utf8
 } catch {
     $receiptPath = "(unwritable: $($_.Exception.Message))"
 }
 
+if ($Json) {
+    Write-Output $receiptJson
+}
+
 if ($failed.Count -gt 0) {
-    Write-Host ''
-    Write-Host "REFUSED — $($failed.Count) leg(s) failed." -ForegroundColor Red
-    Write-Host "receipt: $receiptPath"
+    Write-VerifyLine ''
+    Write-VerifyLine "REFUSED — $($failed.Count) leg(s) failed." -ForegroundColor Red
+    Write-VerifyLine "receipt: $receiptPath"
     exit 1
 }
 
-if ($NoSite -or $NoPackage) {
+if ($hasFilter -or $NoSite -or $NoPackage) {
     $skipped = @()
     if ($NoPackage) { $skipped += 'the package build' }
     if ($NoSite) { $skipped += 'the site build' }
-    Write-Host ''
-    Write-Host "All run legs passed. NOT a full verify — $($skipped -join ' and ') was skipped." -ForegroundColor Yellow
-    Write-Host "receipt: $receiptPath"
+    Write-VerifyLine ''
+    if ($hasFilter) {
+        $skipSuffix = if ($skipped.Count -gt 0) { " ($($skipped -join ' and ') skipped)" } else { '' }
+        Write-VerifyLine "PASS_PARTIAL (-Filter $Filter) — filtered pytest run$skipSuffix. NOT a full verify." -ForegroundColor Yellow
+    } else {
+        Write-VerifyLine "All run legs passed. NOT a full verify — $($skipped -join ' and ') was skipped." -ForegroundColor Yellow
+    }
+    Write-VerifyLine "receipt: $receiptPath"
     exit 0
 }
 
-Write-Host ''
-Write-Host 'All legs passed.' -ForegroundColor Green
-Write-Host "receipt: $receiptPath"
+Write-VerifyLine ''
+Write-VerifyLine 'All legs passed.' -ForegroundColor Green
+Write-VerifyLine "receipt: $receiptPath"
 exit 0

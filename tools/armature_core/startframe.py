@@ -111,7 +111,7 @@ def composite_colour(text):
         raise AlphaGate(f"the composite colour carries a non-number: {text!r}",
                         {"clause": "composite_colour_carries_a_non_number",
              "gate": "ALPHA", "andon": "AlphaGate", "supplied": text}) from None
-    if any(c < 0.0 or c > 1.0 for c in rgb):
+    if any(not math.isfinite(c) or c < 0.0 or c > 1.0 for c in rgb):
         raise AlphaGate(
             f"composite values are linear scene-referred floats in [0,1], got {rgb}. sRGB "
             f"bytes like 52,41,31 are NOT linear floats — that form would render as a "
@@ -232,6 +232,15 @@ def cover_fit(src_w, src_h, width, height, anchor_x=0.5, anchor_y=0.5):
     (the box is exactly the target size; the box is inside the resized image; nothing is
     ever padded) are testable over a sweep of aspects only if no file has to exist.
     """
+    for _dim_name, _dim_val in (("src_w", src_w), ("src_h", src_h),
+                                ("width", width), ("height", height)):
+        if (isinstance(_dim_val, bool) or type(_dim_val).__name__ == "bool_"
+                or not isinstance(_dim_val, (int, np.integer))):
+            raise BackdropGate(
+                f"{_dim_name}={_dim_val!r} must be an integer pixel dimension",
+                {"clause": "cover_dimension_not_an_integer",
+                 "gate": "BACKDROP", "andon": "BackdropGate",
+                 "param": _dim_name, "value": repr(_dim_val)})
     src_w, src_h = int(src_w), int(src_h)
     width, height = int(width), int(height)
     if src_w <= 0 or src_h <= 0:
@@ -246,6 +255,15 @@ def cover_fit(src_w, src_h, width, height, anchor_x=0.5, anchor_y=0.5):
             {"clause": "degenerate_target_frame",
              "gate": "BACKDROP", "andon": "BackdropGate", "target_size": [width, height]})
     for name, v in (("anchor_x", anchor_x), ("anchor_y", anchor_y)):
+        require_finite(
+            name,
+            repr(v) if isinstance(v, bool) or type(v).__name__ == "bool_" else v,
+            BackdropGate,
+            {"clause": "anchor_not_finite",
+             "gate": "BACKDROP", "andon": "BackdropGate",
+             "anchor_x": repr(anchor_x), "anchor_y": repr(anchor_y)},
+            positive=False,
+        )
         if not (0.0 <= float(v) <= 1.0):
             raise BackdropGate(
                 f"{name}={v} is outside 0..1; an anchor is the fraction of the overhang "
@@ -301,7 +319,8 @@ def srgb_to_linear(a):
     which reads as a plausible shadow and is not the one the geometry casts.
     """
     a = np.asarray(a, dtype=np.float64)
-    return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+    return np.where(a <= 0.04045, a / 12.92,
+                    np.maximum((a + 0.055) / 1.055, 0.0) ** 2.4)
 
 
 def linear_to_srgb(a):
@@ -496,6 +515,31 @@ def gate_backdrop(void_vs_plate_255, plate_vs_flat_255, transparent_fraction, wh
     return ev
 
 
+def _require_finite_cloud(points, where):
+    """Validate that every 3D point coordinate in `points` is a finite number."""
+    ev = {"gate": "WHOLE", "andon": "StartFrameGate",
+          "clause": "point_cloud_not_finite", "where": where}
+    out = []
+    for i, p in enumerate(points):
+        coords = None
+        if not isinstance(p, (str, bytes, dict)):
+            try:
+                coords = tuple(p)
+            except TypeError:
+                coords = None
+        if coords is None or len(coords) < 3:
+            require_finite(
+                f"point[{i}]", repr(p), StartFrameGate, dict(ev, index=i),
+                positive=False)
+        out.append(tuple(
+            require_finite(
+                f"point[{i}][{axis_i}]",
+                repr(raw) if isinstance(raw, bool) else raw,
+                StartFrameGate, dict(ev, index=i), positive=False)
+            for axis_i, raw in enumerate(coords[:3])))
+    return out
+
+
 def framing_cloud(points, cap=1500):
     """Reduce a vertex cloud to at most `cap` points, keeping every axis extreme.
 
@@ -512,16 +556,25 @@ def framing_cloud(points, cap=1500):
     The reduction is deterministic (a fixed stride, then a sorted merge), because a
     composition that changes between two runs of the same tool is not a recipe.
     """
-    pts = [tuple(float(c) for c in p) for p in points]
-    if not pts:
+    raw_pts = list(points)
+    if not raw_pts:
         raise StartFrameGate(
-            f"no vertices to frame (n_points={len(pts)}); a camera solved against nothing "
+            f"no vertices to frame (n_points={len(raw_pts)}); a camera solved against nothing "
             f"frames the origin and the render would be of an empty room",
             {"clause": "no_vertices_to_frame",
              "gate": "WHOLE", "andon": "StartFrameGate", "n_points": 0})
+    pts = _require_finite_cloud(raw_pts, "framing_cloud")
+    if (isinstance(cap, bool) or type(cap).__name__ == "bool_"
+            or not isinstance(cap, (int, np.integer))):
+        raise StartFrameGate(
+            f"cap={cap!r} must be an integer >= 8",
+            {"clause": "cap_not_an_integer",
+             "gate": "WHOLE", "andon": "StartFrameGate", "cap": repr(cap)})
+    cap = int(cap)
     if cap < 8:
         raise StartFrameGate(
-            f"cap={cap} is below the 8 bbox corners this reduction must keep",
+            f"cap={cap} is below the floor of 8 needed to retain up to 6 per-axis "
+            f"argmin/argmax extreme vertices plus stride samples",
             {"clause": "cap_below_the_bbox_corners",
              "gate": "WHOLE", "andon": "StartFrameGate", "cap": cap})
     if len(pts) <= cap:
@@ -553,7 +606,7 @@ def silhouette_extent(points, target, radius, azimuth_deg, elevation_deg,
     never occupied. Any point behind the lens is itself a framing failure, so the count is
     reported and the caller's gate raises on it.
 
-    `ortho_scale` is passed straight through to `framing.project`: `None` is the
+    `ortho_scale` is passed straight through to `framing.project_points`: `None` is the
     perspective path this function has always taken, and a scale selects parallel
     projection (S04). The bounds are still measured in pixels of the same frame, so Gate
     WHOLE reads an ortho extent exactly as it reads a perspective one.
@@ -562,39 +615,47 @@ def silhouette_extent(points, target, radius, azimuth_deg, elevation_deg,
     decimated to `framing_cloud`'s cap, so this is a lower bound on the true silhouette and
     Gate CROP — which measures rendered alpha — is what binds the gap.
     """
-    xs, ys, behind = [], [], 0
-    for p in points:
-        fx, fy, ok = framing.project(p, target, radius, azimuth_deg, elevation_deg,
-                                     lens_mm, sensor_mm, width, height, ortho_scale)
-        if not ok:
-            behind += 1
-            continue
-        xs.append(fx * width)
-        ys.append(fy * height)
-    if not xs:
-        # Two causes, two clauses (F-3bc3659d, wave 14). `xs` is also empty when `points`
-        # is empty, and the one message then read "every one of 0 points is behind the
-        # camera" beside `n_behind: 0` — a refusal naming a cause it had just measured as
-        # not having happened. An empty cloud is the ordinary shape of a scene where the
-        # subject selection returned nothing (a renamed collection, a filter that matched
-        # no mesh, a `render_visible_meshes` result whose only member was the importer's
-        # decoy), which is a different defect from a camera pointed the wrong way and
-        # wants a different fix. Both are refused; only the sentence was wrong.
-        if not len(points):
+    if isinstance(points, np.ndarray):
+        if points.ndim == 0:
+            pts_raw = [points]
+        elif len(points) == 0:
+            pts_raw = []
+        elif (points.ndim == 2 and points.shape[1] >= 3
+              and points.dtype.kind in ("f", "i", "u")
+              and np.isfinite(points[:, :3]).all()):
+            pts_raw = None
+            pts_arr = np.asarray(points[:, :3], dtype=np.float64)
+        else:
+            pts_raw = points
+    else:
+        pts_raw = list(points)
+    if pts_raw is not None:
+        if len(pts_raw) == 0:
             raise StartFrameGate(
-                f"no points were given (n_points={len(points)}, n_behind={behind}), so "
+                f"no points were given (n_points=0, n_behind=0), so "
                 f"there is no silhouette to measure. This is the subject selection "
                 f"returning nothing, not a camera pointed the wrong way",
                 {"gate": "WHOLE", "andon": "StartFrameGate",
                  "clause": "no_points_given",
-                 "n_points": 0, "n_behind": behind})
+                 "n_points": 0, "n_behind": 0})
+        pts_arr = np.asarray(_require_finite_cloud(pts_raw, "silhouette_extent"),
+                             dtype=np.float64)
+    n_points = int(pts_arr.shape[0])
+    fx, fy, ok = framing.project_points(
+        pts_arr, target, radius, azimuth_deg, elevation_deg,
+        lens_mm, sensor_mm, width, height, ortho_scale=ortho_scale)
+    behind = int(n_points - np.count_nonzero(ok))
+    if behind == n_points:
         raise StartFrameGate(
-            f"every one of {len(points)} points is behind the camera; there is no "
+            f"every one of {n_points} points is behind the camera; there is no "
             f"silhouette to measure", {"gate": "WHOLE", "andon": "StartFrameGate",
              "clause": "every_point_behind_the_camera",
-             "n_points": len(points), "n_behind": behind})
-    return {"x0": min(xs), "x1": max(xs), "y0": min(ys), "y1": max(ys),
-            "n_behind": behind, "n_points": len(points)}
+             "n_points": n_points, "n_behind": behind})
+    xs_px = fx[ok] * float(width)
+    ys_px = fy[ok] * float(height)
+    return {"x0": float(np.min(xs_px)), "x1": float(np.max(xs_px)),
+            "y0": float(np.min(ys_px)), "y1": float(np.max(ys_px)),
+            "n_behind": behind, "n_points": n_points}
 
 
 def gate_whole(extent, width, height, margin_px):
@@ -652,16 +713,50 @@ def gate_whole(extent, width, height, margin_px):
     regardless of who calls it, because a gate that trusts its caller's parser is a gate
     with a skip flag one import away.
     """
+    def _no_bool(val):
+        return repr(val) if isinstance(val, bool) or type(val).__name__ == "bool_" else val
+
     ev = {
         "gate": "WHOLE", "andon": "StartFrameGate",
-        "margin_px": margin_px, "resolution": [width, height],
+        "margin_px": _no_bool(margin_px),
+        "resolution": [_no_bool(width), _no_bool(height)],
     }
+    required_extent_keys = ("x0", "x1", "y0", "y1")
+    missing_extent_keys = (
+        [k for k in required_extent_keys if k not in extent]
+        if isinstance(extent, dict) else list(required_extent_keys)
+    )
+    if not isinstance(extent, dict) or missing_extent_keys:
+        if not isinstance(extent, dict):
+            bbox_hint = (
+                " (got a 4-element sequence; pass a silhouette_extent dict "
+                "{x0, x1, y0, y1, n_points, n_behind}, or use turnaround.gate_view_crop "
+                "for integer pixel bboxes)"
+                if isinstance(extent, (tuple, list)) and len(extent) == 4 else ""
+            )
+            ext_msg = (
+                f"gate_whole expects a silhouette_extent dict with keys "
+                f"{list(required_extent_keys)}, got {type(extent).__name__}{bbox_hint}"
+            )
+        else:
+            ext_msg = (
+                f"gate_whole silhouette_extent dict is missing required key(s) "
+                f"{missing_extent_keys}; expected {list(required_extent_keys)}"
+            )
+        raise StartFrameGate(
+            ext_msg,
+            {"gate": "WHOLE", "andon": "StartFrameGate",
+             "clause": "extent_not_a_bounds_dict",
+             "got_type": type(extent).__name__,
+             "missing": missing_extent_keys,
+             "margin_px": _no_bool(margin_px),
+             "resolution": [_no_bool(width), _no_bool(height)]})
     for _side in ("x0", "x1", "y0", "y1"):
-        require_finite("extent_" + _side, extent[_side], StartFrameGate, ev,
+        require_finite("extent_" + _side, _no_bool(extent[_side]), StartFrameGate, ev,
                        positive=False)
-    require_finite("margin_px", margin_px, StartFrameGate, ev, positive=False)
-    require_finite("width", width, StartFrameGate, ev)
-    require_finite("height", height, StartFrameGate, ev)
+    require_finite("margin_px", _no_bool(margin_px), StartFrameGate, ev, positive=False)
+    require_finite("width", _no_bool(width), StartFrameGate, ev)
+    require_finite("height", _no_bool(height), StartFrameGate, ev)
     ev.update({
         "extent_px": {k: extent[k] for k in ("x0", "x1", "y0", "y1")},
         "n_points": extent.get("n_points"), "n_behind": extent.get("n_behind"),

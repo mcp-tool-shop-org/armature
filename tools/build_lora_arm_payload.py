@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""build_lora_arm_payload — E14's bake-off arms, built in this repo from E12's pinned graph.
 
-    python tools\build_lora_arm_payload.py --base=<E12-w3-camera-i2v.api.json> --arm=T --subject=PERFORMER --no-canon
+    <venv-python> tools/build_lora_arm_payload.py --base=<E12-w3-camera-i2v.api.json> --arm=T --subject=PERFORMER --no-canon
            --out=<dir> --seeds-registry=specs\E14-seeds.json --seed=2026081233
 
 E14 asks one question per arm: what does ONE style LoRA at its trained strength do to the
@@ -875,10 +875,10 @@ def main(argv=None):
     output_opts.add_argument("--out", required=True,
                     help="the directory the graph and its payload record are written into; "
                          "an existing build there is refused unless --overwrite is passed")
-    output_opts.add_argument("--overwrite", action="store_true",
+    output_opts.add_argument("--overwrite", action="store_true",  # wave 37, F-7bdf1b38
                     help="replace an existing graph/record pair in --out. Without it a "
-                         "rebuild refuses by name (`output_already_exists`) "
-                         "(wave 37, F-7bdf1b38)")
+                         "rebuild refuses by name "
+                         "(`output_already_exists`)")
     build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", required=True,
                     help="the committed seed registration Gate S checks --seed against "
                          "(--seeds-registry is a deprecated alias for one wave)")

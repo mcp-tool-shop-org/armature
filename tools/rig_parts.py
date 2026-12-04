@@ -92,23 +92,117 @@ def sha256_file(path):
     return h.hexdigest()
 
 
-def parse_args():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ASSIGNMENTS = ("nearest", "normalised")
+
+ARGUMENTS = (
+    ("--glb", "<path>", True,
+     "the source character mesh to cut into rigid bone-parented parts; read only"),
+    ("--out", "<dir>", True,
+     "the directory the parts GLB, parts_manifest.json and any halt.json are written into. "
+     "Compensator: delete --out; owner: the executor session"),
+    ("--name", "<one path component>", False,
+     "the name prefix of the exported parts and <name>_parts.glb (default \"performer\"); "
+     "bounded to a single path segment"),
+    ("--bands", "N", False,
+     "horizontal silhouette bands used to place the joint landmarks (positive integer, "
+     "default 200)"),
+    ("--collar-fraction", "F", False,
+     f"collar overlap as a finite >= 0 fraction of each joint ball radius "
+     f"(default {parts.COLLAR_BALL_FRACTION})"),
+    ("--assignment", "|".join(ASSIGNMENTS), False,
+     "face-to-segment assignment rule: nearest (default, consult prescription) or normalised"),
+)
+
+USAGE = ("usage: blender -b -P tools/rig_parts.py -- "
+         + " ".join((f"{flag}={ph}" if required else f"[{flag}={ph}]")
+                    for flag, ph, required, _why in ARGUMENTS))
+
+
+def help_text():
+    """`--help` output in flag spellings (F-137febb7 / F-f31fc12f)."""
+    width = max(len(flag) + len(ph) + 1 for flag, ph, _r, _w in ARGUMENTS)
+    lines = [USAGE, "", ((__doc__ or "").strip().splitlines() or [None])[0], "", "arguments:"]
+    for flag, ph, _required, why in ARGUMENTS:
+        head = f"{flag}={ph}"
+        lines.append(f"  {head.ljust(width)}  {why}")
+    return "\n".join(lines)
+
+
+def parse_args(argv=None):
+    if argv is None:
+        argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    else:
+        argv = list(argv)
+    if any(t in ("--help", "-h") for t in argv):
+        print(help_text())
+        raise SystemExit(0)
     args = {"glb": None, "out": None, "bands": 200, "name": "performer",
             "collar_fraction": parts.COLLAR_BALL_FRACTION, "assignment": "nearest"}
+    flags = [f for f, _ph, _r, _w in ARGUMENTS]
     for token in argv:
-        key, _, value = token[2:].partition("=")
-        key = key.replace("-", "_")
-        if key not in args:
-            raise RigPartsError(f"unknown argument {token!r}; known: {sorted(args)}",
-                {"clause": "unknown_argument", "andon": "ArmatureError",
-                 "token": token, "known": sorted(args)})
-        args[key] = (int(value) if key == "bands"
-                     else float(value) if key == "collar_fraction" else value)
+        if not token.startswith("--"):
+            raise RigPartsError(
+                f"unexpected argument {token!r}: every argument is --key=value "
+                f"({' '.join(f + '=<value>' for f in flags)}). {USAGE}",
+                {"clause": "argument_is_not_attached_with_equals", "andon": "RigPartsError",
+                 "token": token, "known": flags})
+        key, sep, value = token[2:].partition("=")
+        key_norm = key.replace("-", "_")
+        if key_norm not in args:
+            raise RigPartsError(
+                f"unknown argument {token!r}; known: {flags}. {USAGE}",
+                {"clause": "unknown_argument", "andon": "RigPartsError",
+                 "token": token, "known": flags})
+        flag = f"--{key_norm.replace('_', '-')}"
+        if not sep or not value:
+            raise RigPartsError(
+                f"{token!r} carries no value; write {flag}=<value>. {USAGE}",
+                {"clause": "argument_carries_no_value", "andon": "RigPartsError",
+                 "token": token, "flag": flag, "known": flags})
+        if key_norm == "bands":
+            try:
+                bands_val = int(value)
+            except ValueError as exc:
+                raise RigPartsError(
+                    f"--bands={value!r} must be a positive integer",
+                    {"clause": "bands_not_a_usable_band_count", "andon": "RigPartsError",
+                     "flag": "--bands", "value": value}) from exc
+            if bands_val <= 0:
+                raise RigPartsError(
+                    f"--bands={value!r} must be a positive integer (> 0)",
+                    {"clause": "bands_not_a_usable_band_count", "andon": "RigPartsError",
+                     "flag": "--bands", "value": value})
+            args["bands"] = bands_val
+        elif key_norm == "collar_fraction":
+            try:
+                cf_val = float(value)
+            except ValueError as exc:
+                raise RigPartsError(
+                    f"--collar-fraction={value!r} must be a finite number >= 0",
+                    {"clause": "collar_fraction_not_finite_and_non_negative",
+                     "andon": "RigPartsError", "flag": "--collar-fraction",
+                     "value": value}) from exc
+            if not math.isfinite(cf_val) or cf_val < 0.0:
+                raise RigPartsError(
+                    f"--collar-fraction={value!r} must be a finite number >= 0",
+                    {"clause": "collar_fraction_not_finite_and_non_negative",
+                     "andon": "RigPartsError", "flag": "--collar-fraction",
+                     "value": value})
+            args["collar_fraction"] = cf_val
+        elif key_norm == "assignment":
+            if value not in ASSIGNMENTS:
+                raise RigPartsError(
+                    f"unknown --assignment={value!r}; known: {', '.join(ASSIGNMENTS)}",
+                    {"clause": "unknown_assignment_rule", "andon": "RigPartsError",
+                     "flag": "--assignment", "assignment": value,
+                     "known": list(ASSIGNMENTS)})
+            args["assignment"] = value
+        else:
+            args[key_norm] = value
     if not args["glb"] or not args["out"]:
-        raise RigPartsError("usage: -- --glb=<path> --out=<dir> [--bands=N] "
-                            "[--collar-fraction=F]",
-            {"clause": "glb_and_out_are_required", "andon": "ArmatureError",
+        raise RigPartsError(
+            USAGE,
+            {"clause": "glb_and_out_are_required", "andon": "RigPartsError",
              "glb": args["glb"], "out": args["out"]})
     # WAVE 25, F-6e1a9d54's premise made TRUE. This module's named compensator is
     # "delete `--out`", and that statement holds only while every written path resolves
@@ -404,6 +498,11 @@ def build_pass(args, label):
 
     bm = source_bmesh(mesh_obj)
     faces_before_cut = len(bm.faces)
+    t_cut = time.monotonic()
+    print(
+        f"rig_parts bisect ({label}) on {faces_before_cut} faces  "
+        f"elapsed 0.0s",
+        file=sys.stderr, flush=True)
     cuts = bisect_at_joints(bm, planes, diagonal)
     centroids = face_centroids(bm)
     labels = parts.assign_faces(centroids, deform, limb_radii,
@@ -412,6 +511,10 @@ def build_pass(args, label):
     # then let every interior face inherit the already-clamped part of the surface it lines.
     labels, clamp_detail = parts.clamp_to_joint_planes(centroids, labels, names, planes)
     face_comp, exterior_shell, n_shells = classify_shells(bm, diagonal)
+    print(
+        f"rig_parts pair_interior_faces ({label}) on {len(bm.faces)} faces  "
+        f"elapsed {time.monotonic() - t_cut:.1f}s",
+        file=sys.stderr, flush=True)
     labels, pairing = pair_interior_faces(bm, face_comp, exterior_shell, labels)
     accounting = parts.gate_parts_accounting(labels, len(bm.faces), names)
     borrowed, collar_detail = parts.collar_faces(centroids, labels, names, planes)
@@ -545,10 +648,18 @@ def main():
     started = time.time()
     source_sha = sha256_file(args["glb"])
 
+    print(
+        f"rig_parts pass 1/2 (determinism-probe) on {os.path.basename(args['glb'])}  "
+        f"elapsed {time.time() - started:.1f}s",
+        file=sys.stderr, flush=True)
     first = build_pass(args, "determinism-probe")
     fp_first = fingerprint(first["parts"])
     del first
 
+    print(
+        f"rig_parts pass 2/2 (kept) on {os.path.basename(args['glb'])}  "
+        f"elapsed {time.time() - started:.1f}s",
+        file=sys.stderr, flush=True)
     ctx = build_pass(args, "kept")
     gate_d = parts.gate_parts_determinism(fp_first, fingerprint(ctx["parts"]),
                                           ctx["diagonal"])

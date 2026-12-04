@@ -57,13 +57,12 @@ def _require_numeric(name, value, gate_cls, ev):
     """
     if isinstance(value, bool) or not isinstance(value, (int, float, np.floating,
                                                          np.integer)):
+        # Without this type check, scaling a tolerance or serialising the evidence dict
+        # would raise a stdlib `TypeError` instead of a typed gate refusal.
         ev[name] = repr(value)
         raise gate_cls(
-            f"{name}={value!r} is a {type(value).__name__}, not a number this gate can "
-            f"scale a tolerance by. A gate cannot compare against it and it cannot even "
-            f"be coerced, so without this clause the refusal arrives as a stdlib "
-            f"TypeError from inside the evidence dict — an unhandled crash naming no "
-            f"gate, in place of a receipt naming this one",
+            f"{name}={value!r} is a {type(value).__name__}, not a finite numeric "
+            f"dimension this gate can scale a tolerance by",
             ev)
     return value
 
@@ -359,6 +358,10 @@ def gate_p_round_trip_positions(source, roundtrip, bbox_diagonal, *, max_probe=2
             raise GatePRestPose(
                 f"expected a non-empty (N, 3) vertex array for the {label}, got "
                 f"{arr.shape}", ev)
+    # Require finite coordinates before np.unique / np.setdiff1d so matching inf tuples
+    # cannot compare equal and exit early with a clean verdict.
+    _require_finite_measurement("source", raw_a, GatePRestPose, ev)
+    _require_finite_measurement("roundtrip", raw_b, GatePRestPose, ev)
     # · ANDON — the same half-covered quantity as `gate_p_rest_pose`'s: `inf > 0` passes.
     _require_numeric("bbox_diagonal", bbox_diagonal, GatePRestPose, ev)
     bbox_diagonal = require_finite("bbox_diagonal", bbox_diagonal, GatePRestPose, ev,
@@ -645,12 +648,11 @@ def gate_d_determinism(a, b, bbox_diagonal):
                                   positive=False)
     ev["bbox_diagonal"] = bbox_diagonal
     if not (bbox_diagonal > 0):
+        # Matches the degenerate-diagonal clause on the three Gate P checks above.
         ev["clause"] = "bbox_diagonal_is_degenerate"
         raise GateDDeterminism(
             f"bbox diagonal is {bbox_diagonal}; the length tolerance is a fraction of the "
-            f"subject's own size and cannot be computed from a degenerate one. This is the "
-            f"clause the three Gate P clauses on this page already carry, and Gate D was "
-            f"the one that did not",
+            f"subject's own size and requires a positive bounding-box diagonal",
             ev,
         )
     tol = length_frac * bbox_diagonal

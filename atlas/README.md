@@ -1,14 +1,14 @@
 # armature: how it works
 
-Mapped at 2026-11-26 from commit 9a802d3 by Atlas 1.26.0.
+Mapped at 2026-12-04 from commit 0b8eb57 by Atlas 1.26.0.
 
 ## What this is
 
-8 parts, mostly Python (327 files), CSS (2), JavaScript (2), TypeScript (2), Astro (1) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
+8 parts, mostly Python (338 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-11-26 (3a3fd4b)
+## What changed since 2026-12-04 (e19d58e)
 
-Nothing structural changed since 2026-11-26; 41 files changed content.
+Nothing structural changed since 2026-12-04; 1 file changed content.
 
 ## What comes in
 
@@ -28,7 +28,8 @@ Nothing structural changed since 2026-11-26; 41 files changed content.
    5. **`build`** (tools) runs, in order: `gate_create_video_fps` and `cascade_plan`.
    6. Inside tests/test_donor_gate.py, `test_the_motion_threshold_bites_at_the_stated_number` does, in order: `__init__.py` (tools, 8 steps).
    7. Inside tests/test_instruments_amend_w18_optics.py, `test_every_float_flag_in_both_parsers_is_bounded_by_name` does, in order: `_fn` and `read_source`.
-   8. Inside tools/armature_core/cli.py, `main` does, in order: `add_spend_flags`, `known_hosted_tiers`, `parts.py` (3 steps), `load_graph` and `verify`.
+   8. Inside tools/armature_core/cli.py, `main` does, in order: `add_spend_flags`, `known_hosted_tiers` and `items`.
+   9. Or, when `a.cmd == "canon"`, `main` does `emit_halt` instead.
 
 ## Who reads the results
 
@@ -53,13 +54,13 @@ ci writes nothing this map can see.
 
 ## What tends to change together
 
-- **tools/author_walk.py** and **tools/lift_solve.py** changed together in 16 of 20 commits, inside the tools part.
 - **tools/make_binding_sheet.py** and **tools/make_parts_sheet.py** changed together in 16 of 20 commits, inside the tools part.
-- **tools/build_camera_i2v_payload.py** and **tools/build_i2v_payload.py** changed together in 22 of 28 commits, inside the tools part.
-- **tools/preview_walk.py** and **tools/render_performer.py** changed together in 16 of 22 commits, inside the tools part.
+- **tools/build_camera_i2v_payload.py** and **tools/build_i2v_payload.py** changed together in 23 of 29 commits, inside the tools part.
+- **tools/author_walk.py** and **tools/lift_solve.py** changed together in 16 of 21 commits, inside the tools part.
 - **tools/rig_bake.py** and **tools/rig_repair.py** changed together in 13 of 19 commits, inside the tools part.
+- **tools/preview_walk.py** and **tools/render_performer.py** changed together in 16 of 24 commits, inside the tools part.
 
-Window: 180 days; a pair counts from 10 shared commits, since 102 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do.
+Window: 180 days; a pair counts from 10 shared commits, since 125 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do.
 
 ## What no test touches
 
@@ -81,7 +82,7 @@ Nothing in this repository writes to a tracked place this map can see.
 
 ## Hand-authored
 
-People write .github/, docs/, the repository root, site/ and specs/; 118 writes with paths built at run time may land here.
+People write .github/, docs/, the repository root, site/ and specs/; 113 writes with paths built at run time may land here.
 
 ## Where to start
 
@@ -93,10 +94,10 @@ Beside the path, tools/armature_core/cli.py also calls tools/armature_core/parts
 
 ## What this map cannot see
 
-- 43 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 40 more.
-- 118 writes and 75 reads use paths built at run time and are not named here.
-- 80 writes and 162 reads go to a path their caller passes, not to this repository.
-- 3 writes go to the directory the command is run in, not to this repository.
-- 3 commands are built at run time and not followed.
+- 44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.
+- 113 writes and 59 reads use paths built at run time and are not named here.
+- 81 writes and 174 reads go to a path their caller passes, not to this repository.
+- 4 writes go to the directory the command is run in, not to this repository.
+- 4 commands are built at run time and not followed.
 
 Regenerate with `npx --yes @dogfood-lab/atlas map`.

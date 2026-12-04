@@ -1,4 +1,8 @@
-# armature-studio
+# @mcptoolshop/armature-studio
+
+[![npm](https://img.shields.io/npm/v/@mcptoolshop/armature-studio)](https://www.npmjs.com/package/@mcptoolshop/armature-studio)
+[![PyPI](https://img.shields.io/pypi/v/armature-studio)](https://pypi.org/project/armature-studio/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/mcp-tool-shop-org/armature/blob/main/LICENSE)
 
 **You block the shot. The model shoots it.**
 
@@ -15,18 +19,38 @@ persistent main character whose position and pose are known every frame.
 
 ## Install
 
+Requires **Node `>=18`** and **Python `>=3.11,<3.15`** (Python 3.11–3.14).
+
 ```bash
 npm install -g @mcptoolshop/armature-studio
 ```
 
-The toolkit itself is Python, so install that too:
+The toolkit itself is Python, so install that into your target interpreter too:
 
 ```bash
-pip install armature-studio
+python -m pip install armature-studio
 ```
 
 ```bash
 armature check
+```
+
+If you keep multiple Python environments, point the launcher at a specific interpreter binary
+with `ARMATURE_PYTHON` (surrounding quotes are stripped if present):
+
+```bash
+# POSIX (sh / bash / zsh)
+export ARMATURE_PYTHON=.venv/bin/python
+```
+
+```powershell
+# PowerShell
+$env:ARMATURE_PYTHON = '.venv\Scripts\python.exe'
+```
+
+```bat
+:: Windows cmd.exe
+set "ARMATURE_PYTHON=.venv\Scripts\python.exe"
 ```
 
 ## Why a launcher and not a port
@@ -47,15 +71,31 @@ happens to have it.
 
 ## Commands
 
-```bash
-armature check      # resolve every module AND its function-local imports; a failing row prints the exception type and message; exit 1 on any needs-*
-armature modules    # what each module is for  (--json for machine output)
-armature where      # where the docs and the Blender-side scripts live
-```
+| Command | Purpose |
+|---|---|
+| `armature check` | Resolve every module and its function-local imports (`--json` for machine output) |
+| `armature modules` | List installed modules, purposes, and carried gates (`--json` for machine output) |
+| `armature where` | Print where the docs and Blender render scripts live |
+| `armature canon {resolve,coverage,check,spend,subjects}` | Gate CANON: resolve subjects, measure coverage, check prompts, or gate spend |
+| `armature gates [--gate ID] [--json]` | Map a halt receipt gate ID back to its SURFACE module |
+| `armature verify <graph> [--family wan]` | Gate ROUTE/PAIR: admit a saved or API graph before spend |
+| `armature spec check <spec> [--g1]` | Shot-spec schema preflight (+ optional Gate G1) |
+| `armature donor check --frames <dir> --detection <json>` | Gate DONOR: grade a clip for baseline fitness before lift |
+| `armature weights {check,list}` | Gate MEASURE_WEIGHT: verify measurement weights or list licence rulings |
+| `armature shot measure --frames <dir>` | Tier A shot diagnostics: camera error and masked identity |
+| `armature routes {check-weight,profiles,rulings,attribution}` | Inspect route_gates rulings, G1/hosted profiles, and attribution |
 
-`armature --node-selftest` needs no Python at all: it proves this file parses, that the interpreter candidate list
-is non-empty, that the Windows launcher keeps its `-3`, and that `ARMATURE_PYTHON` replaces the search order rather
-than joining it — exit 1 with the reason on any of those. `npm test` runs it in CI, where Python may be absent.
+Launcher-only flags (run directly in Node without forwarding to Python):
+
+| Flag | Purpose |
+|---|---|
+| `armature --launcher-help` | Print launcher usage, runtime bounds, and forwarded command overview |
+| `armature --launcher-json` | Emit machine-readable JSON diagnostics for interpreter probe and pin state |
+| `armature --node-selftest` | Verify candidate resolution, pin handling, and signal exit mapping |
+
+`armature --node-selftest` needs no Python at all: it proves this file parses, probes the interpreter candidate list,
+verifies that the Windows launcher keeps its `-3` and that `ARMATURE_PYTHON` replaces the search order rather than
+joining it, and exits 1 with the reason on any mismatch. `npm test` runs it in CI, where Python may be absent.
 
 ## The rendering scripts are not here, deliberately
 
@@ -67,8 +107,8 @@ blender -b -P tools/render_turnaround.py -- --glb subject.glb --out renders --or
 
 They live in the repository, where the invocation that works is the one written down.
 
-- **Docs and handbook:** https://mcp-tool-shop-org.github.io/armature/
-- **Repository and the full record:** https://github.com/mcp-tool-shop-org/armature
+- [Docs and handbook](https://mcp-tool-shop-org.github.io/armature/)
+- [Repository and the full record](https://github.com/mcp-tool-shop-org/armature)
 
 ## License
 

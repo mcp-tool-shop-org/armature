@@ -627,7 +627,7 @@ def test_the_success_line_is_the_halt_sentinels_prefix_with_OK(tmp_path, capsys)
 #
 # family: keyed on the SECOND-ARTIFACT path derivation (a sidecar path computed from an
 # `--out`), via grep over `tools/*.py` for `splitext(<out>)[0] + <suffix>` and
-# `<out>.replace(` → 7 sites: author_walk.py::main, lift_solve.py:345, make_ab_clip.py:181,
+# `<out>.replace(` → 7 sites: author_walk.py::main, lift_solve.py::main, make_ab_clip.py:181,
 # make_crop_strip.py:244, make_lift_sheet.py::main, make_pick_sheet.py:311 all derive from the
 # STEM; build_payload.py:739 was the only `str.replace`. The sibling's implementation is
 # carried, not a seventh spelling.
@@ -736,6 +736,6 @@ def test_no_builder_derives_a_sidecar_path_by_whole_path_substring():
     # WAVE 16 (instruments-measure): 232 -> 228. `make_shotset_sheet.ShotsetSheetError`
     # lost its normalising `__init__` (four lines, rule 5 / F-13333ef4) and every line
     # below it moved. Re-measured in the commit that moved it.
-    assert exempt == ["make_shotset_sheet.py:232"], (
+    assert exempt == ["make_shotset_sheet.py:233"], (
         f"the exemption set moved: {exempt}. Each member must be a `replace` whose result "
         f"is joined into a directory, so it cannot rewrite a directory component.")

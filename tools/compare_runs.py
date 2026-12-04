@@ -65,18 +65,20 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from encode_control import runtime_provenance  # noqa: E402
 
 from armature_core.errors import ArmatureError  # noqa: E402
-from sheet_compose import frames_by_number  # noqa: E402
+from sheet_compose import (font as sheet_font, frames_by_number,  # noqa: E402
+                           max_text_width, text_line_height)
 
 
 
@@ -95,8 +97,8 @@ def _sha256(path):
 
 
 def _load(path):
-    img = Image.open(path)
-    arr = np.array(img)
+    with Image.open(path) as img:
+        arr = np.array(img)
     if arr.dtype == bool:
         arr = arr.astype(np.uint8) * 255
     return arr.astype(np.int32)
@@ -153,7 +155,9 @@ def compare_channel(dir_a, dir_b):
             f"{len(only_b)} only on the b side). Comparing the "
             f"{len(set(names_a) & set(names_b))} shared name(s) would report a "
             f"reproduction over a population nobody described",
-            {"dir_a": dir_a, "dir_b": dir_b,
+            {"gate": "COMPARE", "andon": "CompareError",
+             "clause": "frame_names_disagree",
+             "dir_a": dir_a, "dir_b": dir_b,
              "frames_a": len(names_a), "frames_b": len(names_b),
              "names_a": names_a[:32], "names_b": names_b[:32],
              "only_in_a": only_a[:32], "only_in_b": only_b[:32],
@@ -205,7 +209,9 @@ def compare_channel(dir_a, dir_b):
             f"{dir_a} and {dir_b} differ in SHAPE and were never compared "
             f"({', '.join(m['frame'] for m in shape_mismatch[:6])}); the pixel "
             f"verdict would be read over the {rec['frames_compared']} that remained",
-            {"dir_a": dir_a, "dir_b": dir_b,
+            {"gate": "COMPARE", "andon": "CompareError",
+             "clause": "shape_mismatch",
+             "dir_a": dir_a, "dir_b": dir_b,
              "frames_a": len(names_a), "frames_b": len(names_b),
              "frames_compared": rec["frames_compared"],
              "shape_mismatch": shape_mismatch[:8],
@@ -217,7 +223,9 @@ def compare_channel(dir_a, dir_b):
             f"{len(names_a)} PNG(s) on the a side, {len(names_b)} on the b side, "
             f"{len(shared)} shared name(s), {len(shape_mismatch)} of those "
             f"shape-mismatched. A zero difference over zero pixels is not a measurement",
-            {"dir_a": dir_a, "dir_b": dir_b,
+            {"gate": "COMPARE", "andon": "CompareError",
+             "clause": "empty_frames",
+             "dir_a": dir_a, "dir_b": dir_b,
              "names_a": names_a[:32], "names_b": names_b[:32],
              "shared": shared[:32], "frames_compared": 0,
              "shape_mismatch": shape_mismatch[:8]},
@@ -262,7 +270,7 @@ def _verdict_inputs(channels):
     }
 
 
-def compare_runs(run_a, run_b):
+def compare_runs(run_a, run_b, channel=None):
     chans_a = {d for d in os.listdir(run_a) if os.path.isdir(os.path.join(run_a, d))}
     chans_b = {d for d in os.listdir(run_b) if os.path.isdir(os.path.join(run_b, d))}
     shared = sorted(c for c in chans_a & chans_b if c != "master")
@@ -275,10 +283,29 @@ def compare_runs(run_a, run_b):
             f"(master is excluded by design); a report over no channels reads exactly "
             f"like a run that reproduced. For two flat NNNNN.png generation directories "
             f"pass --mode=frames",
-            {"run_a": os.path.abspath(run_a), "run_b": os.path.abspath(run_b),
+            {"gate": "COMPARE", "andon": "CompareError",
+             "clause": "no_shared_channels",
+             "run_a": os.path.abspath(run_a), "run_b": os.path.abspath(run_b),
              "channels_a": sorted(chans_a), "channels_b": sorted(chans_b),
              "shared": [], "hint": "--mode=frames"},
         )
+
+    if channel is not None:
+        if isinstance(channel, str):
+            target_channels = list(dict.fromkeys(
+                c.strip() for c in channel.split(",") if c.strip()))
+        else:
+            target_channels = list(dict.fromkeys(
+                str(c).strip() for c in channel if str(c).strip()))
+        missing = [c for c in target_channels if c not in shared]
+        if not target_channels or missing:
+            raise CompareError(
+                f"--channel={channel!r} not in shared channels {shared}",
+                {"gate": "COMPARE", "andon": "CompareError",
+                 "clause": "sheet_unknown_channel", "channel": channel,
+                 "missing": missing, "mode": "channels", "available": shared})
+    else:
+        target_channels = shared
 
     report = {
         "mode": "channels",
@@ -288,7 +315,7 @@ def compare_runs(run_a, run_b):
         "channels_only_in_b": sorted(chans_b - chans_a),
         "channels": {},
     }
-    for c in shared:
+    for c in target_channels:
         report["channels"][c] = compare_channel(
             os.path.join(run_a, c), os.path.join(run_b, c)
         )
@@ -342,6 +369,37 @@ def _worst_frame_names(dir_a, dir_b, k=3):
     return [name for _mx, name in scored[:max(1, k)]]
 
 
+def _select_sheet_channel(report, *, mode="frames", channel=None, k=3):
+    """Validate --sheet-k and --channel and resolve the channel name to tile."""
+    if k <= 0:
+        raise CompareError(
+            f"--sheet-k must be positive, got {k}",
+            {"clause": "sheet_k_not_positive", "sheet_k": k})
+    channels = report.get("channels") or {}
+    if mode == "frames":
+        if channel is not None and channel not in channels:
+            raise CompareError(
+                f"--channel={channel!r} is not valid under --mode=frames",
+                {"clause": "sheet_unknown_channel", "channel": channel,
+                 "mode": mode, "available": sorted(channels)})
+        return next(iter(channels or {"lossless": None}))
+    if channel is not None:
+        requested = [c.strip() for c in str(channel).split(",") if c.strip()]
+        missing = [c for c in requested if c not in channels]
+        if not requested or missing:
+            raise CompareError(
+                f"--channel={channel!r} not in compared channels {sorted(channels)}",
+                {"clause": "sheet_unknown_channel", "channel": channel,
+                 "mode": mode, "available": sorted(channels)})
+        return (requested[0] if len(requested) == 1
+                else max(requested, key=lambda c: channels[c].get("max_abs_diff") or 0))
+    if channels:
+        return max(channels, key=lambda c: channels[c].get("max_abs_diff") or 0)
+    raise CompareError(
+        "--sheet under --mode=channels needs at least one compared channel",
+        {"clause": "sheet_no_channel", "mode": mode})
+
+
 def write_diff_sheet(path_a, path_b, report, out_path, mode="frames",
                      channel=None, k=3):
     """Paste A | B | abs-diff for the worst K frames; sidecar states scale (F-fbe241bc).
@@ -350,19 +408,10 @@ def write_diff_sheet(path_a, path_b, report, out_path, mode="frames",
     owned entry. Diff is view-scaled so a 1-level delta is visible; the sidecar records
     the scale factor applied.
     """
+    ch_name = _select_sheet_channel(report, mode=mode, channel=channel, k=k)
     if mode == "frames":
         dir_a, dir_b = path_a, path_b
-        ch_name = next(iter(report.get("channels") or {"lossless": None}))
     else:
-        channels = report.get("channels") or {}
-        if channel and channel in channels:
-            ch_name = channel
-        elif channels:
-            ch_name = max(channels, key=lambda c: channels[c].get("max_abs_diff") or 0)
-        else:
-            raise CompareError(
-                "--sheet under --mode=channels needs at least one compared channel",
-                {"clause": "sheet_no_channel", "mode": mode})
         dir_a = os.path.join(path_a, ch_name)
         dir_b = os.path.join(path_b, ch_name)
 
@@ -376,27 +425,31 @@ def write_diff_sheet(path_a, path_b, report, out_path, mode="frames",
     global_max = 1
     tiles = []
     for name in worst:
-        a = np.array(Image.open(os.path.join(dir_a, name)).convert("RGB"), dtype=np.int16)
-        b = np.array(Image.open(os.path.join(dir_b, name)).convert("RGB"), dtype=np.int16)
+        with Image.open(os.path.join(dir_a, name)) as im_a:
+            a = np.array(im_a.convert("RGB"), dtype=np.int16)
+        with Image.open(os.path.join(dir_b, name)) as im_b:
+            b = np.array(im_b.convert("RGB"), dtype=np.int16)
         d = np.abs(a.astype(np.int16) - b.astype(np.int16))
         global_max = max(global_max, int(d.max()) if d.size else 1)
         tiles.append((name, a.astype(np.uint8), b.astype(np.uint8), d))
 
     scale = 255.0 / float(global_max) if global_max > 0 else 1.0
+    f_cap = sheet_font("arial.ttf", 13)
+    cap_h = max(18, text_line_height(f_cap, pad=4))
     rows = []
     for name, a, b, d in tiles:
         view = np.clip(d.astype(np.float32) * scale, 0, 255).astype(np.uint8)
         gap = 8
         h = max(a.shape[0], b.shape[0], view.shape[0])
-        w = a.shape[1] + gap + b.shape[1] + gap + view.shape[1]
-        canvas = Image.new("RGB", (w, h + 18), (18, 18, 20))
+        caption = f"{name}  max|d|={int(d.max())}  scale={scale:.3f}"
+        cap_w = math.ceil(max_text_width([(caption, f_cap)]))
+        w = max(a.shape[1] + gap + b.shape[1] + gap + view.shape[1], 4 + cap_w + 4)
+        canvas = Image.new("RGB", (w, h + cap_h), (18, 18, 20))
         canvas.paste(Image.fromarray(a), (0, 0))
         canvas.paste(Image.fromarray(b), (a.shape[1] + gap, 0))
         canvas.paste(Image.fromarray(view), (a.shape[1] + gap + b.shape[1] + gap, 0))
-        from PIL import ImageDraw
         ImageDraw.Draw(canvas).text(
-            (4, h + 2), f"{name}  max|d|={int(d.max())}  scale={scale:.3f}",
-            fill=(200, 200, 210))
+            (4, h + 2), caption, fill=(200, 200, 210), font=f_cap)
         rows.append(canvas)
 
     margin = 8
@@ -425,7 +478,7 @@ def write_diff_sheet(path_a, path_b, report, out_path, mode="frames",
     }
     side_path = out_path + ".scale.json"
     with open(side_path, "w", encoding="utf-8") as fh:
-        json.dump(sidecar, fh, indent=2)
+        json.dump(sidecar, fh, indent=2, allow_nan=False)
     return os.path.abspath(out_path)
 
 
@@ -462,28 +515,36 @@ def main(argv=None):
                          "frames: call compare_channel on --a/--b directly under the "
                          "synthetic channel name 'lossless' (paid-run VAEDecode layout)")
     ap.add_argument("--channel", default=None,
-                    help="with --sheet under --mode=channels: which channel subdirectory "
-                         "to tile (default: the channel with the worst max_abs_diff)")
-    ap.add_argument("--sheet", default=None,
-                    help="write A | B | abs-diff tiles for the worst frames to this PNG "
-                         "(F-fbe241bc); sidecar <sheet>.scale.json states the view scale")
+                    help="under --mode=channels: limit comparison (and --sheet if set) "
+                         "to comma-separated channel subdirectory(ies); with --sheet: "
+                         "channel to tile")
+    ap.add_argument("--sheet", default=None,  # F-fbe241bc
+                    help="write A | B | abs-diff tiles for the worst frames to this PNG; "
+                         "sidecar <sheet>.scale.json states the view scale")
     ap.add_argument("--sheet-k", type=int, default=3,
                     help="with --sheet: how many worst frames to tile (default 3)")
     ap.add_argument("--out", default=None,
                     help="where to write the JSON report; omitted, none is written and "
                          "the OK line says so")
     args = ap.parse_args(argv)
+    if args.sheet_k <= 0:
+        raise CompareError(
+            f"--sheet-k must be positive, got {args.sheet_k}",
+            {"clause": "sheet_k_not_positive", "sheet_k": args.sheet_k})
 
     if args.mode == "frames":
         report = compare_frames(args.a, args.b)
     else:
-        report = compare_runs(args.a, args.b)
+        report = compare_runs(args.a, args.b, channel=args.channel)
+    if args.sheet:
+        _select_sheet_channel(
+            report, mode=args.mode, channel=args.channel, k=args.sheet_k)
     written = None
     if args.out:
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
         with open(args.out, "w", encoding="utf-8") as fh:
             report.update(runtime_provenance())
-            json.dump(report, fh, indent=2)
+            json.dump(report, fh, indent=2, allow_nan=False)
         written = os.path.abspath(args.out)
     sheet_path = None
     if args.sheet:
@@ -497,7 +558,8 @@ def main(argv=None):
         dict(report["verdict_inputs"],
              mode=report.get("mode", args.mode),
              report=written or "no report written (--out not given)",
-             sheet=sheet_path or "no sheet (--sheet not given)")))
+             sheet=sheet_path or "no sheet (--sheet not given)"),
+        allow_nan=False))
     return 0
 
 

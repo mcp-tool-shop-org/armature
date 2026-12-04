@@ -23,6 +23,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 """
 
 import argparse
+import math
 import os
 import sys
 
@@ -34,7 +35,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from armature_core.errors import ArmatureError  # noqa: E402
 from composite_reference import parse_plate  # noqa: E402
 from sheet_compose import (SHEET_PLATE, SheetPopulationError,  # noqa: E402
-                           frames_by_number, load_rgb_over_plate, require_frames)
+                           font as sheet_font, frames_by_number, load_rgb_over_plate,
+                           max_text_width, require_frames, text_line_height)
 
 MARGIN = 10
 LABEL_H = 20
@@ -163,24 +165,36 @@ def build(run_dir, plates, frames, tile_h=360, channel="normal",
     rows = rows_for(run_dir, plates, frames, tile_h=tile_h, channel=channel,
                     azimuth_captions=azimuth_captions, plate=plate)
 
+    f_title = sheet_font("arial.ttf", 15)
+    f_label = sheet_font("arial.ttf", 13)
+    title_h = max(LABEL_H, text_line_height(f_title, pad=6))
+    label_h = max(LABEL_H, text_line_height(f_label, pad=6))
+
+    row_strides = []
     width = MARGIN
-    for _, tiles in rows:
-        w = MARGIN + sum(t.width + MARGIN for t, _ in tiles)
-        width = max(width, w)
-    height = MARGIN + sum(LABEL_H + tile_h + LABEL_H + MARGIN for _ in rows)
+    for title, tiles in rows:
+        strides = [
+            max(t.width, math.ceil(max_text_width([(label, f_label)])))
+            for t, label in tiles
+        ]
+        row_strides.append(strides)
+        tiles_w = MARGIN + sum(s + MARGIN for s in strides)
+        title_w = MARGIN + math.ceil(max_text_width([(title, f_title)])) + MARGIN
+        width = max(width, tiles_w, title_w)
+    height = MARGIN + sum(title_h + tile_h + label_h + MARGIN for _ in rows)
 
     sheet = Image.new("RGB", (width, height), BG)
     d = ImageDraw.Draw(sheet)
     y = MARGIN
-    for title, tiles in rows:
-        d.text((MARGIN, y), title, fill=FG)
-        y += LABEL_H
+    for (title, tiles), strides in zip(rows, row_strides):
+        d.text((MARGIN, y), title, fill=FG, font=f_title)
+        y += title_h
         x = MARGIN
-        for t, label in tiles:
+        for (t, label), stride in zip(tiles, strides):
             sheet.paste(t, (x, y))
-            d.text((x, y + t.height + 4), label, fill=DIM)
-            x += t.width + MARGIN
-        y += tile_h + LABEL_H + MARGIN
+            d.text((x, y + t.height + 4), label, fill=DIM, font=f_label)
+            x += stride + MARGIN
+        y += tile_h + label_h + MARGIN
     return sheet
 
 

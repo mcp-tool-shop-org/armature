@@ -28,7 +28,7 @@ import json
 import os
 
 from .errors import SpecError
-from .parts import require_finite
+from .parts import atomic_write_text, require_finite
 
 SPEC_VERSION = 1
 
@@ -181,7 +181,7 @@ def _merge(base, override):
     return out
 
 
-def _refuse(message, evidence):
+def _refuse(message, evidence, *, cause=None):
     """This module's ONE andon, in the shape `canon._raise` and `canon_census._refuse` use.
 
     ⚠ **23 of this module's 25 refusals raised with NO evidence dict at all**, so the halt
@@ -210,7 +210,7 @@ def _refuse(message, evidence):
     `SpecError` is not a gate, so it names no gate id and SAYS so rather than omitting the
     key.
     """
-    raise SpecError(message, dict(evidence, gate=None, andon="SpecError"))
+    raise SpecError(message, dict(evidence, gate=None, andon="SpecError")) from cause
 
 
 def _require(mapping, key, kind, where):
@@ -358,8 +358,15 @@ def _refuse_unknown_keys(spec):
 
 
 def load_spec(path):
-    with open(path, "r", encoding="utf-8") as fh:
-        raw = json.load(fh)
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
+        _refuse(
+            f"could not read spec {path}: {err}",
+            {"clause": "unreadable_spec", "path": str(path), "error": str(err)},
+            cause=err,
+        )
     return normalise_spec(raw, spec_path=path)
 
 
@@ -603,6 +610,42 @@ def normalise_spec(raw, spec_path=None):
                      'required_fields': list(CAMERA_PATH_KEY_FIELDS),
                      'present_keys': sorted(map(str, key))}
                 )
+            unknown_kf = sorted(
+                str(k) for k in key
+                if str(k) not in CAMERA_PATH_KEY_FIELDS
+                and not str(k).startswith(PASSTHROUGH_PREFIX)
+            )
+            if unknown_kf:
+                _refuse(
+                    f"spec.camera.keys[{i}] carries {unknown_kf!r}, which this schema "
+                    f"has no reader for; the fields are {list(CAMERA_PATH_KEY_FIELDS)}",
+                    {'clause': 'unknown_spec_key', 'where': f'spec.camera.keys[{i}]',
+                     'index': i, 'unknown': unknown_kf,
+                     'known_keys': list(CAMERA_PATH_KEY_FIELDS),
+                     'passthrough_prefix': PASSTHROUGH_PREFIX}
+                )
+            kf_where = f"spec.camera.keys[{i}]"
+            _require(key, "frame", int, kf_where)
+            for kf_angle in ("azimuth_deg", "elevation_deg"):
+                _require(key, kf_angle, (int, float), kf_where)
+                _require_finite_number(key, kf_angle, kf_where, positive=False)
+            _require(key, "radius", (int, float), kf_where)
+            _require_positive(key, "radius", kf_where, note="which is not a distance")
+            kf_target = key.get("target")
+            if kf_target != "bbox_center":
+                if (not isinstance(kf_target, (list, tuple)) or len(kf_target) != 3
+                        or not all(isinstance(v, (int, float))
+                                   and not isinstance(v, bool)
+                                   for v in kf_target)):
+                    _refuse(
+                        f"{kf_where}.target must be 'bbox_center' or a 3-number [x, y, z]",
+                        {'clause': 'camera_target_shape', 'where': kf_where,
+                         'key': 'target', 'index': i,
+                         'value': repr(kf_target), 'got': type(kf_target).__name__}
+                    )
+                for j in (0, 1, 2):
+                    _require_finite_number(dict(enumerate(kf_target)), j,
+                                           f"{kf_where}.target", positive=False)
 
     radius = cam.get("radius")
     # `bool` is a subclass of `int`, so `radius: true` was accepted as a number and
@@ -845,9 +888,15 @@ def dump_spec(spec, path):
     from here is the honest refusal — a non-finite value cannot reach a spec file at all.
     """
     clean = {k: v for k, v in spec.items() if not k.startswith("_")}
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(clean, fh, indent=2, sort_keys=True, allow_nan=False)
-        fh.write("\n")
+    try:
+        payload = json.dumps(clean, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    except (TypeError, ValueError) as err:
+        _refuse(
+            f"cannot serialize spec for {path}: {err}",
+            {"clause": "spec_not_serializable", "path": str(path), "error": str(err)},
+            cause=err,
+        )
+    atomic_write_text(path, payload)
     return path
 
 

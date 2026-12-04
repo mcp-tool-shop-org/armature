@@ -22,6 +22,7 @@ import math
 import numpy as np
 
 from .errors import ArmatureError
+from .parts import require_finite
 
 #: F20, retrieved 2026-08-10. 19 pairs, 1-indexed.
 LIMB_SEQ = [
@@ -147,17 +148,97 @@ def require_drawing_convention():
     return True
 
 
+def _require_positive_int(val, name, where):
+    if (isinstance(val, bool) or type(val).__name__ == "bool_"
+            or not isinstance(val, (int, np.integer)) or int(val) <= 0):
+        raise ArmatureError(
+            f"{where}: {name}={val!r} must be a positive integer",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "openpose_size_not_positive_int",
+             "where": where, "param": name, "value": repr(val)})
+    return int(val)
+
+
 def check_convention(keypoint_count=None, limb_seq=None, palette=None):
     """Gate CONV — banked OpenPose-18 tables agree with the caller (and themselves)."""
     require_drawing_convention()
     problems = []
-    if keypoint_count is not None and int(keypoint_count) != KEYPOINT_COUNT:
-        problems.append(
-            f"caller keypoint_count {keypoint_count} != banked {KEYPOINT_COUNT}")
-    if limb_seq is not None and list(limb_seq) != list(LIMB_SEQ):
-        problems.append("caller limb_seq differs from banked LIMB_SEQ")
-    if palette is not None and [list(c) for c in palette] != [list(c) for c in PALETTE]:
-        problems.append("caller palette differs from banked PALETTE")
+    if keypoint_count is not None:
+        if (isinstance(keypoint_count, bool) or type(keypoint_count).__name__ == "bool_"
+                or not isinstance(keypoint_count, (int, np.integer))
+                or int(keypoint_count) <= 0 or int(keypoint_count) != KEYPOINT_COUNT):
+            problems.append(
+                f"caller keypoint_count {keypoint_count!r} != banked {KEYPOINT_COUNT}")
+    if limb_seq is not None:
+        if isinstance(limb_seq, (str, bytes, dict)) or not hasattr(limb_seq, "__iter__"):
+            problems.append(
+                f"caller limb_seq differs from banked LIMB_SEQ: expected a sequence of "
+                f"pairs, got {type(limb_seq).__name__}")
+        else:
+            raw_limbs = list(limb_seq)
+            bad_pair = next(
+                ((idx, p) for idx, p in enumerate(raw_limbs)
+                 if isinstance(p, (str, bytes, dict)) or not hasattr(p, "__iter__")
+                 or len(list(p)) != 2),
+                None,
+            )
+            if bad_pair is not None:
+                problems.append(
+                    f"caller limb_seq differs from banked LIMB_SEQ at index "
+                    f"{bad_pair[0]}: expected a 2-element pair, got {bad_pair[1]!r}")
+            else:
+                norm_limbs = [list(p) for p in raw_limbs]
+                banked_limbs = [list(p) for p in LIMB_SEQ]
+                if len(norm_limbs) != len(banked_limbs):
+                    problems.append(
+                        f"caller limb_seq differs from banked LIMB_SEQ in length: "
+                        f"got {len(norm_limbs)} pairs != banked {len(banked_limbs)}")
+                elif norm_limbs != banked_limbs:
+                    first_i = next(
+                        idx for idx, (a, b) in enumerate(zip(norm_limbs, banked_limbs))
+                        if a != b
+                    )
+                    zero_note = (
+                        " (0-indexed entry detected; OpenPose LIMB_SEQ is 1-indexed)"
+                        if any(v == 0 for p in norm_limbs for v in p) else ""
+                    )
+                    problems.append(
+                        f"caller limb_seq differs from banked LIMB_SEQ at index "
+                        f"{first_i}: got {norm_limbs[first_i]!r} != banked "
+                        f"{banked_limbs[first_i]!r}{zero_note}")
+    if palette is not None:
+        if isinstance(palette, (str, bytes, dict)) or not hasattr(palette, "__iter__"):
+            problems.append(
+                f"caller palette differs from banked PALETTE: expected a sequence of "
+                f"colour triples, got {type(palette).__name__}")
+        else:
+            raw_pal = list(palette)
+            bad_col = next(
+                ((idx, c) for idx, c in enumerate(raw_pal)
+                 if isinstance(c, (str, bytes, dict)) or not hasattr(c, "__iter__")
+                 or len(list(c)) != 3),
+                None,
+            )
+            if bad_col is not None:
+                problems.append(
+                    f"caller palette differs from banked PALETTE at index "
+                    f"{bad_col[0]}: expected a 3-element colour triple, got {bad_col[1]!r}")
+            else:
+                norm_pal = [list(c) for c in raw_pal]
+                banked_pal = [list(c) for c in PALETTE]
+                if len(norm_pal) != len(banked_pal):
+                    problems.append(
+                        f"caller palette differs from banked PALETTE in length: "
+                        f"got {len(norm_pal)} entries != banked {len(banked_pal)}")
+                elif norm_pal != banked_pal:
+                    first_i = next(
+                        idx for idx, (a, b) in enumerate(zip(norm_pal, banked_pal))
+                        if a != b
+                    )
+                    problems.append(
+                        f"caller palette differs from banked PALETTE at index "
+                        f"{first_i}: got {norm_pal[first_i]!r} != banked "
+                        f"{banked_pal[first_i]!r}")
     if problems:
         raise ConventionError(
             "the emitted OpenPose-18 skeleton does not match the banked ControlNet "
@@ -179,7 +260,9 @@ def check_convention(keypoint_count=None, limb_seq=None, palette=None):
 
 
 def blank_canvas(height, width):
-    return np.zeros((int(height), int(width), 3), dtype=np.uint8)
+    h = _require_positive_int(height, "height", "blank_canvas")
+    w = _require_positive_int(width, "width", "blank_canvas")
+    return np.zeros((h, w, 3), dtype=np.uint8)
 
 
 def body_from_sites(sites, conf=1.0):
@@ -196,8 +279,11 @@ def body_from_sites(sites, conf=1.0):
             f"{type(sites).__name__}",
             {"gate": None, "andon": "ArmatureError",
              "clause": "body_sites_not_a_mapping"})
-    c = float(conf)
-    if not (c == c) or c < 0.0:
+    try:
+        c = float("nan") if isinstance(conf, bool) else float(conf)
+    except (TypeError, ValueError):
+        c = float("nan")
+    if not math.isfinite(c) or c < 0.0:
         raise ArmatureError(
             f"body_from_sites conf={conf!r} is not a non-negative finite confidence",
             {"gate": None, "andon": "ArmatureError",
@@ -210,14 +296,31 @@ def body_from_sites(sites, conf=1.0):
         if key is None:
             missing.append(name)
             continue
-        p = np.asarray(sites[key], dtype=np.float64).reshape(-1)
-        if p.size < 2:
+        raw_pt = sites[key]
+        bad_coord = isinstance(raw_pt, (str, bytes, dict))
+        p = None
+        if not bad_coord:
+            try:
+                p = np.asarray(raw_pt, dtype=np.float64).reshape(-1)
+            except (TypeError, ValueError):
+                bad_coord = True
+        if p is not None and p.size < 2:
             raise ArmatureError(
                 f"site {key!r} (OpenPose {name!r}) needs at least 2 coordinates, "
                 f"got shape {p.shape}",
                 {"gate": None, "andon": "ArmatureError",
                  "clause": "body_site_too_short", "site": key, "openpose": name,
                  "shape": list(p.shape)})
+        has_bool = (
+            isinstance(raw_pt, (list, tuple))
+            and any(isinstance(v, bool) for v in raw_pt[:2])
+        )
+        if bad_coord or has_bool or not (math.isfinite(float(p[0])) and math.isfinite(float(p[1]))):
+            require_finite(
+                f"sites[{key!r}]", repr(raw_pt), ArmatureError,
+                {"gate": None, "andon": "ArmatureError",
+                 "clause": "body_site_not_finite", "site": key, "openpose": name},
+                positive=False)
         rows.append((float(p[0]), float(p[1]), c))
     if missing:
         raise ArmatureError(
@@ -237,6 +340,68 @@ def body_from_sites(sites, conf=1.0):
     return out
 
 
+def require_readable_keypoints(kp, threshold, where):
+    """Refuse an OpenPose keypoint record whose threshold, shape, confidences, or drawn coords are invalid."""
+    require_finite(
+        "threshold",
+        repr(threshold) if isinstance(threshold, bool) or type(threshold).__name__ == "bool_" else threshold,
+        ConventionError,
+        {"gate": None, "andon": "ConventionError", "where": where,
+         "clause": "threshold_not_a_number"},
+        positive=False)
+    t = float(threshold)
+    try:
+        raw = np.asarray(kp)
+    except (TypeError, ValueError) as exc:
+        raise ConventionError(
+            f"{where}: keypoints cannot be interpreted as a 2D array ({exc})",
+            {"gate": None, "andon": "ConventionError", "where": where,
+             "clause": "keypoints_unreadable"}) from exc
+    has_py_bool = (
+        isinstance(kp, (list, tuple))
+        and any(isinstance(row, (list, tuple))
+                and any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in row)
+                for row in kp)
+    )
+    if raw.dtype == bool or has_py_bool:
+        raise ConventionError(
+            f"{where}: keypoints cannot contain boolean values",
+            {"gate": None, "andon": "ConventionError", "where": where,
+             "clause": "keypoints_contain_booleans"})
+    try:
+        arr = np.asarray(raw, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ConventionError(
+            f"{where}: keypoints must be numeric ({exc})",
+            {"gate": None, "andon": "ConventionError", "where": where,
+             "clause": "keypoints_not_numeric"}) from exc
+    if arr.ndim != 2 or arr.shape[1] != 3 or arr.shape[0] == 0:
+        raise ConventionError(
+            f"{where}: keypoints must be a non-empty 2D (N, 3) array, got shape {arr.shape}",
+            {"gate": None, "andon": "ConventionError", "where": where,
+             "clause": "keypoints_not_n_by_3", "shape": list(arr.shape)})
+    conf = [float(c) for c in arr[:, 2]]
+    bad = [i for i, c in enumerate(conf) if not math.isfinite(c)]
+    if bad:
+        detail = {"gate": None, "andon": "ConventionError", "where": where,
+                  "clause": "confidence_not_a_number", "indices": bad,
+                  "n_keypoints": len(conf)}
+        for i in bad:
+            require_finite(f"confidence[{i}]", conf[i], ConventionError, detail,
+                           positive=False)
+    drawn = [i for i, c in enumerate(conf) if not (c < t)]
+    bad_xy = [i for i in drawn
+              if not (math.isfinite(float(arr[i, 0])) and math.isfinite(float(arr[i, 1])))]
+    if bad_xy:
+        detail = {"gate": None, "andon": "ConventionError", "where": where,
+                  "clause": "drawn_keypoint_coordinate_not_a_number",
+                  "indices": bad_xy, "threshold": t, "n_drawn": len(drawn)}
+        for i in bad_xy:
+            for axis, name in ((0, "x"), (1, "y")):
+                require_finite(f"{name}[{i}]", arr[i, axis], ConventionError, detail,
+                               positive=False)
+
+
 def draw_body(canvas, kp2ds, threshold=DEFAULT_THRESHOLD, stickwidth=DEFAULT_STICKWIDTH):
     """ControlNet `draw_bodypose` body pass over an (18, 3) keypoint array.
 
@@ -246,15 +411,16 @@ def draw_body(canvas, kp2ds, threshold=DEFAULT_THRESHOLD, stickwidth=DEFAULT_STI
     import cv2
 
     require_drawing_convention()
-    kp = np.array(kp2ds, dtype=np.float64, copy=True)
-    if kp.shape != (KEYPOINT_COUNT, 3):
+    sw = _require_positive_int(stickwidth, "stickwidth", "draw_body")
+    raw_kp = np.asarray(kp2ds)
+    if raw_kp.shape != (KEYPOINT_COUNT, 3):
         raise ArmatureError(
             f"body keypoints must be ({KEYPOINT_COUNT}, 3) — x, y, confidence — got "
-            f"{kp.shape}",
+            f"{raw_kp.shape}",
             {"gate": None, "andon": "ArmatureError", "clause": "body_keypoints_wrong_shape",
-             "shape": list(kp.shape), "expected": [KEYPOINT_COUNT, 3]})
-
-    sw = int(stickwidth)
+             "shape": list(raw_kp.shape), "expected": [KEYPOINT_COUNT, 3]})
+    require_readable_keypoints(kp2ds, threshold, "draw_body")
+    kp = np.array(kp2ds, dtype=np.float64, copy=True)
     for i, (k1, k2) in enumerate(LIMB_SEQ):
         a, b = kp[k1 - 1], kp[k2 - 1]
         if a[-1] < threshold or b[-1] < threshold:
@@ -290,14 +456,16 @@ def draw_hand(canvas, keypoints, threshold=DEFAULT_THRESHOLD,
     import matplotlib.colors as mcolors
 
     require_drawing_convention()
-    kp = np.asarray(keypoints, dtype=np.float64)
-    if kp.shape != (HAND_KEYPOINT_COUNT, 3):
+    sw = _require_positive_int(stickwidth, "stickwidth", "draw_hand")
+    raw_kp = np.asarray(keypoints)
+    if raw_kp.shape != (HAND_KEYPOINT_COUNT, 3):
         raise ArmatureError(
             f"hand keypoints must be ({HAND_KEYPOINT_COUNT}, 3) — x, y, confidence — got "
-            f"{kp.shape}",
+            f"{raw_kp.shape}",
             {"gate": None, "andon": "ArmatureError", "clause": "hand_keypoints_wrong_shape",
-             "shape": list(kp.shape), "expected": [HAND_KEYPOINT_COUNT, 3]})
-    sw = int(stickwidth)
+             "shape": list(raw_kp.shape), "expected": [HAND_KEYPOINT_COUNT, 3]})
+    require_readable_keypoints(keypoints, threshold, "draw_hand")
+    kp = np.asarray(keypoints, dtype=np.float64)
     drawn_limbs = 0
     drawn_joints = 0
     for ie, (e1, e2) in enumerate(HAND_EDGES):
@@ -324,15 +492,26 @@ def draw_hand(canvas, keypoints, threshold=DEFAULT_THRESHOLD,
     return canvas
 
 
+def _count_confident(kp, threshold):
+    if kp is None:
+        return 0
+    arr = np.asarray(kp, dtype=np.float64)
+    if arr.ndim != 2 or arr.shape[-1] < 3:
+        return 0
+    return int(np.sum(arr[:, 2] >= float(threshold)))
+
+
 def draw_frame(height, width, body, left_hand=None, right_hand=None,
                threshold=DEFAULT_THRESHOLD, stickwidth=DEFAULT_STICKWIDTH,
                hands=False, receipt=None):
     """One OpenPose-18 pose-stick frame: black canvas then body pass.
 
     Body-only is the default (`hands=False`). Pass `hands=True` (and optional left/right
-    hand arrays) to also run ControlNet `draw_handpose` (F-3cc4b5d6). Refuses with clause
-    `drawn_ink_empty` when the finished plate has zero non-black pixels — same andon
-    posture as `aapose.draw_frame`.
+    hand arrays) to also run ControlNet `draw_handpose` (F-3cc4b5d6). `stickwidth`
+    controls `draw_body` limb/joint strokes only; `draw_hand` uses ControlNet's fixed
+    `DEFAULT_HAND_STICKWIDTH=2` for finger edges and radius `4` px for hand joint dots.
+    Refuses with clause `drawn_ink_empty` when the finished plate has zero non-black
+    pixels — same andon posture as `aapose.draw_frame`.
     """
     require_drawing_convention()
     canvas = blank_canvas(height, width)
@@ -345,8 +524,11 @@ def draw_frame(height, width, body, left_hand=None, right_hand=None,
                 draw_hand(canvas, hand, threshold=threshold, receipt=hr)
                 hand_receipts.append(hr)
     n_ink = int(np.count_nonzero(np.any(canvas != 0, axis=2)))
-    arr = np.asarray(body, dtype=np.float64)
-    n_confident = int(np.sum(arr[:, 2] >= float(threshold))) if arr.ndim == 2 else 0
+    n_confident = (
+        _count_confident(body, threshold)
+        + (_count_confident(left_hand, threshold) if hands else 0)
+        + (_count_confident(right_hand, threshold) if hands else 0)
+    )
     if receipt is not None:
         receipt.update({
             "n_ink": n_ink,
@@ -365,5 +547,6 @@ def draw_frame(height, width, body, left_hand=None, right_hand=None,
             {"gate": "CONV", "andon": "ConventionError", "clause": "drawn_ink_empty",
              "n_ink": 0, "n_confident": n_confident, "threshold": float(threshold),
              "height": int(height), "width": int(width),
-             "stickwidth_px": int(stickwidth)})
+             "stickwidth_px": int(stickwidth), "hands": bool(hands),
+             "hand_receipts": hand_receipts})
     return canvas

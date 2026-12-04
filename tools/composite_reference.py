@@ -304,7 +304,8 @@ def main(argv=None):
                 {"asked": stem, "known": sorted(by_stem)})
         src = os.path.join(a.kit, f"{stem}.png")
         pin = gate_pin(src, entry["sha256"])
-        rgba = np.asarray(Image.open(src))
+        with Image.open(src) as im:
+            rgba = np.array(im)
         alpha = gate_alpha(rgba, stem)
         rgb = composite_over(rgba, plate)
         flat = gate_flat(rgb, plate, stem)

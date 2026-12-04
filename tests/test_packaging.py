@@ -87,25 +87,42 @@ def third_party_roots():
     return found
 
 
+def _normalize_dist(name):
+    """Normalize a distribution name per PEP 503."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _parse_req_group(specs):
+    names = set()
+    for spec in specs:
+        # strip the version clause / extras / environment marker
+        for sep in (";", "[", "<", ">", "=", "!", "~", " "):
+            spec = spec.split(sep)[0]
+        if spec.strip():
+            names.add(_normalize_dist(spec.strip()))
+    return names
+
+
+def runtime_requirements(pyproject_path=None):
+    """Every distribution named in `[project.dependencies]`, PEP 503 normalised."""
+    path = pyproject_path or os.path.join(REPO, "pyproject.toml")
+    with open(path, "rb") as fh:
+        cfg = tomllib.load(fh)["project"]
+    return _parse_req_group(cfg.get("dependencies", []))
+
+
 def declared_requirements():
     """Every distribution named in pyproject's runtime deps and every extra, normalised."""
     with open(os.path.join(REPO, "pyproject.toml"), "rb") as fh:
         cfg = tomllib.load(fh)["project"]
-    names = set()
-    groups = [cfg.get("dependencies", [])] + list(
-        cfg.get("optional-dependencies", {}).values()
-    )
-    for group in groups:
-        for spec in group:
-            # strip the version clause / extras / environment marker
-            for sep in (";", "[", "<", ">", "=", "!", "~", " "):
-                spec = spec.split(sep)[0]
-            names.add(spec.strip().lower().replace("_", "-"))
+    names = _parse_req_group(cfg.get("dependencies", []))
+    for group in cfg.get("optional-dependencies", {}).values():
+        names |= _parse_req_group(group)
     return names
 
 
 def test_every_third_party_import_in_armature_core_is_declared():
-    declared = declared_requirements()
+    declared = runtime_requirements()
     undeclared = []
     for root, files in sorted(third_party_roots().items()):
         if root in NOT_ON_PYPI:
@@ -113,11 +130,30 @@ def test_every_third_party_import_in_armature_core_is_declared():
         dist = PROVIDES.get(root)
         if dist is None:
             undeclared.append(f"{root} (imported by {', '.join(files)}) has no PROVIDES row")
-        elif dist.lower() not in declared:
+        elif _normalize_dist(dist) not in declared:
             undeclared.append(
-                f"{root} (imported by {', '.join(files)}) needs {dist!r} in pyproject"
+                f"{root} (imported by {', '.join(files)}) needs {dist!r} in [project.dependencies]"
             )
     assert undeclared == [], "undeclared runtime dependencies: " + "; ".join(undeclared)
+
+
+def test_runtime_requirements_excludes_optional_dependencies_and_normalizes_pep503(tmp_path):
+    """F-9f4ed8fb: dev/media extras must not satisfy runtime dependency checks."""
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        '[project]\n'
+        'name = "probe"\n'
+        'version = "0.0.1"\n'
+        'dependencies = ["OpenCV_Python.Headless>=5.0"]\n'
+        '[project.optional-dependencies]\n'
+        'dev = ["pytest>=8.0"]\n'
+        'media = ["Pillow>=10.0"]\n',
+        encoding="utf-8",
+    )
+    reqs = runtime_requirements(str(pyproject))
+    assert reqs == {"opencv-python-headless"}, reqs
+    assert "pillow" not in reqs
+    assert "pytest" not in reqs
 
 
 def scope_scanner():
@@ -1890,8 +1926,16 @@ def test_the_sdist_ships_no_tests_and_says_so_in_manifest(tmp_path):
     assert shipped_tests == [], (
         "the sdist carries test files it cannot collect (they import tools/*.py and fixtures "
         f"the archive does not ship): {shipped_tests[:8]}")
-    for sub in ("specs", "docs", "site", "npm", "outputs"):
+    for sub in ("specs", "docs", "site", "npm", "outputs", "scratch", "atlas"):
         assert not (root / sub).exists(), f"{sub}/ is not part of the distribution"
+    excluded = [
+        n for n in names
+        if "/__pycache__/" in n or n.endswith("/__pycache__")
+        or n.endswith((".pyc", ".pyo", ".pyd"))
+        or "/scratch/" in n or n.endswith("/scratch")
+        or "/atlas/" in n or n.endswith("/atlas")
+    ]
+    assert excluded == [], f"sdist shipped excluded cache or directory entries: {excluded[:8]}"
     # Measured at the merge: with `package-dir = {"" = "tools"}` setuptools GENERATES the
     # sdist's own `tools/armature_studio.egg-info/SOURCES.txt` during the build, so an
     # egg-info under tools/ is the archive's metadata, not a stale copy. The
@@ -1908,6 +1952,36 @@ def test_the_sdist_still_carries_the_package_the_wheel_installs(tmp_path):
     on_disk = {p for p in os.listdir(CORE) if p.endswith(".py")}
     assert shipped == on_disk, (f"modules on disk but not in the sdist: {sorted(on_disk - shipped)}; "
                                f"in the sdist but not on disk: {sorted(shipped - on_disk)}")
+    canon_disk = os.path.join(CORE, "canon")
+    on_disk_canon = (
+        {p for p in os.listdir(canon_disk) if p.endswith(".json")}
+        if os.path.isdir(canon_disk)
+        else set()
+    )
+    canon_sdist = core / "canon"
+    shipped_canon = (
+        {p.name for p in canon_sdist.glob("*.json")}
+        if canon_sdist.is_dir()
+        else set()
+    )
+    assert shipped_canon == on_disk_canon, (
+        f"canon JSON on disk but not in the sdist: {sorted(on_disk_canon - shipped_canon)}; "
+        f"in the sdist but not on disk: {sorted(shipped_canon - on_disk_canon)}"
+    )
+    excluded = [
+        n for n in names
+        if "/__pycache__/" in n or n.endswith("/__pycache__")
+        or n.endswith((".pyc", ".pyo", ".pyd"))
+        or "/scratch/" in n or n.endswith("/scratch")
+        or "/atlas/" in n or n.endswith("/atlas")
+    ]
+    assert excluded == [], f"sdist shipped excluded cache or directory entries: {excluded[:8]}"
+    with open(os.path.join(REPO, "pyproject.toml"), "rb") as fh:
+        cfg = tomllib.load(fh)
+    pkg_data = cfg.get("tool", {}).get("setuptools", {}).get("package-data", {})
+    assert "canon/*.json" in pkg_data.get("armature_core", []), (
+        "pyproject.toml [tool.setuptools.package-data] must declare canon/*.json for wheels"
+    )
     for doc in ("pyproject.toml", "README.pypi.md", "LICENSE"):
         assert (root / doc).exists(), f"{doc} is named by pyproject and must ship"
 
@@ -2310,3 +2384,74 @@ def test_the_container_backstop_is_measured_against_git_itself(tmp_path):
         assert got.returncode == 0, (
             f"`git check-ignore {probe}` says NOT IGNORED; the encoder writes {ext} and its "
             "destination is an operator-supplied path with no directory constraint")
+
+
+def test_npm_readme_documents_runtime_bounds_cross_shell_pin_and_all_cli_commands():
+    """F-db5957c9 (1): npm/README.md states Node/Python bounds, cross-shell ARMATURE_PYTHON, all 8 subcommands, and --launcher-help."""
+    with open(os.path.join(REPO, "npm/README.md"), encoding="utf-8") as fh:
+        readme = fh.read()
+    install_sec = readme.split("## Install", 1)[1].split("## ", 1)[0]
+    assert ">=18" in install_sec, install_sec
+    assert ">=3.11,<3.15" in install_sec, install_sec
+    assert "export ARMATURE_PYTHON=" in install_sec, install_sec
+    assert "$env:ARMATURE_PYTHON" in install_sec, install_sec
+
+    commands_sec = readme.split("## Commands", 1)[1].split("## ", 1)[0]
+    for cmd in (
+        "check",
+        "modules",
+        "where",
+        "canon",
+        "gates",
+        "verify",
+        "spec",
+        "donor",
+        "weights",
+        "shot",
+        "routes",
+    ):
+        assert re.search(rf"\barmature\s+{cmd}\b", commands_sec), (cmd, commands_sec)
+    assert "--launcher-help" in commands_sec, commands_sec
+    assert "--launcher-json" in commands_sec, commands_sec
+    assert "--node-selftest" in commands_sec, commands_sec
+
+
+def test_pyproject_sdist_inventory_prose_matches_manifest_and_package_data():
+    """F-db5957c9 (2): pyproject.toml sdist block names MANIFEST.in prunes/excludes and canon/*.json without stale 0.3.0 prose."""
+    with open(os.path.join(REPO, "pyproject.toml"), encoding="utf-8") as fh:
+        pyproject_text = fh.read()
+    with open(os.path.join(REPO, "MANIFEST.in"), encoding="utf-8") as fh:
+        manifest_text = fh.read()
+    sdist_block = pyproject_text[
+        pyproject_text.index("# WHAT THE SDIST CARRIES"):pyproject_text.index("[tool.setuptools]")
+    ]
+    assert "armature_studio-0.3.0.tar.gz" not in sdist_block, sdist_block
+    pruned_dirs = re.findall(r"(?m)^prune\s+(\S+)\s*$", manifest_text)
+    assert len(pruned_dirs) >= 8, pruned_dirs
+    for d in pruned_dirs:
+        assert f"`{d}`" in sdist_block, f"MANIFEST.in prunes {d!r} but pyproject.toml sdist block omits it"
+    for token in ("canon/*.json", "*.py[cod]", "__pycache__"):
+        assert token in sdist_block, (token, sdist_block)
+
+
+def test_npm_readme_uses_scoped_title_badges_command_table_and_titled_links():
+    """F-4c864d13: npm/README.md carries scoped title + badges, Markdown command table, and titled bottom links."""
+    with open(os.path.join(REPO, "npm/README.md"), encoding="utf-8") as fh:
+        readme = fh.read()
+    lines = readme.splitlines()
+    assert lines[0] == "# @mcptoolshop/armature-studio", lines[0]
+    top = "\n".join(lines[:10])
+    assert "img.shields.io/npm/" in top and "img.shields.io/pypi/" in top and "license-MIT" in top, top
+
+    commands_sec = readme.split("## Commands", 1)[1].split("## ", 1)[0]
+    assert "| Command | Purpose |" in commands_sec, commands_sec
+    for ln in commands_sec.splitlines():
+        if "#" in ln:
+            assert len(ln) <= 100, f"wide #-commented command line ({len(ln)}): {ln!r}"
+
+    tail = readme.split("## The rendering scripts", 1)[1]
+    assert "[Docs and handbook](https://mcp-tool-shop-org.github.io/armature/)" in tail, tail
+    assert "[Repository and the full record](https://github.com/mcp-tool-shop-org/armature)" in tail, tail
+    for ln in tail.splitlines():
+        assert not re.search(r"(?<![(\"])https?://", ln), f"bare URL in tail: {ln!r}"
+

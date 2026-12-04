@@ -2257,17 +2257,18 @@ def test_the_pinning_check_goes_red_on_a_moving_major_tag():
 
 
 def _run_scripts_in(text):
-    """Every `run:` script in a YAML text, dedented."""
+    """Every `run:` script in a YAML text, dedented (block scalars and `- run:` alike)."""
     out, lines = [], text.splitlines()
     for i, line in enumerate(lines):
-        if not line.strip().startswith("run:"):
+        rest = _run_header(line)
+        if rest is None:
             continue
-        if line.strip() in ("run: |", "run: |-"):
+        if rest in RUN_BLOCK_HEADERS:
             body = block_at(lines, i)
             pad = min((_indent(x) for x in body if x.strip()), default=0)
             out.append("\n".join(x[pad:] for x in body))
         else:
-            out.append(line.strip()[len("run: ") :])
+            out.append(rest)
     return out
 
 
@@ -2373,6 +2374,8 @@ def _install_tokens(script):
     tokens = []
     for line in _code_only(script).splitlines():
         stripped = line.strip()
+        if re.match(r"^(?:Write-Host|Write-Output)\b", stripped):
+            continue
         if "pip install" not in stripped and "npm install" not in stripped:
             continue
         after = stripped.split("install", 1)[1]
@@ -2380,9 +2383,9 @@ def _install_tokens(script):
             token = raw.strip("'").strip('"')
             if token.startswith("-"):
                 continue
-            # A local artifact path is not a registry resolution: `dist/*.whl` IS the thing
-            # the constraint exists to protect, and pinning a filename would be nonsense.
-            if "/" in token or token.endswith((".whl", ".tar.gz")):
+            # A local artifact path or editable root is not a registry resolution: `dist/*.whl`
+            # IS the thing the constraint exists to protect, and pinning a filename would be nonsense.
+            if "/" in token or token == "." or token.startswith(".[") or token.endswith((".whl", ".tar.gz")):
                 continue
             # Nor is a runner-side variable. `npm install --prefix "$PREFIX" "$TARBALL"` in
             # `.github/actions/npm-clean-room` expands to a scratch directory and to the
@@ -2873,6 +2876,7 @@ GUARDED_TODAY = [
     # `./package.json`, so the harness that drives it with a stubbed registry runs from
     # `npm/`. Covered by ci.yml's existing `npm/**` filter on both triggers.
     "npm",
+    "npm/README.md",
     "npm/bin/armature.mjs",
     "npm/package.json",
     "pyproject.toml",
@@ -3005,6 +3009,7 @@ GUARDED_TODAY = [
     # WAVE 16 (core-solvers, SEAM 11 §5) — see the note above `aapose.py`.
     "tools/measure_cascade_clip.py",
     "tools/measure_floor.py",
+    "tools/measure_lift.py",
     # WAVE 22 (instruments, F-7cd1b3b7 / F-f7d1f64f) added `tools/pack_pose_pack.py` here:
     # the amend module and `tests/conftest.py`'s SEAM-1 bridge opened it by path to read the
     # `single_path_segment` copy SEAM 1 homes in `armature_core.parts`. WAVE-22 MERGE
@@ -5859,3 +5864,29 @@ def test_python_tests_measures_coverage_with_ratchet_floor_on_one_matrix_leg() -
     match = re.search(r"coverage report\b[^\n]*--fail-under=(\d+)", script)
     assert match is not None and int(match.group(1)) == 75
     assert "--fail-under" in script
+
+
+def test_run_scripts_in_reads_folded_scalars_and_leading_dash_run(tmp_path, monkeypatch):
+    """F-7daa337b: `_run_scripts_in`, `job_scripts`, and `irreversible_steps` see `run: >` and `- run:`."""
+    import test_ci_workflows as SELF
+
+    workflow_text = (
+        "name: probe\n"
+        "jobs:\n"
+        "  publish:\n"
+        "    steps:\n"
+        "      - name: folded\n"
+        "        run: >\n"
+        "          pip install --quiet\n"
+        "          twine upload dist/*\n"
+        "      - run: |+\n"
+        "          npm publish --provenance\n"
+    )
+    (tmp_path / "probe.yml").write_text(workflow_text, encoding="utf-8")
+    monkeypatch.setattr(SELF, "WORKFLOWS", str(tmp_path))
+
+    scripts = job_scripts("probe.yml", "publish")
+    joined = "\n".join(scripts)
+    assert "twine upload dist/*" in joined, scripts
+    assert "npm publish --provenance" in joined, scripts
+    assert irreversible_steps(workflow_text) == ["npm publish", "twine upload"]

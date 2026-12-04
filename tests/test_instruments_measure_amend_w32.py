@@ -196,7 +196,7 @@ def test_measure_floor_shape_print_stays_under_terminal_width(tmp_path, capsys):
              "--early=0-1", "--late=18-19"])
     printed = capsys.readouterr().out
     assert "THE SHAPE" in printed
-    headers = [ln for ln in printed.splitlines() if ln.strip().startswith("frame :")]
+    headers = [ln for ln in printed.splitlines() if re.match(r"^frame\s*:", ln.strip())]
     assert len(headers) >= 2, printed
     for line in headers:
         assert len(line) < 120, line

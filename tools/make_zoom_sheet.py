@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """make_zoom_sheet — native-resolution crops where structure is hardest, with their boxes.
 
-    python tools\\make_zoom_sheet.py --frames=<painted dir> --keypoints=<keypoints.json>
+    <venv-python> tools/make_zoom_sheet.py --frames=<painted dir> --keypoints=<keypoints.json>
            --site=LWrist --at=15,16,31,32,49,64 --out=<sheet.png> [--crop=140 --scale=4]
 
 *Sheets locate; full size decides.* The Gate 0 sheet fits five 832x480 frames across a
@@ -59,12 +59,36 @@ def crop_box(cx, cy, size, width, height):
     whether the requested centre had to move — because a crop that silently slid is a crop
     whose caption is wrong.
     """
+    if size <= 0 or size > width or size > height:
+        raise ZoomSheetError(
+            f"crop size {size} must satisfy 1 <= size <= min({width}, {height})",
+            {"gate": "ARGS", "andon": "ZoomSheetError",
+             "clause": ("crop_size_not_positive" if size <= 0
+                        else "crop_exceeds_frame_size"),
+             "crop": size, "frame_size": [width, height]})
     half = size // 2
     x0 = int(round(cx)) - half
     y0 = int(round(cy)) - half
     x0c = max(0, min(width - size, x0))
     y0c = max(0, min(height - size, y0))
     return (x0c, y0c, x0c + size, y0c + size), (x0c != x0 or y0c != y0)
+
+
+def _wrap_zoom_caption(text, cv2, font_face, font_scale, thickness, max_w):
+    """Wrap zoom tile caption onto lines fitting `max_w` without truncating tokens."""
+    words = text.split()
+    if not words:
+        return [""]
+    lines, cur = [], words[0]
+    for word in words[1:]:
+        cand = f"{cur} {word}"
+        if cv2.getTextSize(cand, font_face, font_scale, thickness)[0][0] <= max_w:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = word
+    lines.append(cur)
+    return lines
 
 
 def main(argv=None):
@@ -91,16 +115,69 @@ def main(argv=None):
     import cv2
     import numpy as np
 
-    with open(a.keypoints, encoding="utf-8") as fh:
-        rec = json.load(fh)
+    if a.crop <= 0 or a.scale <= 0:
+        raise ZoomSheetError(
+            f"--crop={a.crop} and --scale={a.scale} must both be positive",
+            {"gate": "ARGS", "andon": "ZoomSheetError",
+             "clause": "zoom_size_not_positive",
+             "crop": a.crop, "scale": a.scale})
+    if not os.path.isdir(a.frames):
+        raise ZoomSheetError(
+            f"--frames {a.frames!r} is not a directory",
+            {"gate": "INPUT", "andon": "ZoomSheetError",
+             "clause": "frames_dir_is_not_a_directory",
+             "flag": "--frames", "frames": os.path.abspath(a.frames)})
+
+    try:
+        with open(a.keypoints, encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ZoomSheetError(
+            f"--keypoints {a.keypoints!r} cannot be read ({type(exc).__name__}: {exc})",
+            {"gate": "INPUT", "andon": "ZoomSheetError",
+             "clause": "keypoints_unreadable", "flag": "--keypoints",
+             "path": os.path.abspath(a.keypoints), "error": type(exc).__name__}) from exc
+    if (not isinstance(rec, dict) or not isinstance(rec.get("keypoint_names"), list)
+            or not isinstance(rec.get("resolution"), list)
+            or len(rec["resolution"]) != 2
+            or not isinstance(rec.get("body"), list)):
+        raise ZoomSheetError(
+            f"--keypoints {a.keypoints!r} lacks required keypoint_names/resolution/body structure",
+            {"gate": "INPUT", "andon": "ZoomSheetError",
+             "clause": "keypoints_unreadable", "flag": "--keypoints",
+             "path": os.path.abspath(a.keypoints)})
+
     names = rec["keypoint_names"]
     if a.site not in names:
         raise ZoomSheetError(
             f"--site {a.site!r} is not one of the keypoints this record was projected "
             f"with; the sheet would be located on a landmark nobody measured",
-            {"gate": "SITE", "site": a.site, "keypoint_names": names})
+            {"gate": "SITE", "andon": "ZoomSheetError", "clause": "unknown_site",
+             "site": a.site, "keypoint_names": names})
     k = names.index(a.site)
-    idx = [int(v) for v in a.at.split(",") if v.strip() != ""]
+
+    tokens = [v.strip() for v in str(a.at).split(",") if v.strip() != ""]
+    if not tokens:
+        raise ZoomSheetError(
+            f"--at={a.at!r} names no frame indices",
+            {"gate": "ARGS", "andon": "ZoomSheetError",
+             "clause": "frame_list_is_empty", "flag": "--at", "supplied": a.at})
+    bad_tokens = [t for t in tokens if not t.lstrip("-").isdigit() or t.lstrip("-") == ""]
+    if bad_tokens:
+        raise ZoomSheetError(
+            f"--at={a.at!r} carries non-integer token(s) {bad_tokens}",
+            {"gate": "ARGS", "andon": "ZoomSheetError",
+             "clause": "frame_index_not_an_integer", "flag": "--at",
+             "supplied": a.at, "unreadable": bad_tokens})
+    idx = [int(t) for t in tokens]
+    n_body = len(rec["body"])
+    bad_idx = [i for i in idx if not 0 <= i < n_body]
+    if bad_idx:
+        raise ZoomSheetError(
+            f"--at={a.at!r} names frame(s) {bad_idx} outside 0..{n_body - 1}",
+            {"gate": "ARGS", "andon": "ZoomSheetError",
+             "clause": "frame_index_outside_the_record", "flag": "--at",
+             "supplied": a.at, "out_of_range": bad_idx, "n_frames": n_body})
 
     tiles, cuts = [], []
     for i in idx:
@@ -110,24 +187,49 @@ def main(argv=None):
             raise ZoomSheetError(
                 f"cv2 could not read {path}; the tile it would contribute is not a crop "
                 f"of anything",
-                {"gate": "READ", "path": path, "frame": i,
+                {"gate": "READ", "andon": "ZoomSheetError",
+                 "clause": "frame_unreadable", "path": path, "frame": i,
                  "frames_dir": a.frames})
         h, w = img.shape[:2]
         if [w, h] != rec["resolution"]:
             raise ZoomSheetError(
                 f"{path} is {w}x{h} and the keypoints were projected at "
                 f"{rec['resolution']}; a crop located across resolutions points nowhere",
-                {"gate": "RESOLUTION", "path": path, "frame": i,
+                {"gate": "RESOLUTION", "andon": "ZoomSheetError",
+                 "clause": "frame_resolution_mismatch", "path": path, "frame": i,
                  "frame_size": [w, h], "projected_at": rec["resolution"]})
+        if a.crop > w or a.crop > h:
+            raise ZoomSheetError(
+                f"--crop={a.crop} exceeds frame dimensions {w}x{h}",
+                {"gate": "ARGS", "andon": "ZoomSheetError",
+                 "clause": "crop_exceeds_frame_size", "flag": "--crop",
+                 "crop": a.crop, "frame_size": [w, h]})
         cx, cy, _c = rec["body"][i][k]
         box, moved = crop_box(cx, cy, a.crop, w, h)
         cut = img[box[1]:box[3], box[0]:box[2]]
         big = cv2.resize(cut, (a.crop * a.scale, a.crop * a.scale),
                          interpolation=cv2.INTER_NEAREST)
-        cv2.rectangle(big, (0, 0), (big.shape[1] - 1, 26), (0, 0, 0), -1)
-        cv2.putText(big, f"f{i} {a.site}{' [clamped]' if moved else ''}", (6, 19),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
-        tiles.append(big)
+        caption = f"f{i} {a.site}{' [clamped]' if moved else ''}"
+        cap_font = cv2.FONT_HERSHEY_SIMPLEX
+        cap_scale = 0.5
+        cap_lines = _wrap_zoom_caption(
+            caption, cv2, cap_font, cap_scale, 1, max(1, big.shape[1] - 12)
+        )
+        max_line_w = max(
+            cv2.getTextSize(ln, cap_font, cap_scale, 1)[0][0] for ln in cap_lines
+        )
+        slot_w = max(big.shape[1], max_line_w + 12)
+        bar_h = max(26, 8 + len(cap_lines) * 20)
+        bar = np.zeros((bar_h, slot_w, 3), dtype=np.uint8)
+        for li, ln in enumerate(cap_lines):
+            cv2.putText(bar, ln, (6, 19 + li * 20), cap_font, cap_scale,
+                        (255, 255, 255), 1, cv2.LINE_AA)
+        if slot_w > big.shape[1]:
+            big = cv2.copyMakeBorder(
+                big, 0, 0, 0, slot_w - big.shape[1],
+                cv2.BORDER_CONSTANT, value=GUTTER_RGB,
+            )
+        tiles.append(np.vstack([bar, big]))
         cuts.append({"frame": i, "site": a.site, "keypoint_index": k,
                      "centre_px": [cx, cy], "crop_box": list(box),
                      "clamped_to_frame": moved, "scale": a.scale,
@@ -137,10 +239,16 @@ def main(argv=None):
     if len(tiles) == 1:
         sheet = tiles[0]
     else:
-        h = tiles[0].shape[0]
+        h = max(t.shape[0] for t in tiles)
+        padded = [
+            cv2.copyMakeBorder(t, 0, h - t.shape[0], 0, 0,
+                               cv2.BORDER_CONSTANT, value=GUTTER_RGB)
+            if t.shape[0] < h else t
+            for t in tiles
+        ]
         gap = np.full((h, TILE_GUTTER, 3), GUTTER_RGB, dtype=np.uint8)
         parts = []
-        for i, t in enumerate(tiles):
+        for i, t in enumerate(padded):
             if i:
                 parts.append(gap)
             parts.append(t)

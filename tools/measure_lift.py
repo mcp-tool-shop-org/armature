@@ -74,7 +74,7 @@ import numpy as np
 
 from armature_core import lift_solve as LS
 from armature_core import sitelist, walk
-from armature_core.errors import ArmatureError, GateFailure
+from armature_core.errors import GateFailure
 
 TOOL_VERSION = "E09.1"
 
@@ -241,7 +241,7 @@ def gate_listing_pairing(populations):
     return out
 
 
-def parse_args():
+def parse_args(argv=None):
     ap = argparse.ArgumentParser(
         description="the detector, then the solve, then the numbers — in that order, "
                     "against a motion record that IS the ground truth here",
@@ -261,7 +261,7 @@ def parse_args():
     ap.add_argument("--fps", type=int, default=16,
                     help="the render's sampling rate (default 16), written into the "
                          "solved motion record")
-    return ap.parse_args()
+    return ap.parse_args(argv)
 
 
 def _sha256(path):
@@ -337,8 +337,14 @@ def detect(render_dir, model_path, fps):
         output_segmentation_masks=False)
 
     rows = []
+    t0 = time.monotonic()
+    total = len(frames)
     with vision.PoseLandmarker.create_from_options(options) as landmarker:
         for i, name in enumerate(frames):
+            print(
+                f"measure_lift detect {i + 1}/{total}  "
+                f"elapsed {time.monotonic() - t0:.1f}s -> {name}",
+                file=sys.stderr, flush=True)
             image = mp.Image.create_from_file(os.path.join(render_dir, name))
             res = landmarker.detect_for_video(image, int(round(i * 1000.0 / fps)))
             fired = bool(res.pose_world_landmarks)
@@ -491,8 +497,14 @@ def summarise(values):
 def solve_series(rest, obs_frames, diagonal):
     """Solve every frame and collect the per-frame diagnostics. No gate here — the
     observation comes from another body, so a residual is the measurement."""
+    t0 = time.monotonic()
+    total = len(obs_frames)
     locals_, roots, rt, lengths, under, cond = [], [], [], [], [], []
-    for obs in obs_frames:
+    for idx, obs in enumerate(obs_frames):
+        print(
+            f"measure_lift solve {idx + 1}/{total}  "
+            f"elapsed {time.monotonic() - t0:.1f}s",
+            file=sys.stderr, flush=True)
         s = LS.solve_frame(rest, obs)
         locals_.append({k: [list(r) for r in v] for k, v in s["local"].items()})
         roots.append(list(s["root"]["hips_delta_translation"]))
@@ -555,9 +567,9 @@ def gate_detector_rate(fps):
     return fps
 
 
-def main():
+def main(argv=None):
     started = time.time()
-    a = parse_args()
+    a = parse_args(argv)
 
     # ---- ANDON, before a single frame is opened: the detector's timestamp
     #      axis divides by this rate. See `gate_detector_rate` above.
@@ -752,9 +764,9 @@ def main():
 
     with open(os.path.join(out, "measurement.json"), "w", encoding="utf-8") as fh:
         record.update(runtime_provenance())
-        json.dump(record, fh, indent=2)
+        json.dump(record, fh, indent=2, allow_nan=False)
     with open(os.path.join(out, "detection_raw.json"), "w", encoding="utf-8") as fh:
-        json.dump({"frames": frame_files, "rows": rows}, fh)
+        json.dump({"frames": frame_files, "rows": rows}, fh, allow_nan=False)
     for name, series, roots in (("lifted", detected["local"], detected["root"]),
                                 ("lifted_ema", smoothed, detected["root"])):
         with open(os.path.join(out, f"{name}.motion.json"), "w", encoding="utf-8") as fh:
@@ -762,27 +774,19 @@ def main():
                        "source": os.path.abspath(a.render),
                        "ema_alpha": EMA_ALPHA if name.endswith("ema") else None,
                        "frames": [{"frame": i, "local": series[i], "root": roots[i]}
-                                  for i in range(len(series))]}, fh)
+                                  for i in range(len(series))]}, fh, allow_nan=False)
 
     print("MEASURE_LIFT_OK " + json.dumps({
         "out": out, "frames": len(rows), "fire_rate": gate["fire_rate"],
         "mean_visibility": gate["mean_visibility_all_landmarks"],
         "median_rotation_error_deg_detected": err_detected["all"]["median"],
         "median_rotation_error_deg_model_only": err_model["all"]["median"],
-    }))
+    }, allow_nan=False))
     return 0
 
 
 if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except SystemExit:
-        raise
-    except BaseException as exc:  # noqa: BLE001 - the halt must be legible and loud
-        import traceback
-        traceback.print_exc()
-        detail = getattr(exc, "evidence", None)
-        print("MEASURE_LIFT_HALT " + json.dumps({
-            "error": type(exc).__name__, "message": str(exc),
-            "evidence": detail if isinstance(detail, dict) else None}, default=str))
-        sys.exit(2 if isinstance(exc, (GateFailure, ArmatureError)) else 1)
+    # Adopted run_tool_main (F-fba1fd24); prints MEASURE_LIFT_HALT on exit 2 / exit 1.
+    from armature_core.parts import run_tool_main  # noqa: E402
+
+    run_tool_main(main, "MEASURE_LIFT")

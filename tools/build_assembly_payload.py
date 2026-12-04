@@ -182,6 +182,117 @@ def canonical_payload_digest(graph):
 # exists and would have turned a missing home into a second, unrelated ImportError.
 from armature_core.parts import single_path_segment       # noqa: E402
 
+_HOST_LABEL_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_IPV6_HOST_RE = re.compile(r"^\[[0-9A-Fa-f:.]+\]$")
+
+
+def validate_https_base_url(url):
+    """Return `(normalized_url, None)` for a safe `https://` base URL, else `(None, reason)`.
+
+    Pure string parsing rather than `urllib.parse` keeps the zero Python networking-import
+    invariant under `tools/` (SECURITY.md / test_packaging.py).
+    """
+    if not isinstance(url, str) or not url:
+        return None, "base URL is empty"
+    if url.startswith("-"):
+        return None, "base URL must not begin with '-'"
+    if any(ord(c) <= 32 or ord(c) == 127 for c in url):
+        return None, "base URL contains whitespace or control characters"
+    if not url.startswith("https://"):
+        return None, "base URL must use the https:// scheme"
+    rest = url[len("https://"):]
+    if "?" in rest or "#" in rest:
+        return None, "base URL must not carry a query string or fragment"
+    authority, _sep, _path = rest.partition("/")
+    if not authority or "@" in authority:
+        return None, "base URL must name a host without userinfo"
+    host = authority
+    if authority.startswith("["):
+        end = authority.find("]")
+        if end < 0:
+            return None, "unclosed IPv6 host bracket"
+        host = authority[: end + 1]
+        tail = authority[end + 1 :]
+        if not _IPV6_HOST_RE.match(host):
+            return None, f"invalid IPv6 host {host!r}"
+        if tail:
+            if not tail.startswith(":") or not tail[1:].isdigit():
+                return None, "invalid port specification"
+            port = int(tail[1:])
+            if not (1 <= port <= 65535):
+                return None, f"port {port} outside 1..65535"
+    else:
+        if ":" in authority:
+            host, port_text = authority.rsplit(":", 1)
+            if not port_text.isdigit():
+                return None, "invalid port specification"
+            port = int(port_text)
+            if not (1 <= port <= 65535):
+                return None, f"port {port} outside 1..65535"
+        if not host or not _HOST_LABEL_RE.match(host) or host in (".", ".."):
+            return None, f"invalid host {host!r}"
+    return url.rstrip("/"), None
+
+
+def format_curl_header_config(headers):
+    """Render `curl.exe -K -` header lines, rejecting CR/LF/NUL control injection."""
+    lines = []
+    for name, value in headers:
+        if not isinstance(name, str) or not isinstance(value, str):
+            return None, "header name and value must be strings"
+        if any(bad in name or bad in value for bad in ("\r", "\n", "\x00")):
+            return None, f"header {name!r} contains CR, LF, or NUL"
+        if not name.strip():
+            return None, "header name is empty"
+        raw = f"{name}: {value}"
+        escaped = raw.replace("\\", "\\\\").replace('"', '\\"')
+        lines.append(f'header = "{escaped}"')
+    return "\n".join(lines) + "\n", None
+
+
+def read_json_doc(path, *, flag, required_keys=(), expect_dict=True):
+    """Read an operator JSON input safely, returning `(doc, None)` or `(None, detail)`."""
+    resolved = os.path.abspath(path)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except OSError as exc:
+        return None, {
+            "clause": "input_json_unreadable",
+            "message": f"{flag} {path!r} cannot be opened ({type(exc).__name__}: {exc})",
+            "flag": flag,
+            "path": resolved,
+            "error": type(exc).__name__,
+        }
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        return None, {
+            "clause": "input_json_unreadable",
+            "message": f"{flag} {path!r} is not readable JSON ({exc})",
+            "flag": flag,
+            "path": resolved,
+            "error": type(exc).__name__,
+        }
+    if expect_dict and not isinstance(doc, dict):
+        return None, {
+            "clause": "input_json_not_a_mapping",
+            "message": f"{flag} {path!r} is a {type(doc).__name__}, not a JSON object",
+            "flag": flag,
+            "path": resolved,
+            "read_as": type(doc).__name__,
+        }
+    if expect_dict and required_keys:
+        missing = [k for k in required_keys if k not in doc]
+        if missing:
+            return None, {
+                "clause": "input_json_missing_keys",
+                "message": f"{flag} {path!r} is missing required key(s) {missing}",
+                "flag": flag,
+                "path": resolved,
+                "missing_keys": missing,
+                "keys": sorted(map(str, doc))[:40],
+            }
+    return doc, None
+
 # `single_path_segment` above is IMPORTED, never defined here, and is re-exported to the
 # four sibling builders that paste a free string into a written filename
 # (`build_animate_payload`, `build_i2v_payload`, `build_camera_i2v_payload`,
@@ -812,6 +923,20 @@ def frame_order(uploads):
 
     Both were measured on this tool on 2026-09-03 producing a clean topology verdict.
     """
+    if not isinstance(uploads, dict):
+        raise AS.AssemblyGate(
+            "the upload map must be a non-empty JSON object mapping zero-padded frame "
+            "names to server filenames",
+            {"gate": "ASSEMBLY", "andon": "AssemblyGate",
+             "clause": "uploads_not_a_nonempty_mapping",
+             "read_as": type(uploads).__name__,
+             "n_items": len(uploads) if isinstance(uploads, (list, tuple, str)) else None})
+    if not uploads:
+        raise AS.AssemblyGate(
+            "the upload map holds zero frames — nothing to gate or assemble",
+            {"gate": "ASSEMBLY", "andon": "AssemblyGate",
+             "clause": "no_frames_to_gate",
+             "read_as": "dict", "n_items": 0})
     keys = list(uploads)
     malformed = sorted(k for k in keys if not FRAME_KEY.match(str(k)))
     ev = {"gate": "ASSEMBLY", "andon": "AssemblyGate",
@@ -1148,7 +1273,7 @@ def build_and_write(argv=None):
     build_opts.add_argument("--prefix", default="video/S03_assembly",
                        help="the server-side filename prefix for the saved video "
                             "(default: %(default)s)")
-    build_opts.add_argument("--subject", default=None, help="the character whose frames these are. This chain authors no generation, so Gate CANON is not armed here (see the note above `--out`) - but the record is the provenance of the artefact a reviewer opens, and until wave 22 it could not say whose frames it held. Optional: omitted, the record states `subject: null` and WHY, which is a recorded fact rather than a silence")
+    build_opts.add_argument("--subject", default=None, help="the character whose frames these are. This chain authors no generation, so Gate CANON is not armed here (see the note above `--out`) - but the record is the provenance of the artefact a reviewer opens and names whose frames it holds. Optional: omitted, the record states `subject: null` and WHY, which is a recorded fact rather than a silence")  # wave 22
     a = ap.parse_args(argv)
 
     out = os.path.abspath(a.out)
@@ -1190,8 +1315,13 @@ def build_and_write(argv=None):
     # record asserts and nothing backs is the placeholder-shaped-like-evidence shape.
     subject_block = subject_provenance(a.subject)
 
-    with open(a.uploads, encoding="utf-8") as fh:
-        uploads = json.load(fh)
+    uploads, err = read_json_doc(a.uploads, flag="--uploads", expect_dict=False)
+    if err is not None:
+        raise AS.AssemblyGate(
+            err["message"],
+            {"gate": "ASSEMBLY", "andon": "AssemblyGate",
+             "clause": "input_json_unreadable",
+             "flag": err["flag"], "path": err["path"], "error": err["error"]})
     order = frame_order(uploads)             # LOCAL names: 00000.png .. 00080.png
     names = [uploads[k] for k in order]
     if len(set(names)) != len(names):

@@ -673,3 +673,99 @@ def test_canon_does_not_carry_its_own_unwrap_loop_any_more():
     body = src.split('"""', 2)[-1]
     assert "for key in GRAPH_WRAPPER_KEYS" not in body
     assert "normalise_graph" in body
+
+
+def test_canon_load_refuses_non_utf8_and_non_string_or_empty_phrases(tmp_path):
+    """F-f035f4b8: canon.load catches UnicodeDecodeError and validates occupant/legal_clauses phrases."""
+    bad_utf8 = tmp_path / "bad_canon.json"
+    bad_utf8.write_bytes(b"\xff\xfe\x80")
+    with pytest.raises(GateCanon) as utf_exc:
+        C.load(str(bad_utf8))
+    assert utf_exc.value.evidence["clause"] == "unreadable"
+
+    base = json.loads(open(os.path.join(FIXTURES, "probe.surfaces.json"), encoding="utf-8").read())
+
+    bad_legal = json.loads(json.dumps(base))
+    bad_legal["legal_clauses"] = [{"id": "c1", "phrase": 456}]
+    bad_legal_path = tmp_path / "bad_legal.json"
+    bad_legal_path.write_text(json.dumps(bad_legal), encoding="utf-8")
+    with pytest.raises(GateCanon) as legal_exc:
+        C.load(str(bad_legal_path))
+    assert legal_exc.value.evidence["clause"] == "legal_clause_needs_id_and_phrase"
+
+    for bad_phrase in (789, "   "):
+        bad_occ = json.loads(json.dumps(base))
+        bad_occ["surfaces"][0]["occupant"] = {"kind": "prompt", "phrase": bad_phrase, "ratified": True}
+        bad_occ_path = tmp_path / "bad_occ.json"
+        bad_occ_path.write_text(json.dumps(bad_occ), encoding="utf-8")
+        with pytest.raises(GateCanon) as occ_exc:
+            C.load(str(bad_occ_path))
+        assert occ_exc.value.evidence["clause"] == "occupant_phrase_invalid"
+
+    bare_occ = json.loads(json.dumps(base))
+    bare_occ["surfaces"][0]["occupant"] = {"kind": "bare"}
+    bare_path = tmp_path / "bare_occ.json"
+    bare_path.write_text(json.dumps(bare_occ), encoding="utf-8")
+    loaded = C.load(str(bare_path))
+    assert loaded["surfaces"][0]["occupant"]["kind"] == "bare"
+
+
+def test_canon_load_prefers_disk_over_embedded_and_gates_out_dir_and_graph_digest(tmp_path, monkeypatch):
+    """F-a8434e88: canon.load prefers disk, _gate_out_dir rejects '' and OSError, graph_digest handles mixed keys."""
+    from armature_core import route_gates as RG
+
+    # 1. Explicit disk file named blackguard.surfaces.json is NOT shadowed by EMBEDDED_SURFACES.
+    disk_bg = tmp_path / "blackguard.surfaces.json"
+    custom = {
+        "schema": 1,
+        "surfaces": [
+            {"id": "cloak", "occupant": {"kind": "prompt", "phrase": "silver cloak", "ratified": True}},
+        ],
+        "legal_clauses": [{"id": "c1", "phrase": "studio", "class": "framing"}],
+    }
+    disk_bg.write_text(json.dumps(custom), encoding="utf-8")
+    loaded = C.load(str(disk_bg))
+    assert loaded["surfaces"][0]["id"] == "cloak"
+
+    # 2. Missing path outside DEFAULT_ROOT named blackguard.surfaces.json refuses with missing_file.
+    with pytest.raises(GateCanon) as miss_exc:
+        C.load(str(tmp_path / "absent" / "blackguard.surfaces.json"))
+    assert miss_exc.value.evidence["clause"] == "missing_file"
+
+    # 3. canon.resolve("BLACKGUARD") with DEFAULT_ROOT still loads embedded surfaces.
+    bg_doc = C.resolve("BLACKGUARD")
+    assert any(s["id"] == "helm" for s in bg_doc["surfaces"])
+
+    # 4. _gate_out_dir refuses empty/whitespace strings and wraps os.listdir OSError.
+    for bad_out in ("", "   ", True):
+        with pytest.raises(GateCanon) as out_exc:
+            C._gate_out_dir(bad_out)
+        assert out_exc.value.evidence["clause"] == "out_dir_is_not_a_directory"
+
+    unreadable_dir = tmp_path / "locked_dir"
+    unreadable_dir.mkdir()
+    real_listdir = os.listdir
+    monkeypatch.setattr(
+        os, "listdir",
+        lambda p: (_ for _ in ()).throw(PermissionError("denied"))
+        if os.path.abspath(str(p)) == str(unreadable_dir) else real_listdir(p),
+    )
+    with pytest.raises(GateCanon) as ld_exc:
+        C._gate_out_dir(str(unreadable_dir))
+    assert ld_exc.value.evidence["clause"] == "out_dir_is_not_a_directory"
+    monkeypatch.undo()
+
+    # 5. route_gates.graph_digest handles API graphs mixing int node ids and str metadata keys.
+    mixed_graph = {
+        1: {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.1_t2v_14b_bf16.safetensors"}},
+        "meta": "extra",
+    }
+    digest = RG.graph_digest(mixed_graph)
+    assert len(digest) == 64
+
+    bad_graph = {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.1_t2v_14b_bf16.safetensors", "x": float("nan")}},
+    }
+    with pytest.raises(RG.RouteGate) as gd_exc:
+        RG.graph_digest(bad_graph)
+    assert gd_exc.value.evidence["clause"] == "non_finite_graph_value"

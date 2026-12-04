@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""build_i2v_payload — E11's `WanImageToVideo` graph, built in this repo.
 
-    python tools\build_i2v_payload.py --uploads=<uploads.json> --out=<dir> --subject=PERFORMER --no-canon
+    <venv-python> tools/build_i2v_payload.py --uploads=<uploads.json> --out=<dir> --subject=PERFORMER --no-canon
            --negative-source=<wan22_shared_config.py> --seeds-registry=specs\E11-seeds.json
            --e08-record=<E08-probe-payload-record.json>
            [--seed=2026081231 | --seeds-registry=specs\\E11-seeds.json]
@@ -100,7 +100,7 @@ from armature_core.errors import ArmatureError  # noqa: E402
 from build_assembly_payload import (  # noqa: E402
     canonical_payload_digest, comfy_cloud_oss_disclosure, disclosure_lines,
     fetch_recipe, gate_create_video_fps, gate_output_not_overwritten,
-    read_seed_registration, single_path_segment)
+    read_json_doc, read_seed_registration, single_path_segment)
 
 import build_animate_payload as E08  # noqa: E402  - the prompt's source of record
 
@@ -273,11 +273,11 @@ def parse_args(argv=None):
                     help="E08's committed payload record. The prompt and negative built "
                          "here are compared byte for byte against it and the build halts "
                          "on any drift — 'pinned verbatim' is a measurement, not a claim")
-    build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", default=None,
+    build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", default=None,  # wave 37, F-49ed6f1d
                     help="the committed seed registration Gate S checks --seed against, and "
                          "the list the default seed is taken from. "
-                         "--seeds-registry is a deprecated alias for one wave "
-                         "(wave 37, F-49ed6f1d)")
+                         "--seeds-registry is a deprecated alias "
+                         "for --seeds")
     build_opts.add_argument("--experiment", default=EXPERIMENT,
                     help="names the output files and the server-side filename prefixes "
                          "(default: %(default)s)")
@@ -882,8 +882,21 @@ def main(argv=None):
                                         "the server-side filename prefixes"]})
     out = os.path.abspath(a.out)
 
-    with open(a.uploads, encoding="utf-8") as fh:
-        uploads = json.load(fh)
+    uploads, err = read_json_doc(a.uploads, flag="--uploads")
+    if err is not None:
+        if err["clause"] == "input_json_not_a_mapping":
+            raise PayloadError(
+                err["message"],
+                {"gate": "PAYLOAD", "andon": "PayloadError",
+                 "clause": "input_json_not_a_mapping",
+                 "flag": "--uploads", "path": err["path"],
+                 "read_as": err["read_as"]})
+        raise PayloadError(
+            err["message"],
+            {"gate": "PAYLOAD", "andon": "PayloadError",
+             "clause": "input_json_unreadable",
+             "flag": "--uploads", "path": err["path"],
+             "error": err["error"]})
     if "start_frame" not in uploads:
         raise PayloadError(
             f"{a.uploads} carries no `start_frame` upload name",
@@ -930,8 +943,7 @@ def main(argv=None):
         "rebuilt_through": ("build_animate_payload.identity_clause / read_negative — E08's "
                             "own code, not a copy of its output"),
         "negative_source": os.path.abspath(a.negative_source),
-        "negative_source_sha256": hashlib.sha256(
-            open(a.negative_source, "rb").read()).hexdigest(),
+        "negative_source_sha256": E08._sha256_file(a.negative_source),
     }
 
     gpath = os.path.join(out, f"{a.experiment}-probe-i2v.api.json")

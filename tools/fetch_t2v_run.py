@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """fetch_t2v_run — a get_output dump for the in-repo T2V graph, onto disk, in ORDER.
 
-    python tools/fetch_t2v_run.py --dump=<get_output.txt> --out=outputs/E09/b2-a3
+    <venv-python> tools/fetch_t2v_run.py --dump=<get_output.txt> --out=outputs/E09/b2-a3
 
 `fetch_run.py` serves E02's control-sequence graph and keys on ITS node ids (301/302/114).
 This graph's ids are ours: 70 = the lossless SaveImage tap, 81 = the convenience video.
@@ -58,7 +58,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # `armature_core.parts.halt_outcome` now and no other line here names either,
 # so the import is dropped rather than left dangling.
 from fetch_run import (  # noqa: E402,F401
-    EXITS_NAME, FetchHalt, PNG_SIGNATURE, gate_downloader_shell, verify_downloads)
+    EXITS_NAME, FetchHalt, PNG_SIGNATURE, clear_run_dir_contents,
+    gate_downloader_shell, validate_result_entry_fields, verify_downloads)
 from fetch_run import download as fetch_download  # noqa: E402
 # The ONE dump reader (wave 22, F-2380aca9). This module carried the identical two lines and
 # RE-MEASURED identically on `e8263a3`: a non-JSON dump -> FETCH_T2V_HALT `JSONDecodeError`
@@ -99,27 +100,29 @@ def plan(results, out):
             "a run that happened",
             {"gate": "FETCH", "andon": "FetchHalt", "clause": "empty_results",
              "n_results": 0, "out": os.path.abspath(out)})
+    unexpected_msg_nodes = sorted({
+        str(r["source_node_id"]) for r in results
+        if str(r["source_node_id"]) not in (LOSSLESS_NODE, VIDEO_NODE)})
+    if unexpected_msg_nodes:
+        nid = unexpected_msg_nodes[0]
+        raise FetchHalt(
+            f"unexpected source node {nid}; this graph emits only "
+            f"{LOSSLESS_NODE} (lossless) and {VIDEO_NODE} (video)",
+            {"gate": "FETCH", "andon": "FetchHalt", "clause": "unexpected_source_node",
+             "unexpected_node": nid,
+             "known": [LOSSLESS_NODE, VIDEO_NODE]})
     jobs, i = [], 0
-    for r in results:
+    for i_row, r in enumerate(results):
+        validate_result_entry_fields(r, index=i_row, exc=FetchHalt, flag="--dump")
         nid = str(r["source_node_id"])
         if nid == LOSSLESS_NODE:
             jobs.append({"url": r["url"], "cloud_name": r["filename"], "array_index": i,
                          "out": os.path.join(out, "lossless", f"{i:05d}.png")})
             i += 1
-        elif nid == VIDEO_NODE:
+        else:
             ext = os.path.splitext(r["filename"])[1] or ".mp4"
             jobs.append({"url": r["url"], "cloud_name": r["filename"], "array_index": None,
                          "out": os.path.join(out, f"donor{ext}")})
-        else:
-            # `fetch_run.plan` raises a typed FetchHalt with an evidence dict for this
-            # exact clause. A SystemExit here left no machine-readable record and walked
-            # straight past any caller catching GateFailure.
-            raise FetchHalt(
-                f"unexpected source node {nid}; this graph emits only "
-                f"{LOSSLESS_NODE} (lossless) and {VIDEO_NODE} (video)",
-                {"gate": "FETCH", "andon": "FetchHalt", "clause": "unexpected_source_node",
-                 "unexpected_node": nid,
-                 "known": [LOSSLESS_NODE, VIDEO_NODE]})
     return jobs
 
 
@@ -178,7 +181,7 @@ def download(jobs, out=None):
     run_root = os.path.abspath(out) if out else manifest_dir
     tmp = os.path.join(manifest_dir, "_urls.json")
     with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh)
+        json.dump(manifest, fh, allow_nan=False)
     # ---- wave 12, F-8ccedf71. `os.remove(tmp)` sat BELOW the refusal, so it ran only on
     # the success path: a halt on a non-zero downloader left `_urls.json` — every result URL
     # the operator pasted, signed download links included — in the run directory, where this
@@ -297,20 +300,20 @@ def main(argv=None):
     ap.add_argument("--dump", required=True,
                     help="the results JSON the cloud returned for this prompt; every "
                          "download is planned from it and from nothing else")
-    ap.add_argument("--out", required=True,
+    ap.add_argument("--out", required=True,  # wave 35, F-0bd5c9c9
                     help="the run directory. Frames land in <out>/lossless/, the donor "
                          "video beside them, and the four JSON records this tool writes in "
                          "the root. A re-fetch into a used --out is refused unless --force "
-                         "is passed (wave 35, F-0bd5c9c9; deliberate — same shape as "
-                         "fetch_run --force, plus plan-to-disk as a second line of defence)")
+                         "is passed (same shape as fetch_run --force, plus "
+                         "plan-to-disk as a second line of defence)")
     ap.add_argument("--force", action="store_true",
                     help="replace an existing run directory at --out. Without it a "
                          "re-fetch into a used directory refuses by name "
                          "(`output_already_exists`) rather than blending two runs")
-    ap.add_argument("--resume", action="store_true",
+    ap.add_argument("--resume", action="store_true",  # wave 37, F-520d6fd1
                     help="continue a PARTIAL fetch: re-plan from --dump, download only "
                          "missing or empty jobs, then re-arm verify_downloads + Gate "
-                         "ORDER (wave 37, F-520d6fd1). Mutually exclusive with --force. "
+                         "ORDER. Mutually exclusive with --force. "
                          "(_urls.json is ephemeral here; the dump is the durable plan)")
     ap.add_argument("--prompt-id", default=None,
                     help="the cloud prompt id, recorded in download_manifest.json so a run "
@@ -351,6 +354,8 @@ def main(argv=None):
     # imported like `download` itself rather than spelled again, armed above the first
     # `os.makedirs` so a rig with no downloader leaves no run directory behind.
     gate_downloader_shell()
+    if a.force:
+        clear_run_dir_contents(a.out)
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, "download_manifest.json"), "w", encoding="utf-8") as fh:
         json.dump({"tool": "fetch_t2v_run", "tool_version": TOOL_VERSION,
@@ -360,7 +365,7 @@ def main(argv=None):
                                   "cloud filenames are content hashes and sorting them "
                                   "shuffles the clip"),
                    "files": [{k: v for k, v in j.items() if k != "url"} for j in jobs]},
-                  fh, indent=2)
+                  fh, indent=2, allow_nan=False)
     # Wave 37, F-520d6fd1: --resume skips present non-empty outs; verify still sees
     # the full plan. `_urls.json` stays ephemeral — the dump is the durable plan here.
     download_jobs = jobs
@@ -399,7 +404,7 @@ def main(argv=None):
         manifest_doc = json.load(fh)
     manifest_doc["gates"] = {"EXITS": gate_exits}
     with open(manifest_path, "w", encoding="utf-8") as fh:
-        json.dump(manifest_doc, fh, indent=2, ensure_ascii=False)
+        json.dump(manifest_doc, fh, indent=2, ensure_ascii=False, allow_nan=False)
 
     # Gate FETCH · ANDON, carried from `fetch_run.verify_downloads` rather than written a
     # second time. This tool had NO plan-to-disk check: the frame population came from
@@ -423,14 +428,16 @@ def main(argv=None):
     manifest = {}
     for f in frames:
         p = os.path.join(a.out, "lossless", f)
-        manifest[f] = {"sha256": hashlib.sha256(open(p, "rb").read()).hexdigest(),
+        with open(p, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+        manifest[f] = {"sha256": digest,
                        "bytes": os.path.getsize(p)}
     with open(os.path.join(a.out, "lossless_manifest.json"), "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh, indent=2, ensure_ascii=False)
+        json.dump(manifest, fh, indent=2, ensure_ascii=False, allow_nan=False)
 
     ev = order_evidence(a.out)
     with open(os.path.join(a.out, "frame_order_evidence.json"), "w", encoding="utf-8") as fh:
-        json.dump(ev, fh, indent=2, ensure_ascii=False)
+        json.dump(ev, fh, indent=2, ensure_ascii=False, allow_nan=False)
 
     # ---- wave 22, F-c03a23c5. A `zero_length_frames` clause stood here and COULD NOT FIRE.
     # `verify_downloads(jobs, directories=[...], root=a.out)` above already raises when any
@@ -466,7 +473,7 @@ def main(argv=None):
         "gate_FETCH": landed["verdict"],
         # wave 22, F-894dffb2: the same gate key the sibling fetcher prints, off the same
         # shared andon, so a reader can reconcile the two tools' receipts against each other.
-        "gate_EXITS": gate_exits["verdict"]}))
+        "gate_EXITS": gate_exits["verdict"]}, allow_nan=False))
     return 0
 
 

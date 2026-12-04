@@ -6,7 +6,8 @@ r"""measure_shot — camera error and masked identity diagnostics for a generate
            [--masks=<mask dir>] [--lens-mm=50] [--sensor-mm=36] [--label=shot]
            [--floor-frames=<render rgb dir>]
            [--reference=<rgba png or dir> --decoy-reference=<rgba png or dir>
-            --dinov2-weights=<local model.safetensors> [--decoy-label=decoy]]
+            --dinov2-weights=<local model.safetensors> [--decoy-label=decoy]
+            [--weight-ruling=<json>]]
 
 Runs `armature_core.shotdiag` over a directory of numerically named lossless `NNNNN.png`
 frames (the `VAEDecode` tap — never a re-encoded video) and writes one JSON record with the
@@ -42,33 +43,15 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from encode_control import runtime_provenance  # noqa: E402
-from measure_clip import round_or_none  # noqa: E402
 
 from armature_core import shotdiag as SD  # noqa: E402
+from armature_core.parts import atomic_write_text, gate_out_writable  # noqa: E402
 from armature_core.shotdiag import ShotDiagError  # noqa: E402
 
 HALT_EPILOG = 'Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSON line; evidence.clause is the branch word), 1 on a crash. See README §"Reading a halt".'
 
-
-def _build_summary(cam_block, id_block):
-    summary = {
-        "camera_fired_pairs": f"{cam_block['n_fired']}/{cam_block['n_pairs']}",
-        "rot_err_median_deg": round_or_none(cam_block["rot_err_deg"]["median"], 3),
-        "rot_err_p90_deg": round_or_none(cam_block["rot_err_deg"]["p90"], 3),
-        "tdir_err_median_deg": round_or_none(cam_block["tdir_err_deg"]["median"], 3),
-        "static_parallax_median_px": round_or_none(
-            cam_block["static_parallax_px"]["median"], 3
-        ),
-        "followed": cam_block["followed"],
-    }
-    if id_block is not None:
-        summary["identity_fired_frames"] = (
-            f"{id_block['n_fired']}/{id_block['n_frames']}"
-        )
-        summary["identity_score_median"] = round_or_none(
-            id_block["score"]["median"], 4
-        )
-    return summary
+_parse_positive_mm = SD.parse_positive_mm
+_build_summary = SD.build_shot_summary
 
 
 def main(argv=None):
@@ -107,13 +90,11 @@ def main(argv=None):
     )
     ap.add_argument(
         "--lens-mm",
-        type=float,
         default=None,
         help="camera focal length in mm (defaults to stage_render spec.json or 50.0)",
     )
     ap.add_argument(
         "--sensor-mm",
-        type=float,
         default=None,
         help="camera sensor width in mm (defaults to stage_render spec.json or 36.0)",
     )
@@ -145,155 +126,64 @@ def main(argv=None):
     ap.add_argument(
         "--dinov2-weights",
         default=None,
-        help="local path to facebook/dinov2-base model.safetensors (checked by Gate MEASURE_WEIGHT; never auto-downloaded)",
+        help=(
+            "local path to facebook/dinov2-base @ f9e44c81 model.safetensors "
+            "(checked by Gate MEASURE_WEIGHT; never auto-downloaded; note "
+            "facebook/dinov2-base currently has sha256: None in MEASUREMENT_WEIGHTS "
+            "and refuses with weight_hash_unverified until its sha256 is pinned)"
+        ),
+    )
+    ap.add_argument(
+        "--weight-ruling",
+        default=None,
+        help=(
+            "JSON object for CONDITIONAL weight rows passed to Gate MEASURE_WEIGHT "
+            "(required keys: by, date, scope, licence_clause)"
+        ),
     )
     a = ap.parse_args(argv)
 
-    if not a.render_run and not a.static:
-        raise ShotDiagError(
-            "measure_shot requires --render-run=<stage_render dir> or --static so "
-            "ground-truth camera motion is known before any metric is computed",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "no_ground_truth_camera",
-            },
-        )
-    if a.reference and not a.decoy_reference:
-        raise ShotDiagError(
-            "--reference requires --decoy-reference naming a distinct canonical "
-            "character so the decoy floor is computed alongside subject similarity",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "missing_decoy_reference",
-            },
-        )
-    if a.decoy_reference and not a.reference:
-        raise ShotDiagError(
-            "--decoy-reference was given without --reference",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "missing_subject_reference",
-            },
-        )
-
-    frames, frame_indices = SD.load_numbered_rgb_frames(a.frames)
-
-    cam_matrices = None
-    lens_mm = 50.0
-    sensor_mm = 36.0
-    spec_width = None
-    spec_height = None
-    masks = None
-
-    if a.render_run:
-        run_info = SD.load_stage_render_run(
-            a.render_run, require_camera_matrices=not bool(a.static)
-        )
-        if not a.static:
-            cam_matrices = run_info["camera_matrices"]
-        lens_mm = run_info["lens_mm"]
-        sensor_mm = run_info["sensor_mm"]
-        spec_width = run_info["spec_width"]
-        spec_height = run_info["spec_height"]
-        masks = run_info["masks"]
-
-    if a.lens_mm is not None:
-        lens_mm = a.lens_mm
-    if a.sensor_mm is not None:
-        sensor_mm = a.sensor_mm
-
-    if a.masks:
-        mask_rgb_frames, _ = SD.load_numbered_rgb_frames(a.masks)
-        masks = [f[:, :, 0] > 127 for f in mask_rgb_frames]
-
-    if a.reference and masks is None:
-        raise ShotDiagError(
-            "masked identity requires per-frame character masks (from --render-run "
-            "mask/ or --masks=<dir>)",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "missing_subject_mask",
-            },
-        )
-
-    cam_block = SD.measure_camera_from_frames(
-        frames,
-        cam_matrices,
-        lens_mm=lens_mm,
-        sensor_mm=sensor_mm,
-        spec_width=spec_width,
-        spec_height=spec_height,
-        masks=masks,
-        is_static=bool(a.static),
+    gate_out_writable(
+        a.out,
+        exc=ShotDiagError,
+        flag="--out",
+        what="the shot diagnostics JSON record",
     )
 
-    if a.floor_frames:
-        floor_rgb, _ = SD.load_numbered_rgb_frames(a.floor_frames)
-        floor_cam = SD.measure_camera_from_frames(
-            floor_rgb,
-            cam_matrices,
-            lens_mm=lens_mm,
-            sensor_mm=sensor_mm,
-            spec_width=spec_width,
-            spec_height=spec_height,
-            masks=masks,
-            is_static=bool(a.static),
-        )
-        cam_block["instrument_floor"] = {
-            "n_pairs": floor_cam["n_pairs"],
-            "n_fired": floor_cam["n_fired"],
-            "rot_err_deg": floor_cam["rot_err_deg"],
-            "tdir_err_deg": floor_cam["tdir_err_deg"],
-            "static_parallax_px": floor_cam["static_parallax_px"],
-            "note": SD.FLOOR_NOTE,
-        }
-
-    id_block = None
-    if a.reference:
-        subj_refs = SD.load_rgba_references(a.reference)
-        decoy_refs = SD.load_rgba_references(a.decoy_reference)
-        id_block = SD.measure_masked_identity(
-            frames,
-            masks,
-            subj_refs,
-            decoy_refs,
-            dinov2_weights_path=a.dinov2_weights,
-            decoy_label=a.decoy_label,
-        )
-
-    source_meta = {
-        "frames": os.path.abspath(a.frames),
-        "frame_indices": frame_indices,
-    }
-    if a.render_run:
-        source_meta["render_run"] = os.path.abspath(a.render_run)
-    if a.masks:
-        source_meta["masks"] = os.path.abspath(a.masks)
-    if a.floor_frames:
-        source_meta["floor_frames"] = os.path.abspath(a.floor_frames)
-    if a.reference:
-        source_meta["reference"] = os.path.abspath(a.reference)
-        source_meta["decoy_reference"] = os.path.abspath(a.decoy_reference)
-
-    record = SD.build_shot_record(
-        cam_block, id_block, label=a.label, source=source_meta
+    prepared = SD.prepare_shot_diagnostics(
+        frames_dir=a.frames,
+        out_path=a.out,
+        render_run=a.render_run,
+        static=bool(a.static),
+        masks_dir=a.masks,
+        lens_mm=a.lens_mm,
+        sensor_mm=a.sensor_mm,
+        label=a.label,
+        floor_frames_dir=a.floor_frames,
+        reference=a.reference,
+        decoy_reference=a.decoy_reference,
+        decoy_label=a.decoy_label,
+        dinov2_weights=a.dinov2_weights,
+        weight_ruling=a.weight_ruling,
+        overwrite=True,
     )
-    record.update(runtime_provenance())
-    summary = _build_summary(cam_block, id_block)
+
+    record = prepared["record"]
+    ec_prov = runtime_provenance()
+    merged_libs = dict(record.get("libraries") or {})
+    merged_libs.update(ec_prov.get("libraries") or {})
+    record["python_executable"] = ec_prov["python_executable"]
+    record["python_version"] = ec_prov["python_version"]
+    record["libraries"] = merged_libs
 
     payload_text = json.dumps(record, indent=2, allow_nan=False) + "\n"
-    ok_obj = {"out": os.path.abspath(a.out), "summary": summary}
+    ok_obj = prepared["ok"]
     json.dumps(ok_obj, allow_nan=False)
 
     out_dir = os.path.dirname(os.path.abspath(a.out))
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
-    with open(a.out, "w", encoding="utf-8") as fh:
-        fh.write(payload_text)
+    atomic_write_text(a.out, payload_text)
 
     print("MEASURE_SHOT_OK " + json.dumps(ok_obj, allow_nan=False))
     return 0

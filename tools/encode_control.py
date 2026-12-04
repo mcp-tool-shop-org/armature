@@ -553,28 +553,29 @@ def encode(frames, path, codec, fps=16):
     # ---- ANDON, above the subprocess: the rate, then the binary.
     gate_encode_rate(fps)
     gate_ffmpeg_binary()
+    abs_path = os.path.abspath(path)
+    os.makedirs(os.path.dirname(abs_path) or ".", exist_ok=True)
     h, w = frames[0].shape[:2]
-    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     cmd = [
         FFMPEG, "-y", "-hide_banner", "-loglevel", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps),
         "-i", "-",
         *CODECS[codec]["args"],
-        path,
+        abs_path,
     ]
     proc = run_ffmpeg(cmd, timeout_s=timeout_for_frames(len(frames)), subject="encode",
-                      input_path=f"{len(frames)} frame(s) on stdin", output_path=path,
+                      input_path=f"{len(frames)} frame(s) on stdin", output_path=abs_path,
                       input=b"".join(f.tobytes() for f in frames))
-    if proc.returncode != 0 or not os.path.isfile(path):
+    if proc.returncode != 0 or not os.path.isfile(abs_path):
         raise EncodeFailure(
             f"ffmpeg failed to encode {codec}: {proc.stderr.decode('utf-8', 'replace')[:500]}",
             {"gate": "ENCODE", "andon": "EncodeFailure",
              "clause": "ffmpeg_refused_the_encode",
-             "codec": codec, "out": path, "returncode": proc.returncode,
-             "wrote_the_file": os.path.isfile(path), "ffmpeg": FFMPEG,
+             "codec": codec, "out": abs_path, "returncode": proc.returncode,
+             "wrote_the_file": os.path.isfile(abs_path), "ffmpeg": FFMPEG,
              "stderr_tail": proc.stderr.decode("utf-8", "replace")[-800:]},
         )
-    return path
+    return abs_path
 
 
 def decode(path, width, height):
@@ -583,12 +584,13 @@ def decode(path, width, height):
     Decoded to rawvideo rather than to PNG files: a PNG intermediary would add a second
     codec to the thing being measured, and the question is what the *video* bridge did.
     """
+    abs_path = os.path.abspath(path)
     cmd = [
         FFMPEG, "-hide_banner", "-loglevel", "error",
-        "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+        "-i", abs_path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
     ]
-    proc = run_ffmpeg(cmd, timeout_s=timeout_for_file(path), subject="decode",
-                      input_path=path)
+    proc = run_ffmpeg(cmd, timeout_s=timeout_for_file(abs_path), subject="decode",
+                      input_path=abs_path)
     if proc.returncode != 0:
         raise EncodeFailure(
             f"ffmpeg failed to decode {path}: {proc.stderr.decode('utf-8', 'replace')[:500]}",
@@ -757,7 +759,8 @@ def channel_pixel_mode(frames_dir, sample_n=1):
     names = frame_population(frames_dir)
     take = names[:max(1, min(len(names), sample_n))]
     for n in take:
-        arr = np.array(Image.open(os.path.join(frames_dir, n)).convert("RGB"))
+        with Image.open(os.path.join(frames_dir, n)) as im:
+            arr = np.array(im.convert("RGB"))
         if not (arr[..., 0] == arr[..., 1]).all() or not (arr[..., 1] == arr[..., 2]).all():
             return "rgb"
     return "gray"
@@ -962,6 +965,7 @@ def encode_stream_png_sequence(frames_dir, path, codec, fps=16, invert=False,
                              "value": codec, "known": sorted(CODECS)})
     gate_encode_rate(fps)
     gate_ffmpeg_binary()
+    abs_path = os.path.abspath(path)
     names = frame_population(frames_dir, expect=expect)
     if not names:
         raise EncodeFailure(
@@ -1020,26 +1024,26 @@ def encode_stream_png_sequence(frames_dir, path, codec, fps=16, invert=False,
                 h, w = a.shape[:2]
 
         pattern = os.path.join(td, "%05d.png")
-        os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+        os.makedirs(os.path.dirname(abs_path) or ".", exist_ok=True)
         cmd = [
             FFMPEG, "-y", "-hide_banner", "-loglevel", "error",
             "-framerate", str(fps), "-i", pattern,
             *CODECS[codec]["args"],
-            path,
+            abs_path,
         ]
         proc = run_ffmpeg(cmd, timeout_s=timeout_for_frames(len(names)), subject="encode",
-                          input_path=pattern, output_path=path)
-        if proc.returncode != 0 or not os.path.isfile(path):
+                          input_path=pattern, output_path=abs_path)
+        if proc.returncode != 0 or not os.path.isfile(abs_path):
             raise EncodeFailure(
                 f"ffmpeg failed to stream-encode {codec}: "
                 f"{proc.stderr.decode('utf-8', 'replace')[:500]}",
                 {"gate": "ENCODE", "andon": "EncodeFailure",
                  "clause": "ffmpeg_refused_the_stream_encode",
-                 "codec": codec, "out": path, "returncode": proc.returncode,
-                 "wrote_the_file": os.path.isfile(path), "ffmpeg": FFMPEG,
+                 "codec": codec, "out": abs_path, "returncode": proc.returncode,
+                 "wrote_the_file": os.path.isfile(abs_path), "ffmpeg": FFMPEG,
                  "stderr_tail": proc.stderr.decode("utf-8", "replace")[-800:]})
 
-        decoded = decode(path, w, h)
+        decoded = decode(abs_path, w, h)
         if len(decoded) != len(names):
             raise EncodeFailure(
                 f"stream Gate R: decode returned {len(decoded)} frames, source has "
@@ -1061,7 +1065,7 @@ def encode_stream_png_sequence(frames_dir, path, codec, fps=16, invert=False,
             gates.gate_r_round_trip(
                 batch_src, decoded[start:end],
                 source_label=f"{frames_dir} stream batch {start}:{end}",
-                decoded_label=f"{path} [{codec}] batch {start}:{end}")
+                decoded_label=f"{abs_path} [{codec}] batch {start}:{end}")
             if progress is not None:
                 progress("stream-gate-R", end, len(names))
 
@@ -1074,7 +1078,7 @@ def encode_stream_png_sequence(frames_dir, path, codec, fps=16, invert=False,
                 else "no alpha channel in any source frame"),
             "encode_path": "stream_png_sequence",
         }
-        with open(path, "rb") as fh:
+        with open(abs_path, "rb") as fh:
             video_sha = hashlib.sha256(fh.read()).hexdigest()
         receipt = {
             "tool": "encode_control",
@@ -1093,14 +1097,14 @@ def encode_stream_png_sequence(frames_dir, path, codec, fps=16, invert=False,
             "ffmpeg_source": ffmpeg_source(),
             **_ffmpeg_skip_fields(),
             **runtime_provenance({"numpy": np, "Pillow": Image}),
-            "video": path,
+            "video": abs_path,
             "video_sha256": video_sha,
             "source_frames_sha256": source_hasher.hexdigest(),
             "gate_R": {"verdict": "PASS", "path": "stream_batched"},
             "stream": True,
             "stream_batch_size": max(1, batch_size),
         }
-        with open(path + ".receipt.json", "w", encoding="utf-8") as fh:
+        with open(abs_path + ".receipt.json", "w", encoding="utf-8") as fh:
             json.dump(receipt, fh, indent=2)
         return receipt
 
@@ -1176,11 +1180,11 @@ def build(frames_dir, out_path, codec, invert=False, fps=16, expect=None,
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = argparse.ArgumentParser(  # F-b8bf8e7d
         description="build the control video a paid run uploads, and prove the encoder "
                     "round trip is lossless (Gate R). --run=<stage_render out> encodes "
-                    "every manifest.channel_dirs entry into one control_pack.receipt.json "
-                    "(F-b8bf8e7d)",
+                    "every manifest.channel_dirs entry into one "
+                    "control_pack.receipt.json",
         epilog=HALT_EPILOG)
     ap.add_argument("--frames", help="the channel directory of NNNNN.png control frames "
                                      "to encode, in index order (single-channel mode)")
@@ -1209,21 +1213,21 @@ def main(argv=None):
     # needs --allow-trap (runtime gate below). auto is the per-channel pack selector
     # (F-1bfe3e49). choices= keeps a typo an argparse exit-2 before any frame is opened
     # (wave-28 F-7c3f8a26); the closed set now includes auto + the trap.
-    ap.add_argument("--allow-trap", action="store_true",
+    ap.add_argument("--allow-trap", action="store_true",  # F-06be7ebb
                     help="offer x264-qp0-yuv420 (THE TRAP) as a --codec choice; without "
                          "this flag the trap is surveyed but not selectable for a normal "
-                         "encode (F-06be7ebb)")
-    ap.add_argument("--codec", default="ffv1-gbrp",
+                         "encode")
+    ap.add_argument("--codec", default="ffv1-gbrp",  # F-1bfe3e49
                     choices=[*SAFE_CODECS, CODEC_AUTO, TRAP_CODEC],
                     help="the bridge to encode with (default ffv1-gbrp). With --run, "
-                         "codec=auto picks recommended_gray/recommended_rgb per channel "
-                         "(F-1bfe3e49). Explicit codec remains an all-channels override "
-                         "that still runs gate_codec_safe_for_mode. x264-qp0-yuv420 needs "
+                         "codec=auto picks recommended_gray/recommended_rgb per channel. "
+                         "Explicit codec remains an all-channels override that still runs "
+                         "gate_codec_safe_for_mode. x264-qp0-yuv420 needs "
                          "--allow-trap")
-    ap.add_argument("--codec-from", default=None,
+    ap.add_argument("--codec-from", default=None,  # F-06be7ebb
                     help="select codec from a --survey-out JSON by measured source mode "
                          "(recommended_gray / recommended_rgb); for --run this is "
-                         "equivalent to --codec=auto using that table (F-06be7ebb)")
+                         "equivalent to --codec=auto using that table")
     ap.add_argument("--fps", type=int, default=16,
                     help="the rate written into the control video and into its receipt "
                          "(default 16); it reaches ffmpeg as `-r <fps>` on the INPUT side, "
@@ -1239,10 +1243,10 @@ def main(argv=None):
     ap.add_argument("--alpha-over", default=None,
                     help="R,G,B of the plate an RGBA source is composited over. Without "
                          "it an alpha channel is a refusal, not a silent drop")
-    ap.add_argument("--stream", action="store_true",
+    ap.add_argument("--stream", action="store_true",  # F-a0dda17d
                     help="encode via a temporary %%05d.png sequence ffmpeg reads; Gate R "
-                         "compares decode against on-disk sources in batches "
-                         "(F-a0dda17d). Default stays in-memory for short packs")
+                         "compares decode against on-disk sources in batches. "
+                         "Default stays in-memory for short packs")
     ap.add_argument("--survey", action="store_true",
                     help="DIAGNOSTIC: measure every candidate bridge against a grayscale "
                          "probe and a true-RGB probe, print the table (with "

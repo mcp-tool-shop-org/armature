@@ -38,6 +38,7 @@ import argparse
 import json
 import os
 import sys
+import textwrap
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -114,48 +115,92 @@ def _roots(args):
 
 
 def _census(args):
-    if not args.census:
-        return None
-    with open(args.census, encoding="utf-8") as fh:
-        return json.load(fh)
+    return canon_census.load_census(args.census)
 
 
 def cmd_resolve(args):
-    rec = canon_census.row(args.subject, census=_census(args))
+    census = _census(args)
+    table = canon_census.gate_census_table(census)
+    rec = table.get(args.subject)
     if rec is None:
+        known = sorted(table)
         # A REFUSAL, raised (wave 10, F-55e6d1cb). This used to `print("UNKNOWN …")` and
         # `return 2` — the code this CLI's own convention reserves for "a gate refused" —
         # with no `CANON_GATE_HALT` line and no evidence, so a wrapper obeying the module's
         # documented rule read it as one of argparse's usage errors, which also exit 2.
         raise GateCanon(
             f"unknown subject {args.subject!r}: it is in no canon census this invocation "
-            f"can see, so nothing can be resolved for it",
+            f"can see, so nothing can be resolved for it (known: {known})",
             {"gate": "CANON", "andon": "GateCanon", "clause": "unknown_subject",
-             "subject": args.subject, "census": args.census, "roots": args.roots})
+             "subject": args.subject, "known": known, "census": args.census,
+             "roots": args.roots})
     if rec.get("surfaces") is None:
         print(f"IDENTITY_ONLY {args.subject}")
         if rec.get("reason"):
-            print(rec["reason"])
+            print(textwrap.fill(rec["reason"], width=80,
+                                break_long_words=False, break_on_hyphens=False))
         return 0
-    doc = C.resolve(args.subject, census=_census(args), search_roots=_roots(args))
+    doc = C.resolve(args.subject, census=census, search_roots=_roots(args))
     print(f"RESOLVED {args.subject} {doc['_path']}")
-    print(json.dumps(C.coverage(doc), indent=2))
+    print(json.dumps(C.coverage(doc), indent=2, allow_nan=False))
     return 0
 
 
 def cmd_coverage(args):
     doc = C.load(args.canon)
-    print(json.dumps(C.coverage(doc), indent=2))
+    print(json.dumps(C.coverage(doc), indent=2, allow_nan=False))
     return 0
 
 
 def cmd_check(args):
+    if args.subject and args.canon:
+        raise GateCanon(
+            "--subject and --canon cannot both be passed to `canon_gate.py check`: "
+            "--canon loads one surfaces file directly and would ignore --subject, "
+            "--census and --roots. Pass either --subject <id> or --canon <path>",
+            {"gate": "CANON", "andon": "GateCanon",
+             "clause": "subject_and_canon_both_set",
+             "subject": args.subject, "canon": args.canon})
+    if not args.subject and not args.canon:
+        census = _census(args)
+        known = sorted(canon_census.gate_census_table(census))
+        raise GateCanon(
+            f"check requires either --subject <id> (known: {known}) or --canon <path>",
+            {"gate": "CANON", "andon": "GateCanon", "clause": "missing_subject",
+             "known": known, "census": args.census})
     if args.canon:
         doc = C.load(args.canon)
     else:
         doc = C.resolve(args.subject, census=_census(args), search_roots=_roots(args))
     ev = C.cover(doc, args.prompt)
-    print(json.dumps({k: ev[k] for k in ev if k != "prompt"}, indent=2))
+    print(json.dumps({k: ev[k] for k in ev if k != "prompt"}, indent=2, allow_nan=False))
+    return 0
+
+
+def cmd_subjects(args):
+    table = canon_census.gate_census_table(_census(args))
+    rows = []
+    for subject in sorted(table):
+        rec = table[subject]
+        surfaces = rec.get("surfaces")
+        armed = surfaces is not None
+        rows.append({
+            "subject": subject,
+            "verdict": "ARMED" if armed else "IDENTITY_ONLY",
+            "surfaces": surfaces,
+            "reason": rec.get("reason"),
+        })
+    if args.json:
+        print(json.dumps(rows, indent=2, default=str, allow_nan=False))
+        return 0
+    subj_w = max((len(r["subject"]) for r in rows), default=12) + 2
+    verd_w = max((len(r["verdict"]) for r in rows), default=13) + 2
+    for row in rows:
+        print(f"{row['subject']:<{subj_w}}{row['verdict']:<{verd_w}}{row['surfaces'] or '-'}")
+        if row.get("reason") and row["verdict"] == "IDENTITY_ONLY":
+            print(textwrap.fill(row["reason"], width=80,
+                                initial_indent="  ", subsequent_indent="  ",
+                                break_long_words=False, break_on_hyphens=False))
     return 0
 
 
@@ -170,8 +215,32 @@ def cmd_spend(args):
         search_roots=_roots(args),
     )
     print(canon_line(ev))
-    print(json.dumps(ev, indent=2))
+    print(json.dumps(ev, indent=2, allow_nan=False))
     return 0
+
+
+HALT_EPILOG = (
+    "Halt contract: exit 0 on success (CANON_GATE_OK JSON line), 2 on a "
+    "deliberate gate refusal (one CANON_GATE_HALT JSON line on stdout; "
+    "evidence.clause is the branch word) or argparse usage error, 1 on an "
+    "unhandled crash."
+)
+
+
+class _ParagraphWrappingFormatter(argparse.RawDescriptionHelpFormatter):
+    """Wrap prose paragraphs to <=78 cols while preserving blank-line breaks."""
+
+    def _fill_text(self, text, width, indent):
+        wrap_width = min(width, 78)
+        paragraphs = []
+        for para in text.strip("\n").split("\n\n"):
+            collapsed = " ".join(para.split())
+            if collapsed:
+                paragraphs.append(textwrap.fill(
+                    collapsed, width=wrap_width,
+                    initial_indent=indent, subsequent_indent=indent,
+                    break_long_words=False, break_on_hyphens=False))
+        return "\n\n".join(paragraphs) + "\n"
 
 
 def main(argv=None):
@@ -180,45 +249,62 @@ def main(argv=None):
             "Gate CANON at the command line: resolve a subject to its canon, measure a "
             "canon's coverage, check a prompt against one, or run the SPEND gate every "
             "payload builder calls before it authors a submission."),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        formatter_class=_ParagraphWrappingFormatter,
         epilog=(
-                "ROUTE: Gate CANON, the check that a prompt about a character is grounded in that character's canon rather than improvised at the keyboard. `spend` is the subcommand the builders themselves call - what it refuses here, it refuses there.\n"
+                "CANON: Gate CANON, the check that a prompt about a character is grounded in that character's canon rather than improvised at the keyboard. `spend` is the subcommand the builders themselves call - what it refuses here, it refuses there.\n"
                 "\n"
-                "WHAT A REFUSAL COSTS: nothing but your time. Read the halt line's `clause`; a refusal is not worked around by pasting the refused phrases into --canon-prompt, because the SHIPPED prompt is what is gated."))
+                "ROUTE: all canon-gated generation routes (pre-spend gate).\n"
+                "\n"
+                "WHAT A REFUSAL COSTS: nothing but your time. Read the halt line's `clause`; a refusal is not worked around by pasting the refused phrases into --canon-prompt, because the SHIPPED prompt is what is gated.\n"
+                "\n"
+                f"{HALT_EPILOG}"))
+    _canon_shared = argparse.ArgumentParser(
+        add_help=False, description="shared canon flags"
+    )
+    _canon_shared.add_argument(
+        "--roots", dest="_sub_roots", metavar="ROOTS", action="append", default=None,
+        help="a canon root directory to search; repeatable")
+    _canon_shared.add_argument(
+        "--census", dest="_sub_census", metavar="CENSUS", default=None,
+        help="override census JSON")
+
     ap.add_argument("--roots", action="append", default=None,
                     help="a canon root directory to search; repeatable. Omitted, this "
                          "tool's own recorded roots are used")
     ap.add_argument("--census", default=None, help="override census JSON")
     sub = ap.add_subparsers(dest="cmd", required=True,
-                            metavar="{resolve,coverage,check,spend}")
+                            metavar="{resolve,coverage,check,spend,subjects}")
 
     p = sub.add_parser(
-        "resolve", help="name the canon file(s) a subject resolves to, and say why",
+        "resolve", parents=[_canon_shared],
+        help="name the canon file(s) a subject resolves to, and say why",
         description="Resolve a subject name to the canon documents that ground it.")
     p.add_argument("--subject", required=True,
                    help="the character whose canon is being resolved")
     p.set_defaults(func=cmd_resolve)
 
     p = sub.add_parser(
-        "coverage", help="report what a canon file covers, without judging a prompt",
+        "coverage", parents=[_canon_shared],
+        help="report what a canon file covers, without judging a prompt",
         description="Measure one canon file's coverage of the census terms.")
     p.add_argument("--canon", required=True, help="the canon file to measure")
     p.set_defaults(func=cmd_coverage)
 
     p = sub.add_parser(
-        "check", help="check a prompt against a canon and REPORT; spends nothing",
+        "check", parents=[_canon_shared],
+        help="check a prompt against a canon and REPORT; spends nothing",
         description=("Check one prompt against a subject's canon and report the result. "
                      "This is the reporting form; `spend` is the gate."))
     p.add_argument("--subject", default=None,
-                   help="the character the prompt is about; omitted, --canon names the "
-                        "canon directly")
+                   help="the character the prompt is about (mutually exclusive with --canon)")
     p.add_argument("--canon", default=None,
                    help="the canon file to check against, instead of resolving --subject")
     p.add_argument("--prompt", required=True, help="the prompt text to check")
     p.set_defaults(func=cmd_check)
 
     p = sub.add_parser(
-        "spend", help="THE GATE every payload builder calls before authoring a submission",
+        "spend", parents=[_canon_shared],
+        help="THE GATE every payload builder calls before authoring a submission",
         description=("Run Gate CANON in its spending form - the same call the payload "
                      "builders make. It refuses a prompt that is not grounded in the "
                      "subject's canon, and it gates the SHIPPED prompt, so a refusal "
@@ -227,11 +313,22 @@ def main(argv=None):
     p.add_argument("--prompt", dest="prompt", required=True,
                    help="the prompt that will actually be sent; this is what is gated")
     p.add_argument("--out", default=None,
-                   help="a directory to write the canon evidence JSON into; omitted, the "
-                        "evidence is printed and nothing is written")
+                   help="preflight a target spend directory (must be absent or empty; "
+                        "writes nothing to disk)")
     p.set_defaults(func=cmd_spend)
 
+    p = sub.add_parser(
+        "subjects", parents=[_canon_shared],
+        help="list census subjects (ARMED vs IDENTITY_ONLY) from gate_census_table",
+        description="List subjects in the canon census and whether each carries surfaces.")
+    p.add_argument("--json", action="store_true", help="machine-readable JSON output")
+    p.set_defaults(func=cmd_subjects)
+
     args = ap.parse_args(argv)
+    if args._sub_roots:
+        args.roots = list(args.roots or []) + list(args._sub_roots)
+    if args._sub_census is not None:
+        args.census = args._sub_census
     # There used to be a fallback here — `if args.cmd == "spend" and args.prompt is None:
     # args.prompt = args.canon_prompt` — describing a behaviour argparse forbids: the spend
     # subparser declares --prompt with required=True, so the branch could never run.
@@ -255,11 +352,11 @@ def main(argv=None):
     # evidence dict on STDOUT — where the other twelve tools put it — and picks 2 for any
     # ArmatureError. In-process callers get the typed `GateCanon` instead of a bare 2.
     code = args.func(args)
-    if code == 0:
+    if code == 0 and not (args.cmd == "subjects" and args.json):
         # The SUCCESS half of the exit convention (wave 10): `<PREFIX>_OK `, the same
-        # prefix the `__main__` block prints on a halt. This tool printed no success
-        # sentinel at all.
-        print("CANON_GATE_OK " + json.dumps({"cmd": args.cmd, "code": code}))
+        # prefix the `__main__` block prints on a halt. Suppressed only when `subjects
+        # --json` was explicitly asked for pure JSON output.
+        print("CANON_GATE_OK " + json.dumps({"cmd": args.cmd, "code": code}, allow_nan=False))
     return code
 
 

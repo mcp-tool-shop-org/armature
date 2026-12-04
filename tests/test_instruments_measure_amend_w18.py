@@ -520,7 +520,7 @@ RECORDED_PASTED_NAME_FAMILY = {
     "build_lora_arm_payload": {"--arm": "choices"},
     "build_r2v_payload": {"--arm": "choices"},
     "build_t2v_payload": {"--tag": "single_path_segment"},
-    "fetch_run": {"--run": "single_path_segment"},
+    "fetch_run": {"--node-map": "single_path_segment", "--run": "single_path_segment"},
     "make_review_clip": {"--run": "single_path_segment"},
     "pack_pose_pack": {"--name": "single_path_segment"},
     "preview_glb": {"--name": "single_path_segment"},
@@ -612,6 +612,7 @@ def _andon_of(tool, flag):
         if not (isinstance(node.args[1], ast.Constant) and node.args[1].value == flag):
             continue
         named.append(ast.unparse(node.args[2]).split(".")[-1])
+    named = sorted(set(named))
     assert len(named) == 1, (tool, flag, named)
     mod = load_tool(f"{tool}.py")
     cls = getattr(mod, named[0], None)

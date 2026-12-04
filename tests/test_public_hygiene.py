@@ -119,9 +119,25 @@ def scan_tree(repo: str = REPO) -> list[str]:
             continue
         with open(full, "rb") as fh:
             raw = fh.read()
-        if b"\x00" in raw:
-            continue
-        text = raw.decode("utf-8", errors="replace")
+        if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+            # Decode UTF-16 BOM text before the NUL-byte binary skip; Windows tools such as
+            # PowerShell Out-File emit UTF-16LE with 0x00 bytes on every ASCII character.
+            if raw.startswith(b"\xff\xfe\x00\x00") and len(raw) >= 4 and len(raw) % 4 == 0:
+                try:
+                    text = raw.decode("utf-32")
+                except UnicodeDecodeError:
+                    continue
+            else:
+                try:
+                    text = raw.decode("utf-16")
+                except UnicodeDecodeError:
+                    continue
+            if "\x00" in text:
+                continue
+        else:
+            if b"\x00" in raw:
+                continue
+            text = raw.decode("utf-8", errors="replace")
         findings.extend(scan_lines(rel, text))
     return findings
 
@@ -228,3 +244,29 @@ def test_hygiene_scanner_catches_labels_paths_and_name_while_honouring_exclusion
         f"{_DRV_C}/abs",
     ]
     assert scan_lines("README.es.md", "\n".join(clean_lines)) == []
+
+
+def test_scan_tree_scans_utf16_bom_text_and_skips_binary_files(tmp_path, monkeypatch):
+    """F-1e8445fd: UTF-16LE/BE BOM text files are decoded and scanned; NUL binaries are skipped."""
+    import codecs
+    import sys
+
+    _bs = chr(92)
+    le_text = f"Approved by {_LBL_1.title()} in {_DRV_E}{_bs}AI{_bs}work\n"
+    be_text = f"Note from {_PNAME.title()} via {_LBL_4}\n"
+    clean_text = "Clean UTF-16 documentation note.\n"
+    binary_bytes = f"Approved by {_LBL_1.title()}".encode("ascii") + b"\x00\x01\x02\x03"
+
+    (tmp_path / "notes_le.txt").write_bytes(codecs.BOM_UTF16_LE + le_text.encode("utf-16-le"))
+    (tmp_path / "notes_be.txt").write_bytes(codecs.BOM_UTF16_BE + be_text.encode("utf-16-be"))
+    (tmp_path / "clean_le.txt").write_bytes(codecs.BOM_UTF16_LE + clean_text.encode("utf-16-le"))
+    (tmp_path / "blob.bin").write_bytes(binary_bytes)
+
+    tracked = ["notes_le.txt", "notes_be.txt", "clean_le.txt", "blob.bin"]
+    monkeypatch.setattr(sys.modules[__name__], "tracked_repo_files", lambda _repo=None: tracked)
+
+    hits = scan_tree(str(tmp_path))
+    assert any(h.startswith("notes_le.txt:1 ") for h in hits), hits
+    assert any(h.startswith("notes_be.txt:1 ") for h in hits), hits
+    assert not any(h.startswith("clean_le.txt:") for h in hits), hits
+    assert not any(h.startswith("blob.bin:") for h in hits), hits

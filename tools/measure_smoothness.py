@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """measure_smoothness — how big a step the driving signal takes, per keypoint, per frame.
 
-    python tools\\measure_smoothness.py --a=<keypoints.json> --b=<keypoints.json>
+    <venv-python> tools/measure_smoothness.py --a=<keypoints.json> --b=<keypoints.json>
            --out=<record.json> [--label-a=E08 --label-b=E10]
 
 E10's attribution instrument. The maintainer's eye named E08's motion choppy; the lever
@@ -58,6 +58,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from encode_control import runtime_provenance  # noqa: E402
 
 from armature_core.errors import ArmatureError  # noqa: E402
+from armature_core.parts import require_finite  # noqa: E402
 
 TOOL_VERSION = "E10.1"
 
@@ -185,10 +186,56 @@ def per_keypoint(record):
     return {k: [(f[k][0], f[k][1]) for f in body] for k in range(n_kp)}
 
 
+def _require_positive_fps(fps, label, path):
+    resolved = os.path.abspath(path) if path else None
+    if isinstance(fps, bool):
+        raise SmoothnessInputError(
+            f"{label} fps={fps!r} is a bool, not a finite positive rate",
+            {"gate": "ARGS", "andon": "SmoothnessInputError",
+             "clause": "value_not_finite", "label": label, "path": resolved,
+             "fps_raw": repr(fps)})
+    return require_finite(
+        "fps", fps, SmoothnessInputError,
+        {"gate": "ARGS", "andon": "SmoothnessInputError",
+         "label": label, "path": resolved},
+        positive=True)
+
+
+def _read_smoothness_record(path, flag):
+    resolved = os.path.abspath(path)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise SmoothnessInputError(
+            f"{flag} {path!r} cannot be read ({type(exc).__name__}: {exc})",
+            {"gate": "INPUT", "andon": "SmoothnessInputError",
+             "clause": "smoothness_input_unreadable", "flag": flag,
+             "path": resolved, "error": type(exc).__name__}) from exc
+    required = ("resolution", "camera", "fps", "frames", "body")
+    if not isinstance(doc, dict) or any(k not in doc for k in required):
+        missing = ([k for k in required if k not in doc]
+                   if isinstance(doc, dict) else list(required))
+        raise SmoothnessInputError(
+            f"{flag} {path!r} lacks required key(s) {missing}",
+            {"gate": "INPUT", "andon": "SmoothnessInputError",
+             "clause": "smoothness_input_missing_keys", "flag": flag,
+             "path": resolved, "missing": missing})
+    cam = doc.get("camera")
+    if not isinstance(cam, dict) or "radius" not in cam or "target" not in cam:
+        raise SmoothnessInputError(
+            f"{flag} {path!r} lacks camera radius/target",
+            {"gate": "INPUT", "andon": "SmoothnessInputError",
+             "clause": "smoothness_input_missing_keys", "flag": flag,
+             "path": resolved, "missing": ["camera.radius", "camera.target"]})
+    return doc
+
+
 def measure(record, fps):
     """Second and first differences per body keypoint, in both units."""
+    fps_val = _require_positive_fps(fps, "record", None)
     paths = per_keypoint(record)
-    dt = 1.0 / float(fps)
+    dt = 1.0 / fps_val
     out = {}
     for k, path in paths.items():
         second = second_differences(path)
@@ -204,12 +251,13 @@ def measure(record, fps):
 
 def pooled(record, fps):
     """Every keypoint's steps pooled into one distribution, both units."""
+    fps_val = _require_positive_fps(fps, "record", None)
     paths = per_keypoint(record)
     second, first = [], []
     for path in paths.values():
         second.extend(second_differences(path))
         first.extend(first_differences(path))
-    dt = 1.0 / float(fps)
+    dt = 1.0 / fps_val
     return {
         "second_px_per_frame2": stats(second),
         "second_px_per_s2": stats([v / (dt * dt) for v in second]),
@@ -262,10 +310,8 @@ def main(argv=None):
     ap.add_argument("--label-b", default="B", help="what --b is called in the record")
     a = ap.parse_args(argv)
 
-    with open(a.a, encoding="utf-8") as fh:
-        ra = json.load(fh)
-    with open(a.b, encoding="utf-8") as fh:
-        rb = json.load(fh)
+    ra = _read_smoothness_record(a.a, "--a")
+    rb = _read_smoothness_record(a.b, "--b")
 
     if ra["resolution"] != rb["resolution"]:
         raise SmoothnessInputError(
@@ -285,7 +331,8 @@ def main(argv=None):
     # ---- the same style of refusal as the two above, on the axis they left open.
     names = check_records(ra, rb, label_a=a.label_a, label_b=a.label_b)
 
-    fa, fb = ra["fps"], rb["fps"]
+    fa = _require_positive_fps(ra["fps"], a.label_a, a.a)
+    fb = _require_positive_fps(rb["fps"], a.label_b, a.b)
     pa, pb = pooled(ra, fa), pooled(rb, fb)
     ka, kb = measure(ra, fa), measure(rb, fb)
 
@@ -357,9 +404,9 @@ def main(argv=None):
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as fh:
         payload.update(runtime_provenance())
-        json.dump(payload, fh, indent=2)
+        json.dump(payload, fh, indent=2, allow_nan=False)
 
-    print("MEASURE_SMOOTHNESS_OK " + json.dumps(ok_line))
+    print("MEASURE_SMOOTHNESS_OK " + json.dumps(ok_line, allow_nan=False))
     return 0
 
 

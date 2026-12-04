@@ -20,7 +20,10 @@ trade is in `solve_camera`'s signature, not buried in it.
 import json
 import math
 
+import numpy as np
+
 from .errors import ArmatureError, GateFailure
+from .parts import require_finite
 
 WORLD_UP = (0.0, 0.0, 1.0)
 
@@ -99,24 +102,64 @@ def _cross(a, b):
 
 
 def _norm(a):
-    n = math.sqrt(_dot(a, a))
-    if n < 1e-12:
+    vals = None
+    reason = None
+    msg = None
+    if a is None or isinstance(a, (str, bytes, dict)) or not hasattr(a, "__iter__"):
+        raw = [repr(a)]
+        reason = "not_a_3_vector"
+        msg = f"cannot normalise direction: expected a 3-vector, got {a!r}"
+    else:
+        items = list(a)
+        raw = [repr(v) for v in items]
+        if len(items) != 3:
+            reason = "not_a_3_vector"
+            msg = (f"cannot normalise direction: expected a 3-vector, got "
+                   f"{len(items)} component(s) {raw}")
+        elif any(isinstance(v, bool) or type(v).__name__ == "bool_" for v in items):
+            reason = "boolean_component"
+            msg = f"cannot normalise direction: the vector {raw} contains a boolean component"
+        else:
+            try:
+                vals = [float(v) for v in items]
+            except (TypeError, ValueError, OverflowError):
+                reason = "non_numeric_component"
+                msg = (f"cannot normalise direction: the vector {raw} contains a "
+                       f"non-numeric component")
+            else:
+                if not all(_finite(v) for v in vals):
+                    reason = "non_finite_component"
+                    msg = (f"cannot normalise a non-finite direction: the vector "
+                           f"{raw} contains non-finite component(s)")
+    if reason is not None:
+        raise FramingError(
+            msg,
+            {"gate": None, "andon": "FramingError", "clause": "non_finite_direction",
+             "vector": raw, "reason": reason})
+    n = math.sqrt(_dot(vals, vals))
+    if not _finite(n) or n < 1e-12:
+        n_ev = n if math.isfinite(n) else repr(n)
         raise FramingError(
             f"cannot normalise a zero-length direction: the vector "
-            f"{[float(v) for v in a]} has length {n}",
+            f"{vals} has length {n_ev}",
             {"gate": None, "andon": "FramingError", "clause": "zero_length_direction",
-             "vector": [float(v) for v in a], "length": n})
-    return _scale(a, 1.0 / n)
+             "vector": vals, "length": n_ev})
+    return _scale(vals, 1.0 / n)
 
 
 def _finite(value):
     """Is `value` a number that is finite? A PREDICATE, never a raiser — `_finite_positive`'s
     sibling for the quantities that may legitimately be zero or negative (a screen fraction
     measured from the frame's left edge, a vertical offset)."""
+    if isinstance(value, bool):
+        return False
     try:
         return math.isfinite(float(value))
     except (TypeError, ValueError):
         return False
+
+
+_DEFAULT_FINITE = _finite
 
 
 def _finite_positive(value):
@@ -129,6 +172,8 @@ def _finite_positive(value):
     is spelled at its own site with a literal dict carrying `gate`, `andon` and `clause`.
     A diagnostic and a gate are different objects (docs/engineering-rules.md#diagnostics-versus-gates); this is the diagnostic.
     """
+    if isinstance(value, bool):
+        return False
     try:
         f = float(value)
     except (TypeError, ValueError):
@@ -204,7 +249,17 @@ def half_fovs(lens_mm, sensor_mm, width, height):
     else:
         sy = sensor_mm
         sx = sensor_mm * width / height
-    return math.atan(sx * 0.5 / lens_mm), math.atan(sy * 0.5 / lens_mm)
+    hx = math.atan(sx * 0.5 / lens_mm)
+    hy = math.atan(sy * 0.5 / lens_mm)
+    if not (_finite(hx) and _finite(hy)) or math.tan(hx) <= 0.0 or math.tan(hy) <= 0.0:
+        raise FramingError(
+            f"camera half-FOV collapsed to non-positive tangent (hx={hx!r}, hy={hy!r}) "
+            f"for lens_mm={lens_mm!r}, sensor_mm={sensor_mm!r}, size={width}x{height}",
+            {"gate": None, "andon": "FramingError",
+             "clause": "fov_tan_not_positive",
+             "lens_mm": lens_mm, "sensor_mm": sensor_mm,
+             "width": width, "height": height, "hx": hx, "hy": hy})
+    return hx, hy
 
 
 def ortho_half_spans(ortho_scale, width, height):
@@ -249,14 +304,51 @@ def ortho_half_spans(ortho_scale, width, height):
     else:
         sy = ortho_scale
         sx = ortho_scale * width / height
-    return 0.5 * sx, 0.5 * sy
+    hx, hy = 0.5 * sx, 0.5 * sy
+    if not (_finite(hx) and _finite(hy)) or hx <= 0.0 or hy <= 0.0:
+        raise FramingError(
+            f"ortho half-span collapsed to non-positive (hx={hx!r}, hy={hy!r}) for "
+            f"ortho_scale={ortho_scale!r}, size={width}x{height}",
+            {"gate": None, "andon": "FramingError",
+             "clause": "ortho_span_not_positive",
+             "ortho_scale": ortho_scale, "width": width, "height": height,
+             "hx": hx, "hy": hy})
+    return hx, hy
+
+
+def _require_vec3(v, name, clause):
+    seq = None
+    if not isinstance(v, (str, bytes, dict, set, frozenset)):
+        try:
+            seq = tuple(v)
+        except TypeError:
+            seq = None
+    if seq is None or len(seq) != 3 or not all(_finite(c) for c in seq):
+        raise FramingError(
+            f"{name}={v!r} is not a finite 3-vector",
+            {"gate": None, "andon": "FramingError", "clause": clause,
+             "param": name, "value": repr(v)})
+    return (float(seq[0]), float(seq[1]), float(seq[2]))
+
+
+def _require_finite_arg(v, name, clause):
+    if not _finite(v):
+        raise FramingError(
+            f"{name}={v!r} is not a finite non-bool number",
+            {"gate": None, "andon": "FramingError", "clause": clause,
+             "param": name, "value": repr(v)})
+    return float(v)
 
 
 def camera_position(target, radius, elevation_deg, azimuth_deg):
-    el, az = math.radians(elevation_deg), math.radians(azimuth_deg)
-    return _add(target, (radius * math.cos(el) * math.cos(az),
-                         radius * math.cos(el) * math.sin(az),
-                         radius * math.sin(el)))
+    t = _require_vec3(target, "target", "camera_position_target_not_finite")
+    r = _require_finite_arg(radius, "radius", "camera_position_scalar_not_finite")
+    el_deg = _require_finite_arg(elevation_deg, "elevation_deg", "camera_position_scalar_not_finite")
+    az_deg = _require_finite_arg(azimuth_deg, "azimuth_deg", "camera_position_scalar_not_finite")
+    el, az = math.radians(el_deg), math.radians(az_deg)
+    return _add(t, (r * math.cos(el) * math.cos(az),
+                    r * math.cos(el) * math.sin(az),
+                    r * math.sin(el)))
 
 
 def camera_basis(target, position):
@@ -268,7 +360,8 @@ def camera_basis(target, position):
     back = _norm(_sub(position, target))            # camera local +Z
     up_hint = WORLD_UP
     proj = _sub(up_hint, _scale(back, _dot(up_hint, back)))
-    if math.sqrt(_dot(proj, proj)) < 1e-9:
+    pn = math.sqrt(_dot(proj, proj))
+    if not _finite(pn) or pn < 1e-9:
         raise FramingError(
             f"the camera is looking straight up or down from "
             f"{[float(v) for v in position]} to {[float(v) for v in target]}; the up "
@@ -280,6 +373,181 @@ def camera_basis(target, position):
     up = _norm(proj)
     right = _cross(up, back)
     return right, up, back
+
+
+def _require_points_array(points):
+    """Validate `points` into a finite `(N, 3)` float64 NumPy array."""
+    if isinstance(points, np.ndarray):
+        if (points.dtype.kind not in ("f", "i", "u")
+                or points.ndim != 2 or points.shape[1] != 3):
+            raise FramingError(
+                f"points array must have shape (N, 3) with finite numeric dtype, "
+                f"got shape={points.shape} dtype={points.dtype}",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "point_cloud_not_finite",
+                 "shape": list(points.shape), "dtype": str(points.dtype)})
+        pts = np.asarray(points, dtype=np.float64)
+        if _finite is _DEFAULT_FINITE:
+            if pts.size and not np.isfinite(pts).all():
+                bad_rows = np.flatnonzero(~np.all(np.isfinite(pts), axis=1))
+                first = int(bad_rows[0])
+                raise FramingError(
+                    f"points[{first}]={pts[first].tolist()!r} is not a finite 3-vector",
+                    {"gate": None, "andon": "FramingError",
+                     "clause": "point_cloud_not_finite",
+                     "first_non_finite_index": first})
+        else:
+            for idx, row in enumerate(pts):
+                if not all(_finite(float(c)) for c in row):
+                    raise FramingError(
+                        f"points[{idx}]={row.tolist()!r} is not a finite 3-vector",
+                        {"gate": None, "andon": "FramingError",
+                         "clause": "point_cloud_not_finite",
+                         "first_non_finite_index": idx})
+        return pts
+
+    if (points is None or isinstance(points, (str, bytes, dict))
+            or not hasattr(points, "__iter__")):
+        raise FramingError(
+            f"points={points!r} is not an iterable of 3-vectors",
+            {"gate": None, "andon": "FramingError",
+             "clause": "point_cloud_not_finite", "value": repr(points)})
+
+    raw = list(points)
+    if not raw:
+        return np.empty((0, 3), dtype=np.float64)
+
+    rows = []
+    for idx, p in enumerate(raw):
+        if isinstance(p, np.ndarray):
+            if (p.dtype.kind not in ("f", "i", "u")
+                    or p.ndim != 1 or p.shape[0] != 3):
+                raise FramingError(
+                    f"points[{idx}]={p!r} is not a finite 3-vector",
+                    {"gate": None, "andon": "FramingError",
+                     "clause": "point_cloud_not_finite",
+                     "first_non_finite_index": idx})
+            c0, c1, c2 = float(p[0]), float(p[1]), float(p[2])
+            if not (_finite(c0) and _finite(c1) and _finite(c2)):
+                raise FramingError(
+                    f"points[{idx}]={[c0, c1, c2]!r} is not a finite 3-vector",
+                    {"gate": None, "andon": "FramingError",
+                     "clause": "point_cloud_not_finite",
+                     "first_non_finite_index": idx})
+            rows.append((c0, c1, c2))
+            continue
+        if isinstance(p, (str, bytes, dict, set, frozenset)):
+            raise FramingError(
+                f"points[{idx}]={p!r} is not a finite 3-vector",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "point_cloud_not_finite",
+                 "first_non_finite_index": idx})
+        try:
+            items = tuple(p)
+        except TypeError:
+            items = None
+        if (items is None or len(items) != 3
+                or any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in items)):
+            raise FramingError(
+                f"points[{idx}]={p!r} is not a finite 3-vector",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "point_cloud_not_finite",
+                 "first_non_finite_index": idx})
+        try:
+            vals = (float(items[0]), float(items[1]), float(items[2]))
+        except (TypeError, ValueError, OverflowError):
+            raise FramingError(
+                f"points[{idx}]={p!r} is not a finite 3-vector",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "point_cloud_not_finite",
+                 "first_non_finite_index": idx}) from None
+        if not all(_finite(c) for c in vals):
+            raise FramingError(
+                f"points[{idx}]={p!r} is not a finite 3-vector",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "point_cloud_not_finite",
+                 "first_non_finite_index": idx})
+        rows.append(vals)
+    return np.asarray(rows, dtype=np.float64)
+
+
+def _projection_spans(lens_mm, sensor_mm, width, height, ortho_scale):
+    """Return `(hx, hy)` for ortho or `(tan(hx), tan(hy))` for perspective."""
+    if ortho_scale is not None:
+        hx, hy = ortho_half_spans(ortho_scale, width, height)
+        if not (_finite(hx) and _finite(hy)) or hx <= 0.0 or hy <= 0.0:
+            raise FramingError(
+                f"projection ortho span is not positive (hx={hx!r}, hy={hy!r})",
+                {"gate": None, "andon": "FramingError",
+                 "clause": "projection_span_not_positive", "hx": hx, "hy": hy})
+        return hx, hy
+    hx, hy = half_fovs(lens_mm, sensor_mm, width, height)
+    tx, ty = math.tan(hx), math.tan(hy)
+    if not (_finite(tx) and _finite(ty)) or tx <= 0.0 or ty <= 0.0:
+        raise FramingError(
+            f"camera projection tangent is not positive (tan(hx)={tx!r}, tan(hy)={ty!r})",
+            {"gate": None, "andon": "FramingError",
+             "clause": "projection_tan_not_positive", "hx": hx, "hy": hy})
+    return tx, ty
+
+
+def project_points(points, target, radius, azimuth_deg, elevation_deg,
+                   lens_mm, sensor_mm, width, height, ortho_scale=None):
+    """Vectorized batch projection matching `project` across perspective and ortho cameras.
+
+    Validates camera inputs and computes `camera_position`, `camera_basis`, and
+    FOV/ortho spans once per call before projecting an `(N, 3)` `float64` matrix.
+    Returns `(u, v, in_front)` as three 1D NumPy arrays of length `N` (`float64`,
+    `float64`, `bool`), with `np.nan` in `(u, v)` wherever `in_front` is `False`
+    (`z >= -1e-9` or non-finite depth).
+    """
+    t = _require_vec3(target, "target", "camera_position_target_not_finite")
+    pos = camera_position(t, radius, elevation_deg, azimuth_deg)
+    right, up, back = camera_basis(t, pos)
+    sx, sy = _projection_spans(lens_mm, sensor_mm, width, height, ortho_scale)
+
+    pts = _require_points_array(points)
+    n = pts.shape[0]
+    if n == 0:
+        return (np.empty(0, dtype=np.float64),
+                np.empty(0, dtype=np.float64),
+                np.empty(0, dtype=bool))
+
+    pos_arr = np.asarray(pos, dtype=np.float64)
+    basis = np.column_stack((
+        np.asarray(right, dtype=np.float64),
+        np.asarray(up, dtype=np.float64),
+        np.asarray(back, dtype=np.float64),
+    ))
+    cam = (pts - pos_arr) @ basis
+    rx = cam[:, 0]
+    ry = cam[:, 1]
+    z = cam[:, 2]
+
+    if _finite is _DEFAULT_FINITE:
+        in_front = np.isfinite(z) & (z < -1e-9)
+    else:
+        in_front = np.array(
+            [bool(_finite(float(zv))) and not (float(zv) >= -1e-9) for zv in z],
+            dtype=bool,
+        )
+
+    u = np.full(n, np.nan, dtype=np.float64)
+    v = np.full(n, np.nan, dtype=np.float64)
+    if np.any(in_front):
+        if ortho_scale is not None:
+            u[in_front] = 0.5 + 0.5 * (rx[in_front] / sx)
+            v[in_front] = 0.5 - 0.5 * (ry[in_front] / sy)
+        else:
+            neg_z = -z[in_front]
+            if _finite is _DEFAULT_FINITE:
+                u[in_front] = 0.5 + 0.5 * ((rx[in_front] / neg_z) / sx)
+                v[in_front] = 0.5 - 0.5 * ((ry[in_front] / neg_z) / sy)
+            else:
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    u[in_front] = 0.5 + 0.5 * ((rx[in_front] / neg_z) / sx)
+                    v[in_front] = 0.5 - 0.5 * ((ry[in_front] / neg_z) / sy)
+    return u, v, in_front
 
 
 def project(point, target, radius, azimuth_deg, elevation_deg,
@@ -302,18 +570,19 @@ def project(point, target, radius, azimuth_deg, elevation_deg,
     test conservative means the ortho standoff has to be genuinely clipping-safe rather
     than merely arithmetically survivable.
     """
-    pos = camera_position(target, radius, elevation_deg, azimuth_deg)
-    right, up, back = camera_basis(target, pos)
-    v = _sub(point, pos)
+    pt = _require_vec3(point, "point", "project_point_not_finite")
+    t = _require_vec3(target, "target", "camera_position_target_not_finite")
+    pos = camera_position(t, radius, elevation_deg, azimuth_deg)
+    right, up, back = camera_basis(t, pos)
+    v = _sub(pt, pos)
     z = _dot(v, back)          # positive means behind the camera
-    if z >= -1e-9:
+    if not _finite(z) or z >= -1e-9:
         return None, None, False
+    sx, sy = _projection_spans(lens_mm, sensor_mm, width, height, ortho_scale)
     if ortho_scale is not None:
-        hx, hy = ortho_half_spans(ortho_scale, width, height)
-        return 0.5 + 0.5 * (_dot(v, right) / hx), 0.5 - 0.5 * (_dot(v, up) / hy), True
-    hx, hy = half_fovs(lens_mm, sensor_mm, width, height)
-    ndc_x = (_dot(v, right) / -z) / math.tan(hx)
-    ndc_y = (_dot(v, up) / -z) / math.tan(hy)
+        return 0.5 + 0.5 * (_dot(v, right) / sx), 0.5 - 0.5 * (_dot(v, up) / sy), True
+    ndc_x = (_dot(v, right) / -z) / sx
+    ndc_y = (_dot(v, up) / -z) / sy
     return 0.5 + 0.5 * ndc_x, 0.5 - 0.5 * ndc_y, True
 
 
@@ -351,9 +620,28 @@ def load_pinned_camera(path, expect):
             f"there is no shape of it that means 'do not check'",
             {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
              "expect": expect, "clause": "empty_expectation"})
+    if not isinstance(expect, dict):
+        raise PinnedCameraGate(
+            f"{path}: expect must be a dict mapping field -> expected number, got "
+            f"{type(expect).__name__}",
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "expect": repr(expect), "clause": "expectation_not_a_mapping"})
 
-    with open(path, "r", encoding="utf-8") as fh:
-        rec = json.load(fh)
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        raise PinnedCameraGate(
+            f"{path}: cannot read pinned camera JSON ({exc})",
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "clause": "pinned_camera_json_unreadable"}) from exc
+    if not isinstance(rec, dict):
+        raise PinnedCameraGate(
+            f"{path}: pinned camera record must be a JSON object, got "
+            f"{type(rec).__name__}",
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "got_type": type(rec).__name__,
+             "clause": "pinned_camera_root_not_an_object"})
     cam = rec.get("camera")
     if not isinstance(cam, dict) or "target" not in cam or "radius" not in cam:
         raise PinnedCameraGate(
@@ -369,14 +657,37 @@ def load_pinned_camera(path, expect):
             f"{path}: camera.target is not a 3-vector: {target!r}",
             {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
              "field": "target", "got": target, "clause": "target_not_a_3_vector"})
-    radius = float(cam["radius"])
-    if not (radius > 0.0):
-        raise PinnedCameraGate(
-            f"{path}: camera.radius is {radius}, which is not a distance",
+    parsed_target = tuple(
+        require_finite(
+            f"target[{idx}]", repr(raw_v) if isinstance(raw_v, bool) else raw_v,
+            PinnedCameraGate,
             {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
-             "field": "radius", "got": radius, "clause": "radius_not_a_distance"})
+             "field": "target", "index": idx,
+             "clause": "target_coordinate_not_finite"},
+            positive=False)
+        for idx, raw_v in enumerate(target)
+    )
+    raw_radius = cam["radius"]
+    try:
+        radius = float("nan") if isinstance(raw_radius, bool) else float(raw_radius)
+    except (TypeError, ValueError):
+        radius = float("nan")
+    if not (math.isfinite(radius) and radius > 0.0):
+        raise PinnedCameraGate(
+            f"{path}: camera.radius is {raw_radius!r} (read as {radius}), which is not a "
+            f"distance",
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "field": "radius",
+             "got": radius if math.isfinite(radius) else repr(raw_radius),
+             "clause": "radius_not_a_distance"})
 
     for field, ours in sorted(expect.items()):
+        ours_f = require_finite(
+            f"expect[{field!r}]", repr(ours) if isinstance(ours, bool) else ours,
+            PinnedCameraGate,
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "field": field, "clause": "expected_field_not_finite"},
+            positive=False)
         theirs = cam.get(field)
         if theirs is None:
             raise PinnedCameraGate(
@@ -384,30 +695,33 @@ def load_pinned_camera(path, expect):
                 f"to match the {ours} this caller projects at. A camera that agrees by "
                 f"silence is not a camera that agrees",
                 {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
-                 "field": field, "expected": ours, "got": None,
+                 "field": field, "expected": ours_f, "got": None,
                  "recorded_fields": sorted(cam), "clause": "field_absent"})
-        if abs(float(theirs) - float(ours)) > 1e-9:
+        theirs_f = require_finite(
+            f"camera.{field}", repr(theirs) if isinstance(theirs, bool) else theirs,
+            PinnedCameraGate,
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "field": field, "expected": ours_f,
+             "clause": "pinned_field_not_finite"},
+            positive=False)
+        if abs(theirs_f - ours_f) > 1e-9:
             raise PinnedCameraGate(
-                f"{path}: the pinned camera's {field} is {theirs} and this caller projects "
-                f"at {ours}. The result would be a plausible view of the same body from "
+                f"{path}: the pinned camera's {field} is {theirs_f} and this caller projects "
+                f"at {ours_f}. The result would be a plausible view of the same body from "
                 f"somewhere else, and every downstream check passes on that",
                 {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
-                 "field": field, "expected": float(ours), "got": float(theirs),
-                 "difference": abs(float(theirs) - float(ours)), "tolerance": 1e-9,
+                 "field": field, "expected": ours_f, "got": theirs_f,
+                 "difference": abs(theirs_f - ours_f), "tolerance": 1e-9,
                  "clause": "field_disagrees"})
-    return tuple(float(v) for v in target), radius
+    return parsed_target, radius
 
 
 def _extent(points, target, radius, az, el, lens, sensor, width, height):
     """(x0, x1, y0, y1) screen bounds of a point cloud, or None if any point is behind."""
-    xs, ys = [], []
-    for p in points:
-        x, y, ok = project(p, target, radius, az, el, lens, sensor, width, height)
-        if not ok:
-            return None
-        xs.append(x)
-        ys.append(y)
-    return min(xs), max(xs), min(ys), max(ys)
+    xs, ys, ok = project_points(points, target, radius, az, el, lens, sensor, width, height)
+    if len(ok) == 0 or not bool(np.all(ok)):
+        return None
+    return float(np.min(xs)), float(np.max(xs)), float(np.min(ys)), float(np.max(ys))
 
 
 def _bisect(f, lo, hi, want, iters=80):
@@ -473,10 +787,12 @@ def _bisect(f, lo, hi, want, iters=80):
              "search_bounds": [lo, hi], "value_range": [flo, fhi], "wanted": want})
     for _ in range(iters):
         mid = 0.5 * (lo + hi)
-        if (f(lo) - want) * (f(mid) - want) <= 0:
+        fmid = f(mid)
+        if (flo - want) * (fmid - want) <= 0:
             hi = mid
         else:
             lo = mid
+            flo = fmid
     return 0.5 * (lo + hi)
 
 
@@ -529,6 +845,17 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
     # the direction that walks past every comparison rather than the direction a composition
     # may deliberately want.
     _who = "framing.solve_camera"
+    for _name, _value in (("azimuth_deg", azimuth_deg), ("elevation_deg", elevation_deg)):
+        if not _finite(_value):
+            raise FramingError(
+                f"{_name}={_value!r} is not a finite camera angle",
+                {"gate": None, "andon": "FramingError", "who": _who, "flag": _name,
+                 "clause": "angle_not_finite", _name: repr(_value)})
+    if isinstance(passes, bool) or not isinstance(passes, int) or passes < 1:
+        raise FramingError(
+            f"passes={passes!r} must be a positive integer >= 1",
+            {"gate": None, "andon": "FramingError", "who": _who, "flag": "passes",
+             "clause": "passes_not_positive", "passes": repr(passes)})
     if not _finite_positive(height_frac):
         raise FramingError(
             f"height_frac={height_frac!r} is not a finite positive fraction of the frame. "
@@ -566,12 +893,14 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
             {"gate": None, "andon": "FramingError", "who": _who, "flag": "radius_bounds",
              "clause": "radius_bounds_not_an_interval",
              "radius_bounds": [float(_bounds[0]), float(_bounds[1])]})
-    if not all_points or not end_points:
+    if all_points is None or len(all_points) == 0 or end_points is None or len(end_points) == 0:
+        n_all = 0 if all_points is None else len(all_points)
+        n_end = 0 if end_points is None else len(end_points)
         raise FramingError(
-            f"no points to frame: {len(all_points)} point(s) in the cloud and "
-            f"{len(end_points)} end point(s)",
+            f"no points to frame: {n_all} point(s) in the cloud and "
+            f"{n_end} end point(s)",
             {"gate": None, "andon": "FramingError", "clause": "empty_point_cloud",
-             "n_all_points": len(all_points), "n_end_points": len(end_points)})
+             "n_all_points": n_all, "n_end_points": n_end})
     # THE POINT CLOUD'S CLAUSE (F-526e9069, wave 25). Wave 22 bounded every SCALAR request
     # above — `height_frac`, `end_x_frac`, `target_y_frac`, `radius_bounds` — on the stated
     # ground that `(flo - want) * (fhi - want) > 0` is False for a NaN, so "the search
@@ -600,15 +929,26 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
     # was not a number. This is the census `channels._non_finite_census` already uses,
     # spelled over a list of triples, and it runs on BOTH clouds because `end_points` is
     # the cloud `x_of` solves against and it is not always a subset of `all_points`.
+    _converted = {}
     for _name, _cloud in (("all_points", all_points), ("end_points", end_points)):
+        if (isinstance(_cloud, np.ndarray) and _cloud.ndim == 2 and _cloud.shape[1] >= 3
+                and _cloud.dtype.kind in ("f", "i", "u")
+                and _finite is _DEFAULT_FINITE and np.isfinite(_cloud[:, :3]).all()):
+            _converted[_name] = np.asarray(_cloud[:, :3], dtype=np.float64)
+            continue
         _bad = [i for i, p in enumerate(_cloud)
-                if not all(_finite(c) for c in tuple(p)[:3])]
+                if (isinstance(p, (str, bytes, dict)) or not hasattr(p, "__len__")
+                    or len(p) < 3 or not all(_finite(c) for c in tuple(p)[:3]))]
         if _bad:
             _first = _bad[0]
+            _raw_p = _cloud[_first]
+            _pt_repr = ([repr(c) for c in tuple(_raw_p)[:3]]
+                        if hasattr(_raw_p, "__iter__") and not isinstance(_raw_p, (str, bytes, dict))
+                        else [repr(_raw_p)])
             raise FramingError(
                 f"{len(_bad)} of {len(_cloud)} point(s) in {_name} carry a coordinate that "
-                f"is not a finite number (first at index {_first}: "
-                f"{tuple(_cloud[_first])!r}). Every bracket test this solver makes is False "
+                f"is not a finite 3-vector (first at index {_first}: {_raw_p!r}). "
+                f"Every bracket test this solver makes is False "
                 f"against a NaN in both directions, so the bisection does not refuse — it "
                 f"walks to its own ceiling and returns it, and the record it returns names "
                 f"a legal `requested` composition beside a `target` and an "
@@ -619,11 +959,17 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
                  "n": len(_cloud), "n_finite": len(_cloud) - len(_bad),
                  "n_non_finite": len(_bad),
                  "first_non_finite_index": _first,
-                 "first_non_finite_point": [repr(c) for c in tuple(_cloud[_first])[:3]],
+                 "first_non_finite_point": _pt_repr,
                  "non_finite_indices": _bad[:12]})
-    cx = sum(p[0] for p in all_points) / len(all_points)
-    cy = sum(p[1] for p in all_points) / len(all_points)
-    cz = sum(p[2] for p in all_points) / len(all_points)
+        _converted[_name] = np.asarray(
+            [tuple(float(c) for c in tuple(p)[:3]) for p in _cloud],
+            dtype=np.float64,
+        )
+    all_pts = _converted["all_points"]
+    end_pts = _converted["end_points"]
+    cx = float(all_pts[:, 0].sum() / len(all_pts))
+    cy = float(all_pts[:, 1].sum() / len(all_pts))
+    cz = float(all_pts[:, 2].sum() / len(all_pts))
     base = (cx, cy, cz)
 
     az, el = azimuth_deg, elevation_deg
@@ -640,7 +986,7 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
 
     for _ in range(passes):
         def h_of(rad):
-            e = _extent(all_points, target_of(offset_r, offset_u), rad, az, el,
+            e = _extent(all_pts, target_of(offset_r, offset_u), rad, az, el,
                         lens_mm, sensor_mm, width, height)
             if e is None:
                 return 99.0
@@ -648,7 +994,7 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
         radius = _bisect(h_of, radius_bounds[0], radius_bounds[1], height_frac)
 
         def x_of(r_off):
-            e = _extent(end_points, target_of(r_off, offset_u), radius, az, el,
+            e = _extent(end_pts, target_of(r_off, offset_u), radius, az, el,
                         lens_mm, sensor_mm, width, height)
             if e is None:
                 return 99.0
@@ -658,7 +1004,7 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
         offset_r = _bisect(x_of, -6.0, 6.0, end_x_frac)
 
         def y_of(u_off):
-            e = _extent(all_points, target_of(offset_r, u_off), radius, az, el,
+            e = _extent(all_pts, target_of(offset_r, u_off), radius, az, el,
                         lens_mm, sensor_mm, width, height)
             if e is None:
                 return 99.0
@@ -666,8 +1012,8 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
         offset_u = _bisect(y_of, -6.0, 6.0, target_y_frac)
 
     target = target_of(offset_r, offset_u)
-    union = _extent(all_points, target, radius, az, el, lens_mm, sensor_mm, width, height)
-    end = _extent(end_points, target, radius, az, el, lens_mm, sensor_mm, width, height)
+    union = _extent(all_pts, target, radius, az, el, lens_mm, sensor_mm, width, height)
+    end = _extent(end_pts, target, radius, az, el, lens_mm, sensor_mm, width, height)
     # `_extent` returns None as soon as ANY point projects behind the camera, and the three
     # bisection closures above each handle that by substituting the 99.0 sentinel. These
     # two final calls did not (F-6a8edff0): they were indexed unguarded inside the dict
@@ -749,18 +1095,79 @@ def normalize_camera_keys(keys):
                 f"camera key {i} is {type(raw).__name__}, not a dict",
                 {"gate": None, "andon": "FramingError",
                  "clause": "camera_key_not_a_dict", "index": i})
-        try:
-            frame = int(raw["frame"])
-            az = float(raw["azimuth_deg"])
-            el = float(raw["elevation_deg"])
-            radius = float(raw["radius"])
-            target = tuple(float(v) for v in raw["target"])
-        except (KeyError, TypeError, ValueError) as exc:
+        required_keys = ["frame", "azimuth_deg", "elevation_deg", "radius", "target"]
+        missing_keys = [k for k in required_keys if k not in raw]
+        err_msg = None
+        err_field = None
+        err_cause = None
+        if missing_keys:
+            err_field = missing_keys[0]
+            err_msg = (
+                f"camera key {i} is missing required key(s) {missing_keys}; "
+                f"required keys are {required_keys}"
+            )
+        else:
+            raw_frame = raw["frame"]
+            if (isinstance(raw_frame, bool) or type(raw_frame).__name__ == "bool_"
+                    or not isinstance(raw_frame, int)):
+                err_field = "frame"
+                err_msg = (
+                    f"camera key {i} field 'frame' is unreadable "
+                    f"(frame={raw_frame!r} must be a non-bool integer); "
+                    f"required keys are {required_keys}"
+                )
+            else:
+                frame = int(raw_frame)
+                scalars = {}
+                for fname in ("azimuth_deg", "elevation_deg", "radius"):
+                    fval = raw[fname]
+                    if isinstance(fval, bool) or type(fval).__name__ == "bool_":
+                        scalars[fname] = float("nan")
+                    else:
+                        try:
+                            scalars[fname] = float(fval)
+                        except (TypeError, ValueError, OverflowError) as exc:
+                            err_field = fname
+                            err_cause = exc
+                            err_msg = (
+                                f"camera key {i} field {fname!r} is unreadable "
+                                f"({exc}); required keys are {required_keys}"
+                            )
+                            break
+                if err_msg is None:
+                    az = scalars["azimuth_deg"]
+                    el = scalars["elevation_deg"]
+                    radius = scalars["radius"]
+                    raw_tgt = raw["target"]
+                    if isinstance(raw_tgt, (str, bytes, dict)) or not hasattr(raw_tgt, "__iter__"):
+                        err_field = "target"
+                        err_msg = (
+                            f"camera key {i} field 'target' is unreadable "
+                            f"(target must be a 3-vector sequence, got {type(raw_tgt).__name__}); "
+                            f"required keys are {required_keys}"
+                        )
+                    else:
+                        try:
+                            target = tuple(
+                                float("nan")
+                                if isinstance(v, bool) or type(v).__name__ == "bool_"
+                                else float(v)
+                                for v in raw_tgt
+                            )
+                        except (TypeError, ValueError, OverflowError) as exc:
+                            err_field = "target"
+                            err_cause = exc
+                            err_msg = (
+                                f"camera key {i} field 'target' is unreadable "
+                                f"({exc}); required keys are {required_keys}"
+                            )
+        if err_msg is not None:
             raise FramingError(
-                f"camera key {i} is missing or unreadable ({exc})",
+                err_msg,
                 {"gate": None, "andon": "FramingError",
                  "clause": "camera_key_unreadable", "index": i,
-                 "keys_present": sorted(raw) if isinstance(raw, dict) else []}) from exc
+                 "keys_present": sorted(raw), "required": required_keys,
+                 "missing": missing_keys, "field": err_field}) from err_cause
         interp = raw.get("interp", "lerp")
         if interp not in CAMERA_INTERP_KINDS:
             raise FramingError(
@@ -808,8 +1215,22 @@ def normalize_camera_keys(keys):
 
 
 def sample_camera_at(keys, frame):
-    """Interpolate a normalised key list to one frame's orbit parameters."""
+    """Interpolate a normalised key list to one frame's orbit parameters.
+
+    Returns a dict with keys `frame`, `azimuth_deg`, `elevation_deg`, `radius`,
+    `target` (3-element float list), `segment` (`"hold_start"`, `"hold_end"`, or
+    `"<a>:<b>"`), `segment_kind` (`"hold_start"`, `"hold_end"`, `"lerp"`, or `"cut"`),
+    and `interp` (`"lerp"` or `"cut"`). Key `t` (blend parameter in `[0.0, 1.0]`) is
+    present on `"lerp"` and `"cut"` segment frames and omitted on `"hold_start"` and
+    `"hold_end"` frames.
+    """
     keys = normalize_camera_keys(keys)
+    if (isinstance(frame, bool) or type(frame).__name__ == "bool_"
+            or not isinstance(frame, int)):
+        raise FramingError(
+            f"sample frame={frame!r} must be a non-bool integer",
+            {"gate": None, "andon": "FramingError",
+             "clause": "sample_frame_not_an_integer", "frame": repr(frame)})
     f = int(frame)
     if f <= keys[0]["frame"]:
         k = keys[0]
@@ -867,35 +1288,53 @@ def solve_path(all_points, keys, lens_mm, sensor_mm, width, height,
 
     `keys` are orbit keyframes (`normalize_camera_keys`). `all_points` is the union
     silhouette that must stay composed across the shot (same cloud `solve_camera` takes).
-    Returns a path record: per-frame azimuth/elevation/radius/target + extent + `in_frame`.
+    Returns a path record `{n_frames, keys, lens_mm, sensor_mm, resolution, frames,
+    n_out_of_frame, out_of_frame, in_frame}` where each entry in `frames` carries
+    `frame`, `azimuth_deg`, `elevation_deg`, `radius`, `target`, `position`, `achieved`
+    (`{union_x, union_y, union_height_frac}` or `None`), `in_frame`, and `segment`.
 
     Reusable by `startframe.framing_cloud` and turnaround plans: pass the same cloud and
     lens/sensor/resolution the single-orbit solver already consumes.
     """
     keys = normalize_camera_keys(keys)
-    if not all_points:
+    if all_points is None or len(all_points) == 0:
         raise FramingError(
             "no points to frame along the camera path",
             {"gate": None, "andon": "FramingError", "clause": "empty_point_cloud",
              "n_all_points": 0})
-    for i, p in enumerate(all_points):
-        if not all(_finite(c) for c in tuple(p)[:3]):
-            raise FramingError(
-                f"all_points[{i}] carries a non-finite coordinate: {tuple(p)[:3]!r}",
-                {"gate": None, "andon": "FramingError",
-                 "clause": "point_cloud_not_finite", "index": i})
+    if (isinstance(all_points, np.ndarray) and all_points.ndim == 2
+            and all_points.shape[1] >= 3 and all_points.dtype.kind in ("f", "i", "u")
+            and _finite is _DEFAULT_FINITE and np.isfinite(all_points[:, :3]).all()):
+        all_pts = np.asarray(all_points[:, :3], dtype=np.float64)
+    else:
+        for i, p in enumerate(all_points):
+            if (isinstance(p, (str, bytes, dict)) or not hasattr(p, "__len__")
+                    or len(p) < 3 or not all(_finite(c) for c in tuple(p)[:3])):
+                raise FramingError(
+                    f"all_points[{i}] is not a finite 3-vector: {p!r}",
+                    {"gate": None, "andon": "FramingError",
+                     "clause": "point_cloud_not_finite", "index": i})
+        all_pts = np.asarray(
+            [tuple(float(c) for c in tuple(p)[:3]) for p in all_points],
+            dtype=np.float64,
+        )
     last = keys[-1]["frame"]
-    n = int(n_frames) if n_frames is not None else last + 1
-    if n < 1:
+    if n_frames is not None:
+        n = (None if (isinstance(n_frames, bool) or type(n_frames).__name__ == "bool_"
+                      or not isinstance(n_frames, int))
+             else int(n_frames))
+    else:
+        n = last + 1
+    if n is None or n < 1:
         raise FramingError(
-            f"n_frames={n_frames!r} is not a positive frame count",
+            f"n_frames={n_frames if n_frames is not None else n!r} is not a positive integer frame count",
             {"gate": None, "andon": "FramingError", "clause": "n_frames_not_positive",
-             "n_frames": n_frames})
+             "n_frames": repr(n_frames) if n is None else n})
     frames = []
     out_of_frame = []
     for f in range(n):
         sample = sample_camera_at(keys, f)
-        extent = _extent(all_points, tuple(sample["target"]), sample["radius"],
+        extent = _extent(all_pts, tuple(sample["target"]), sample["radius"],
                          sample["azimuth_deg"], sample["elevation_deg"],
                          lens_mm, sensor_mm, width, height)
         if extent is None:

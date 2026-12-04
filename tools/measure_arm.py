@@ -303,7 +303,12 @@ def _load_frames(d):
     if not names:
         raise MeasureError(f"no NNNNN.png frames in {d}",
                            {"frames_dir": d, "png_files": pngs})
-    return names, [np.array(Image.open(os.path.join(d, n)).convert("RGB")) for n in names]
+    return names, [_load_rgb_array(os.path.join(d, n)) for n in names]
+
+
+def _load_rgb_array(path):
+    with Image.open(path) as im:
+        return np.array(im.convert("RGB"))
 
 
 def arm_hemisphere(truth):
@@ -368,28 +373,83 @@ def rows_for_frames(frames_dir, shoulder, r_in, r_out, hemisphere=1, tol=12):
     return _rows(names, frames, np.array(shoulder), r_in, r_out, hemisphere, tol)
 
 
-def run(run_dir, joints_path, frames_dir=None, label=None, tol=12):
-    with open(os.path.join(run_dir, "manifest.json"), encoding="utf-8") as fh:
-        man = json.load(fh)
-    with open(joints_path, encoding="utf-8") as fh:
-        side = json.load(fh)
-    if "pose_arc" not in side:
-        raise MeasureError(f"{joints_path} carries no pose_arc; there is no truth to project")
+def _load_json_object(path, *, clause_unreadable, clause_not_dict, label):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise MeasureError(
+            f"{label} {path!r} could not be read: {exc}",
+            {"clause": clause_unreadable, "path": os.path.abspath(path),
+             "error": type(exc).__name__}) from exc
+    if not isinstance(doc, dict):
+        raise MeasureError(
+            f"{label} {path!r} must be a JSON object",
+            {"clause": clause_not_dict, "path": os.path.abspath(path),
+             "type": type(doc).__name__})
+    return doc
 
-    w, h = man["resolution"]
-    cam = man["spec"]["camera"]
-    arc = side["pose_arc"]
+
+def run(run_dir, joints_path, frames_dir=None, label=None, tol=12):
+    man_path = os.path.join(run_dir, "manifest.json")
+    man = _load_json_object(
+        man_path, clause_unreadable="manifest_unreadable",
+        clause_not_dict="manifest_not_an_object", label="manifest.json")
+    side = _load_json_object(
+        joints_path, clause_unreadable="joints_unreadable",
+        clause_not_dict="joints_not_an_object", label="joints")
+    if "pose_arc" not in side:
+        raise MeasureError(
+            f"{joints_path} carries no pose_arc; there is no truth to project",
+            {"clause": "joints_missing_pose_arc", "path": os.path.abspath(joints_path)})
+
     names_of = ("shoulder_r", "elbow_r", "wrist_r")
+    try:
+        w, h = man["resolution"]
+        cam = man["spec"]["camera"]
+        lens_mm, sensor_mm = cam["lens_mm"], cam["sensor_mm"]
+        arc = side["pose_arc"]
+        readout = arc["readout"]
+        readout_deg = readout["readout_deg"]
+        crossing_exact = readout["crossing_frame_exact"]
+        crossing_nearest = readout["crossing_frame_nearest"]
+        arc_meta = {k: arc[k] for k in ("name", "start_deg", "end_deg", "frames")}
+        side_frames = side["frames"]
+        man_frames = man["frames"]
+    except (KeyError, TypeError, ValueError) as exc:
+        raise MeasureError(
+            f"manifest or joints JSON missing required structure: {exc}",
+            {"clause": "manifest_or_joints_malformed", "error": type(exc).__name__,
+             "run_dir": os.path.abspath(run_dir),
+             "joints": os.path.abspath(joints_path)}) from exc
+
+    if not isinstance(side_frames, list) or not side_frames:
+        raise MeasureError(
+            f"{joints_path} carries no frames; there is no truth to project",
+            {"clause": "joints_no_frames", "path": os.path.abspath(joints_path)})
+    if not isinstance(man_frames, list) or len(man_frames) < len(side_frames):
+        raise MeasureError(
+            f"manifest.json has {len(man_frames) if isinstance(man_frames, list) else 0} "
+            f"frames for {len(side_frames)} joint frames",
+            {"clause": "manifest_frames_short", "manifest": os.path.abspath(man_path),
+             "joints": os.path.abspath(joints_path)})
 
     truth = []
-    for i, fr in enumerate(side["frames"]):
-        cm = man["frames"][i]["camera_matrix"]
-        pts = np.array([fr["joints_world_zup"][n] for n in names_of])
-        px, _ = project(pts, cm, cam["lens_mm"], cam["sensor_mm"], w, h)
+    for i, fr in enumerate(side_frames):
+        try:
+            cm = man_frames[i]["camera_matrix"]
+            pts = np.array([fr["joints_world_zup"][n] for n in names_of])
+            angle_deg_authored = fr["angle_deg"]
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise MeasureError(
+                f"frame {i} in manifest or joints is malformed: {exc}",
+                {"clause": "manifest_or_joints_frame_malformed", "frame": i,
+                 "error": type(exc).__name__}) from exc
+        px, _ = project(pts, cm, lens_mm, sensor_mm, w, h)
         sh, _el, wr = px
         truth.append({
             "frame": i,
-            "angle_deg_authored": fr["angle_deg"],
+            "angle_deg_authored": angle_deg_authored,
             "shoulder_px": [round(float(v), 2) for v in sh],
             "wrist_px": [round(float(v), 2) for v in wr],
             # The authored angle measured in IMAGE space, which is what a pixel measure can
@@ -421,9 +481,9 @@ def run(run_dir, joints_path, frames_dir=None, label=None, tol=12):
         "run_dir": os.path.abspath(run_dir),
         "frames_dir": os.path.abspath(frames_dir) if frames_dir else None,
         "resolution": [w, h],
-        "arc": {k: arc[k] for k in ("name", "start_deg", "end_deg", "frames")},
-        "readout_deg": arc["readout"]["readout_deg"],
-        "authored_crossing_frame": arc["readout"]["crossing_frame_exact"],
+        "arc": arc_meta,
+        "readout_deg": readout_deg,
+        "authored_crossing_frame": crossing_exact,
         "annulus_px": [round(r_in, 2), round(r_out, 2)],
         # The SIDE, beside the radii it is measured with — both derived from the subject's
         # own projected geometry. `arm_angle` used to carry `dx > 0` as a constant.
@@ -453,7 +513,12 @@ def run(run_dir, joints_path, frames_dir=None, label=None, tol=12):
         out["measured"] = rows
         out["measured_angles"] = [None if a is None else round(a, 3) for a in angles]
         # Image-space readout: the authored 45 deg arc angle lands at this image angle.
-        img_readout = truth[arc["readout"]["crossing_frame_nearest"]]["angle_deg_image"]
+        try:
+            img_readout = truth[crossing_nearest]["angle_deg_image"]
+        except (IndexError, TypeError) as exc:
+            raise MeasureError(
+                f"crossing_frame_nearest={crossing_nearest!r} out of range for {len(truth)} frames",
+                {"clause": "manifest_or_joints_malformed", "crossing_frame_nearest": crossing_nearest}) from exc
         out["readout_deg_image"] = img_readout
         fracs = [r["segmentation"]["subject_fraction"] for r in rows]
         out["segmentation_summary"] = {
@@ -498,7 +563,7 @@ def main(argv=None):
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, "w", encoding="utf-8") as fh:
             res.update(runtime_provenance())
-            json.dump(res, fh, indent=2)
+            json.dump(res, fh, indent=2, allow_nan=False)
 
     print("MEASURE_ARM " + json.dumps({
         "label": res["label"],
@@ -507,7 +572,7 @@ def main(argv=None):
         "measured_crossing_frame": res.get("measured_crossing_frame"),
         "annulus_px": res["annulus_px"],
         "segmentation": res.get("segmentation_summary"),
-    }))
+    }, allow_nan=False))
     return 0
 
 

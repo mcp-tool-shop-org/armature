@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 r"""measure_clip — the numbers a generated clip can be quoted by.
 
-    python tools\measure_clip.py --frames=<lossless dir> --out=<measurements.json>
+    <venv-python> tools/measure_clip.py --frames=<lossless dir> --out=<measurements.json>
            [--label=E11] [--compare=<another lossless dir> --compare-label=E08]
-           [--horizon-band=0,240]
+           [--arm=A1:<dir> --arm=A2:<dir>] [--horizon-band=0,240] [--overwrite]
 
 Runs `armature_core.clipstats` over a directory of `NNNNN.png` frames — the lossless tap
 off `VAEDecode`, never a re-encoded video — and writes one JSON. It measures; it judges
@@ -50,7 +50,12 @@ TOOL_VERSION = "E11.1"
 
 HALT_EPILOG = 'Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSON line; evidence.clause is the branch word), 1 on a crash. See README §"Reading a halt".'
 
-def frame_paths(directory):
+
+class ClipMeasureError(ArmatureError):
+    """Typed refusal for measure_clip carrying structured halt evidence (F-243a64bf)."""
+
+
+def frame_paths(directory, *, flag="--frames"):
     """The numbered frames of a directory, in index order.
 
     Numbered rather than `*.png`, for the reason `gate_b_frames` records: tools in this
@@ -58,20 +63,31 @@ def frame_paths(directory):
     a frame.
     """
     if not os.path.isdir(directory):
-        raise ArmatureError(f"{directory} is not a directory of frames")
+        raise ClipMeasureError(
+            f"{flag} {directory!r} is not a directory of frames",
+            {"gate": "FRAMES", "andon": "ClipMeasureError",
+             "clause": "frames_dir_is_not_a_directory",
+             "flag": flag, "frames_dir": os.path.abspath(directory)})
     names = [n for n in os.listdir(directory)
              if n.lower().endswith(".png") and os.path.splitext(n)[0].isdigit()]
     if not names:
-        raise ArmatureError(
-            f"{directory} carries no NNNNN.png frames; measurements over zero frames would "
-            f"print a table of nulls that reads like a result")
+        raise ClipMeasureError(
+            f"{flag} {directory!r} carries no NNNNN.png frames; measurements over zero "
+            f"frames would print a table of nulls that reads like a result",
+            {"gate": "FRAMES", "andon": "ClipMeasureError",
+             "clause": "no_numbered_frames_to_measure",
+             "flag": flag, "frames_dir": os.path.abspath(directory)})
     return [os.path.join(directory, n)
             for n in sorted(names, key=lambda n: int(os.path.splitext(n)[0]))]
 
 
-def load(directory):
-    return [np.asarray(Image.open(p).convert("RGB"), dtype=np.uint8)
-            for p in frame_paths(directory)]
+def _load_rgb_array(path):
+    with Image.open(path) as im:
+        return np.asarray(im.convert("RGB"), dtype=np.uint8)
+
+
+def load(directory, *, flag="--frames"):
+    return [_load_rgb_array(p) for p in frame_paths(directory, flag=flag)]
 
 
 def round_or_none(value, ndigits):
@@ -123,8 +139,8 @@ def main(argv=None):
         description="the numbers a generated clip can be quoted by — diagnostics, all of "
                     "them, and the maintainer's eye is the judge",
         epilog=HALT_EPILOG)
-    ap.add_argument("--frames", required=True,
-                    help="the lossless frame directory to measure")
+    ap.add_argument("--frames", default=None,
+                    help="the lossless frame directory to measure (arms[0] when given)")
     ap.add_argument("--out", required=True, help="the measurements JSON to write")
     ap.add_argument("--label", default="clip",
                     help="what this clip is called in the record and in the printed lines")
@@ -133,6 +149,10 @@ def main(argv=None):
                          "record carries one clip and no comparison")
     ap.add_argument("--compare-label", default="compare",
                     help="what the --compare clip is called in the record")
+    ap.add_argument("--arm", action="append", default=[],
+                    help="repeatable LABEL:frames_dir arm to measure side by side")
+    ap.add_argument("--overwrite", action="store_true",
+                    help="replace an existing --out file (refuses output_already_exists without it)")
     ap.add_argument("--horizon-band", default=None,
                     help="lo,hi rows to search for the horizon (argparse eats leading "
                          "minus signs: pass as --horizon-band=0,240)")
@@ -140,18 +160,75 @@ def main(argv=None):
 
     band = None
     if a.horizon_band:
-        parts = [int(v) for v in a.horizon_band.split(",")]
+        try:
+            parts = [int(v) for v in a.horizon_band.split(",")]
+        except ValueError as exc:
+            raise ClipMeasureError(
+                f"--horizon-band={a.horizon_band!r} is not lo,hi integers",
+                {"gate": "ARGS", "andon": "ClipMeasureError",
+                 "clause": "horizon_band_not_integers", "flag": "--horizon-band",
+                 "value": a.horizon_band}) from exc
         if len(parts) != 2:
-            raise ArmatureError(f"--horizon-band={a.horizon_band!r} is not lo,hi")
+            raise ClipMeasureError(
+                f"--horizon-band={a.horizon_band!r} is not lo,hi",
+                {"gate": "ARGS", "andon": "ClipMeasureError",
+                 "clause": "horizon_band_not_pair", "flag": "--horizon-band",
+                 "value": a.horizon_band})
         band = tuple(parts)
 
-    record = {"tool": "measure_clip", "tool_version": TOOL_VERSION,
-              "source": {"frames": os.path.abspath(a.frames)},
-              "arms": [measure(load(a.frames), a.label, band)],
-              "status": "DIAGNOSTIC — every number here gates nothing"}
+    parsed_arms = []
+    for raw_arm in (a.arm or []):
+        lbl, sep, directory = raw_arm.partition(":")
+        if not sep or not lbl.strip() or not directory.strip():
+            raise ClipMeasureError(
+                f"--arm={raw_arm!r} must be LABEL:frames_dir",
+                {"gate": "ARGS", "andon": "ClipMeasureError",
+                 "clause": "missing_required", "flag": "--arm",
+                 "value": raw_arm})
+        parsed_arms.append((lbl.strip(), directory.strip()))
+
+    arm_specs = []
+    if a.frames:
+        arm_specs.append((a.label, a.frames, "--frames"))
     if a.compare:
-        record["source"]["compare"] = os.path.abspath(a.compare)
-        record["arms"].append(measure(load(a.compare), a.compare_label, band))
+        arm_specs.append((a.compare_label, a.compare, "--compare"))
+    for lbl, directory in parsed_arms:
+        arm_specs.append((lbl, directory, f"--arm={lbl}"))
+    if not arm_specs:
+        raise ClipMeasureError(
+            "measure_clip requires --frames=<dir> or at least one --arm=<label>:<dir>",
+            {"gate": "ARGS", "andon": "ClipMeasureError",
+             "clause": "missing_required", "missing": ["--frames", "--arm"]})
+
+    labels_seen = [lbl for lbl, _d, _f in arm_specs]
+    dups = sorted({lbl for lbl in labels_seen if labels_seen.count(lbl) > 1})
+    if dups:
+        raise ClipMeasureError(
+            f"duplicate arm label(s) {dups}; each measured arm must have a distinct label",
+            {"gate": "ARGS", "andon": "ClipMeasureError",
+             "clause": "two_answers", "duplicate_labels": dups})
+
+    out_abs = os.path.abspath(a.out)
+    if os.path.exists(out_abs) and not a.overwrite:
+        raise ClipMeasureError(
+            f"--out {out_abs!r} already exists; pass --overwrite to replace it",
+            {"gate": "OUTPUT", "andon": "ClipMeasureError",
+             "clause": "output_already_exists",
+             "out": out_abs, "flag": "--overwrite"})
+
+    source = {}
+    if a.frames:
+        source["frames"] = os.path.abspath(a.frames)
+    if a.compare:
+        source["compare"] = os.path.abspath(a.compare)
+    if parsed_arms:
+        source["arms"] = {lbl: os.path.abspath(d) for lbl, d in parsed_arms}
+
+    record = {"tool": "measure_clip", "tool_version": TOOL_VERSION,
+              "source": source,
+              "arms": [measure(load(directory, flag=flag), lbl, band)
+                       for lbl, directory, flag in arm_specs],
+              "status": "DIAGNOSTIC — every number here gates nothing"}
 
     # ---- the summary is built BEFORE the record is written. It used to be built after,
     #      so a one-frame clip left a complete, well-formed measurements JSON on disk with
@@ -175,10 +252,10 @@ def main(argv=None):
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as fh:
         record.update(runtime_provenance())
-        json.dump(record, fh, indent=2)
+        json.dump(record, fh, indent=2, allow_nan=False)
 
     print("MEASURE_CLIP_OK " + json.dumps({"out": os.path.abspath(a.out),
-                                           "summary": summary}))
+                                           "summary": summary}, allow_nan=False))
     return 0
 
 

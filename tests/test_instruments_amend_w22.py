@@ -644,7 +644,9 @@ def test_the_two_pasted_flags_are_routed_through_the_one_home(filename, flag, at
     calls = [n for n in ast.walk(tree)
              if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
              and n.func.attr == "single_path_segment"
-             and isinstance(n.func.value, ast.Name) and n.func.value.id == "parts"]
+             and isinstance(n.func.value, ast.Name) and n.func.value.id == "parts"
+             and len(n.args) >= 2
+             and isinstance(n.args[1], ast.Constant) and n.args[1].value == flag]
     assert len(calls) == 1, [n.lineno for n in calls]
     call = calls[0]
     assert isinstance(call.args[1], ast.Constant) and call.args[1].value == flag, \

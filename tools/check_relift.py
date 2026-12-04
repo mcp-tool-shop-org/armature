@@ -296,11 +296,11 @@ def parse_args(argv=None):
     ap.add_argument("--fresh", default=None,
                     help="a GLB re-solved from the same inputs, to compare against it "
                          "(GLB mode)")
-    ap.add_argument("--pinned-motion", default=None,
-                    help="pinned lift_solve motion-record JSON (F-6a7e819f); mutually "
+    ap.add_argument("--pinned-motion", default=None,  # F-6a7e819f
+                    help="pinned lift_solve motion-record JSON; mutually "
                          "exclusive with --pinned GLB mode unless both layers are compared")
-    ap.add_argument("--fresh-motion", default=None,
-                    help="fresh lift_solve motion-record JSON (F-6a7e819f)")
+    ap.add_argument("--fresh-motion", default=None,  # F-6a7e819f
+                    help="fresh lift_solve motion-record JSON")
     ap.add_argument("--out", required=True,
                     help="the JSON record to write. Compensator: delete it; owner: the "
                          "executor session")
@@ -318,8 +318,19 @@ def parse_args(argv=None):
 
 def motion_channel_signatures(path, frames):
     """Per-frame digests of local rotation channels (pure; F-6a7e819f)."""
-    with open(path, encoding="utf-8") as fh:
-        rec = json.load(fh)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ReliftError(
+            f"motion record {path!r} could not be read: {exc}",
+            {"clause": "motion_record_unreadable", "path": os.path.abspath(path),
+             "error": type(exc).__name__}) from exc
+    if not isinstance(rec, dict):
+        raise ReliftError(
+            f"motion record {path!r} must be a JSON object",
+            {"clause": "motion_record_not_an_object", "path": os.path.abspath(path),
+             "type": type(rec).__name__})
     rows = list(rec.get("frames") or [])
     if not rows:
         raise ReliftError(
@@ -508,9 +519,9 @@ def main():
 
     os.makedirs(os.path.dirname(os.path.abspath(a.out)) or ".", exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as fh:
-        json.dump(rec, fh, indent=2)
+        json.dump(rec, fh, indent=2, allow_nan=False)
 
-    print("CHECK_RELIFT_OK " + json.dumps(ok_payload))
+    print("CHECK_RELIFT_OK " + json.dumps(ok_payload, allow_nan=False))
     return 0
 
 

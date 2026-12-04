@@ -57,6 +57,10 @@ def _child_stdout_encoding(env):
     declared = env.get("PYTHONIOENCODING")
     if declared:
         return declared.split(":", 1)[0]
+    if env.get("PYTHONUTF8") == "1" or (
+        env.get("PYTHONUTF8") != "0" and getattr(sys.flags, "utf8_mode", 0)
+    ):
+        return "utf-8"
     return locale.getencoding()
 
 
@@ -118,7 +122,9 @@ def test_the_cpython_halt_population_moved_and_the_pending_table_is_empty():
     # WAVE 34: 50 -> 52 with submit + uploads.
     # WAVE 35: 52 -> 53 with build_routes_payload.
     # Shot diagnostics: 53 -> 54 with measure_shot.
-    assert len(adopters) == 54, len(adopters)
+    # Stage A: 54 -> 56 with gate_b_frames + measure_lift.
+    # Stage B: 56 -> 58 with lift_clip + project_pose_keypoints.
+    assert len(adopters) == 58, len(adopters)
 
 
 #: The four members whose artifact or number reaches a SPEND or a RULING. Driven end to end

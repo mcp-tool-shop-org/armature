@@ -13,6 +13,31 @@ installs.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-04
+
+**Campaign #6 dogfood-swarm health pass (Stages A–D: 207 findings fixed) + Law 8 feature pass (15 capabilities), folding post-v0.5.0 shot diagnostics, gated weights, and route dispatch.** Not 1.0.0: `filled` remains open (`SHIP_GATE.md` keeps the `v0.x` target). Suite on the rig: **8,602 passed**, identical under `-O`.
+
+### Added
+- **Installed `armature` CLI expanded from 8 to 11 subcommands (`tools/armature_core/cli.py`):**
+  - `armature weights check` & `armature weights list` (`--as-of`, `--ruling`, `--json`) exposing Gate `MEASURE_WEIGHT` (`tools/armature_core/measure_weights.py`) with SHA-256 verification, `DISTINCTIVE_BANNED_STEMS`, structured 4-key `CONDITIONAL` rulings, and 90-day licence-age advisories.
+  - `armature shot measure` (`--frames`, `--out`, `--render-run` | `--static`, `--masks`, `--dinov2-weights`, `--weight-ruling`, `--overwrite`, `--json`) exposing Tier A camera and masked-identity shot diagnostics (`tools/armature_core/shotdiag.py`, preserving `followed: "NO THRESHOLD — CALIBRATION NOT YET RUN"`), plus `--weight-ruling` forwarding in `tools/measure_shot.py`.
+  - `armature routes {check-weight,profiles,rulings,attribution}` (`--json`) and `armature verify --attribution-file PATH` exposing `route_gates` licence rulings, `GATED_WEIGHT_FAMILIES`, G1/hosted-tier profiles, and graph `CONDITIONAL` attribution templates.
+  - `armature spec schema [--json]` and full normalised fields (`camera_type`, `channels`, `render_engine`, `animation`, `passthrough_keys`, `--show-normalised`) on `armature spec check`, plus `--json` across every `armature` subcommand.
+- **Node launcher & `verify.ps1` ergonomics (`npm/bin/armature.mjs`, `verify.ps1`):**
+  - Zero-dependency `armature --launcher-json` environment/pin probe (`exit 0` resolved / `127` unresolved), cross-platform subcommand `--help` interception, Python `>=3.11,<3.15` version bounds diagnosis, and 11-subcommand help/README tables (`npm` tarball remains strictly 4 files).
+  - `verify.ps1 -Filter <expr>` (recording `overall = "PASS_PARTIAL"`, never `"PASS"`) and `-Json` stdout receipt output, plus restored `Get-Help .\verify.ps1 -Full` comment-based help across all 5 parameters.
+- **Core solvers (`tools/armature_core/framing.py`, `startframe.py`, `glb.py`):**
+  - NumPy-vectorized `framing.project_points` with shared `_projection_spans` validation and `_bisect` endpoint caching across `framing._extent` and `startframe.silhouette_extent` (scalar `framing.project` parity preserved).
+  - True glTF 2.0 Appendix C cubic Hermite `CUBICSPLINE` interpolation with quaternion normalization and `bisect` `O(log K)` keyframe lookup in `glb.read_animation` (`source["cubicspline_samplers"]` provenance preserved).
+- **Instruments & workflow orchestration (`tools/`):**
+  - `tools/build_routes_payload.py` `uploads` and `submit` subcommands plus `--route` catalog resolution on `ledger` and `fetch`.
+  - Multi-route dailies (`gate0`, `startframe`, `e13`) in `tools/make_sheet.py --dailies-manifest`, `--shot`/`--floor`/`--tracking`/`--smoothness` diagnostic rendering in `tools/make_startframe_sheet.py`, and `meta["spend"]["prompt_id"]` provenance fallback across Gate 0 sheets.
+  - `$0` plain-CPython `tools/stage_render.py --dry-run` preflight without `bpy`, repeatable `--arm` + `--overwrite` in `tools/measure_clip.py`, and `--channel` filtering in `tools/compare_runs.py`.
+- **Site & Starlight handbook (`site/`):**
+  - Added `handbook/cli-and-workflow` covering all 11 `armature` subcommands, launcher flags, the 5-stage GLB-to-footage workflow, and `shotdiag` output rules; synced `handbook/license-gate` with `GATED_WEIGHT_FAMILIES`, `Gate MEASURE_WEIGHT`, structured `CONDITIONAL` rulings, and `armature-studio[media]`; added 3-command quickstart, supersampled multi-size icons, and `1200x630` `og-card.png`.
+
+### Fixed & Changed (Stages A–D + Post-v0.5.0)
+- **Stages A–D dogfood-swarm health pass (Waves 1–16, 207 findings fixed, 0 open):** path/symlink/JSON `allow_nan=False` hardening, `pack_pose_pack.from_motion_pipeline` staging-directory fix (`F-a1c57ac2`), `poll_history` `cloud_execution_failed` gate on remote Comfy Cloud errors, `route_gates.verify` G1 profile family normalization (`--family wan-vace`), `--help`/`-h` across all 80 `tools/*.py`, WCAG AA light/dark theme contrast, `<=80`-col CLI/epilog wrapping, and TrueType/measured text-fit + non-destructive crop headers across 13 sheet/CLI instruments.
 - **Public-repo hygiene & ffmpeg / receipt consistency:**
   - Deleted 50 internal dispatch, consult, and role-governance files (moved to private store) and de-labelled the 89 remaining historical docs and index files; upgraded `tests/test_public_hygiene.py` to scan the entire repository with identifier-aware label matching and drive/`/mnt/` path coverage
   - Added `docs/engineering-rules.md` documenting only the engineering rules cited in `tools/`, `tests/`, and `specs/`, and repointed code, spec, README, and handbook rule citations from the removed internal guide

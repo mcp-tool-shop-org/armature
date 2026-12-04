@@ -669,3 +669,168 @@ def test_m1_every_measurement_weight_row_carries_dated_fetch_and_mirrors_license
     for stem, row in MW.DISTINCTIVE_BANNED_STEMS.items():
         datetime.date.fromisoformat(row["fetched"])
         assert row["source"].startswith("https://"), stem
+
+
+def test_conditional_refusals_and_licence_age_accept_datetime_date_today(tmp_path):
+    """F-5c01670b: datetime.date today works across conditional refusals and licence_age_reading."""
+    w, table = _conditional_table_row(tmp_path)
+    d_today = datetime.date(2026, 11, 25)
+
+    with pytest.raises(MeasureWeightGate) as exc_unaccepted:
+        MW.gate_measurement_weight(str(w), table=table, today=d_today)
+    assert exc_unaccepted.value.evidence["clause"] == "weight_conditional_unaccepted"
+
+    with pytest.raises(MeasureWeightGate) as exc_scope:
+        MW.gate_measurement_weight(
+            str(w),
+            ruling={
+                "by": "release-signoff",
+                "date": "2026-11-25",
+                "scope": "different-org/other-model",
+                "licence_clause": "Custom §2.1",
+            },
+            table=table,
+            today=d_today,
+        )
+    assert exc_scope.value.evidence["clause"] == "ruling_out_of_scope"
+
+    reading = MW.licence_age_reading(table[0], today=d_today)
+    assert reading["past_advisory_days"] is False
+    utc_reading = MW.licence_age_reading(table[0], today=None)
+    assert isinstance(utc_reading["past_advisory_days"], bool)
+
+    with pytest.raises(MeasureWeightGate) as exc_bad_today:
+        MW.licence_age_reading(table[0], today=True)
+    assert exc_bad_today.value.evidence["clause"] == "invalid_conditional_ruling"
+
+
+def test_non_pathlike_unreadable_file_and_realpath_banned_stem(tmp_path, monkeypatch):
+    """F-64346251: non-pathlikes, OSError on size/hash, and realpath stem classification refuse cleanly."""
+    w, table = _conditional_table_row(tmp_path)
+
+    for bad_path in ([str(w)], 123, True, None):
+        with pytest.raises(MeasureWeightGate) as path_exc:
+            MW.gate_measurement_weight(bad_path, table=table)
+        assert path_exc.value.evidence["clause"] == "weight_path_not_a_file", repr(bad_path)
+
+    def _boom_hash(_path):
+        raise PermissionError("simulated read denial")
+
+    monkeypatch.setattr(MW, "sha256_file_bytes", _boom_hash)
+    with pytest.raises(MeasureWeightGate) as hash_exc:
+        MW.gate_measurement_weight(str(w), table=table)
+    assert hash_exc.value.evidence["clause"] == "weight_file_unreadable"
+    monkeypatch.undo()
+
+    alias = tmp_path / "alias.safetensors"
+    alias.write_bytes(b"unknown-alias-bytes")
+    real_realpath = os.path.realpath
+    monkeypatch.setattr(
+        os.path,
+        "realpath",
+        lambda p: str(tmp_path / "monst3r_model.safetensors") if os.path.abspath(str(p)) == str(alias) else real_realpath(p),
+    )
+    with pytest.raises(MeasureWeightGate) as banned_exc:
+        MW.gate_measurement_weight(str(alias), table=table)
+    assert banned_exc.value.evidence["clause"] == "weight_banned"
+    assert banned_exc.value.evidence["matched_stem"] == "monst3r"
+    assert banned_exc.value.evidence["resolved_filename"] == "monst3r_model.safetensors"
+
+
+def test_symlink_unverified_multichunk_sha256_revision_scope_and_advisory_edge_cases(tmp_path, monkeypatch):
+    """F-00c5bc73 & F-f12adea9: realpath UNVERIFIED match, >64 KiB sha256, @revision scope, advisory/today edge cases."""
+    # 1. Symlink/realpath to vggt_1B_commercial.pt refuses with weight_unverified (not weight_hash_unverified).
+    alias_comm = tmp_path / "alias_commercial.pt"
+    alias_comm.write_bytes(b"commercial-bytes")
+    real_realpath = os.path.realpath
+    monkeypatch.setattr(
+        os.path, "realpath",
+        lambda p: str(tmp_path / "vggt_1B_commercial.pt") if os.path.abspath(str(p)) == str(alias_comm) else real_realpath(p),
+    )
+    with pytest.raises(MeasureWeightGate) as unv_exc:
+        MW.gate_measurement_weight(
+            str(alias_comm),
+            repo_id="facebook/VGGT-1B-Commercial",
+            revision="ebb29a53",
+        )
+    assert unv_exc.value.evidence["clause"] == "weight_unverified"
+    monkeypatch.undo()
+
+    # 2. Multi-chunk sha256_file_bytes (> 64 KiB) matches hashlib.sha256.
+    big_bytes = os.urandom(200_000)
+    big_file = tmp_path / "big.safetensors"
+    big_file.write_bytes(big_bytes)
+    assert MW.sha256_file_bytes(str(big_file)) == hashlib.sha256(big_bytes).hexdigest()
+
+    # 3. ruling['scope'] @revision matching and mismatch, plus sha256-matched UNVERIFIED row.
+    cond_bytes = b"rev-scoped-cond"
+    cond_sha = hashlib.sha256(cond_bytes).hexdigest()
+    cond_path = tmp_path / "cond.safetensors"
+    cond_path.write_bytes(cond_bytes)
+    unv_bytes = b"sha-matched-unverified"
+    unv_sha = hashlib.sha256(unv_bytes).hexdigest()
+    unv_path = tmp_path / "unv.safetensors"
+    unv_path.write_bytes(unv_bytes)
+    table = (
+        {
+            "repo_id": "example-org/rev-cond",
+            "revision": "rev-1",
+            "filename": "cond.safetensors",
+            "sha256": cond_sha,
+            "verdict": "CONDITIONAL",
+            "licence": "Custom-Rev",
+            "fetched": "2026-11-11",
+            "source": "https://example.invalid/rev-cond",
+        },
+        {
+            "repo_id": "example-org/sha-unv",
+            "revision": "rev-u",
+            "filename": "unv.safetensors",
+            "sha256": unv_sha,
+            "verdict": "UNVERIFIED",
+            "licence": None,
+            "fetched": None,
+            "source": None,
+        },
+    )
+    ok_rev = MW.gate_measurement_weight(
+        str(cond_path),
+        repo_id="example-org/rev-cond",
+        revision="rev-1",
+        ruling={
+            "by": "reviewer",
+            "date": "2026-11-25",
+            "scope": "example-org/rev-cond@rev-1",
+            "licence_clause": "Custom-Rev §1",
+        },
+        table=table,
+    )
+    assert ok_rev["verdict"] == "CONDITIONAL"
+
+    with pytest.raises(MeasureWeightGate) as rev_miss:
+        MW.gate_measurement_weight(
+            str(cond_path),
+            repo_id="example-org/rev-cond",
+            revision="rev-1",
+            ruling={
+                "by": "reviewer",
+                "date": "2026-11-25",
+                "scope": "example-org/rev-cond@rev-2",
+                "licence_clause": "Custom-Rev §1",
+            },
+            table=table,
+        )
+    assert rev_miss.value.evidence["clause"] == "ruling_out_of_scope"
+
+    with pytest.raises(MeasureWeightGate) as sha_unv_exc:
+        MW.gate_measurement_weight(str(unv_path), table=table)
+    assert sha_unv_exc.value.evidence["clause"] == "weight_unverified"
+
+    # 4. licence_advisory_after on None/invalid inputs and out-of-range date today.
+    assert MW.licence_advisory_after(None) is None
+    assert MW.licence_advisory_after("not-a-date") is None
+    assert MW.licence_advisory_after("9999-12-31") is None
+
+    with pytest.raises(MeasureWeightGate) as bad_today:
+        MW.gate_measurement_weight(str(cond_path), table=table, today="2026-13-45")
+    assert bad_today.value.evidence["clause"] == "invalid_conditional_ruling"

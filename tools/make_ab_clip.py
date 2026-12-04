@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 """make_ab_clip — two clips at their OWN true tempos, side by side in one file.
 
-    python tools\\make_ab_clip.py --a=<frames dir> --a-fps=16 --a-label="E08 65f @ 16"
+    <venv-python> tools/make_ab_clip.py --a=<frames dir> --a-fps=16 --a-label="E08 65f @ 16"
            --b=<frames dir> --b-fps=20 --b-label="E10 81f @ 20" --out=<clip.webp>
-    python tools\\make_ab_clip.py --mode=gate0 --a=<control> --b=<output>
+    <venv-python> tools/make_ab_clip.py --mode=gate0 --a=<control> --b=<output>
            --a-fps=16 --b-fps=16 --meta=<payload.json> --out=<gate0.webp>
            [--reference=<plate.png|frames dir>]
 
@@ -350,6 +350,11 @@ def provenance_banner_text(meta, max_lines=6):
     return " | ".join(lines[:max_lines])
 
 
+def _open_rgb(path):
+    with Image.open(path) as im:
+        return im.convert("RGB")
+
+
 def load_gate0_reference(path, n_frames):
     """Static plate held across frames, or a same-index reference sequence (F-1cc5cd22).
 
@@ -360,7 +365,7 @@ def load_gate0_reference(path, n_frames):
         return None, None
     if os.path.isdir(path):
         paths = frame_paths(path)
-        frames = [Image.open(p).convert("RGB") for p in paths]
+        frames = [_open_rgb(p) for p in paths]
         return frames, {"kind": "sequence", "dir": os.path.abspath(path),
                         "n_frames": len(frames),
                         "paths": [os.path.abspath(p) for p in paths]}
@@ -369,17 +374,17 @@ def load_gate0_reference(path, n_frames):
             f"--reference={path} is neither a file nor a frame directory",
             {"gate": "ARGS", "andon": "ABClipError",
              "clause": "gate0_reference_missing", "reference": path})
-    plate = Image.open(path).convert("RGB")
+    plate = _open_rgb(path)
     return [plate] * max(1, n_frames), {
         "kind": "static_plate", "path": os.path.abspath(path)}
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = argparse.ArgumentParser(  # F-f174c9e2 / F-1cc5cd22
         description="two clips side by side in one file, each played at its OWN true "
                     "tempo, for the maintainer to judge in motion. --mode=gate0 is the "
                     "control|output|reference motion Gate 0 panel with a provenance "
-                    "banner (F-f174c9e2 / F-1cc5cd22)",
+                    "banner",
         epilog=HALT_EPILOG)
     ap.add_argument("--mode", default="ab", choices=("ab", "gate0"),
                     help="ab (default): two arms at their own tempos. gate0: "
@@ -404,10 +409,10 @@ def main(argv=None):
     ap.add_argument("--meta", default=None,
                     help="payload record JSON; required for --mode=gate0. Provenance "
                          "lines use the same NOT RECORDED convention as make_gate0_sheet")
-    ap.add_argument("--reference", default=None,
+    ap.add_argument("--reference", default=None,  # F-1cc5cd22
                     help="gate0 only: static reference plate (held across frames) or a "
                          "NNNNN.png directory (same-index sequence). Still Gate 0's "
-                         "third column, in motion (F-1cc5cd22)")
+                         "third column, in motion")
     ap.add_argument("--out", required=True, help="the A/B (or Gate 0) file to write")
     ap.add_argument("--lossless", type=int, default=1,
                     help="1 writes a lossless WebP; 0 writes quality 95. Recorded either "
@@ -437,8 +442,8 @@ def main(argv=None):
              "clause": "reference_requires_gate0", "reference": a.reference})
 
     pa, pb = frame_paths(a.a), frame_paths(a.b)
-    ia_frames = [Image.open(p).convert("RGB") for p in pa]
-    ib_frames = [Image.open(p).convert("RGB") for p in pb]
+    ia_frames = [_open_rgb(p) for p in pa]
+    ib_frames = [_open_rgb(p) for p in pb]
     ref_frames, ref_rec = load_gate0_reference(
         a.reference if a.mode == "gate0" else None, len(pa))
 

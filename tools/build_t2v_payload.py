@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """build_t2v_payload — E09 B2's graph, built in-repo from pieces the licence map covers.
 
-    python tools/build_t2v_payload.py --seeds=specs/E09-A3-seeds.json --out=outputs/E09/route2 \
+    <venv-python> tools/build_t2v_payload.py --seeds=specs/E09-A3-seeds.json --out=outputs/E09/route2 \
         --subject=PERFORMER --no-canon
 
 Commissioned by ruling R8 after Gate ROUTE refused the served `video_wan2_2_14B_t2v`
@@ -632,7 +632,8 @@ def main(argv=None):
     os.makedirs(a.out, exist_ok=True)        # scripts create their own output directories
     with open(graph_path, "w", encoding="utf-8") as fh:
         json.dump(graph, fh, indent=2, ensure_ascii=False)
-    graph_sha = hashlib.sha256(open(graph_path, "rb").read()).hexdigest()
+    with open(graph_path, "rb") as fh:
+        graph_sha = hashlib.sha256(fh.read()).hexdigest()
 
     record = {
         "tool": "build_t2v_payload", "tool_version": TOOL_VERSION,

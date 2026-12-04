@@ -17,6 +17,7 @@ so no unverified local `model.safetensors` can slip past on its filename alone.
 from collections.abc import Mapping
 import datetime
 import hashlib
+import json
 import os
 import re
 import sys
@@ -292,14 +293,32 @@ def licence_advisory_after(fetched):
         return None
     try:
         when = datetime.date.fromisoformat(str(fetched))
-    except ValueError:
+        return (when + datetime.timedelta(days=LICENCE_ADVISORY_DAYS)).isoformat()
+    except (ValueError, OverflowError):
         return None
-    return (when + datetime.timedelta(days=LICENCE_ADVISORY_DAYS)).isoformat()
+
+
+def _resolve_today_or_raise(today):
+    """Normalize optional `today` against UTC today, or raise `MeasureWeightGate`."""
+    resolved_today, today_err = _inspect_today(today)
+    if today_err is not None:
+        msg, hint, extra = today_err
+        ev = {
+            "gate": "MEASURE_WEIGHT",
+            "andon": "MeasureWeightGate",
+            "clause": "invalid_conditional_ruling",
+            "code": "invalid_conditional_ruling",
+            "message": msg,
+            "hint": hint,
+        }
+        ev.update(extra)
+        raise MeasureWeightGate(f"{msg} (hint: {hint})", ev)
+    return resolved_today
 
 
 def licence_age_reading(row, today=None):
     """Advisory-age metadata for one applied measurement-weight ruling."""
-    today_iso = today or datetime.date.today().isoformat()
+    today_iso = _resolve_today_or_raise(today).isoformat()
     fetched = row.get("fetched")
     advisory_after = licence_advisory_after(fetched)
     past_advisory = bool(advisory_after and today_iso > advisory_after)
@@ -557,6 +576,142 @@ def validate_ruling(ruling, *, today=None):
     }
 
 
+def _reject_non_finite_json(token):
+    raise ValueError(f"non-finite JSON constant {token!r} is not permitted")
+
+
+def parse_ruling_json(raw, *, flag="--ruling", today=None):
+    """Parse a JSON string (or mapping) and validate it via `validate_ruling`."""
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        return validate_ruling(raw, today=today)
+    hint = (
+        "pass JSON object {'by': '<decider>', 'date': 'YYYY-MM-DD', "
+        "'scope': '<repo_id>', 'licence_clause': '<clause>'}"
+    )
+    try:
+        parsed = json.loads(raw, parse_constant=_reject_non_finite_json)
+    except (json.JSONDecodeError, ValueError) as err:
+        msg = f"{flag} is not valid JSON: {err}"
+        raise MeasureWeightGate(
+            f"{msg} (hint: {hint})",
+            {
+                "gate": "MEASURE_WEIGHT",
+                "andon": "MeasureWeightGate",
+                "clause": "invalid_conditional_ruling",
+                "code": "invalid_conditional_ruling",
+                "flag": flag,
+                "message": msg,
+                "hint": hint,
+                "error": str(err),
+            },
+        ) from None
+    return validate_ruling(parsed, today=today)
+
+
+def parse_as_of_date(as_of=None, *, flag="--as-of"):
+    """Parse an optional ISO YYYY-MM-DD inspection date (defaulting to UTC today)."""
+    utc_today = datetime.datetime.now(datetime.timezone.utc).date()
+    if as_of is None:
+        return utc_today
+    parsed = None
+    err_detail = None
+    if isinstance(as_of, datetime.date) and not isinstance(as_of, datetime.datetime):
+        parsed = as_of
+    elif isinstance(as_of, str):
+        text = as_of.strip()
+        if _ISO_DATE_RE.fullmatch(text):
+            try:
+                parsed = datetime.date.fromisoformat(text)
+            except ValueError as err:
+                err_detail = str(err)
+    if parsed is None or parsed < RULING_MIN_DATE:
+        msg = f"{flag} must be a valid ISO YYYY-MM-DD date >= {RULING_MIN_DATE.isoformat()}; got {as_of!r}"
+        if err_detail:
+            msg += f" ({err_detail})"
+        raise MeasureWeightGate(
+            msg,
+            {
+                "gate": "MEASURE_WEIGHT",
+                "andon": "MeasureWeightGate",
+                "clause": "invalid_as_of_date",
+                "flag": flag,
+                "as_of": repr(as_of),
+            },
+        )
+    return parsed
+
+
+def list_weights_catalog(*, as_of=None, table=None, stems=None):
+    """Return `MEASUREMENT_WEIGHTS` and `DISTINCTIVE_BANNED_STEMS` with advisory status."""
+    as_of_date = parse_as_of_date(as_of, flag="--as-of")
+    as_of_iso = as_of_date.isoformat()
+    utc_today = datetime.datetime.now(datetime.timezone.utc).date()
+    use_gate_age = RULING_MIN_DATE <= as_of_date <= utc_today
+
+    def _age_for(row):
+        if use_gate_age:
+            return licence_age_reading(row, today=as_of_iso)
+        fetched = row.get("fetched")
+        advisory_after = licence_advisory_after(fetched)
+        return {
+            "fetched": fetched,
+            "advisory_after": advisory_after,
+            "today": as_of_iso,
+            "past_advisory_days": bool(advisory_after and as_of_iso > advisory_after),
+            "source": row.get("source"),
+        }
+
+    weights = []
+    for row in (MEASUREMENT_WEIGHTS if table is None else table):
+        sha256 = row.get("sha256")
+        pinned = isinstance(sha256, str) and len(sha256) == 64
+        age = _age_for(row)
+        entry = {
+            "repo_id": row.get("repo_id"),
+            "revision": row.get("revision"),
+            "filename": row.get("filename"),
+            "verdict": row.get("verdict"),
+            "licence": row.get("licence"),
+            "sha256": sha256,
+            "pinned": pinned,
+            "sha256_status": "pinned" if pinned else "unpinned",
+            "fetched": row.get("fetched"),
+            "licence_advisory_after": age["advisory_after"],
+            "past_advisory_days": age["past_advisory_days"],
+            "licence_age": age,
+            "source": row.get("source"),
+        }
+        if "license_url" in row:
+            entry["license_url"] = row["license_url"]
+        if "non_retrieval_reason" in row:
+            entry["non_retrieval_reason"] = row["non_retrieval_reason"]
+        weights.append(entry)
+
+    banned_stems = []
+    for stem, row in sorted((DISTINCTIVE_BANNED_STEMS if stems is None else stems).items()):
+        age = _age_for(row)
+        banned_stems.append({
+            "stem": stem,
+            "verdict": row.get("verdict"),
+            "licence": row.get("licence"),
+            "fetched": row.get("fetched"),
+            "licence_advisory_after": age["advisory_after"],
+            "past_advisory_days": age["past_advisory_days"],
+            "licence_age": age,
+            "source": row.get("source"),
+        })
+
+    return {
+        "cmd": "list",
+        "as_of": as_of_iso,
+        "advisory_days": LICENCE_ADVISORY_DAYS,
+        "weights": weights,
+        "distinctive_banned_stems": banned_stems,
+    }
+
+
 def _ruling_covers_row(validated_ruling, row):
     """True iff `validated_ruling['scope']` explicitly names `row`."""
     scopes, err = _normalize_scope(validated_ruling.get("scope"))
@@ -627,63 +782,81 @@ def gate_measurement_weight(
             },
         )
 
-    resolved_today, today_err = _inspect_today(today)
-    if today_err is not None:
-        msg, hint, extra = today_err
-        ev = {
-            "gate": "MEASURE_WEIGHT",
-            "andon": "MeasureWeightGate",
-            "clause": "invalid_conditional_ruling",
-            "code": "invalid_conditional_ruling",
-            "message": msg,
-            "hint": hint,
-        }
-        ev.update(extra)
-        raise MeasureWeightGate(f"{msg} (hint: {hint})", ev)
+    resolved_today = _resolve_today_or_raise(today)
     today_iso = resolved_today.isoformat()
 
-    if not path or not os.path.isfile(path):
+    try:
+        path_raw = os.fspath(path) if isinstance(path, os.PathLike) else path
+    except TypeError:
+        path_raw = None
+    if not isinstance(path_raw, str) or not path_raw or not os.path.isfile(path_raw):
+        path_ev = (
+            str(path)
+            if isinstance(path_raw, str)
+            else (repr(path) if path is not None else None)
+        )
         raise MeasureWeightGate(
             f"measurement weight path {path!r} is not an existing file on disk",
             {
                 "gate": "MEASURE_WEIGHT",
                 "andon": "MeasureWeightGate",
                 "clause": "weight_path_not_a_file",
-                "path": str(path) if path is not None else None,
+                "path": path_ev,
             },
         )
 
-    size_bytes = os.path.getsize(path)
+    try:
+        size_bytes = os.path.getsize(path_raw)
+        digest = sha256_file_bytes(path_raw) if size_bytes > 0 else None
+    except OSError as err:
+        raise MeasureWeightGate(
+            f"measurement weight file {path_raw!r} could not be read: {err}",
+            {
+                "gate": "MEASURE_WEIGHT",
+                "andon": "MeasureWeightGate",
+                "clause": "weight_file_unreadable",
+                "path": os.path.abspath(path_raw),
+                "error": str(err),
+            },
+        ) from None
     if size_bytes <= 0:
         raise MeasureWeightGate(
-            f"measurement weight file {path!r} is zero bytes",
+            f"measurement weight file {path_raw!r} is zero bytes",
             {
                 "gate": "MEASURE_WEIGHT",
                 "andon": "MeasureWeightGate",
                 "clause": "weight_file_empty",
-                "path": os.path.abspath(path),
+                "path": os.path.abspath(path_raw),
                 "size_bytes": int(size_bytes),
             },
         )
 
-    basename = os.path.basename(path)
-    digest = sha256_file_bytes(path)
-    stem_hit = classify_weight_stem(basename, stems=stems)
+    basename = os.path.basename(path_raw)
+    resolved_basename = os.path.basename(os.path.realpath(path_raw))
+    stem_names = [basename] if resolved_basename == basename else [basename, resolved_basename]
+    stem_hit = None
+    for cand_name in stem_names:
+        stem_hit = classify_weight_stem(cand_name, stems=stems)
+        if stem_hit is not None:
+            break
     if stem_hit is not None:
         stem, stem_row = stem_hit
+        ev_banned = {
+            "gate": "MEASURE_WEIGHT",
+            "andon": "MeasureWeightGate",
+            "clause": "weight_banned",
+            "matched_stem": stem,
+            "filename": basename,
+            "sha256": digest,
+            "licence": stem_row.get("licence"),
+            "licence_age": licence_age_reading(stem_row, today=today_iso),
+        }
+        if resolved_basename != basename:
+            ev_banned["resolved_filename"] = resolved_basename
         raise MeasureWeightGate(
             f"measurement weight {basename!r} matches banned model stem {stem!r} "
             f"({stem_row.get('licence')}); non-commercial weights are forbidden",
-            {
-                "gate": "MEASURE_WEIGHT",
-                "andon": "MeasureWeightGate",
-                "clause": "weight_banned",
-                "matched_stem": stem,
-                "filename": basename,
-                "sha256": digest,
-                "licence": stem_row.get("licence"),
-                "licence_age": licence_age_reading(stem_row, today=today_iso),
-            },
+            ev_banned,
         )
 
     rows = MEASUREMENT_WEIGHTS if table is None else table
@@ -697,7 +870,7 @@ def gate_measurement_weight(
         r for r in rows
         if (repo_id is not None and r.get("repo_id") == repo_id)
         and (revision is None or r.get("revision") == revision)
-        and r.get("filename") == basename
+        and r.get("filename") in stem_names
     ]
 
     # Check explicit digest matches first: bytes govern over any filename collision
@@ -772,7 +945,7 @@ def gate_measurement_weight(
                         "filename": basename,
                         "sha256": digest,
                         "licence": row.get("licence"),
-                        "licence_age": licence_age_reading(row, today=today),
+                        "licence_age": licence_age_reading(row, today=today_iso),
                     },
                 )
             if not _ruling_covers_row(validated_ruling, row):
@@ -797,7 +970,7 @@ def gate_measurement_weight(
                         "filename": basename,
                         "sha256": digest,
                         "licence": row.get("licence"),
-                        "licence_age": licence_age_reading(row, today=today),
+                        "licence_age": licence_age_reading(row, today=today_iso),
                     },
                 )
 
@@ -815,10 +988,23 @@ def gate_measurement_weight(
         and (revision is None or r.get("revision") == revision)
     ]
     if not admitted:
+        unpinned_allowed = [
+            r for r in declared_matches
+            if r.get("verdict") in ("ALLOWED", "CONDITIONAL") and r.get("sha256") is None
+        ]
+        if unpinned_allowed:
+            row0 = unpinned_allowed[0]
+            unpinned_note = (
+                f"; {row0.get('repo_id')} @ {row0.get('revision')} currently has "
+                f"sha256: None (unpinned) in MEASUREMENT_WEIGHTS — pin its verified "
+                f"64-char sha256 in MEASUREMENT_WEIGHTS before loading"
+            )
+        else:
+            unpinned_note = ""
         raise MeasureWeightGate(
-            f"measurement weight {basename!r} (sha256={digest[:16]}...) matches no "
-            f"sha256-pinned ALLOWED entry in MEASUREMENT_WEIGHTS; unknown or unpinned "
-            f"weights are treated as UNVERIFIED -> NO",
+            f"measurement weight {basename!r} (sha256={digest}) matches no "
+            f"sha256-pinned ALLOWED entry in MEASUREMENT_WEIGHTS{unpinned_note}; "
+            f"unknown or unpinned weights are treated as UNVERIFIED -> NO",
             {
                 "gate": "MEASURE_WEIGHT",
                 "andon": "MeasureWeightGate",

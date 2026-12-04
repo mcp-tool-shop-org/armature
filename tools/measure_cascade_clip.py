@@ -30,7 +30,6 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 """
 
 import argparse
-import glob
 import hashlib
 import json
 import os
@@ -194,9 +193,10 @@ def ffprobe_stream(path):
     `gate_ffmpeg_binary` is, with the ceiling derived from this clip's own byte size.
     """
     gate_ffmpeg_binary()
-    proc = run_ffmpeg([FFMPEG, "-hide_banner", "-i", path],
-                      timeout_s=timeout_for_file(path), subject="stream probe",
-                      input_path=path, text=True)
+    abs_path = os.path.abspath(path)
+    proc = run_ffmpeg([FFMPEG, "-hide_banner", "-i", abs_path],
+                      timeout_s=timeout_for_file(abs_path), subject="stream probe",
+                      input_path=abs_path, text=True)
     text = proc.stderr
     info = {"raw": [l.strip() for l in text.splitlines() if "Stream #" in l
                     or "Duration:" in l]}
@@ -206,7 +206,10 @@ def ffprobe_stream(path):
             for part in line.split(","):
                 part = part.strip()
                 if part.endswith("fps"):
-                    info["fps"] = float(part[:-3].strip())
+                    try:
+                        info["fps"] = float(part[:-3].strip())
+                    except ValueError:
+                        pass
                 if "x" in part and part.split()[0].replace("x", "").isdigit():
                     wh = part.split()[0].split("x")
                     if len(wh) == 2:
@@ -228,8 +231,28 @@ def _margin(value):
 
 
 def load_sources(frames_dir):
-    paths = sorted(glob.glob(os.path.join(frames_dir, "*.png")))
-    return paths, [np.asarray(Image.open(p).convert("RGB")) for p in paths]
+    if not os.path.isdir(frames_dir):
+        raise ClipShapeError(
+            f"--frames {frames_dir!r} is not a directory",
+            {"gate": "CLIP_SHAPE", "andon": "ClipShapeError",
+             "clause": "source_frames_dir_missing",
+             "frames": os.path.abspath(frames_dir)})
+    with os.scandir(frames_dir) as _entries:
+        paths = sorted(
+            e.path for e in _entries
+            if e.name.lower().endswith(".png") and e.is_file()
+        )
+    if not paths:
+        raise ClipShapeError(
+            f"--frames {frames_dir!r} holds no PNG frames",
+            {"gate": "CLIP_SHAPE", "andon": "ClipShapeError",
+             "clause": "source_frames_empty",
+             "frames": os.path.abspath(frames_dir)})
+    arrays = []
+    for p in paths:
+        with Image.open(p) as im:
+            arrays.append(np.asarray(im.convert("RGB")))
+    return paths, arrays
 
 
 def main(argv=None):
@@ -313,7 +336,7 @@ def main(argv=None):
         with open(os.path.join(out, "cascade_decode_compare.json"), "w",
                   encoding="utf-8") as fh:
             record.update(runtime_provenance())
-            json.dump(record, fh, indent=1)
+            json.dump(record, fh, indent=1, allow_nan=False)
         raise ClipCountError(
             f"{len(decoded)} decoded frame(s) and {len(sources)} source frame(s) against "
             f"{a.expect_frames} expected. Every per-frame comparison below a count "
@@ -344,7 +367,7 @@ def main(argv=None):
     with open(os.path.join(out, "cascade_decode_compare.json"), "w",
               encoding="utf-8") as fh:
         record.update(runtime_provenance())
-        json.dump(record, fh, indent=1)
+        json.dump(record, fh, indent=1, allow_nan=False)
 
     o = record["order"]
     f = record["fidelity_summary"]

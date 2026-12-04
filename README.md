@@ -12,7 +12,7 @@
   <a href="https://mcp-tool-shop-org.github.io/armature/"><img src="https://img.shields.io/badge/Landing_Page-live-blue" alt="Landing Page"></a>
 </p>
 
-#
+# armature
 
 **You block the shot. The model shoots it.**
 
@@ -48,6 +48,9 @@ npm install -g @mcptoolshop/armature-studio   # the same command, as a launcher
 armature check
 armature canon --help
 armature verify --help
+armature weights --help
+armature shot measure --help
+armature routes --help
 ```
 
 The installable package is **`armature_core`** — the gates, the framing and turnaround solvers,
@@ -102,8 +105,8 @@ monorepo — experiments prove paths, no route is canon by momentum ([docs/engin
 | Spend | 22 probes in the founding arc at 4 credits each; the E08–E12 arc metered **0 credits** (GPU-hour billing) under per-experiment ceilings; **E13's four generations are the repo's first partner-credit spend, inside their pre-stated 424–844 bracket**; E14's two generations metered **0 partner credits** at a two-generation ceiling, reached exactly |
 | Licence map | every adopted dependency carries a **retrieved licence document**; UNVERIFIED is treated as NO; routes through third-party tiers additionally carry **per-route disclosure** (maintainer's decision, 2026-08-12); the gate's stated purpose is publishing the studio's art |
 | Spend gates | **Gate CANON** refuses a paid submission whose subject cannot be named against a machine-readable canon — surface is the row, a null occupant is a **hole rather than an absence**, and both directions are checked (the prompt covers the canon; everything in the prompt *is* canon). It fires **before** the output directory is created, inside each of the seven payload builders, because the irreversible step this repo owns is writing a payload. The escape is census-backed: `--no-canon` on a subject that *has* canon is refused, not honoured — and since the first health pass it is **loud on every spend**: each builder prints `[canon] ARMED: <subject>`, and on the census escape `[canon] UNGATED: <subject> — <the census row's reason>`, so a build log distinguishes a ratified hole from a subject whose canon was never written; and records the verdict under `gates.CANON`, so no record can leave the question of whether canon was armed or escaped unanswered |
-| Tests | **8051 passing on the rig** (59 skips, measured 2026-09-07 after the feature-execute pin-fix — 7538 at v0.4.0, 7811 after Stage D), identical under `-O` on the rehearsal that recorded STATUS; CI exercises what a runner honestly can — rig-local assets **skip visibly** |
-| Status | **v0.5.0** — Stage D visual polish and a feature pass on top of the v0.4.0 health run. Sanctioned in-repo submitter (`build_submit_payload.py`, dry-run), installed CLI `canon` / `verify` / `spec` / `donor`, 8051 tests. Not 1.0.0: filled is still open. |
+| Tests | **8602 passing on the rig** (measured 2026-12-04 after the Campaign #6 Stages A–D health pass and `v0.6.0` feature pass — 7538 at v0.4.0, 8051 at v0.5.0), identical under `-O`; CI exercises what a runner honestly can — rig-local assets **skip visibly** |
+| Status | **v0.6.0** — 16-wave Stages A–D health pass (207 findings fixed) and 15-feature `v0.6.0` pass on top of post-v0.5.0 shot diagnostics (`shotdiag`, `measure_weights`) and route/upload dispatchers (`build_uploads_payload.py`, `build_routes_payload.py`, `build_submit_payload.py`). Installed CLI exposes 11 subcommands (`check` / `modules` / `where` / `gates` / `canon` / `verify` / `spec` / `donor` / `weights` / `shot` / `routes`), 8602 tests. Not 1.0.0: filled is still open. |
 
 ### What is measured (the current arc)
 
@@ -168,7 +171,7 @@ and the exact shape of the next work, and the roadmap said it would before any e
 - `docs/license-map.md` — the verified commercial-use map. Nothing enters the pipeline without
   a retrieved license document.
 
-The method is inherited from [facet](../facet), where it was paid for: in facet's founding
+The method is inherited from [facet](https://github.com/mcp-tool-shop-org/facet), where it was paid for: in facet's founding
 session six inherited claims were falsified, each in minutes, because each sat next to runnable
 code. armature is downstream of facet — facet cuts and paints the figure; armature stages and
 performs it.
@@ -180,15 +183,15 @@ instruments** are this repository, cloned and run — no service, no daemon. Eve
 invoked directly:
 
 ```
-python tools/<name>.py --help                       # the 55 CPython instruments: measurement, sheets, payload builders
-blender -b -P tools/<name>.py -- <args>             # the 21 Blender-side instruments (stage_render, the rig_* tools, the
-                                                    # sheet composers): headless only; `python tools/<name>.py` on one of
-                                                    # these fails with `No module named 'bpy'`
+python tools/<name>.py --help                       # the 58 CPython instruments: measurement, sheets, payload builders
+blender -b -P tools/<name>.py -- <args>             # the 22 Blender-reaching instruments (stage_render, the rig_* tools, the
+                                                    # 3D renderers): headless only; `python tools/<name>.py` on the 21 `bpy`
+                                                    # scripts fails with `No module named 'bpy'`
 pwsh -NoProfile -File .\verify.ps1                  # tests, tests under -O, package build + two clean installs (wheel + sdist), site build
 ```
 
 Every tool, by how it runs, with its own one-line description: [docs/tools.md](docs/tools.md)
-(generated from the docstrings, 2026-09-05).
+(generated from the docstrings across all 80 instruments, 2026-12-04).
 
 ### Reading a halt
 
@@ -227,9 +230,10 @@ Three refusal families arrived with the Stage C pass (2026-09-06) and read the s
 .venv\Scripts\python.exe -m pytest -q                           # from the repo root, on the repo venv — never the system Python
 ```
 
-Five environment levers, all optional: `PYTHONPATH=<repo>/../record-index` (or `ARMATURE_RECORD_INDEX`, the sibling working copy the index tests
+Six environment levers, all optional: `PYTHONPATH=<repo>/../record-index` (or `ARMATURE_RECORD_INDEX`, the sibling working copy the index tests
 import; without it those tests skip by name), `ARMATURE_BLENDER` (the Blender executable the Blender-driving fixtures
 run; without it, or off this rig, those tests skip visibly), `ARMATURE_GIT` (the git the packaging test invokes),
+`ARMATURE_FFMPEG` (overrides FFmpeg binary resolution in `tools/encode_control.py` ahead of `imageio-ffmpeg` and `PATH`),
 `ARMATURE_TWIN_PROMPT_JSON` (path to facet's E33 twin-prompt JSON read by `build_animate_payload.identity_clause`;
 defaults to `<repo>/../facet/docs/experiments/E33-twin-prompts-r3.json`), and `ARMATURE_E09_PROVENANCE` (path to the
 E09 previz `render_provenance.json` fixture; defaults to `outputs/E09/b2-a3-render-lifted/render_provenance.json`).
@@ -279,13 +283,17 @@ The short form:
 - **Data touched** — meshes, renders, videos, images and JSON on local disk, at paths you pass
   on the command line, plus `docs/index/armature.db`, a SQLite index *derived* from this repo's
   own markdown. Canonical assets are consumed read-only from sibling trees and never written to.
-- **Data NOT touched** — no credentials of any kind: none are read, stored or transmitted, and
-  a sweep of every tracked file for provider-prefixed keys, tokens, private-key blocks and
-  inline secret assignments returns zero matches. **No telemetry, analytics or usage counting**
+- **Data NOT touched** — no credentials of any kind live in this repository: none are stored in
+  tracked files, and a sweep of every tracked file for provider-prefixed keys, tokens,
+  private-key blocks and inline secret assignments returns zero matches. When you explicitly
+  invoke live upload/submission (`build_uploads_payload.py` / `build_submit_payload.py --live`),
+  your `COMFY_CLOUD_API_KEY` is read from the environment and passed to `curl.exe -K -` over
+  stdin only (never argv, never written to disk). **No telemetry, analytics or usage counting**
   is collected or sent; there is no opt-out because there is nothing to opt out of.
 - **Network egress** — no Python networking library is imported anywhere in `tools/` or
-  `tests/`. Two tools shell out to `curl.exe` to download the files listed in a dump *you*
-  paste in, from a generation *you* submitted. Nothing else here makes a network call.
+  `tests/`. Four tools shell out to `curl.exe` over HTTPS only when invoked (`fetch_run.py`,
+  `fetch_t2v_run.py`, `build_uploads_payload.py`, and `build_submit_payload.py --live`).
+  Nothing else here makes a network call.
 - **Permissions** — ordinary user permissions. No elevation, no service installation, no
   registry or system-settings writes.
 - **The sharp edges, disclosed rather than claimed away** — file operations are not sandboxed;
@@ -293,7 +301,7 @@ The short form:
   Deliberate refusals do not: every gate raises a typed error carrying the measurement that
   fired it, and **none of them is an `assert`** — the suite runs a second time under `-O` in CI
   to prove they still raise.
-- **Support status** — `main` is the only supported state. Tagged releases exist (`v0.5.0`
+- **Support status** — `main` is the only supported state. Tagged releases exist (`v0.6.0`
   is current); there is no backport policy and no SLA.
 
 **Ship gate.** [SHIP_GATE.md](SHIP_GATE.md) carries the hard gates A–D as they actually stand,

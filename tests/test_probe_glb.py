@@ -204,8 +204,8 @@ def ps():
     (["--out=d", "--glb=a.glb", "--gbl=b.glb"], r"unknown argument"),
     # a bare positional, which contributed another ""
     (["--out=d", "--glb=a.glb", "c.glb"], r"unexpected argument"),
-    # swallowed, and the tool probed anyway
-    (["--out=d", "--glb=a.glb", "--help"], r"unknown argument"),
+    # unknown bare --flag (F-f31fc12f: --help now prints usage and exits 0)
+    (["--out=d", "--glb=a.glb", "--version"], r"unknown argument"),
     # an empty value written out
     (["--out=d", "--glb="], r"carries no value"),
     (["--out=", "--glb=a.glb"], r"carries no value"),

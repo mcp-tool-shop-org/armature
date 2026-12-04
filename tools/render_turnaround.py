@@ -433,21 +433,21 @@ def parse_args():
                     help="parallel projection with ONE ortho_scale shared by every view "
                          "— the sprite shot-set. Absent, the perspective path runs "
                          "unchanged (S04)")
-    ap.add_argument("--roster", default=None,
-                    help="JSON list of {glb, prefix} rendered in ONE Blender session "
-                         "(F-7071dc05 / F-8673b6ad). Implies --ortho and requires "
-                         "--ortho-scale; gates equal pinned ortho_scale across members")
+    ap.add_argument("--roster", default=None,  # F-7071dc05, F-8673b6ad
+                    help="JSON list of {glb, prefix} rendered in ONE Blender session. "
+                         "Implies --ortho and requires --ortho-scale; "
+                         "gates equal pinned ortho_scale across members")
     ap.add_argument("--ortho-scale", type=float, default=None,
                     help="pin the shared ortho_scale instead of solving it: one recorded "
                          "number a whole ROSTER renders on, so relative character heights "
                          "survive into the sheet. Used verbatim; --height-frac does not "
                          "participate. Requires --ortho (S05)")
-    ap.add_argument("--set", action="append", default=None,
-                    help="owned 3D set/prop GLB as non-deforming scenery (F-bfac5ade). "
+    ap.add_argument("--set", action="append", default=None,  # F-bfac5ade
+                    help="owned 3D set/prop GLB as non-deforming scenery. "
                          "Appendable; excluded from ortho framing solve; recorded in "
                          "turnaround provenance")
-    ap.add_argument("--engine", default="eevee", choices=("eevee", "cycles"),
-                    help="eevee (default) or cycles (F-787129aa)")
+    ap.add_argument("--engine", default="eevee", choices=("eevee", "cycles"),  # F-787129aa
+                    help="eevee (default) or cycles")
     a = ap.parse_args(argv)
     require_roster_pin(a)
     if not a.roster and not a.glb:
@@ -801,20 +801,34 @@ def resolve_turnaround_subjects(args):
 def load_roster(path):
     """Parse --roster JSON: list of {glb, prefix} (F-7071dc05)."""
     import json as _json
-    with open(path, encoding="utf-8") as fh:
-        raw = _json.load(fh)
+    resolved = os.path.abspath(path)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            raw = _json.load(fh)
+    except (OSError, _json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise RenderTurnaroundGate(
+            f"--roster {path!r} cannot be read ({type(exc).__name__}: {exc})",
+            {"clause": "roster_unreadable", "roster": resolved,
+             "error": type(exc).__name__}) from exc
     if not isinstance(raw, list) or not raw:
         raise RenderTurnaroundGate(
             "--roster must be a non-empty JSON list of {glb, prefix} objects",
             {"clause": "roster_not_a_nonempty_list", "roster": path})
     out = []
     for i, row in enumerate(raw):
-        if not isinstance(row, dict) or "glb" not in row:
+        if (not isinstance(row, dict) or not isinstance(row.get("glb"), str)
+                or not row["glb"].strip()):
             raise RenderTurnaroundGate(
-                f"--roster[{i}] needs a glb path",
+                f"--roster[{i}] needs a non-empty glb string",
                 {"clause": "roster_row_missing_glb", "index": i, "row": row})
-        prefix = row.get("prefix") or f"cast{i}"
-        out.append({"glb": row["glb"], "prefix": str(prefix), "index": i,
+        if "prefix" not in row or row["prefix"] is None:
+            prefix = f"cast{i}"
+        else:
+            raw_prefix = row["prefix"] if isinstance(row["prefix"], str) else str(row["prefix"])
+            prefix = parts.single_path_segment(
+                raw_prefix, "--roster[].prefix", RenderTurnaroundGate,
+                extra={"index": i, "roster": resolved})
+        out.append({"glb": row["glb"], "prefix": prefix, "index": i,
                     "label": row.get("label")})
     return out
 

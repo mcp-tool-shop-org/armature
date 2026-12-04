@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """make_shot_spec — compose E08's shot and write the spec `stage_render` will run.
 
-    python tools/make_shot_spec.py --motion=<walk.motion.json> --glb=<walk.glb>
-                                   --out=specs/E08-bar-approach.json
+    <venv-python> tools/superseded/make_shot_spec.py --motion=<walk.motion.json> --glb=<walk.glb>
+                                                     --out=specs/E08-bar-approach.json
+                                                     [--manifest=<rig_manifest_auto.json>]
 
 Reads the authored ground truth, solves the camera with `armature_core.framing`, and
 emits a shot spec whose `camera.target` and `camera.radius` are **pinned numbers**. No
@@ -17,6 +18,7 @@ doll. E03 pinned target and radius for a different reason and the mechanism is t
 The camera is STATIC. The spec allowed "static or a slight push-in"; a push-in would need
 a per-frame radius, which `stage_render` does not carry, and adding one is a tool change
 this experiment did not ask for. Recorded as a choice, not delivered as a silence.
+Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSON line; evidence.clause is the branch word), 1 on a crash. See README §"Reading a halt" and armature_core.parts.run_tool_main.
 """
 
 import argparse
@@ -24,9 +26,15 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from armature_core import framing, shotspec  # noqa: E402
+from armature_core.errors import ArmatureError  # noqa: E402
+
+
+class ShotSpecComposeError(ArmatureError):
+    """Typed refusal for superseded make_shot_spec.py (F-5d3cee8b)."""
 
 #: The shot, as composed. Every one of these is a decision and belongs in the report.
 #:
@@ -78,13 +86,18 @@ def body_cloud(world, bbox_lo, bbox_hi):
 #: the route line this spells. `description` was absent on all 20 parsers here, so `--help`
 #: could not say what any tool does; it is read off this module's own docstring rather than
 #: retyped, because two spellings of one sentence is how the other one goes stale.
-HELP_PROG = "python tools/superseded/make_shot_spec.py"
+HELP_PROG = "<venv-python> tools/superseded/make_shot_spec.py"
 HELP_DESCRIPTION = ((__doc__ or "").strip().splitlines() or [None])[0]
+HALT_EPILOG = (
+    'Halt contract: exit 0 on success, 2 on a deliberate refusal '
+    '(one <TOOL>_HALT JSON line; evidence.clause is the branch word), '
+    '1 on a crash. See README §"Reading a halt".'
+)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        prog=HELP_PROG, description=HELP_DESCRIPTION,
+        prog=HELP_PROG, description=HELP_DESCRIPTION, epilog=HALT_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--motion", required=True,
                     help="the authored motion record whose ground truth the camera is "
@@ -94,21 +107,63 @@ def main(argv=None):
     ap.add_argument("--out", required=True,
                     help="the shot spec JSON to write. Compensator: delete it; owner: the "
                          "executor session")
+    ap.add_argument("--manifest", default=None,
+                    help="rig manifest JSON supplying bbox.lo / bbox.hi "
+                         "(default: <dirname(--motion)>/../asset/rig_manifest_auto.json)")
     ap.add_argument("--name", default="E08-bar-approach",
                     help="the shot's name inside the spec (default E08-bar-approach)")
     a = ap.parse_args(argv)
 
-    with open(a.motion, encoding="utf-8") as fh:
-        motion = json.load(fh)
+    try:
+        with open(a.motion, encoding="utf-8") as fh:
+            motion = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ShotSpecComposeError(
+            f"--motion {a.motion!r} cannot be read ({type(exc).__name__}: {exc})",
+            {"gate": "INPUT", "andon": "ShotSpecComposeError",
+             "clause": "motion_record_unreadable", "flag": "--motion",
+             "path": os.path.abspath(a.motion), "error": type(exc).__name__}) from exc
+    if not isinstance(motion, dict) or not isinstance(motion.get("ground_truth"), list) or (
+            not isinstance(motion.get("output"), dict)
+            or not isinstance(motion["output"].get("sha256"), str)):
+        raise ShotSpecComposeError(
+            f"--motion {a.motion!r} must carry ground_truth[] and output.sha256",
+            {"gate": "INPUT", "andon": "ShotSpecComposeError",
+             "clause": "motion_record_invalid", "flag": "--motion",
+             "path": os.path.abspath(a.motion)})
     gt = motion["ground_truth"]
     if len(gt) != FRAMES:
-        raise SystemExit(
+        raise ShotSpecComposeError(
             f"the motion record carries {len(gt)} frames and the shot is {FRAMES}; "
-            f"framing a shot against a different performance is not a composition")
+            f"framing a shot against a different performance is not a composition",
+            {"gate": "INPUT", "andon": "ShotSpecComposeError",
+             "clause": "motion_frame_count_mismatch", "frames": len(gt),
+             "expected_frames": FRAMES, "motion": os.path.abspath(a.motion)})
 
-    with open(os.path.join(os.path.dirname(os.path.abspath(a.motion)), os.pardir,
-                           "asset", "rig_manifest_auto.json"), encoding="utf-8") as fh:
-        rig = json.load(fh)
+    manifest_path = (
+        a.manifest if a.manifest
+        else os.path.normpath(
+            os.path.join(os.path.dirname(os.path.abspath(a.motion)), os.pardir,
+                         "asset", "rig_manifest_auto.json"))
+    )
+    try:
+        with open(manifest_path, encoding="utf-8") as fh:
+            rig = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ShotSpecComposeError(
+            f"rig manifest {manifest_path!r} cannot be read ({type(exc).__name__}: {exc}); "
+            f"pass --manifest=<rig_manifest_auto.json> explicitly when it is not beside --motion",
+            {"gate": "INPUT", "andon": "ShotSpecComposeError",
+             "clause": "rig_manifest_unreadable", "flag": "--manifest",
+             "path": os.path.abspath(manifest_path),
+             "error": type(exc).__name__}) from exc
+    if not isinstance(rig, dict) or not isinstance(rig.get("bbox"), dict) or (
+            "lo" not in rig["bbox"] or "hi" not in rig["bbox"]):
+        raise ShotSpecComposeError(
+            f"rig manifest {manifest_path!r} carries no bbox.lo / bbox.hi",
+            {"gate": "INPUT", "andon": "ShotSpecComposeError",
+             "clause": "rig_manifest_missing_bbox", "flag": "--manifest",
+             "path": os.path.abspath(manifest_path)})
     lo, hi = rig["bbox"]["lo"], rig["bbox"]["hi"]
 
     all_points, end_points = [], []
@@ -123,10 +178,13 @@ def main(argv=None):
         WIDTH, HEIGHT, height_frac=HEIGHT_FRAC, end_x_frac=END_X_FRAC,
         target_y_frac=TARGET_Y_FRAC)
     if not sol["in_frame"]:
-        raise SystemExit(
+        raise ShotSpecComposeError(
             f"the solved composition puts part of the performance outside the frame: "
             f"x {sol['achieved']['union_x']} y {sol['achieved']['union_y']}. A shot that "
-            f"clips the performer is not the shot that was blocked.")
+            f"clips the performer is not the shot that was blocked.",
+            {"gate": "FRAMING", "andon": "ShotSpecComposeError",
+             "clause": "performance_outside_the_frame",
+             "achieved": sol["achieved"]})
 
     start_x = framing.project(tuple(gt[0]["world"]["hips"]), sol["target"], sol["radius"],
                               AZIMUTH_DEG, ELEVATION_DEG, LENS_MM, SENSOR_MM,
@@ -159,10 +217,9 @@ def main(argv=None):
         },
         "render": {"engine": "BLENDER_EEVEE", "samples": 1, "filter_size": 0.01,
                    "film_transparent": True},
-        "gates": {"g4_tolerance_px": 2},
     }
     shotspec.normalise_spec(spec)     # refuse to write a spec the renderer would reject
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)) or ".", exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as fh:
         json.dump(spec, fh, indent=2, sort_keys=True)
         fh.write("\n")
@@ -186,4 +243,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from armature_core.parts import run_tool_main  # noqa: E402
+
+    run_tool_main(main, "MAKE_SHOT_SPEC")

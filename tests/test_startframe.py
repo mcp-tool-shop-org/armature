@@ -607,3 +607,63 @@ def test_gate_whole_still_passes_and_still_fires_on_finite_extents():
     assert SF.gate_whole(ok, W, H, margin_px=8)["verdict"].startswith("whole silhouette")
     with pytest.raises(SF.StartFrameGate, match=r"does not clear the frame border"):
         SF.gate_whole(dict(ok, x0=-4.0), W, H, margin_px=8)
+
+
+# ---------------- F-01351b77: silhouette_extent parity with scalar framing.project ------
+
+
+def test_silhouette_extent_matches_scalar_project_across_perspective_and_ortho():
+    target = (0.1, -0.2, 0.8)
+    radius = 3.6
+    pos = framing.camera_position(target, radius, EL, AZ)
+    _, _, back = framing.camera_basis(target, pos)
+    pts = [
+        (0.0, 0.0, 0.0),
+        (0.4, -0.3, 1.6),
+        (-0.35, 0.25, 0.9),
+        tuple(pos[k] + 2.0 * back[k] for k in range(3)),  # behind camera
+    ]
+    pts_arr = np.asarray(pts, dtype=np.float64)
+
+    for ortho_scale in (None, 2.5):
+        ext_list = SF.silhouette_extent(
+            pts, target, radius, AZ, EL, LENS, SENSOR, W, H, ortho_scale=ortho_scale
+        )
+        ext_arr = SF.silhouette_extent(
+            pts_arr, target, radius, AZ, EL, LENS, SENSOR, W, H, ortho_scale=ortho_scale
+        )
+        xs, ys, behind = [], [], 0
+        for p in pts:
+            fx, fy, ok = framing.project(
+                p, target, radius, AZ, EL, LENS, SENSOR, W, H, ortho_scale=ortho_scale
+            )
+            if not ok:
+                behind += 1
+            else:
+                xs.append(fx * W)
+                ys.append(fy * H)
+        assert ext_list["n_behind"] == ext_arr["n_behind"] == behind == 1
+        assert ext_list["n_points"] == ext_arr["n_points"] == len(pts)
+        for ext in (ext_list, ext_arr):
+            assert ext["x0"] == pytest.approx(min(xs), abs=1e-10)
+            assert ext["x1"] == pytest.approx(max(xs), abs=1e-10)
+            assert ext["y0"] == pytest.approx(min(ys), abs=1e-10)
+            assert ext["y1"] == pytest.approx(max(ys), abs=1e-10)
+
+
+def test_silhouette_extent_handles_large_ndarray_and_empty_or_invalid_inputs():
+    rng = np.random.default_rng(7)
+    cloud = rng.uniform(-0.5, 0.5, size=(5000, 3))
+    ext = SF.silhouette_extent(cloud, (0.0, 0.0, 0.0), 6.0, AZ, EL, LENS, SENSOR, W, H)
+    assert ext["n_points"] == 5000
+    assert ext["n_behind"] == 0
+
+    with pytest.raises(SF.StartFrameGate) as exc_empty:
+        SF.silhouette_extent(np.empty((0, 3), dtype=np.float64),
+                             (0.0, 0.0, 0.0), 4.0, AZ, EL, LENS, SENSOR, W, H)
+    assert exc_empty.value.evidence["clause"] == "no_points_given"
+
+    bad = np.array([[0.0, 0.0, 0.0], [1.0, float("nan"), 0.0]], dtype=np.float64)
+    with pytest.raises(SF.StartFrameGate) as exc_nan:
+        SF.silhouette_extent(bad, (0.0, 0.0, 0.0), 4.0, AZ, EL, LENS, SENSOR, W, H)
+    assert exc_nan.value.evidence["clause"] == "point_cloud_not_finite"

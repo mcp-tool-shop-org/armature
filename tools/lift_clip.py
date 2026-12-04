@@ -31,7 +31,7 @@ Two things B1 measured that this stage cannot, and says so instead of pretending
   quantity instead: the ratio of summed rest segment lengths to summed observed segment
   lengths. Bone lengths do not change with pose, so this is a size correction that does not
   need to know what the dancer was doing.
-Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSON line; evidence.clause is the branch word), 1 on a crash. See README §"Reading a halt".
+Halt contract: exit 0 on success, 2 on a deliberate refusal (one LIFT_CLIP_HALT JSON line; evidence.clause is the branch word), 1 on a crash. See README §"Reading a halt".
 """
 
 import argparse
@@ -82,7 +82,7 @@ class DetectionGate(GateFailure):
     gate = "DETECT"
 
 
-def parse_args():
+def parse_args(argv=None):
     ap = argparse.ArgumentParser(
         description="run a generated clip's frames through the detector and the solver. "
                     "There is no ground truth here: every number is a diagnostic",
@@ -99,7 +99,7 @@ def parse_args():
     ap.add_argument("--fps", type=int, default=16,
                     help="the clip's sampling rate (default 16), written into the motion "
                          "record so a later resample knows what it is resampling from")
-    return ap.parse_args()
+    return ap.parse_args(argv)
 
 
 def _sha256(path):
@@ -111,8 +111,22 @@ def _sha256(path):
 
 
 def read_rest(manifest_path):
-    with open(manifest_path, encoding="utf-8") as fh:
-        man = json.load(fh)
+    try:
+        with open(manifest_path, encoding="utf-8") as fh:
+            man = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DetectionGate(
+            f"--manifest {manifest_path!r} could not be read: {exc}",
+            {"gate": "DETECT", "andon": "DetectionGate",
+             "clause": "manifest_unreadable",
+             "path": os.path.abspath(manifest_path),
+             "error": type(exc).__name__}) from exc
+    if not isinstance(man, dict) or not isinstance(man.get("landmarks"), dict):
+        raise DetectionGate(
+            f"--manifest {manifest_path!r} carries no landmarks mapping",
+            {"gate": "DETECT", "andon": "DetectionGate",
+             "clause": "manifest_no_landmarks",
+             "path": os.path.abspath(manifest_path)})
     rest = {}
     for name, rec in man["landmarks"].items():
         p = rec["p"] if isinstance(rec, dict) and "p" in rec else rec
@@ -122,12 +136,33 @@ def read_rest(manifest_path):
 
 
 def detect(frames_dir, model_path, fps):
+    if not os.path.isdir(frames_dir):
+        raise DetectionGate(
+            f"--frames {frames_dir!r} is not a directory",
+            {"gate": "DETECT", "andon": "DetectionGate",
+             "clause": "frames_dir_missing",
+             "frames_dir": os.path.abspath(frames_dir)})
+    if not os.path.isfile(model_path):
+        raise DetectionGate(
+            f"--model {model_path!r} is not a file",
+            {"gate": "DETECT", "andon": "DetectionGate",
+             "clause": "model_file_missing",
+             "model": os.path.abspath(model_path)})
+    names = sorted(
+        f for f in os.listdir(frames_dir)
+        if f.lower().endswith(".png") and f[0].isdigit()
+    )
+    if not names:
+        raise DetectionGate(
+            f"--frames {frames_dir!r} carries no NNNNN.png frames",
+            {"gate": "DETECT", "andon": "DetectionGate",
+             "clause": "no_numbered_frames",
+             "frames_dir": os.path.abspath(frames_dir)})
+
     import mediapipe as mp
     from mediapipe.tasks import python as mp_python
     from mediapipe.tasks.python import vision
 
-    names = sorted(f for f in os.listdir(frames_dir)
-                   if f.lower().endswith(".png") and f[0].isdigit())
     options = vision.PoseLandmarkerOptions(
         base_options=mp_python.BaseOptions(model_asset_path=model_path),
         running_mode=vision.RunningMode.VIDEO, num_poses=1,
@@ -136,8 +171,14 @@ def detect(frames_dir, model_path, fps):
         min_tracking_confidence=TRACKING_CONF,
         output_segmentation_masks=False)
     rows = []
+    t0 = time.monotonic()
+    total = len(names)
     with vision.PoseLandmarker.create_from_options(options) as lm:
         for i, name in enumerate(names):
+            print(
+                f"lift_clip detect {i + 1}/{total}  "
+                f"elapsed {time.monotonic() - t0:.1f}s -> {name}",
+                file=sys.stderr, flush=True)
             image = mp.Image.create_from_file(os.path.join(frames_dir, name))
             res = lm.detect_for_video(image, int(round(i * 1000.0 / fps)))
             fired = bool(res.pose_world_landmarks)
@@ -213,6 +254,13 @@ def pose_invariant_scale(rest, obs_frames):
         got = sum(LS._norm(LS._sub(f[b], f[a])) for a, b in pairs)
         per_frame.append(rest_total / got if got > 0 else None)
     good = [s for s in per_frame if s]
+    if not good:
+        raise DetectionGate(
+            "summed observed bone length is zero on every frame; cannot compute "
+            "pose-invariant scale",
+            {"gate": "DETECT", "andon": "DetectionGate",
+             "clause": "zero_observed_bone_length",
+             "n_frames": len(obs_frames)})
     return float(np.median(good)), per_frame, rest_total
 
 
@@ -292,9 +340,9 @@ def gate_detector_rate(fps):
     return fps
 
 
-def main():
+def main(argv=None):
     started = time.time()
-    a = parse_args()
+    a = parse_args(argv)
 
     # ---- ANDON, before a single frame is opened: the detector's timestamp axis
     #      divides by this rate. See `gate_detector_rate` above.
@@ -302,7 +350,14 @@ def main():
     out = os.path.abspath(a.out)
 
     rest, man = read_rest(a.manifest)
-    diagonal = float(man["bbox"]["diagonal"])
+    try:
+        diagonal = float(man["bbox"]["diagonal"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise DetectionGate(
+            f"--manifest {a.manifest!r} missing valid bbox.diagonal: {exc}",
+            {"gate": "DETECT", "andon": "DetectionGate",
+             "clause": "manifest_missing_bbox_diagonal",
+             "path": os.path.abspath(a.manifest)}) from exc
 
     names, rows = detect(a.frames, a.model, a.fps)
     gate = gate_detection(rows)                        # raises; the halt is the result
@@ -323,6 +378,10 @@ def main():
     scale, per_frame_scale, rest_total = pose_invariant_scale(rest, obs)
     obs_scaled = [{k: LS._scale(v, scale) for k, v in f.items()} for f in obs]
 
+    print(
+        f"lift_clip solve {len(obs_scaled)}/{len(obs_scaled)}  "
+        f"elapsed {time.time() - started:.1f}s",
+        file=sys.stderr, flush=True)
     locals_, roots, rt, lengths, under, cond = [], [], [], [], [], []
     for f in obs_scaled:
         s = LS.solve_frame(rest, f)
@@ -414,36 +473,28 @@ def main():
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "measurement.json"), "w", encoding="utf-8") as fh:
         record.update(runtime_provenance())
-        json.dump(record, fh, indent=2)
+        json.dump(record, fh, indent=2, allow_nan=False)
     with open(os.path.join(out, "detection_raw.json"), "w", encoding="utf-8") as fh:
-        json.dump({"frames": names, "rows": rows}, fh)
+        json.dump({"frames": names, "rows": rows}, fh, allow_nan=False)
     for name, series in (("lifted", locals_), ("lifted_ema", smoothed)):
         with open(os.path.join(out, f"{name}.motion.json"), "w", encoding="utf-8") as fh:
             json.dump({"tool": "lift_clip", "tool_version": TOOL_VERSION,
                        "source": os.path.abspath(a.frames),
                        "ema_alpha": EMA_ALPHA if name.endswith("ema") else None,
                        "frames": [{"frame": i, "local": series[i], "root": roots[i]}
-                                  for i in range(len(series))]}, fh)
+                                  for i in range(len(series))]}, fh, allow_nan=False)
 
     print("LIFT_CLIP_OK " + json.dumps({
         "out": out, "frames": len(rows), "fire_rate": gate["fire_rate"],
         "mean_visibility": gate["mean_visibility_all_landmarks"],
         "scale": round(scale, 5),
         "median_jitter_deg": float(np.median(
-            [v["median_deg"] for v in record["jitter_deg"]["detected"].values()]))}))
+            [v["median_deg"] for v in record["jitter_deg"]["detected"].values()]))},
+        allow_nan=False))
     return 0
 
 
 if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except SystemExit:
-        raise
-    except BaseException as exc:  # noqa: BLE001 - the halt must be legible and loud
-        import traceback
-        traceback.print_exc()
-        detail = getattr(exc, "evidence", None)
-        print("LIFT_CLIP_HALT " + json.dumps({
-            "error": type(exc).__name__, "message": str(exc),
-            "evidence": detail if isinstance(detail, dict) else None}, default=str))
-        sys.exit(2 if isinstance(exc, (GateFailure, ArmatureError)) else 1)
+    from armature_core.parts import run_tool_main  # noqa: E402
+
+    run_tool_main(main, "LIFT_CLIP")

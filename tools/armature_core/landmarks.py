@@ -21,9 +21,20 @@ every downstream gate reports green on: the names check out, the rest pose is pr
 build is deterministic, and the bones are simply in the wrong places.
 """
 
+import math
+
 import numpy as np
 
 from .errors import GateFailure, LandmarkError
+
+
+def _require_finite_verts(verts, where):
+    if not np.isfinite(verts).all():
+        bad = int((~np.isfinite(verts)).any(axis=-1).sum())
+        raise LandmarkError(
+            f"{where}: vertex cloud contains {bad} non-finite vertex/element(s)",
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "vertices_not_finite", "where": where, "n_non_finite": bad})
 
 #: Fraction of total X width below which two X-clusters in a band count as one structure.
 GAP_FRAC = 0.02
@@ -73,6 +84,7 @@ def band_profile(verts, n_bands=200, gap_frac=GAP_FRAC, min_cluster_frac=MIN_CLU
         raise LandmarkError(f"expected an (N, 3) vertex array, got shape {verts.shape}",
             {"gate": None, "andon": "LandmarkError",
              "clause": "vertices_not_n_by_3"})
+    _require_finite_verts(verts, "band_profile")
     if len(verts) < n_bands:
         raise LandmarkError(
             f"{len(verts)} vertices cannot be resolved into {n_bands} bands; "
@@ -330,12 +342,16 @@ def facing(verts, z_ankle, height, z_ground):
     refused, and `foot_margin_fraction` rides the record for the maintainer's eye.
     """
     verts = np.asarray(verts, dtype=np.float64)
+    _require_finite_verts(verts, "facing")
     foot = verts[verts[:, 2] < z_ground + 0.03 * height]
     shin = verts[(verts[:, 2] >= z_ankle) & (verts[:, 2] < z_ankle + 0.05 * height)]
     if len(foot) == 0 or len(shin) == 0:
-        raise LandmarkError("no foot or shin slab to read facing from",
+        raise LandmarkError(
+            f"no foot or shin slab to read facing from "
+            f"(n_foot={len(foot)}, n_shin={len(shin)})",
             {"gate": None, "andon": "LandmarkError",
-             "clause": "no_slab_to_read_facing_from"})
+             "clause": "no_slab_to_read_facing_from",
+             "n_foot": int(len(foot)), "n_shin": int(len(shin))})
     y_shin = float(shin[:, 1].mean())
     fwd = float(foot[:, 1].max()) - y_shin
     back = y_shin - float(foot[:, 1].min())
@@ -450,12 +466,41 @@ def derive_from_imported_sites(sites, character_class="imported_sites"):
             {"gate": None, "andon": "LandmarkError",
              "clause": "character_class_mismatch",
              "character_class": character_class, "adapter": "imported_sites"})
+    if not isinstance(sites, dict):
+        raise LandmarkError(
+            f"imported_sites expected a dict mapping site names to coordinates, got "
+            f"{type(sites).__name__}",
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "imported_sites_not_a_dict",
+             "got_type": type(sites).__name__})
     if not sites:
         raise LandmarkError(
             "imported_sites adapter was given an empty site table",
             {"gate": None, "andon": "LandmarkError",
              "clause": "imported_sites_empty"})
-    marks = {k: tuple(float(c) for c in v) for k, v in sites.items()}
+    marks = {}
+    for k, v in sites.items():
+        ok = (
+            hasattr(v, "__len__")
+            and not isinstance(v, (str, bytes, dict))
+            and len(v) == 3
+        )
+        coords = None
+        if ok:
+            try:
+                vals = (v[0], v[1], v[2])
+                if not any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in vals):
+                    fvals = (float(vals[0]), float(vals[1]), float(vals[2]))
+                    if all(math.isfinite(c) for c in fvals):
+                        coords = fvals
+            except (TypeError, ValueError, OverflowError):
+                coords = None
+        if coords is None:
+            raise LandmarkError(
+                f"imported site {k!r} coordinate {v!r} is not a finite 3-vector",
+                {"gate": None, "andon": "LandmarkError",
+                 "clause": "imported_site_not_finite", "site": k, "value": repr(v)})
+        marks[k] = coords
     prov = {k: "MEASURED(imported_sites)" for k in marks}
     return _landmark_dict_shape(marks, prov, character_class)
 
@@ -481,6 +526,7 @@ def derive_proportion_fallback(verts, character_class="proportion_fallback"):
             {"gate": None, "andon": "LandmarkError",
              "clause": "proportion_fallback_bad_cloud",
              "shape": list(verts.shape)})
+    _require_finite_verts(verts, "derive_proportion_fallback")
     lo, hi = verts.min(axis=0), verts.max(axis=0)
     mid = 0.5 * (lo + hi)
     h = float(hi[2] - lo[2])
@@ -518,7 +564,7 @@ def derive_proportion_fallback(verts, character_class="proportion_fallback"):
     box = {"lo": lo.tolist(), "hi": hi.tolist(), "height": h, "width": w}
     return _landmark_dict_shape(
         marks, prov, character_class,
-        extra={"box": box, "facing": {"facing_y_sign": 1.0, "left_x_sign": 1.0},
+        extra={"box": box, "facing": {"facing_y_sign": 1.0, "left_x_sign": -1.0},
                "regions": {"x_centreline": float(mid[0])}, "n_bands": None})
 
 
@@ -582,9 +628,12 @@ def derive(verts, n_bands=200, character_class="mannequin_balls", imported_sites
     leg_widths = [(i, max(c["x_hi"] - c["x_lo"] for c in bands[i]["clusters"]))
                   for i in range(l0, l1) if bands[i]["clusters"]]
     if len(leg_widths) < 4:
-        raise LandmarkError("too few leg-only bands to locate an ankle",
+        raise LandmarkError(
+            f"too few leg-only bands to locate an ankle "
+            f"(got {len(leg_widths)}, need at least 4)",
             {"gate": None, "andon": "LandmarkError",
-             "clause": "too_few_leg_bands_for_an_ankle"})
+             "clause": "too_few_leg_bands_for_an_ankle",
+             "n_leg_bands": int(len(leg_widths)), "min_leg_bands": 4})
     shin_ref = float(np.median([w for _, w in leg_widths[len(leg_widths) // 2:]]))
     flare = [i for i, w in leg_widths if w >= 1.6 * shin_ref]
     i_ankle = (max(flare) + 1) if flare else leg_widths[0][0]
@@ -675,7 +724,7 @@ def derive(verts, n_bands=200, character_class="mannequin_balls", imported_sites
     put("crotch", (trunk_x_at(z_crotch), y_trunk, z_crotch),
         "MEASURED — band where the two legs merge; x from the trunk column's own centroid")
     put("neck_base", (trunk_x_at(z_neck_base), y_trunk, z_neck_base),
-        "MEASURED — lowest band above the neck minimum at ≥2× its width; x from the "
+        "MEASURED — highest band below the neck minimum at >=2x its width; x from the "
         "trunk column's own centroid")
     put("head_base", (trunk_x_at(z_head_base), y_trunk, z_head_base),
         "MEASURED — lowest band above the neck minimum at ≥2× its width; x from the "
@@ -703,7 +752,8 @@ def derive(verts, n_bands=200, character_class="mannequin_balls", imported_sites
                 f"side {side}: arm trace has {len(arm)} bands and leg trace {len(leg)}; "
                 f"a limb centreline read off fewer than four bands is noise",
                 {"gate": None, "andon": "LandmarkError",
-                 "clause": "limb_trace_too_short"})
+                 "clause": "limb_trace_too_short",
+                 "side": side, "arm_bands": int(len(arm)), "leg_bands": int(len(leg))})
         arm, arm_health = _prune_discontinuities(arm, f"arm_{side}")
         leg, leg_health = _prune_discontinuities(leg, f"leg_{side}")
         traces[f"arm_{side}"], traces[f"leg_{side}"] = arm, leg
@@ -847,7 +897,23 @@ def cross_section_radius(derived, trace_key, z_lo, z_hi):
     length in metres must not enter here, because a global constant must not govern a local
     feature.
     """
-    trace = (derived.get("traces") or {}).get(trace_key) or []
+    for name, val in (("z_lo", z_lo), ("z_hi", z_hi)):
+        if isinstance(val, bool) or type(val).__name__ == "bool_":
+            fv = float("nan")
+        else:
+            try:
+                fv = float(val)
+            except (TypeError, ValueError, OverflowError):
+                fv = float("nan")
+        if not math.isfinite(fv):
+            raise LandmarkError(
+                f"cross_section_radius {name}={val!r} is not finite",
+                {"gate": None, "andon": "LandmarkError",
+                 "clause": "cross_section_z_not_finite",
+                 "trace": trace_key, "param": name, "value": repr(val)})
+    z_lo, z_hi = float(z_lo), float(z_hi)
+    traces = derived.get("traces") if isinstance(derived, dict) else None
+    trace = (traces or {}).get(trace_key) or []
     if not trace:
         raise LandmarkError(f"no trace {trace_key!r} to size a bone against",
             {"gate": None, "andon": "LandmarkError",

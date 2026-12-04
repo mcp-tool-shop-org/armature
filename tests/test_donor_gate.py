@@ -30,7 +30,7 @@ needs_probe = pytest.mark.skipif(
     reason="the 2026-08-11 probe frames are not present; outputs/ is out of git")
 
 
-def _rows(ankle_xy, n=10, fired=True):
+def _rows(ankle_xy, n=6, fired=True):
     """Detection rows with both ankles at a given image position on every frame."""
     rows = []
     for i in range(n):
@@ -78,7 +78,7 @@ def test_it_fires_on_the_probe_that_made_it_necessary():
     motion = DG.mean_consecutive_frame_difference(
         DG.frame_paths(os.path.join(PROBE, "lossless")))
     with pytest.raises(DG.DonorGate) as e:
-        DG.gate_donor(motion, DG.ankle_framing(_rows((0.5, 1.4))))
+        DG.gate_donor(motion, DG.ankle_framing(_rows((0.5, 1.4), n=motion["n_frames"])))
     assert "motion" in str(e.value) and "framing" in str(e.value)
 
 
@@ -173,16 +173,16 @@ def test_the_framing_threshold_bites_at_the_stated_number():
             for a in ("left_ankle", "right_ankle"):
                 rows[i]["image"][LS.POSE_LANDMARKS.index(a)] = (0.5, 1.3)
         return rows
-    good = _clip_free_motion()
+    good = _clip_free_motion(n=10)
     DG.gate_donor(good, DG.ankle_framing(rows_with(8)))
     with pytest.raises(DG.DonorGate, match=r"\[DONOR\] framing: ankles inside the image on at most 70\.0%"):
         DG.gate_donor(good, DG.ankle_framing(rows_with(7)))
 
 
-def _clip_free_motion():
+def _clip_free_motion(n=6):
     """A motion record that comfortably passes, so framing is the only variable."""
-    return {"unit": "test", "n_frames": 6, "n_pairs": 5, "mean": 9.0, "max": 9.0,
-            "min": 9.0, "per_pair": [9.0] * 5}
+    return {"unit": "test", "n_frames": n, "n_pairs": max(0, n - 1), "mean": 9.0, "max": 9.0,
+            "min": 9.0, "per_pair": [9.0] * max(0, n - 1)}
 
 
 # ------------------------------------------------------------------ the two readings
@@ -200,7 +200,7 @@ def test_one_ankle_in_frame_is_not_enough():
     assert f["both_ankles_in_image"] == 0.0
     assert f["either_ankle_in_image"] == 1.0
     with pytest.raises(DG.DonorGate, match=r"\[DONOR\] framing: ankles inside the image on at most 0\.0%"):
-        DG.gate_donor(_clip_free_motion(), f)
+        DG.gate_donor(_clip_free_motion(n=10), f)
 
 
 def test_the_exact_count_is_reported_not_an_arithmetic_bound():
@@ -353,7 +353,7 @@ def test_a_clip_observed_on_three_of_sixty_five_frames_fails_the_framing_clause(
     assert f["n_frames_detector_fired"] == 3
     assert f["both_ankles_in_image"] == pytest.approx(3 / 65)
     with pytest.raises(DG.DonorGate) as exc:
-        DG.gate_donor(_clip_free_motion(), f)
+        DG.gate_donor(_clip_free_motion(n=65), f)
     assert "framing" in str(exc.value)
 
 
@@ -476,3 +476,66 @@ def test_the_png_population_rule_is_the_one_its_producer_and_consumers_use():
     # both landed in wave 10, so the ratchet reads EMPTY and a new case-sensitive site fails here.
     assert sorted(case_sensitive) == [], case_sensitive
     assert len(case_insensitive) >= 25, len(case_insensitive)
+
+
+def test_donor_gate_wraps_missing_dirs_corrupt_pngs_and_bad_detection_files(tmp_path):
+    """F-53847d45: frame_paths, mean_consecutive_frame_difference, and load_detection_rows raise DonorGate."""
+    with pytest.raises(DG.DonorGate) as missing_dir:
+        DG.frame_paths(str(tmp_path / "no_frames_dir"))
+    assert missing_dir.value.evidence["clause"] == "unreadable_gate_input"
+
+    bad_frames = tmp_path / "bad_frames"
+    bad_frames.mkdir()
+    p0 = bad_frames / "00000.png"
+    p1 = bad_frames / "00001.png"
+    _png(p0, 0)
+    p1.write_bytes(b"not-a-png")
+    with pytest.raises(DG.DonorGate) as bad_img:
+        DG.mean_consecutive_frame_difference([str(p0), str(p1)])
+    assert bad_img.value.evidence["clause"] == "unreadable_gate_input"
+
+    with pytest.raises(DG.DonorGate) as miss_det:
+        DG.load_detection_rows(str(tmp_path / "missing_det.json"))
+    assert miss_det.value.evidence["clause"] == "unreadable_gate_input"
+
+    bad_utf8 = tmp_path / "bad_utf8.json"
+    bad_utf8.write_bytes(b"\xff\xfe")
+    with pytest.raises(DG.DonorGate) as utf_det:
+        DG.load_detection_rows(str(bad_utf8))
+    assert utf_det.value.evidence["clause"] == "unreadable_gate_input"
+
+    bad_json = tmp_path / "bad_json.json"
+    bad_json.write_text("{corrupt", encoding="utf-8")
+    with pytest.raises(DG.DonorGate) as json_det:
+        DG.load_detection_rows(str(bad_json))
+    assert json_det.value.evidence["clause"] == "unreadable_gate_input"
+
+
+def test_donor_gate_defensive_none_generator_superscript_and_pathlike(tmp_path):
+    """F-7fbd792c & F-e62b5874: frame_paths(None), Unicode superscripts, generator rows, and Path detection."""
+    for bad_dir in (None, "", 123):
+        with pytest.raises(DG.DonorGate) as dir_exc:
+            DG.frame_paths(bad_dir)
+        assert dir_exc.value.evidence["clause"] == "unreadable_gate_input"
+
+    sup_dir = tmp_path / "sup_frames"
+    sup_dir.mkdir()
+    _png(sup_dir / "00000.png", 0)
+    _png(sup_dir / "\u00b2.png", 10)
+    with pytest.raises(DG.DonorGate) as sup_exc:
+        DG.frame_paths(sup_dir)
+    assert sup_exc.value.evidence["clause"] == "frames_not_numerically_named"
+
+    rows = _rows((0.5, 0.5), n=5)
+    framing_gen = DG.ankle_framing(r for r in rows)
+    assert framing_gen["n_frames_considered"] == 5
+    assert framing_gen["both_ankles_in_image"] == 1.0
+
+    clip_dir = tmp_path / "clip_frames"
+    clip_dir.mkdir()
+    for i in range(4):
+        _png(clip_dir / f"{i:05d}.png", i * 40)
+    det_path = tmp_path / "det_path.json"
+    det_path.write_text(json.dumps(_rows((0.5, 0.5), n=4)), encoding="utf-8")
+    ev = DG.check_donor_clip(clip_dir, det_path)
+    assert ev["gate"] == "DONOR"

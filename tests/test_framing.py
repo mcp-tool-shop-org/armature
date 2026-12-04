@@ -372,3 +372,158 @@ def test_bisect_still_refuses_an_unreachable_bracket_and_still_solves_a_reachabl
     with pytest.raises(framing.FramingError,
                        match=r"the requested framing is not reachable"):
         framing._bisect(lambda t: t, 0.0, 1.0, 5.0)
+
+
+# ---------------- F-01351b77: vectorized project_points and bisection caching -----------
+
+
+def test_project_points_matches_scalar_project_perspective_and_ortho():
+    """Batch `framing.project_points` agrees with scalar `framing.project` within 1e-11
+    for both perspective and orthographic cameras, including behind-camera points."""
+    import numpy as np
+
+    target = (0.3, -1.1, 0.4)
+    radius = 4.2
+    az, el = 205.0, 12.0
+    pos = framing.camera_position(target, radius, el, az)
+    right, up, back = framing.camera_basis(target, pos)
+
+    # Mix in-front points, near-plane boundary points (z just below and above -1e-9),
+    # and behind-camera points.
+    points = [
+        target,
+        tuple(target[k] + 0.4 * right[k] - 0.25 * up[k] for k in range(3)),
+        tuple(target[k] - 0.6 * right[k] + 0.5 * up[k] - 0.3 * back[k] for k in range(3)),
+        tuple(target[k] + 1.2 * right[k] - 0.8 * up[k] + 0.7 * back[k] for k in range(3)),
+        tuple(pos[k] - 2e-9 * back[k] + 0.1 * right[k] for k in range(3)),  # in front
+        tuple(pos[k] - 5e-10 * back[k] + 0.1 * right[k] for k in range(3)),
+        pos,
+        tuple(pos[k] + 1.5 * back[k] for k in range(3)),
+    ]
+
+    for ortho_scale in (None, 3.5):
+        for w, h in ((832, 480), (480, 832)):
+            u_arr, v_arr, front_arr = framing.project_points(
+                points, target, radius, az, el, LENS, SENSOR, w, h, ortho_scale=ortho_scale
+            )
+            u_np, v_np, front_np = framing.project_points(
+                np.asarray(points, dtype=np.float64),
+                target, radius, az, el, LENS, SENSOR, w, h, ortho_scale=ortho_scale
+            )
+            assert u_arr.dtype == np.float64 and v_arr.dtype == np.float64
+            assert front_arr.dtype == bool
+            assert len(u_arr) == len(points)
+            assert np.array_equal(front_arr, front_np)
+            assert np.allclose(u_arr[front_arr], u_np[front_np], atol=1e-14, rtol=0.0)
+            assert np.allclose(v_arr[front_arr], v_np[front_arr], atol=1e-14, rtol=0.0)
+
+            for idx, pt in enumerate(points):
+                sx, sy, s_ok = framing.project(
+                    pt, target, radius, az, el, LENS, SENSOR, w, h, ortho_scale=ortho_scale
+                )
+                assert bool(front_arr[idx]) is s_ok
+                if s_ok:
+                    # Near the 1e-9 pinhole plane (idx == 4), 1/z ~ 5e8 amplifies float64
+                    # cancellation in (pt - pos); verify relative agreement there and
+                    # <= 1e-11 absolute agreement across all normal-depth points.
+                    if idx == 4 and ortho_scale is None:
+                        assert float(u_arr[idx]) == pytest.approx(sx, rel=1e-7)
+                        assert float(v_arr[idx]) == pytest.approx(sy, rel=1e-7)
+                    else:
+                        assert abs(float(u_arr[idx]) - sx) <= 1e-11
+                        assert abs(float(v_arr[idx]) - sy) <= 1e-11
+                else:
+                    assert math.isnan(float(u_arr[idx]))
+                    assert math.isnan(float(v_arr[idx]))
+
+
+def test_project_points_empty_cloud_validates_camera_and_returns_empty_arrays():
+    import numpy as np
+
+    u, v, ok = framing.project_points([], (0.0, 0.0, 0.0), 4.0, 205.0, 6.0, LENS, SENSOR, W, H)
+    assert len(u) == 0 and len(v) == 0 and len(ok) == 0
+    assert u.dtype == np.float64 and v.dtype == np.float64 and ok.dtype == bool
+
+
+@pytest.mark.parametrize("kwargs,expected_clause,msg_needle", [
+    ({"target": (float("nan"), 0.0, 0.0)}, "camera_position_target_not_finite", None),
+    ({"radius": float("nan")}, "camera_position_scalar_not_finite", None),
+    ({"elevation_deg": 90.0}, None, "up vector is undefined"),
+    ({"radius": 0.0}, None, "zero-length direction"),
+    ({"lens_mm": -50.0}, "lens_mm_not_finite_and_positive", None),
+    ({"sensor_mm": 0.0}, "sensor_mm_not_finite_and_positive", None),
+    ({"width": 0}, "frame_size_not_positive", None),
+    ({"ortho_scale": -1.0}, "ortho_scale_not_positive", None),
+    ({"lens_mm": 1e300, "sensor_mm": 1e-300}, "fov_tan_not_positive", None),
+])
+def test_project_points_preserves_framing_error_clauses(kwargs, expected_clause, msg_needle):
+    """Camera validation clauses match scalar `framing.project` identically, even when points are behind."""
+    base = {
+        "target": (0.0, 0.0, 0.0), "radius": 4.0, "azimuth_deg": 205.0,
+        "elevation_deg": 6.0, "lens_mm": LENS, "sensor_mm": SENSOR,
+        "width": W, "height": H, "ortho_scale": None,
+    }
+    params = dict(base, **kwargs)
+    with pytest.raises(framing.FramingError) as exc_batch:
+        framing.project_points([(0.0, 0.0, 0.0)], **params)
+    with pytest.raises(framing.FramingError) as exc_scalar:
+        framing.project((0.0, 0.0, 0.0), **params)
+    assert exc_batch.value.evidence["clause"] == exc_scalar.value.evidence["clause"]
+    if expected_clause is not None:
+        assert exc_batch.value.evidence["clause"] == expected_clause
+    if msg_needle is not None:
+        assert msg_needle in str(exc_batch.value)
+
+
+def test_project_points_refuses_bad_point_clouds():
+    import numpy as np
+
+    for bad in (
+        [(0.0, float("nan"), 0.0)],
+        [(0.0, 0.0, True)],
+        [(0.0, 0.0)],
+        np.array([[0.0, 0.0, float("inf")]]),
+        np.array([[True, False, True]]),
+        np.zeros((2, 2)),
+    ):
+        with pytest.raises(framing.FramingError) as exc:
+            framing.project_points(bad, (0.0, 0.0, 0.0), 4.0, 205.0, 6.0, LENS, SENSOR, W, H)
+        assert exc.value.evidence["clause"] == "point_cloud_not_finite"
+
+
+def test_bisect_caches_flo_without_re_evaluating_lo():
+    """`_bisect` evaluates f(lo) once at entry and only evaluates f(mid) per iteration."""
+    calls = []
+
+    def fn(t):
+        calls.append(t)
+        return t * t
+
+    got = framing._bisect(fn, 0.0, 2.0, 1.0, iters=40)
+    assert got == pytest.approx(1.0, abs=1e-10)
+    # 2 endpoint checks (lo, hi) + 40 midpoint evaluations = 42 calls total (not 82).
+    assert len(calls) == 42
+
+
+def test_solve_camera_and_solve_path_accept_numpy_clouds():
+    import numpy as np
+
+    pts_list = list(_C8)
+    pts_arr = np.asarray(pts_list, dtype=np.float64)
+    sol_list = framing.solve_camera(pts_list, pts_list, 205.0, 6.0, LENS, SENSOR, W, H, 0.8, 0.5)
+    sol_arr = framing.solve_camera(pts_arr, pts_arr, 205.0, 6.0, LENS, SENSOR, W, H, 0.8, 0.5)
+    assert sol_arr["radius"] == pytest.approx(sol_list["radius"], abs=1e-12)
+    assert sol_arr["target"] == pytest.approx(sol_list["target"], abs=1e-12)
+
+    keys = [
+        {"frame": 0, "azimuth_deg": 205.0, "elevation_deg": 6.0,
+         "radius": sol_arr["radius"], "target": sol_arr["target"]},
+        {"frame": 3, "azimuth_deg": 225.0, "elevation_deg": 6.0,
+         "radius": sol_arr["radius"], "target": sol_arr["target"]},
+    ]
+    p_list = framing.solve_path(pts_list, keys, LENS, SENSOR, W, H, require_in_frame=False)
+    p_arr = framing.solve_path(pts_arr, keys, LENS, SENSOR, W, H, require_in_frame=False)
+    assert len(p_arr["frames"]) == len(p_list["frames"]) == 4
+    for a, b in zip(p_list["frames"], p_arr["frames"]):
+        assert a["achieved"]["union_x"] == pytest.approx(b["achieved"]["union_x"], abs=1e-12)
+        assert a["achieved"]["union_y"] == pytest.approx(b["achieved"]["union_y"], abs=1e-12)

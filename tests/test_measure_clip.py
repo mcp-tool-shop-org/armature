@@ -41,6 +41,7 @@ def test_main_writes_measurements_and_prints_the_ok_sentinel(tmp_path, capsys):
 
 def test_a_missing_frames_dir_raises_before_writing(tmp_path):
     out = tmp_path / "m.json"
-    with pytest.raises(Exception):
+    with pytest.raises(MC.ClipMeasureError) as exc:
         MC.main([f"--frames={tmp_path / 'missing'}", f"--out={out}"])
+    assert exc.value.evidence["clause"] == "frames_dir_is_not_a_directory"
     assert not out.exists()

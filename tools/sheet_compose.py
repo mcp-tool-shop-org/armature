@@ -46,6 +46,7 @@ Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSO
 """
 
 import json
+import math
 import os
 import sys
 
@@ -54,6 +55,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from armature_core.errors import ArmatureError  # noqa: E402
+from armature_core.parts import single_path_segment  # noqa: E402
 from armature_core.shotdiag import (  # noqa: E402
     FOLLOWED_NO_THRESHOLD,
     FLOOR_NOTE,
@@ -310,23 +312,23 @@ def load_rgb_over_plate(path, plate=SHEET_PLATE):
     the author made invisible. This composites through the alpha, like the five copies it
     replaces — the difference is that the plate is named, returned, and printable.
     """
-    im = Image.open(path)
-    if im.mode == "1":
-        # A bilevel mask. `make_sheet` special-cased this before routing here.
-        im = im.convert("L")
-    if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
-        src = im.convert("RGBA")
-        flat = Image.new("RGB", src.size, tuple(int(v) for v in plate))
-        flat.paste(src, mask=src.split()[3])
-        return flat, {
-            "plate_rgb_srgb": [int(v) for v in plate],
-            "alpha_disposition": (f"composited over the named sheet plate "
-                                  f"{tuple(int(v) for v in plate)}"),
+    with Image.open(path) as im:
+        if im.mode == "1":
+            # A bilevel mask. `make_sheet` special-cased this before routing here.
+            im = im.convert("L")
+        if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
+            src = im.convert("RGBA")
+            flat = Image.new("RGB", src.size, tuple(int(v) for v in plate))
+            flat.paste(src, mask=src.split()[3])
+            return flat, {
+                "plate_rgb_srgb": [int(v) for v in plate],
+                "alpha_disposition": (f"composited over the named sheet plate "
+                                      f"{tuple(int(v) for v in plate)}"),
+            }
+        return im.convert("RGB"), {
+            "plate_rgb_srgb": None,
+            "alpha_disposition": "no alpha channel in the source",
         }
-    return im.convert("RGB"), {
-        "plate_rgb_srgb": None,
-        "alpha_disposition": "no alpha channel in the source",
-    }
 
 
 def frames_by_number(names, *, where, what="frame(s)", exc=SheetPopulationError,
@@ -362,13 +364,18 @@ def frames_by_number(names, *, where, what="frame(s)", exc=SheetPopulationError,
     numbered = [n for n in names if os.path.splitext(str(n))[0].isdigit()]
     unexpected = [n for n in names if n not in set(numbered)]
     if unexpected:
+        ev_unexpected = {"andon": exc.__name__,
+                         "clause": "stray_png_in_the_frame_population"}
+        ev_unexpected.update(evidence or {})
+        ev_unexpected.update(
+            gate="FRAMES", where=str(where),
+            unexpected=[str(u) for u in unexpected],
+            frames=sorted(str(n) for n in numbered))
         raise exc(
             f"{where} holds {len(unexpected)} PNG(s) that are not numbered {what} "
             f"({', '.join(str(u) for u in unexpected[:8])}); a stray sorts into the "
             f"population and is drawn as a tile of the run under a caption naming a frame",
-            dict(evidence or {}, gate="FRAMES", where=str(where),
-                 unexpected=[str(u) for u in unexpected],
-                 frames=sorted(str(n) for n in numbered)))
+            ev_unexpected)
     return {int(os.path.splitext(str(n))[0]): n for n in numbered}
 
 
@@ -399,6 +406,8 @@ def require_frames(requested, population, *, what, where, exc=SheetPopulationErr
     if numbers is not None:
         ev["frame_numbers"] = sorted(int(v) for v in numbers)[:64]
     if missing or not n or not requested:
+        ev["andon"] = exc.__name__
+        ev["clause"] = "requested_frames_missing"
         raise exc(
             f"{where} holds {n} {what} and frame(s) {missing} of the requested "
             f"{requested} are not among them; a panel built from whichever of them happen "
@@ -508,7 +517,8 @@ def resolve_font_path(name):
         f"no permitted typeface for {name!r}. Tried {', '.join(faces)} under "
         f"{', '.join(dirs) or '(no directories)'}.{note} Set {FONT_ENV} to a directory "
         f"holding one of them, or install an SIL OFL face (Liberation, Noto)",
-        {"requested": name, "faces_tried": list(faces), "directories": list(dirs),
+        {"gate": "FONT", "andon": "FontError", "clause": "no_permitted_typeface",
+         "requested": name, "faces_tried": list(faces), "directories": list(dirs),
          "found_but_licence_unverified": seen_unverified},
     )
 
@@ -533,23 +543,149 @@ def max_text_width(pairs):
     return max(widths) if widths else 0.0
 
 
+def text_line_height(face, pad=4):
+    """Vertical line step in pixels for a loaded Pillow font, covering ascent and descent."""
+    try:
+        ascent, descent = face.getmetrics()
+        return max(1, int(ascent + descent + pad))
+    except AttributeError:
+        box = ImageDraw.Draw(Image.new("RGB", (1, 1))).textbbox((0, 0), "Agypq", font=face)
+        return max(1, int(box[3] - box[1] + pad))
+
+
+def wrap_text_to_width(text, face, max_w):
+    """Word-wrap `text` into lines whose rendered width under `face` stays within `max_w`."""
+    words = str(text).split()
+    if not words:
+        return [""]
+    ruler = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    lines, cur = [], words[0]
+    for word in words[1:]:
+        cand = f"{cur} {word}"
+        if ruler.textlength(cand, font=face) <= max_w:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = word
+    lines.append(cur)
+    return lines
+
+
+def panel_col_stride(panel_w, label, face, pad=PAD, label_offset=6):
+    """Horizontal stride for one panel so long labels never collide with the next panel."""
+    if not label:
+        return panel_w + pad
+    lw = math.ceil(max_text_width([(label, face)]))
+    if lw <= panel_w + pad - label_offset:
+        return panel_w + pad
+    return max(panel_w, lw + label_offset) + pad
+
+
+def row_layout_width(panels, face, pad=PAD, label_offset=6):
+    """Total row width including padding and final-panel label margin."""
+    x = pad
+    right = pad
+    for im, label in panels:
+        if label:
+            lw = math.ceil(max_text_width([(label, face)]))
+            right = max(right, x + label_offset + lw + pad)
+        x += panel_col_stride(im.width, label, face, pad=pad, label_offset=label_offset)
+        right = max(right, x)
+    return right
+
+
 def _panel(spec):
-    im = Image.open(spec["body"]).convert("RGBA")
+    with Image.open(spec["body"]) as src:
+        im = src.convert("RGBA")
     if spec.get("overlay"):
-        ov = Image.open(spec["overlay"]).convert("RGBA")
+        with Image.open(spec["overlay"]) as ov_src:
+            ov = ov_src.convert("RGBA")
         alpha = float(spec.get("overlay_alpha", 0.92))
         ov.putalpha(ov.getchannel("A").point(lambda v: int(v * alpha)))
         im = Image.alpha_composite(im, ov)
     return im.convert("RGB")
 
 
-def main():
-    spec = json.load(open(sys.argv[1], encoding="utf-8"))
+def help_text():
+    """`--help` output for sheet_compose (F-26d788b8 / F-f31fc12f)."""
+    headline = ((__doc__ or "").strip().splitlines() or [None])[0]
+    return "\n".join([
+        "usage: <venv-python> tools/sheet_compose.py <out-dir>/panels.json",
+        "",
+        headline,
+        "",
+        "arguments:",
+        "  <panels.json>  rows-schema panel layout JSON written by make_rig_sheet,",
+        "                 make_skeleton_sheet, make_binding_sheet, or make_parts_sheet.",
+        f"                 Override typeface search with ${FONT_ENV}.",
+    ])
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else list(argv)
+    if any(str(t) in ("--help", "-h") for t in args):
+        print(help_text())
+        raise SystemExit(0)
+    if not args or not str(args[0]).strip():
+        raise SheetPopulationError(
+            "sheet_compose expects <panels.json> as its argument",
+            {"gate": "ARGS", "andon": "SheetPopulationError",
+             "clause": "sheet_spec_path_missing"})
+    if len(args) > 1:
+        raise SheetPopulationError(
+            f"sheet_compose takes a single <panels.json> path; got {len(args)} "
+            f"arguments ({args!r})",
+            {"gate": "ARGS", "andon": "SheetPopulationError",
+             "clause": "unexpected_extra_arguments",
+             "argv": [str(t) for t in args]})
+    spec_path = args[0]
+    try:
+        with open(spec_path, encoding="utf-8") as fh:
+            spec = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise SheetPopulationError(
+            f"spec {spec_path!r} cannot be read ({type(exc).__name__}: {exc})",
+            {"gate": "INPUT", "andon": "SheetPopulationError",
+             "clause": "sheet_spec_unreadable",
+             "path": os.path.abspath(spec_path), "error": type(exc).__name__}) from exc
+    if not isinstance(spec, dict):
+        raise SheetPopulationError(
+            f"spec {spec_path!r} must be a JSON object, got {type(spec).__name__}",
+            {"gate": "INPUT", "andon": "SheetPopulationError",
+             "clause": "sheet_spec_not_a_mapping",
+             "path": os.path.abspath(spec_path), "read_as": type(spec).__name__})
+    raw_rows = spec.get("rows")
+    if not isinstance(raw_rows, list) or not raw_rows:
+        raise SheetPopulationError(
+            f"spec {spec_path!r} has no rows to compose",
+            {"gate": "INPUT", "andon": "SheetPopulationError",
+             "clause": "sheet_rows_empty", "path": os.path.abspath(spec_path)})
+    for idx, r in enumerate(raw_rows):
+        if not isinstance(r, dict) or not isinstance(r.get("panels"), list) or not r["panels"]:
+            raise SheetPopulationError(
+                f"spec {spec_path!r} row[{idx}] must carry a non-empty `panels` list",
+                {"gate": "INPUT", "andon": "SheetPopulationError",
+                 "clause": "sheet_rows_empty", "path": os.path.abspath(spec_path),
+                 "row_index": idx})
+    if not isinstance(spec.get("title"), str) or not isinstance(spec.get("out"), str):
+        raise SheetPopulationError(
+            f"spec {spec_path!r} must declare string `title` and `out` fields",
+            {"gate": "INPUT", "andon": "SheetPopulationError",
+             "clause": "sheet_spec_missing_keys", "path": os.path.abspath(spec_path)})
+
+    out_dir = spec["out"]
+    raw_filename = spec.get("filename")
+    filename = "sheet.png" if raw_filename is None else raw_filename
+    single_path_segment(
+        filename if isinstance(filename, str) else str(filename),
+        "spec.filename", SheetPopulationError,
+        extra={"out": out_dir})
+
     f_title, f_row, f_lab = (_font("arialbd.ttf", 44), _font("arialbd.ttf", 30),
                              _font("arial.ttf", 26))
 
-    rows = [(r["title"], [(_panel(p), p.get("label", "")) for p in r["panels"]])
-            for r in spec["rows"]]
+    rows = [(r.get("title", ""), [(_panel(p), p.get("label", "")) for p in r["panels"]])
+            for r in raw_rows]
 
     # The sheet is as wide as its widest ROW **or its longest line of text**. Sizing to the
     # panels alone silently crops every title and label that overruns them, which on a sheet
@@ -560,7 +696,7 @@ def main():
         + [(t, f_row) for t, _ in rows]
         + [(lab, f_lab) for _, panels in rows for _, lab in panels])
     width = max(
-        max(PAD + sum(im.width + PAD for im, _ in panels) for _, panels in rows),
+        max(row_layout_width(panels, f_lab, pad=PAD) for _, panels in rows),
         int(PAD + text_w + PAD) + 6)
     # A ROW is as tall as its tallest panel, not as its first. Panels are pasted at their
     # rendered size and never resampled (the rule this module exists for), so a row whose
@@ -583,15 +719,14 @@ def main():
             sheet.paste(im, (x, y))
             if label:
                 d.text((x + 6, y + row_h + 12), label, font=f_lab, fill=SUB)
-            x += im.width + PAD
+            x += panel_col_stride(im.width, label, f_lab, pad=PAD)
         y += row_h + LABEL_H + PAD
 
     # Scripts create their own output directories — two facet runs died on this, and a
     # compose step should not depend on whichever renderer happened to run first.
-    out_dir = spec["out"]
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, spec.get("filename", "sheet.png"))
+    path = os.path.join(out_dir, filename)
     sheet.save(path)
     # Its OWN token -- see make_cast_sheet for the four-way collision this retires.
     print(f"SHEET_COMPOSE_OK {path} font={f_lab.path}")
