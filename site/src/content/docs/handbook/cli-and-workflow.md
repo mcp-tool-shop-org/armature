@@ -1,0 +1,202 @@
+---
+title: CLI & workflow
+description: Reference for all 11 installed armature CLI commands, npm launcher flags, the staged GLB-to-footage workflow, and shotdiag interpretation.
+sidebar:
+  order: 3.5
+---
+
+armature's installable surface is `armature_core` (on PyPI as `armature-studio`, and on npm as the `@mcptoolshop/armature-studio` launcher forwarding to your Python environment). Every `armature` subcommand runs under plain CPython with zero Blender dependency — while the rendering tools (`tools/stage_render.py`, `tools/render_turnaround.py`, and the 20 other Blender-side instruments) stay in the repository because they execute inside Blender's own Python interpreter (`blender -b -P tools/<name>.py -- <args>`).
+
+The deliverable across the whole workflow is **shot footage** — film, cutscenes, character performance, or any shot image-to-video can produce from a staged GLB scene. A game is one consumer of that footage, never the boundary.
+
+## Installed CLI commands (11 subcommands)
+
+Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) contract: exit `0` (`<PREFIX>_OK {json}` or raw JSON under `--json`), exit `2` on a deliberate refusal (`<PREFIX>_HALT {json}` with `evidence.clause`), and exit `1` on an unhandled crash or broken install (`check`).
+
+### 1. `armature check [--json]`
+
+Imports every module listed in `armature_core.cli.SURFACE` (33 modules) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`) without executing render bodies.
+
+- `blender_scene` is reported as `needs-blender` outside Blender (expected).
+- Any missing module or unresolved function-local dependency prints `UNRESOLVED: ...` and exits `1`. This is a non-gate probe (it does not emit `CHECK_OK` or `CHECK_HALT`).
+- `--json` returns:
+
+```json
+{
+  "version": "0.6.0",
+  "modules": {"gates": "ok", "blender_scene": "needs-blender"},
+  "module_rows": [
+    {"module": "gates", "status": "ok", "error": null, "message": null, "missing_root": null}
+  ],
+  "missing": []
+}
+```
+
+### 2. `armature modules [--json]`
+
+Lists all 33 installed `armature_core` modules and what each one owns.
+
+- `--json` returns an array of `{"module": "<name>", "purpose": "<summary>", "gates": ["<GATE_ID>", ...]}` objects derived from the `GateFailure` subclasses each module exposes.
+
+### 3. `armature where [--json]`
+
+Prints where the handbook site, GitHub repository, and headless Blender render scripts live.
+
+- `--json` returns `{"docs": "...", "repo": "...", "render": "blender -b -P tools/render_turnaround.py -- --glb X.glb --out D"}`.
+
+### 4. `armature gates [--gate ID] [--json]`
+
+Reverse lookup from a halt receipt's `"gate"` field (`ROUTE`, `PAIR`, `CANON`, `G1`–`G6`, `R`, `B`, `S`, `N`, `P`, `D`, `DONOR`, `MEASURE_WEIGHT`, `COMPOSITOR`, `FRAME`, `PIN`, `TURN`, `ALPHA`, `CROP`, `WHOLE`, `BACKDROP`, `FACING`, `SOLVE`, `PARTS`, `RIGID`, `GAIT`, `CADENCE`, `RESAMPLE`, `ASSEMBLY`, `CASCADE`, `ATLAS`, `RELIFT`) to the `SURFACE` module(s) that raise it.
+
+- Omit `--gate` to list every registered gate ID and its module(s).
+- Pass `--gate <ID>` to resolve a single gate ID; an unknown ID exits `2` (`{"error": "unknown_gate", "gate": "...", "known": [...]}` under `--json`).
+
+### 5. `armature canon {resolve,coverage,check,spend,subjects} [--roots DIR ...] [--census PATH] [--json]`
+
+Command-line interface to **Gate CANON** (`CANON_OK` / `CANON_HALT`), using the same library checks that fire before output directory creation inside the seven `canon_spend` payload builders. Shared flags `--roots` (repeatable canon directory) and `--census` (override census JSON) apply across all five sub-actions:
+
+| Sub-action | Flags | What it does |
+|---|---|---|
+| `resolve` | `--subject <id> [--json]` | Resolves a census subject to `RESOLVED` (with `path` and `coverage`) or `IDENTITY_ONLY` (when `surfaces` is `null` in the census). Refuses unknown IDs (`unknown_subject`). |
+| `coverage` | `--canon <path> [--json]` | Reports `ratified` and `holes` surface counts for a canon surfaces JSON file. |
+| `check` | `(--subject <id> \| --canon <path>) --prompt <text> [--json]` | Checks a prompt in both directions (canon coverage and prompt residue / `blocked_additions`). Spends nothing; `--subject` and `--canon` are mutually exclusive (`subject_and_canon_both_set`). |
+| `spend` | `--prompt <text> [--subject <id>] [--no-canon] [--canon-prompt <text>] [--out <dir>] [--json]` | Runs `canon.gate_write`. Refuses missing `--subject`, `--no-canon` on a subject with ratified canon, `--canon-prompt` mismatching `--prompt` (`gated_text_is_not_shipped_text`), or a non-empty `--out` directory (`out_dir_not_empty`, writing nothing to disk). |
+| `subjects` | `[--json]` | Lists all census subjects from `gate_census_table`, showing `ARMED` vs `IDENTITY_ONLY`, surface paths, and reasons. |
+
+### 6. `armature verify <graph> [options]`
+
+Runs **Gate ROUTE / PAIR** (`route_gates.verify`) on a saved or API-format ComfyUI workflow JSON under pure CPython (`VERIFY_OK` / `VERIFY_HALT`):
+
+```bash
+armature verify graph.json \
+  [--family wan] \
+  [--frame=W,H,L | --hosted-tier TIER] \
+  [--allow KEY ...] \
+  [--attribution JSON | --attribution-file PATH] \
+  [--carries-no-sampler] \
+  [--json]
+```
+
+- `--family`: generator family (`wan`) or G1 profile (`wan-vace`, `wan-fun-control`, `wan-animate`, `wan-i2v`, `wan-fun-camera`). Defaults to `wan`.
+- `--frame=W,H,L`: supplies `(width, height, length)` to Gate L. Always use `=` syntax when testing negative values (`--frame=-16,480,81`), because `argparse` treats a space-separated leading `-` as a flag.
+- `--hosted-tier TIER`: selects a hosted partner envelope from `HOSTED_TIER_RULES` (for example `wan2.7-r2v`: resolutions `720P`/`1080P`, ratios `16:9`/`9:16`/`1:1`/`4:3`/`3:4`, duration `2..10s`). Mutually exclusive with `--frame` (`two_answers`).
+- `--allow KEY`: repeatable waiver for methodology `EXCLUDED` rows (such as `lightx2v`). Cannot waive `BANNED` licence rows (`conditional_allow_on_a_banned_row`).
+- `--attribution JSON` / `--attribution-file PATH`: mutually exclusive inputs supplying a JSON object or list of attribution records (`{"component", "creditor", "source", "text"}`, optional `"kind"`) required for `CONDITIONAL` components. Missing or unreadable files fail closed via `RouteGate`. Build entries from the graph with `armature routes attribution <graph>`.
+- `--carries-no-sampler`: asserts the graph intentionally contains no sampler node.
+
+### 7. `armature spec {check,schema}`
+
+Preflights shot-spec JSON files under pure CPython before launching Blender (`SPEC_OK` / `SPEC_HALT`).
+
+- `armature spec check <spec.json> [--g1] [--asset] [--show-normalised] [--json]`:
+  - Loads and normalises the spec via `shotspec.load_spec`. Summary fields include `path`, `name`, `generator`, `resolution`, `frames`, `g1`, `camera_type`, `channels`, `render_engine`, `animation`, and `passthrough_keys` (any `_`-prefixed annotation keys).
+  - `--g1`: runs Gate `G1` (`gates.g1_generator_legality`) on `resolution.width`, `resolution.height`, and `frames.count`. Requires a concrete G1 profile name (such as `wan-vace`), not bare `wan`.
+  - `--asset`: runs `shotspec.resolve_asset` to confirm `asset.path` exists on disk and matches `asset.sha256` (unchecked unless `--asset` is passed).
+  - `--show-normalised`: emits the full normalised spec (internal `_`-prefixed helper fields stripped, preserving the explicit `passthrough_keys` list).
+- `armature spec schema [--json]`: prints `SPEC_KEYS`, `KNOWN_CHANNELS`, `KNOWN_CAMERA_TYPES`, `KNOWN_ENGINES`, `ANIMATION_MODES`, and `DEFAULTS`.
+
+### 8. `armature donor check --frames <dir> --detection <json> [--json]`
+
+Runs **Gate DONOR** (`donor_gate.check_donor_clip`, `DONOR_OK` / `DONOR_HALT`) to grade a clip for baseline fitness before lifting. Reads numerically named PNG frames and a detection JSON (`{"rows": [...]}` from `lift_clip.py` `detection_raw.json`, or a bare list of detection rows) without running MediaPipe.
+
+### 9. `armature weights {check,list}`
+
+CLI interface to **Gate MEASURE_WEIGHT** (`armature_core.measure_weights`, `MEASURE_WEIGHT_OK` / `MEASURE_WEIGHT_HALT`). Strictly offline with zero bypass flags for `BANNED` or `UNVERIFIED` weights.
+
+- `armature weights check <path> [--repo-id REPO] [--revision REV] [--ruling JSON] [--json]`: hashes `<path>` with stdlib `hashlib.sha256` before any ML loader imports, checks `DISTINCTIVE_BANNED_STEMS` and `MEASUREMENT_WEIGHTS`, and validates `--ruling` JSON into the required 4-key structured mapping (`by`, `date`, `scope`, `licence_clause`; malformed rulings refuse with `invalid_conditional_ruling`).
+- `armature weights list [--as-of YYYY-MM-DD] [--json]`: lists all `MEASUREMENT_WEIGHTS` rows (`repo_id`, `revision`, `filename`, `verdict`, `licence`, pinned vs unpinned `sha256` status, and 90-day `licence_advisory_after`) alongside `DISTINCTIVE_BANNED_STEMS`.
+
+### 10. `armature shot measure`
+
+Runs `armature_core.shotdiag` Tier A camera diagnostics and optional DINOv2 ViT-B/14 masked identity on lossless `NNNNN.png` frames (`MEASURE_SHOT_OK` / `MEASURE_SHOT_HALT`):
+
+```bash
+armature shot measure \
+  --frames DIR --out PATH \
+  (--render-run DIR | --static) \
+  [--masks DIR] [--lens-mm MM] [--sensor-mm MM] [--label NAME] \
+  [--floor-frames DIR] \
+  [--reference PATH --decoy-reference PATH [--decoy-label NAME] \
+   --dinov2-weights PATH [--weight-ruling JSON]] \
+  [--overwrite] [--json]
+```
+
+See [Reading shotdiag & measure_shot output](#reading-shotdiag--measure_shot-output) below for contract rules (`NO THRESHOLD — CALIBRATION NOT YET RUN`, `t_unobservable`, and `identity_without_camera_block`).
+
+### 11. `armature routes {check-weight,profiles,rulings,attribution} [--json]`
+
+Offline inspection of `route_gates` licence rules, generator envelopes, and graph obligations:
+
+| Sub-action | Flags | What it reports |
+|---|---|---|
+| `check-weight <name_or_path>` | `[--class NODE_CLASS] [--json]` | `rulings_for`, `rulings_for_class`, `unclassified_gated_families_of`, and `licence_advisory_after`. |
+| `profiles` | `[--json]` | `gates.GENERATOR_PROFILES` (`dim_divisor`, `frame_form`, `max_frames`), `route_gates.PROFILE_FAMILY` / `GENERATOR_RULES`, and `HOSTED_TIER_RULES` (`resolutions`, `ratios`, `duration_s`). |
+| `rulings` | `[--advisory-only] [--as-of YYYY-MM-DD] [--json]` | `RULED_COMPONENTS` and `GATED_WEIGHT_FAMILIES` with 90-day `LICENCE_ADVISORY_DAYS` aging status. |
+| `attribution <graph>` | `[--json]` | Builds `attribution_entry_for(k)` payloads for `conditional_component_keys(graph)` without auto-crediting `verify`. |
+
+### npm launcher flags (`@mcptoolshop/armature-studio`)
+
+The Node launcher (`npm/bin/armature.mjs`) forwards arguments verbatim to `python -m armature_core.cli` and stops immediately before `--` for its own three diagnostic flags:
+
+- `armature --launcher-help`: prints launcher usage, supported Python bounds (`>=3.11,<3.15`), `ARMATURE_PYTHON` pin examples, and exits `0` even when Python or `armature-studio` is absent.
+- `armature --node-selftest`: zero-Python self-test verifying candidate resolution, `ARMATURE_PYTHON` pin/quoting handling, version bounds, and refusal text.
+- `armature --launcher-json`: runs `locate()` and `inspectPinnedPath()`, emitting deterministic JSON (`launcher_version`, `node_version`, `platform`, `python_bounds`, `node_bounds`, `armature_python`, `resolved`, `selected`, `reason`, `attempts`). Exits `0` when `resolved` is `true` and `127` when `false`.
+
+---
+
+## End-to-end GLB-to-footage workflow
+
+Every shot across film, cutscenes, and character performance moves through five gated stages from staged geometry to maintainer-judged dailies:
+
+1. **Preflight the spec and GLB asset (CPython, $0):**
+   ```bash
+   armature spec check specs/E01-anchor.json --g1 --asset --json
+   python tools/stage_render.py --spec=specs/E01-anchor.json --out=outputs/shot-01 --dry-run
+   ```
+   `spec check --g1 --asset` verifies generator legality and asset SHA-256 pinning; `stage_render.py --dry-run` validates G1, `openpose` drawing conventions, and planned `CHANNEL_DIRS` output paths without importing `bpy` or creating directories.
+
+2. **Render control sequences and turnaround references (headless Blender):**
+   ```bash
+   blender -b -P tools/stage_render.py -- --spec=specs/E01-anchor.json --out=outputs/shot-01
+   blender -b -P tools/render_turnaround.py -- --glb=subject.glb --out=outputs/turnaround --ortho
+   ```
+   `stage_render.py` writes per-frame `depth_perframe`, `depth_pershot`, `p3_diff`, `normal`, `mask`, `edge`, and `pose` channels plus `manifest.json` under Gates `G1`, `G2`, `G4`, `G5`, and `G6`. `render_turnaround.py` writes RGBA-true reference kits under Gates `ALPHA`, `TURN`, `WHOLE`, and `CROP`. When packing a video control stream, run `python tools/encode_control.py` under Gate `R`.
+
+3. **Stage uploads, build the graph, and check gates ($0 dry-run first):**
+   ```bash
+   python tools/build_uploads_payload.py --route=i2v --start-frame=outputs/start.png --out=outputs/uploads.json --dry-run
+   python tools/build_routes_payload.py uploads --route=i2v -- --start-frame=outputs/start.png --out=outputs/uploads.json --dry-run
+   python tools/build_routes_payload.py list
+   python tools/build_routes_payload.py dispatch E12 -- --out=outputs/E12-run --uploads=outputs/uploads.json
+   python tools/build_routes_payload.py admit --route=E12 -- --saved=outputs/E12-run/saved.json --api=outputs/E12-run/api.json --seeds=specs/E12-seeds.json --out=outputs/E12-run/admission.json
+   ```
+   `build_uploads_payload.py --dry-run` (also callable via `build_routes_payload.py uploads`) emits SHA-256 content-addressed names under Gate `UPLOAD` without network access (live upload uses `curl.exe` multipart with `COMFY_CLOUD_API_KEY`). `build_routes_payload.py dispatch` invokes the route's builder (firing Gate `CANON`, `ROUTE`/`PAIR`, `S`, and `L`); `admit` forwards to `gate_saved_graph.py`. You can inspect graph attribution and licences ahead of dispatch with `armature routes attribution <graph.json>` and `armature verify <graph.json>`.
+
+4. **Check ceiling, submit, and fetch lossless frames:**
+   ```bash
+   python tools/build_routes_payload.py ledger --route=E12
+   python tools/build_routes_payload.py submit --route=E12 -- --api=outputs/E12-run/api.json --saved=outputs/E12-run/saved.json --admission=outputs/E12-run/admission.json --record=outputs/E12-run/record.json --dry-run
+   python tools/build_routes_payload.py fetch --route=E12 -- --dump=outputs/E12-run/history.json --run=E12-seed-01 --record=outputs/E12-run/record.json
+   ```
+   `build_submit_payload.py` is the single in-repo credit submitter (`Gate SUBMIT` + `Gate CEILING_BUDGET` + digest-matched admission + in-process `verify` and Gate `S`/`L`). After generation, `fetch` (`fetch_run.py` or `fetch_t2v_run.py`) sorts the downloaded frames into `lossless/` (raw `VAEDecode` frames, free of H.264 codec noise) beside the review MP4.
+
+5. **Measure diagnostics and compose the maintainer-judging sheet:**
+   ```bash
+   armature shot measure --frames outputs/E12-run/lossless --out outputs/E12-run/shot_diag.json --render-run outputs/shot-01
+   # or directly in-repo: python tools/measure_shot.py --frames=outputs/E12-run/lossless --out=outputs/E12-run/shot_diag.json --render-run=outputs/shot-01
+   python tools/make_startframe_sheet.py --start=outputs/start.png --frames=outputs/E12-run/lossless --meta=outputs/E12-run/record.json --shot=outputs/E12-run/shot_diag.json --out=outputs/E12-run/gate0_sheet.png
+   python tools/make_sheet.py --dailies-manifest=outputs/E12-run/dailies.json
+   ```
+   `make_sheet.py --dailies-manifest=` supports `gate0`, `startframe`, and `e13` sheet modes in one offline pass; `sheet_compose.py` composites panels at 1:1 native resolution without resampling so the maintainer judges footage at full size by eye.
+
+---
+
+## Reading `shotdiag` & `measure_shot` output
+
+Both `armature shot measure` and `tools/measure_shot.py` run `armature_core.shotdiag` over numerically named lossless `NNNNN.png` frames (never an encoded review video):
+
+- **Report-only camera diagnostics (`followed: "NO THRESHOLD — CALIBRATION NOT YET RUN"`):** Tier A matches OpenCV SIFT features outside the dilated character mask and solves Essential matrix (known `K`) and Homography with Torr GRIC selection, anchored on frame 0 with zero fitted parameters. Until calibration runs across baseline populations, `camera.followed` reads `"NO THRESHOLD — CALIBRATION NOT YET RUN"` and `fitted_scale` / `ate` read `"NOT COMPUTABLE — pairwise unit directions carry no relative scale"`.
+- **`--render-run` vs `--static`:** You must pass one of `--render-run <stage_render dir>` (which supplies `manifest.json` camera matrices, intrinsics, and `mask/` character masks) or `--static` (which declares a locked-off camera and reports pixel parallax). Passing neither refuses (`no_ground_truth_camera`).
+- **`t_unobservable` on rotation-only pairs:** Pure rotation pairs or stationary baselines carry zero translation baseline, so pairwise unit directions cannot observe translation direction; `shotdiag` marks those pairs `t_unobservable` instead of inventing a direction error.
+- **Masked identity (`Gate MEASURE_WEIGHT` & `embedder=`):** When `--reference` and `--decoy-reference` are supplied alongside character masks and `--dinov2-weights` (`facebook/dinov2-base`), `load_dinov2_vitb14_embedder` enforces `weights_not_present` (never auto-downloading), runs `Gate MEASURE_WEIGHT` (`--weight-ruling` accepts the 4-key structured ruling JSON if needed), and refuses with `dinov2_runtime_unavailable` if `torch`/`safetensors`/`transformers` are absent. Non-separable or sub-patch frames report `score: null`. Masked identity gates nothing.
+- **`identity_without_camera_block` refusal:** In `tools/sheet_compose.py`, `_shot_diagnostic_lines` places camera diagnostics first and refuses with `clause: "identity_without_camera_block"` if a shot diagnostics record carries an `identity` block without a `camera` block. Camera stability is always read before identity numbers — and the maintainer's eye on the full-resolution sheet remains the sole judge.

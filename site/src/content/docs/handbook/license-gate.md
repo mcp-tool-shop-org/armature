@@ -33,12 +33,24 @@ The check is recorded in the spec that introduces the dependency, and the row la
 **Entries older than 90 days are advisory until re-fetched** — licences in this space change.
 The same window is mechanical in code: `assembly.MEASURED_FREE_CLASSES` refuses a receipt
 dated in the future (`measurement_dated_in_the_future`) and surfaces `measurement_is_advisory`
-past 90 days; **Gate MEASURE_WEIGHT** (`armature_core.measure_weights`) hashes local measurement
-weights on disk (such as `facebook/dinov2-base` `model.safetensors`) against pinned
-`(repo_id, revision, filename, sha256)` rows before any model loader opens them; and every
-accepted **structured `CONDITIONAL` ruling** carries four required fields (`by`, `date`, `scope`,
-`licence_clause`) while a CONDITIONAL credit on the spend path refuses unattributed spends
-(`uncredited_conditional_components`) and spends naming no loaded component (`orphan_attribution`).
+past 90 days. Two separate structured **`CONDITIONAL` paths** enforce explicit decisions rather
+than quiet assumptions:
+
+- **Measurement weights (`Gate MEASURE_WEIGHT`, `armature_core.measure_weights`):** hashes local
+  weights on disk with stdlib `hashlib.sha256` before any ML loader opens them, keyed by
+  `(repo_id, revision, filename, sha256)` (`sha256: None` stays fail-closed until hashed under a
+  weight-download grant). Unlocking a `CONDITIONAL` measurement row requires a four-key
+  **structured `ruling`** (`by`, ISO `YYYY-MM-DD` `date`, `scope`, and `licence_clause`), passed in
+  Python or via `armature weights check --ruling JSON` / `armature shot measure --weight-ruling JSON`.
+- **ComfyUI graph components (`Gate ROUTE`, `armature_core.route_gates`):** checks nodes and
+  loaded weights against `RULED_COMPONENTS` and the six `GATED_WEIGHT_FAMILIES`. Unlocking a
+  `CONDITIONAL` row (such as `technically_color`) requires **`attribution` entries** with four
+  required keys (`component`, `creditor`, `source`, `text`, plus optional `kind`), built via
+  `route_gates.attribution_entry_for(<key>)` or `armature routes attribution <graph>` and passed
+  via `armature verify --attribution JSON` or `--attribution-file PATH`. Unattributed spends
+  refuse (`uncredited_conditional_component`), and entries naming no loaded component refuse as
+  `orphan_attribution`.
+
 Partner (hosted API) node classes are ruled by no licence-map row; that table is the population a
 local gate can see.
 
@@ -91,19 +103,85 @@ v0.9.5` (2026-11-25) and `Gate MEASURE_WEIGHT` stems (2026-11-11).
 
 **Generation models.** **Wan 2.x is the default route** — the only family that is
 unconditionally Apache 2.0 across base, VACE and Fun-Control, and it explicitly disclaims rights
-in generated outputs. Mochi 1 preview is Apache 2.0. LTX-Video 0.9.x is open-weights with no
-revenue cap found.
+in generated outputs. Mochi 1 preview is Apache 2.0. **`LTX-Video 2B v0.9.5`**
+(`ltx-video-2b-v0.9.5.safetensors`, pinned 2026-11-25) is open weights (OpenRAIL-M style) with no
+revenue cap found; other `0.9.x` and `13B` variants carry no pinned source here and refuse under the
+`ltx` gated family.
 
-**Conditional, and therefore a maintainer decision rather than a default.** LTX-2 requires a paid
-licence above $10M annual revenue. HunyuanVideo's community licence **excludes the European
-Union, the United Kingdom and South Korea by territory**, which makes it unusable for a game sold
-internationally. CogVideoX-5b requires registration and caps traffic at one million visits per
-month.
+**Conditional, hold, and gated families.** LTX-2 requires a paid licence above $10M annual revenue.
+**`Lightricks/LTX-2.5`**, **`Lightricks/LTX-2.5-22b-IC-LoRA-Layout-To-Render`**, and
+**`ComfyUI-LTXVideo`** carry the LTX-2.x / LTX-2 Community Licenses (`<$10M` combined entity +
+affiliate annual revenue threshold, live AUP, machine-generated disclosure, non-LTX training ban,
+provenance preservation, plus double-fee liquidated damages on LTX-2 nodes) and are ruled
+**`CONDITIONAL, not accepted: on hold`** — mirrored as `BANNED` in `route_gates` so no graph can
+load them while on hold. HunyuanVideo's community licence **excludes the European Union, the United
+Kingdom and South Korea by territory**, which makes it unusable internationally. CogVideoX-5b
+requires registration and caps traffic at one million visits per month.
 
-**Preprocessors, if one is ever needed.** DWPose, RTMPose/MMPose, SAM, SAM 2 and Depth Anything
-V2 Small are Apache 2.0; BiRefNet is MIT. OpenPose and Depth Anything V2 Large / V3 weights are
-banned. `rembg` is conditional — MIT covers the code, and its bundled weights carry separate
-licences that have not been fetched.
+**Preprocessors & the six `GATED_WEIGHT_FAMILIES`.** Any graph component whose name falls inside the
+six covered weight families (`da3`, `depth_anything_v2`, `video_depth_anything`, `insightface`,
+`smpl`, `ltx`) and matches neither a ruled row in `RULED_COMPONENTS` nor a map-cleared basename/repo
+variant is refused fail-closed in `route_gates.verify` (`unclassified_in_gated_family`), whereas
+unknown names outside those six families keep `NOT IN THIS TABLE` reporting (`ev["unclassified"]`).
+Bare `type`-enum tokens on `CLIPLoader`/`DualCLIPLoader` (such as `"ltxv"`) and neutral family
+parent folders (`loras/ltxv/...`) over non-family basenames do not trigger the family refusal:
+
+- **DWPose & pose detectors:** DWPose's *code* is Apache 2.0, while **DWPose / ViTPose weights are
+  `UNVERIFIED — treated as NO`** (blocking `WanAnimatePreprocess` and pose-detector routes).
+  RTMPose/MMPose, SAM, and SAM 2 are Apache 2.0; BiRefNet is MIT; OpenPose (CMU) is banned.
+  `rembg` is conditional — MIT covers the code, and its bundled weights carry separate licences that
+  have not been fetched.
+- **Depth Anything V2 (`depth_anything_v2`):** `Depth-Anything-V2-Small` (plus `vits` metric
+  checkpoints) is Apache 2.0; `Base`, `Large`, and `Giant` — including `-hf` ports
+  `Depth-Anything-V2-Base-hf` and `Large-hf` — are `CC-BY-NC-4.0` (**BANNED**);
+  `Metric-Indoor-Large-hf` and `Metric-Outdoor-Large-hf` are `UNVERIFIED` (treated as **NO**) due
+  to missing or contradictory port metadata on a `Large-hf` fine-tune.
+- **DA3 (`da3`):** `DA3-SMALL`, `DA3-BASE`, `DA3MONO-LARGE`, `DA3METRIC-LARGE`, and explicit
+  same-segment `DA3-LARGE-1.1` are Apache 2.0; **`DA3-LARGE` 1.0**, **`DA3-GIANT` 1.0/1.1**, and
+  **`DA3NESTED-GIANT-LARGE` 1.0/1.1** are `CC-BY-NC-4.0` (**BANNED**). Bare local
+  `da3_large.safetensors` is **`UNVERIFIED` (treated as NO)** because `ComfyUI-DepthAnythingV3`
+  mapped that filename to 1.0 before 2025-12-27 and 1.1 after without replacing local files.
+- **Video-Depth-Anything (`video_depth_anything`):** `Video-Depth-Anything-Small` and
+  `Metric-Video-Depth-Anything-Small` are Apache 2.0; `Video-Depth-Anything-Large` and
+  `Metric-Video-Depth-Anything-Large` are `CC-BY-NC-4.0` (**BANNED**).
+- **InsightFace (`insightface`):** pretrained weights (`buffalo_*`, `antelopev2`,
+  `inswapper_128.onnx`, `inswapper_128_fp16.onnx`, `glintr100.onnx`, `scrfd_*`, `w600k_*`,
+  `det_*`, `1k3d68`, `2d106det`, `genderage`) are non-commercial research only (**BANNED**).
+- **SMPL / SMPL-X (`smpl`):** `SMPL` (`v1.0.0`, `v1.1.0`, `basicmodel_*`) and `SMPL-X` (`smplx`)
+  body models are non-commercial scientific research (**BANNED**; commercial licensing only via
+  Meshcapade).
+
+**Measurement tier (`Gate MEASURE_WEIGHT`) & `armature-studio[media]`.** Local measurement
+checkpoints share generic filenames (`model.safetensors`) and never enter ComfyUI graphs, so
+`measure_weights` enforces hash-pinned rows independently of `route_gates`:
+
+- **Cleared (Apache 2.0):** `facebook/dinov2-base` (primary masked-identity embedder in `shotdiag`,
+  plus `dinov2-small`, `dinov2-large`, `dinov2-giant`, and `dinov2-with-registers-base`), OpenCV 5.x
+  SIFT (Tier A CPU camera solver, zero learned weights), and `facebook/map-anything-apache` /
+  `map-anything-apache-v1` (Tier B reserved for a later grant, not built).
+- **Excluded / refused:** **`MapAnything` default** (`facebook/map-anything`, `CC-BY-NC-4.0`,
+  **BANNED**), **`VGGT-1B`** (`CC-BY-NC-4.0`, **BANNED**), **`VGGT-1B-Commercial`** (`UNVERIFIED`,
+  HTTP 401 behind manual gate), **`VGGT-Omega`** (`fair-noncommercial-research-license`,
+  **BANNED**), **`MonST3R` / `DUSt3R` / `MASt3R` / `CUT3R`** (`CC-BY-NC-SA-4.0`, **BANNED**),
+  **`InsightFace / ArcFace`** (non-commercial research only, **BANNED**), **`Pi3` / `Pi3X`**
+  (`CC-BY-NC-4.0` weights despite BSD code, **BANNED**), **`DINOv3`** (custom gated licence,
+  `CONDITIONAL` — refused without an explicit 4-key structured ruling), and **`DreamSim`** release
+  checkpoints (`UNVERIFIED` asset / NIGHTS data — refused).
+- **`embedder=` bypass responsibility:** `shotdiag.measure_masked_identity` accepts an injected
+  `embedder=` callable for tests or custom backends, which bypasses `load_dinov2_vitb14_embedder`
+  and `MeasureWeightGate` for weights that callable loads itself. Any caller supplying a
+  weight-backed `embedder=` must gate those weights through `measure_weights.gate_measurement_weight`
+  first.
+- **Optional `media` extra (`armature-studio[media]`):** `pyproject.toml` declares
+  `imageio-ffmpeg==0.6.0` (BSD-2-Clause Python wrapper) for local subprocess control encoding in
+  `tools/encode_control.py` and `tools/extract_clip_frames.py`. Bundled FFmpeg binaries are
+  GPL-3.0-or-later on Windows x86_64 (`v7.1`) and Linux x86_64/aarch64 (`v7.0.2`), and
+  GPL-2.0-or-later on macOS arm64 (`v7.1`); local execution carries no redistribution obligation and
+  `armature-studio` bundles neither package nor binary. On **Intel macOS (`darwin` / `x86_64`)**,
+  the `imageio-ffmpeg==0.6.0` wheel builds FFmpeg with `--enable-nonfree` (non-redistributable),
+  so `encode_control._resolve_ffmpeg()` skips `imageio-ffmpeg` (`ARMATURE_FFMPEG > PATH > none`,
+  recording `imageio_ffmpeg_skipped` in the receipt); Intel macOS operators supply `ARMATURE_FFMPEG`
+  or a clean `ffmpeg` on `PATH`.
 
 **Services.** Comfy Cloud's terms state that the customer retains all right, title and interest
 in outputs, and that inputs and outputs will not be used to train generative AI.

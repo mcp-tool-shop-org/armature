@@ -34,6 +34,11 @@ export default defineConfig({
           items: [{ autogenerate: { directory: 'handbook' } }],
         },
         {
+          label: 'Tools shelf (80)',
+          link: 'https://github.com/mcp-tool-shop-org/armature/blob/main/docs/tools.md',
+          attrs: { target: '_blank', rel: 'noopener' },
+        },
+        {
           label: 'Packages',
           items: [
             {

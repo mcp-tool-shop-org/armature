@@ -48,8 +48,10 @@ in-repo spend, upload, and routing tools sit on the cloud boundary (`tools/build
 for dry-run / ceiling-gated submission, `tools/build_uploads_payload.py` for content-addressed or
 `curl.exe` asset uploads under `Gate UPLOAD`, and `tools/build_routes_payload.py` for the
 `specs/routes.json` route catalog and dispatcher under `Gate ROUTES` — no live credits in the
-suite). The installed CLI includes `check`, `modules`, `where`, `gates`, `canon`, `verify`,
-`spec check`, and `donor check`. Post-v0.5.0 additions landed `shotdiag` / `tools/measure_shot.py` /
+suite). The installed CLI exposes 11 subcommands (`check`, `modules`, `where`, `gates`, `canon`,
+`verify`, `spec` (`check`, `schema`), `donor check`, `weights` (`check`, `list`), `shot measure`,
+and `routes` (`check-weight`, `profiles`, `rulings`, `attribution`) — documented on
+[CLI & workflow](./cli-and-workflow/)). Post-v0.5.0 additions landed `shotdiag` / `tools/measure_shot.py` /
 `measure_weights` (Tier A camera diagnostics and `Gate MEASURE_WEIGHT`-gated DINOv2 masked identity
 measurement), structured `CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), and
 licence-gate hardening, growing the live suite to **8,440+ passing tests** (8,440 passed / 8,523
@@ -75,16 +77,23 @@ armature check
 armature modules
 armature where
 armature gates
+armature --launcher-json   # npm launcher diagnostics (requires Node)
 ```
 
-Inspect individual gate and verification subcommands:
+Inspect individual gate, workflow, and diagnostic subcommands:
 
 ```bash
 armature canon --help
 armature verify --help
-armature spec check --help
+armature spec --help
 armature donor check --help
+armature weights --help
+armature shot measure --help
+armature routes --help
 ```
+
+For complete flag schemas, `--json` contracts, and the five-stage GLB-to-footage pipeline across
+film, cutscenes, and character performance, see [CLI & workflow](./cli-and-workflow/).
 
 What installs is `armature_core` — the gates, the framing and turnaround solvers, the
 shot-spec contract, the channel maths and the payload builders — every one of which imports
@@ -185,6 +194,8 @@ Named because each is a plausible-sounding drift that would eat the project:
   and what the measured evidence actually says.
 - [Method](./method/) — three roles, spec → report → ruling, and why the
   discipline exists.
+- [CLI & workflow](./cli-and-workflow/) — all 11 installed CLI commands, npm launcher flags,
+  the GLB-to-footage pipeline, and `shotdiag` interpretation.
 - [Reading a halt](./reading-a-halt/) — exit codes, the six-key halt line,
   the three refusal families, `--help`, and how to run the suite.
 - [The license gate](./license-gate/) — no non-commercial models anywhere,

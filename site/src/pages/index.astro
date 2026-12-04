@@ -11,6 +11,7 @@ import { config, withBase } from '../site-config';
 // Hand-written rather than mapped from config.sections: the section titles are
 // sentences, not nav labels, and the handbook is not a section.
 const nav = [
+  { href: '#quickstart', label: 'Quickstart' },
   { href: '#how-it-works', label: 'How it works' },
   { href: '#where-this-is', label: 'Where this is' },
   { href: '#established', label: 'Evidence' },
@@ -18,9 +19,32 @@ const nav = [
 ];
 
 const repo = config.repoUrl;
+const quickstartSteps = [
+  {
+    step: '1 — Preflight',
+    title: 'Check spec & graph gates',
+    desc: 'Validate shot spec, asset SHA-256, and Comfy graph licences under plain CPython before rendering or spending.',
+    code: 'armature spec check specs/E01-anchor.json --g1 --asset\narmature verify graph.json --family wan --frame=832,480,81',
+  },
+  {
+    step: '2 — Render',
+    title: 'Stage & render in Blender',
+    desc: 'Generate RGBA turnarounds and per-frame geometric control sequences headlessly for film, cutscenes, or character performance.',
+    code: 'blender -b -P tools/render_turnaround.py -- --glb subject.glb --out renders --ortho\nblender -b -P tools/stage_render.py -- --spec=specs/E01-anchor.json --out=outputs/shot-01',
+  },
+  {
+    step: '3 — Solve',
+    title: 'Call armature_core in Python',
+    desc: 'Import the framing and turnaround solvers directly from any CPython script without Blender present.',
+    code: 'from armature_core import turnaround, framing\n\nplan = turnaround.projection_plan(\n    ortho=True, lens_mm=50.0, sensor_mm=36.0, ortho_scale_pin=1.1235359256161628\n)',
+  },
+];
+
 const links = [
-  { href: withBase('handbook/'), label: 'Handbook', desc: 'The thesis, the method, the license gate, the roadmap.' },
-  { href: withBase('handbook/reading-a-halt/'), label: 'Reading a halt', desc: 'Exit codes, the six-key halt JSON record, registered clauses, and CLI flags.' },
+  { href: withBase('handbook/'), label: 'Handbook', desc: 'The thesis, the method, the CLI, the license gate, the roadmap.' },
+  { href: withBase('handbook/cli-and-workflow/'), label: 'CLI & workflow', desc: 'All 11 armature CLI commands, npm launcher flags, the GLB-to-footage pipeline, and shotdiag.' },
+  { href: withBase('handbook/reading-a-halt/'), label: 'Reading a halt', desc: 'Exit codes, the six-key halt JSON record, registered clauses, environment levers, and CLI flags.' },
+  { href: `${repo}/blob/main/docs/tools.md`, label: 'Tools shelf (80)', desc: 'All 58 plain-CPython instruments, stage_render.py, and 21 Blender-side bpy scripts.' },
   { href: 'https://pypi.org/project/armature-studio/', label: 'PyPI · armature-studio', desc: 'Install the core Python package and CLI (pip install armature-studio).' },
   { href: 'https://www.npmjs.com/package/@mcptoolshop/armature-studio', label: 'npm · @mcptoolshop/armature-studio', desc: 'Launcher package forwarding to the Python CLI (npm install -g @mcptoolshop/armature-studio).' },
   { href: repo, label: 'GitHub', desc: 'The repo. The record is specs, reports and provenance.' },
@@ -45,6 +69,42 @@ const links = [
     <PageHead title={config.title} description={config.description} />
   </Fragment>
   <Hero {...config.hero} />
+
+  <Section
+    id="quickstart"
+    title="First shot in 3 commands"
+    subtitle="From a canonical GLB to a preflighted shot and solvable Python framing — film, cutscenes, or character performance."
+  >
+    <div class="mt-8 grid gap-4 lg:grid-cols-3">
+      {quickstartSteps.map((item) => (
+        <div class="min-w-0 rounded-2xl border border-edge bg-surface/60 p-5">
+          <p class="text-xs font-medium uppercase tracking-wider text-accent">{item.step}</p>
+          <h3 class="mt-2 text-base font-semibold text-heading">{item.title}</h3>
+          <p class="mt-1 text-sm text-dim">{item.desc}</p>
+          <pre class="mt-4 overflow-x-auto rounded-xl border border-edge bg-surface-raised p-3 text-xs leading-relaxed text-body"><code>{item.code}</code></pre>
+        </div>
+      ))}
+    </div>
+    <div class="mt-6 flex flex-wrap gap-4 text-sm">
+      <a
+        href={withBase('handbook/cli-and-workflow/')}
+        class="inline-flex items-center gap-1.5 rounded-lg font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+      >
+        <span>Full 11-command CLI &amp; GLB-to-footage workflow</span>
+        <span aria-hidden="true">→</span>
+      </a>
+      <a
+        href={`${repo}/blob/main/docs/tools.md`}
+        target="_blank"
+        rel="noreferrer"
+        class="inline-flex items-center gap-1.5 rounded-lg text-muted underline-offset-4 hover:text-heading hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+      >
+        <span>Tools shelf (80)</span>
+        <span aria-hidden="true">↗</span>
+        <span class="sr-only"> (opens in a new tab)</span>
+      </a>
+    </div>
+  </Section>
 
   {config.sections.map((s) => (
     <Section id={s.id} title={s.title} subtitle={s.subtitle}>

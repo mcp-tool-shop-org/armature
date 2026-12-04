@@ -14,6 +14,11 @@ const nav = [
 
 const recoveryLinks = [
   {
+    href: withBase('handbook/cli-and-workflow/'),
+    label: 'CLI & workflow',
+    desc: 'All 11 installed CLI commands, npm launcher flags, and the staged GLB-to-footage pipeline.',
+  },
+  {
     href: withBase('handbook/reading-a-halt/'),
     label: 'Reading a halt',
     desc: 'Exit codes, the six-key halt JSON record, registered clauses, and CLI flags.',
@@ -21,12 +26,17 @@ const recoveryLinks = [
   {
     href: withBase('handbook/license-gate/'),
     label: 'The license gate',
-    desc: 'Commercial-use verification, Gate MEASURE_WEIGHT, structured CONDITIONAL rulings, and the three traps.',
+    desc: 'Commercial-use verification, Gate MEASURE_WEIGHT, structured CONDITIONAL rulings, and the six gated weight families.',
   },
   {
     href: withBase('handbook/roadmap/'),
     label: 'Roadmap',
     desc: 'Fourteen closed experiments, built vs filled, drift tripwires, and what remains open.',
+  },
+  {
+    href: `${config.repoUrl}/blob/main/docs/tools.md`,
+    label: 'Tools shelf (80)',
+    desc: 'Complete docstring inventory of all 59 CPython-importable tools and 21 Blender-side instruments.',
   },
   {
     href: `${config.repoUrl}/tree/main/docs`,

@@ -86,9 +86,11 @@ the path, the frame reached and the total) from an unreadable spec or asset
 
 ## `--help` and the installed CLI
 
-The installed `armature` CLI (`armature_core.cli`) exposes eight top-level commands, each answering
-`--help`: `check`, `modules`, `where`, `gates`, `canon` (`resolve`, `coverage`, `check`, `spend`,
-`subjects`), `verify`, `spec check`, and `donor check`.
+The installed `armature` CLI (`armature_core.cli`) exposes **11 top-level subcommands**, each
+answering `--help`: `check`, `modules`, `where`, `gates`, `canon` (`resolve`, `coverage`, `check`,
+`spend`, `subjects`), `verify`, `spec` (`check`, `schema`), `donor check`, `weights` (`check`,
+`list`), `shot measure`, and `routes` (`check-weight`, `profiles`, `rulings`, `attribution`). Full
+flags, `--json` contracts, and npm launcher flags live on [CLI & workflow](../cli-and-workflow/).
 
 Under `tools/` (**80 scripts total**: **58** plain-CPython tools — 58/58 on `run_tool_main` — and
 **22** Blender-reaching tools comprising **21** top-level `bpy` scripts plus `stage_render.py`, which
@@ -112,19 +114,45 @@ from the docstrings.
 
 ## Running the suite
 
-```
+```bash
 python -m pytest -q          # from the repo root, on the repo venv — never a system Python
+pwsh -NoProfile -File .\verify.ps1   # PowerShell 7.4+ (Windows & POSIX): tests, -O leg, package clean rooms, site build
 ```
 
-Three environment levers, all optional: `PYTHONPATH` pointing at the sibling `record-index` working
-copy (the index tests skip by name without it), `ARMATURE_BLENDER` (the Blender executable the
-Blender-driving fixtures run; without it those tests skip visibly), and `ARMATURE_GIT` (the git the
-packaging test invokes). CI's exact recipe is the `python-tests` job in `.github/workflows/ci.yml`,
-on Python 3.11 and 3.13; `verify.ps1` runs the suite twice (once under `-O`, because a gate that an
-optimiser flag can delete is not a gate) and then builds the package and installs it into two clean
-rooms. The live suite runs **8,440+ passing tests** (8,440 passed / 8,523 collected on the rig; up
-from 7,538 passed / 64 skipped at v0.4.0, 7,811 / 66 after Stage D, and 8,051 / 59 at v0.5.0),
-identical under `-O`.
+Six environment levers, all optional:
+
+- `PYTHONPATH` (or `ARMATURE_RECORD_INDEX`) pointing at the sibling `record-index` working copy
+  (the index tests skip by name without it).
+- `ARMATURE_BLENDER` — the Blender executable the Blender-driving fixtures run (without it those
+  tests skip visibly).
+- `ARMATURE_GIT` — the `git` executable invoked by packaging tests.
+- `ARMATURE_FFMPEG` — overrides FFmpeg binary resolution in `tools/encode_control.py`
+  (`ARMATURE_FFMPEG` > `imageio-ffmpeg` > `PATH`; on Intel macOS `darwin`/`x86_64`, `imageio-ffmpeg`
+  is skipped because the `0.6.0` wheel carries `--enable-nonfree`, so set `ARMATURE_FFMPEG` or place
+  a clean `ffmpeg` on `PATH`).
+- `ARMATURE_TWIN_PROMPT_JSON` — path to the E33 twin-prompt JSON read by
+  `build_animate_payload.identity_clause` (defaults to `../facet/docs/experiments/E33-twin-prompts-r3.json`
+  relative to the repo checkout).
+- `ARMATURE_E09_PROVENANCE` — path to the E09 previz `render_provenance.json` fixture (defaults to
+  `outputs/E09/b2-a3-render-lifted/render_provenance.json`).
+
+CI's exact recipe is the `python-tests` job in `.github/workflows/ci.yml`, on Python 3.11 and 3.13.
+`verify.ps1` (requires PowerShell 7.4+, supporting both Windows and POSIX `.venv` / clean-room
+layouts) runs the suite twice (once under `-O`, because a gate that an optimiser flag can delete is
+not a gate), builds and clean-room installs the Python and npm packages, and audits and builds the
+site:
+
+- `-Filter <expr>` passes `-k <expr>` to `pytest` in both the normal and `-O` legs and records
+  `overall: "PASS_PARTIAL"` rather than `"PASS"`.
+- `-Json` emits the verification receipt JSON object to stdout after writing
+  `outputs/verify/<stamp>.json`.
+- `-PipAudit` runs the opt-in `pip-audit` advisory check at the start of the tests leg.
+- `-NoSite` / `-NoPackage` skip the site leg or packaging clean-room leg when iterating locally
+  (not a full verify).
+
+The live suite runs **8,440+ passing tests** (8,440 passed / 8,523 collected on the rig; up from
+7,538 passed / 64 skipped at v0.4.0, 7,811 / 66 after Stage D, and 8,051 / 59 at v0.5.0), identical
+under `-O`.
 
 Two things the suite holds that are easy to break from outside: every `<TOOL>_HALT` line must be
 strict JSON, and a tool's success token must be the one its halt token pairs with — a second all-caps
