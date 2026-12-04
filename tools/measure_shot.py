@@ -258,7 +258,7 @@ def main(argv=None):
         masks = [f[:, :, 0] > 127 for f in mask_rgb_frames]
         if cam_matrices is not None and render_index_map is not None:
             cam_matrices = [cam_matrices[ix] for ix in render_index_map]
-            render_index_map = None
+        render_index_map = None
 
     if a.reference and masks is None:
         raise ShotDiagError(

@@ -1091,6 +1091,67 @@ def test_measure_shot_aligns_subsampled_frames_and_rejects_mismatched_indices(tm
     assert json.loads(out_override.read_text(encoding="utf-8"))["camera"]["n_frames"] == 2
 
 
+def test_measure_shot_clears_render_index_map_with_static_and_masks(tmp_path, capsys, monkeypatch):
+    """F-34b5b515: --render-run + --static + --masks clears stale render_index_map."""
+    mats = _orbit_matrices(n_frames=4, elevation_deg=6.0, az_start_deg=-102.0, az_end_deg=-78.0)
+    frames, masks, _ = _render_synthetic_sequence(mats, include_character=True)
+    _, run_dir = _write_stage_render_fixture(str(tmp_path / "full"), frames, masks, mats)
+
+    sub_frames = tmp_path / "sub_frames"
+    sub_masks = tmp_path / "sub_masks"
+    sub_frames.mkdir()
+    sub_masks.mkdir()
+    for idx in (0, 2):
+        pngio.write_png(str(sub_frames / f"{idx:05d}.png"), frames[idx])
+        m_rgb = np.repeat((masks[idx].astype(np.uint8) * 255)[:, :, None], 3, axis=2)
+        pngio.write_png(str(sub_masks / f"{idx:05d}.png"), m_rgb)
+
+    out_static = tmp_path / "static_override.json"
+    assert MS.main([
+        "--frames", str(sub_frames),
+        "--render-run", run_dir,
+        "--static",
+        "--masks", str(sub_masks),
+        "--out", str(out_static),
+    ]) == 0
+    load_ok_payload(capsys.readouterr().out, "MEASURE_SHOT_OK")
+    rec_static = json.loads(out_static.read_text(encoding="utf-8"))
+    assert rec_static["camera"]["n_frames"] == 2
+    assert rec_static["camera"]["gt_source"] == "static"
+    assert rec_static["source"]["frame_indices"] == [0, 2]
+    assert "render_index_map" not in rec_static["source"]
+
+    # Reordered manifest ([2, 0, 1, 3]) would yield render_index_map=[1, 0] and silently
+    # mis-pair masks onto wrong frames if render_index_map were not cleared.
+    manifest_path = os.path.join(run_dir, "manifest.json")
+    manifest = json.loads(open(manifest_path, encoding="utf-8").read())
+    by_num = {row["frame"]: row for row in manifest["frames"]}
+    manifest["frames"] = [by_num[2], by_num[0], by_num[1], by_num[3]]
+    with open(manifest_path, "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh, indent=2)
+
+    seen_index_maps = []
+    real_measure_cam = SD.measure_camera_from_frames
+
+    def _spy_measure_cam(*args, **kwargs):
+        seen_index_maps.append(kwargs.get("index_map"))
+        return real_measure_cam(*args, **kwargs)
+
+    monkeypatch.setattr(SD, "measure_camera_from_frames", _spy_measure_cam)
+    out_reordered = tmp_path / "static_reordered.json"
+    assert MS.main([
+        "--frames", str(sub_frames),
+        "--render-run", run_dir,
+        "--static",
+        "--masks", str(sub_masks),
+        "--out", str(out_reordered),
+    ]) == 0
+    load_ok_payload(capsys.readouterr().out, "MEASURE_SHOT_OK")
+    rec_reordered = json.loads(out_reordered.read_text(encoding="utf-8"))
+    assert seen_index_maps == [None]
+    assert "render_index_map" not in rec_reordered["source"]
+
+
 def test_measure_shot_refuses_bad_out_upfront_before_loading_frames(tmp_path, monkeypatch):
     """F-a32c914f: validate --out before loading frames or computing diagnostics."""
     calls = []
