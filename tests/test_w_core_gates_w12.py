@@ -624,7 +624,9 @@ def test_armature_index_help_and_halt_when_record_index_unavailable(tmp_path):
     assert help_proc.returncode == 0, help_proc.stdout + help_proc.stderr
     assert "ARMATURE_INDEX_DB" in help_proc.stdout
     assert "ARMATURE_RECORD_INDEX" in help_proc.stdout
-    assert "4 on an index or certificate refusal" in help_proc.stdout
+    assert "4 on an index or certificate refusal" in " ".join(
+        help_proc.stdout.split()
+    )
 
     halt_proc = subprocess.run(
         [sys.executable, os.path.join(TOOLS, "armature_index.py"), "health"],

@@ -51,6 +51,7 @@ Halt contract: exit 0 on SERVING/STALE or clean build/verify/query, 4 on an inde
 import argparse
 import os
 import sys
+import textwrap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(HERE)
@@ -242,10 +243,17 @@ def _print_help():
     print("  q TERM    query the index")
     print("  claims    the claims sweep")
     print("  health    SERVING / STALE / the refusal that says why")
+    print("\noptions:")
+    print("  -h, --help   show this help message and exit")
+    print("  --db=PATH    path to index database (overrides $ARMATURE_INDEX_DB)")
+    print("  --limit=N    maximum rows returned by `q`")
+    print("  --table=T    restrict `q` to a single FTS5 table")
+    print("  --debug      show tracebacks on unhandled errors")
     print("\nenvironment:")
     print("  ARMATURE_INDEX_DB      override default index path (%s)" % DB_REL)
     print("  ARMATURE_RECORD_INDEX  path to record-index checkout (default <repo>/../record-index)")
-    print("\n" + HALT_EPILOG)
+    print("\n" + textwrap.fill(HALT_EPILOG, width=78,
+                               break_long_words=False, break_on_hyphens=False))
 
 
 def _build_and_certify(db_path):

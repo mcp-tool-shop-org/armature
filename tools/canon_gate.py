@@ -38,6 +38,7 @@ import argparse
 import json
 import os
 import sys
+import textwrap
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -136,7 +137,8 @@ def cmd_resolve(args):
     if rec.get("surfaces") is None:
         print(f"IDENTITY_ONLY {args.subject}")
         if rec.get("reason"):
-            print(rec["reason"])
+            print(textwrap.fill(rec["reason"], width=80,
+                                break_long_words=False, break_on_hyphens=False))
         return 0
     doc = C.resolve(args.subject, census=census, search_roots=_roots(args))
     print(f"RESOLVED {args.subject} {doc['_path']}")
@@ -191,10 +193,14 @@ def cmd_subjects(args):
     if args.json:
         print(json.dumps(rows, indent=2, default=str, allow_nan=False))
         return 0
+    subj_w = max((len(r["subject"]) for r in rows), default=12) + 2
+    verd_w = max((len(r["verdict"]) for r in rows), default=13) + 2
     for row in rows:
-        print(f"{row['subject']:<16} {row['verdict']:<14} {row['surfaces'] or '-'}")
+        print(f"{row['subject']:<{subj_w}}{row['verdict']:<{verd_w}}{row['surfaces'] or '-'}")
         if row.get("reason") and row["verdict"] == "IDENTITY_ONLY":
-            print(f"  {row['reason']}")
+            print(textwrap.fill(row["reason"], width=80,
+                                initial_indent="  ", subsequent_indent="  ",
+                                break_long_words=False, break_on_hyphens=False))
     return 0
 
 
@@ -213,17 +219,45 @@ def cmd_spend(args):
     return 0
 
 
+HALT_EPILOG = (
+    "Halt contract: exit 0 on success (CANON_GATE_OK JSON line), 2 on a "
+    "deliberate gate refusal (one CANON_GATE_HALT JSON line on stdout; "
+    "evidence.clause is the branch word) or argparse usage error, 1 on an "
+    "unhandled crash."
+)
+
+
+class _ParagraphWrappingFormatter(argparse.HelpFormatter):
+    """Wrap prose paragraphs to <=78 cols while preserving blank-line breaks."""
+
+    def _fill_text(self, text, width, indent):
+        wrap_width = min(width, 78)
+        paragraphs = []
+        for para in text.strip("\n").split("\n\n"):
+            collapsed = " ".join(para.split())
+            if collapsed:
+                paragraphs.append(textwrap.fill(
+                    collapsed, width=wrap_width,
+                    initial_indent=indent, subsequent_indent=indent,
+                    break_long_words=False, break_on_hyphens=False))
+        return "\n\n".join(paragraphs) + "\n"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description=(
             "Gate CANON at the command line: resolve a subject to its canon, measure a "
             "canon's coverage, check a prompt against one, or run the SPEND gate every "
             "payload builder calls before it authors a submission."),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        formatter_class=_ParagraphWrappingFormatter,
         epilog=(
-                "ROUTE: Gate CANON, the check that a prompt about a character is grounded in that character's canon rather than improvised at the keyboard. `spend` is the subcommand the builders themselves call - what it refuses here, it refuses there.\n"
+                "CANON: Gate CANON, the check that a prompt about a character is grounded in that character's canon rather than improvised at the keyboard. `spend` is the subcommand the builders themselves call - what it refuses here, it refuses there.\n"
                 "\n"
-                "WHAT A REFUSAL COSTS: nothing but your time. Read the halt line's `clause`; a refusal is not worked around by pasting the refused phrases into --canon-prompt, because the SHIPPED prompt is what is gated."))
+                "ROUTE: all canon-gated generation routes (pre-spend gate).\n"
+                "\n"
+                "WHAT A REFUSAL COSTS: nothing but your time. Read the halt line's `clause`; a refusal is not worked around by pasting the refused phrases into --canon-prompt, because the SHIPPED prompt is what is gated.\n"
+                "\n"
+                f"{HALT_EPILOG}"))
     _canon_shared = argparse.ArgumentParser(
         add_help=False, description="shared canon flags"
     )

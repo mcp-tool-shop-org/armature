@@ -39,6 +39,12 @@ HALT_EPILOG = (
     "1 on a broken install or unhandled crash."
 )
 
+CHECK_EPILOG = (
+    "Halt contract: exit 0 when all SURFACE modules resolve (including expected "
+    "needs-blender outside Blender), 1 on missing or broken modules. "
+    "Non-gate probe: does not emit CHECK_OK or CHECK_HALT."
+)
+
 _PYPI_PACKAGE_HINTS = {
     "cv2": "opencv-python-headless",
     "PIL": "Pillow",
@@ -102,7 +108,8 @@ def _cmd_canon_resolve(args):
             return 0
         print(f"IDENTITY_ONLY {args.subject}")
         if rec.get("reason"):
-            print(rec["reason"])
+            print(textwrap.fill(rec["reason"], width=80,
+                                break_long_words=False, break_on_hyphens=False))
         return _ok("CANON", {"cmd": "resolve", "subject": args.subject,
                              "verdict": "IDENTITY_ONLY"})
     doc = C.resolve(args.subject, census=census, search_roots=args.roots)
@@ -218,11 +225,15 @@ def _cmd_canon_subjects(args):
     if args.json:
         print(json.dumps(rows, indent=2, default=str, allow_nan=False))
         return 0
+    subj_w = max((len(r["subject"]) for r in rows), default=12) + 2
+    verd_w = max((len(r["verdict"]) for r in rows), default=13) + 2
     for row in rows:
-        print(f"{row['subject']:<16} {row['verdict']:<14} "
+        print(f"{row['subject']:<{subj_w}}{row['verdict']:<{verd_w}}"
               f"{row['surfaces'] or '-'}")
         if row.get("reason") and row["verdict"] == "IDENTITY_ONLY":
-            print(f"  {row['reason']}")
+            print(textwrap.fill(row["reason"], width=80,
+                                initial_indent="  ", subsequent_indent="  ",
+                                break_long_words=False, break_on_hyphens=False))
     return _ok("CANON", {"cmd": "subjects", "n": len(rows),
                          "subjects": [r["subject"] for r in rows]})
 
@@ -262,8 +273,9 @@ def _cmd_gates(args):
     if args.json:
         print(json.dumps(rows, indent=2, allow_nan=False))
     else:
+        col_w = max((len(r["gate"]) for r in rows), default=8) + 2
         for row in rows:
-            print(f"  {row['gate']:<8} {', '.join(row['modules'])}")
+            print(f"  {row['gate']:<{col_w}}{', '.join(row['modules'])}")
     return 0
 
 
@@ -375,17 +387,37 @@ def _cmd_donor_check(args):
 
 
 class _EpilogUnwrapped(argparse.HelpFormatter):
-    """Keep newlines in the epilog (the repo URL and halt contract); description fills."""
+    """Wrap epilog prose paragraphs to <=78 cols while preserving blank-line and URL breaks."""
 
     def _fill_text(self, text, width, indent):
         # ArgumentParser.format_help routes epilog through add_text → _fill_text,
-        # which collapses newlines. Preserve them when the epilog carries the URL or halt note.
+        # which collapses newlines. Preserve blank-line paragraph breaks and short
+        # URL/header lines while wrapping prose paragraphs to <=78 columns.
         if (
             REPO in text
             or "Halt contract:" in text
             or text.lstrip().startswith("Rendering scripts")
         ):
-            return "".join(indent + line + "\n" for line in text.splitlines())
+            wrap_width = min(width, 78)
+            blocks = []
+            for para in text.strip("\n").split("\n\n"):
+                if REPO in para or para.lstrip().startswith("Rendering scripts"):
+                    lines = []
+                    for line in para.splitlines():
+                        if len(indent) + len(line) <= wrap_width or "://" in line:
+                            lines.append(indent + line)
+                        else:
+                            lines.append(textwrap.fill(
+                                line, width=wrap_width,
+                                initial_indent=indent, subsequent_indent=indent,
+                                break_long_words=False, break_on_hyphens=False))
+                    blocks.append("\n".join(lines))
+                else:
+                    blocks.append(textwrap.fill(
+                        " ".join(para.split()), width=wrap_width,
+                        initial_indent=indent, subsequent_indent=indent,
+                        break_long_words=False, break_on_hyphens=False))
+            return "\n\n".join(blocks) + "\n"
         return super()._fill_text(text, width, indent)
 
 #: The modules that make up the installed surface, with what each one is for. Kept as
@@ -656,9 +688,12 @@ def _probe(name):
             "missing_root": None}
 
 
-def _print_module_row(name, purpose, width=80):
-    """Name column 16 wide; purpose wraps under its own column, never past width."""
-    prefix = f"  {name:<16} "
+def _print_module_row(name, purpose, width=80, col_w=None):
+    """Name column dynamically sized; purpose wraps under its own column, never past width."""
+    if col_w is None:
+        col_w = max((len(m) for m, _ in SURFACE), default=15) + 2
+    col_w = max(col_w, len(name) + 2)
+    prefix = f"  {name:<{col_w}}"
     body_width = max(16, width - len(prefix))
     lines = textwrap.wrap(
         purpose, width=body_width,
@@ -690,7 +725,7 @@ def main(argv=None):
         help="import every module and report what resolved",
         description="Import every SURFACE module, probe function-local dependencies, "
                     "and report what resolved (exits 0 if ok, 1 on missing/broken modules).",
-        epilog=HALT_EPILOG,
+        epilog=CHECK_EPILOG,
         formatter_class=_EpilogUnwrapped,
     )
     p_chk.add_argument("--json", action="store_true", help="machine-readable output")
@@ -908,9 +943,10 @@ def main(argv=None):
             print(json.dumps([{"module": m, "purpose": d, "gates": _gates_carried(m)}
                               for m, d in SURFACE], indent=2, allow_nan=False))
         else:
+            col_w = max((len(m) for m, _ in SURFACE), default=15) + 2
             print(f"armature_core — {len(SURFACE)} modules\n")
             for m, d in SURFACE:
-                _print_module_row(m, d)
+                _print_module_row(m, d, col_w=col_w)
         return 0
 
     if a.cmd == "gates":
@@ -934,21 +970,22 @@ def main(argv=None):
                               "module_rows": rows,
                               "missing": missing}, indent=2, allow_nan=False))
         else:
+            col_w = max((len(r["module"]) for r in rows), default=15) + 2
             print(f"armature-studio {_version()}\n")
             for r in rows:
-                print(f"  {r['module']:<16} {r['status']}")
+                print(f"  {r['module']:<{col_w}}{r['status']}")
                 # `needs-blender` is EXPECTED outside Blender — say so in the same words
                 # `armature where` already prints, not as an exception line that sits next
                 # to "all modules resolved" and reads as a broken install.
                 if r["status"] == "needs-blender":
-                    print(f"  {'':<16} render scripts run inside Blender, "
+                    print(f"  {'':<{col_w}}render scripts run inside Blender, "
                           f"from a repo checkout")
                 elif r["status"].startswith("needs-"):
                     deps = r["status"][len("needs-"):].split("/")
                     hints = [f"{d} -> {_PYPI_PACKAGE_HINTS[d]}"
                              for d in deps if d in _PYPI_PACKAGE_HINTS]
                     if hints:
-                        print(f"  {'':<16} install from PyPI: {', '.join(hints)}")
+                        print(f"  {'':<{col_w}}install from PyPI: {', '.join(hints)}")
                 elif r["error"]:
                     # The CAUSE, beside the module. Suppress the parenthetical when
                     # `missing_root` is already inside `message` — for ModuleNotFoundError
@@ -958,7 +995,7 @@ def main(argv=None):
                     root = r["missing_root"]
                     if root and root not in (r["message"] or ""):
                         cause += f" (no module named {root!r})"
-                    print(f"  {'':<16} {cause}")
+                    print(f"  {'':<{col_w}}{cause}")
             print()
             print("all modules resolved" if not missing
                   else f"UNRESOLVED: {', '.join(missing)}")

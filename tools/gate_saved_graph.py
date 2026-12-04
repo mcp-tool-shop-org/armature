@@ -1164,11 +1164,11 @@ def main(argv=None):
             "and admit it for submission. Compares the two files value by value and link by "
             "link, re-runs Gates ROUTE / S / L on the saved side, and writes the admission "
             "record a spend is later reconciled against."),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        formatter_class=_ParagraphWrappingFormatter,
         epilog=(
-                "ROUTE: the last gate before a paid submission. Everything it checks, it checks on the file the CLOUD holds, not on the one the builder wrote - the two are different objects and only one of them gets generated from.\n"
-                "\n"
-                "WHAT A REFUSAL COSTS: the run does not submit, and no admission record is written; that is cheaper than the alternative, because a submission on this tree's paid tier is billed per attempt and spent credits have no compensator. Read the halt line's `clause` first - it names which of the checks fired."))
+                "ROUTE: the last gate before a paid submission. Everything it checks, it checks on the file the CLOUD holds, not on the one the builder wrote - the two are different objects and only one of them gets generated from.\n\n"
+                "WHAT A REFUSAL COSTS: the run does not submit, and no admission record is written; that is cheaper than the alternative, because a submission on this tree's paid tier is billed per attempt and spent credits have no compensator. Read the halt line's `clause` first - it names which of the checks fired.\n\n"
+                + HALT_EPILOG))
     ap.add_argument("--saved", required=True,
                     help="the SAVE-format .json the cloud converted and holds - the file "
                          "that will actually be run")
@@ -1560,6 +1560,32 @@ def main(argv=None):
     print("SAVED_ADMISSION_OK")
     print(ok_body)
     return 0
+
+
+HALT_EPILOG = (
+    "Halt contract: exit 0 on success (SAVED_ADMISSION_OK receipt), 2 on a "
+    "deliberate gate refusal (one SAVED_ADMISSION_HALT JSON line on stdout; "
+    "evidence.clause is the branch word) or argparse usage error, 1 on an "
+    "unhandled crash."
+)
+
+
+class _ParagraphWrappingFormatter(argparse.HelpFormatter):
+    """Wrap prose paragraphs to <=78 cols while preserving blank-line breaks."""
+
+    def _fill_text(self, text, width, indent):
+        import textwrap
+
+        wrap_width = min(width, 78)
+        paragraphs = []
+        for para in text.strip("\n").split("\n\n"):
+            collapsed = " ".join(para.split())
+            if collapsed:
+                paragraphs.append(textwrap.fill(
+                    collapsed, width=wrap_width,
+                    initial_indent=indent, subsequent_indent=indent,
+                    break_long_words=False, break_on_hyphens=False))
+        return "\n\n".join(paragraphs) + "\n"
 
 
 if __name__ == "__main__":
