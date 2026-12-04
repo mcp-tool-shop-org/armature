@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PIL import Image, ImageDraw  # noqa: E402
 
+from armature_core.parts import require_finite  # noqa: E402
 from composite_reference import parse_plate  # noqa: E402
 from measure_clip import round_or_none  # noqa: E402
 from sheet_compose import (SHEET_PLATE, SheetPopulationError,  # noqa: E402
@@ -130,6 +131,10 @@ def provenance_lines(meta, prompt_id=None, measurements=None):
 
 def build(start_path, frame_paths, indices, meta, prompt_id=None, measurements=None,
           captions=None, scale=0.5, plate=SHEET_PLATE):
+    scale = require_finite(
+        "scale", scale, SheetPopulationError,
+        {"gate": "ARGS", "andon": "SheetPopulationError", "flag": "--scale"},
+        positive=True)
     start = _rgb(start_path, plate)
     # ---- the family refusal (`sheet_compose.require_frames`): a requested index past the
     #      population was DROPPED, and only a total wipeout raised. A partial drop showed
@@ -232,6 +237,10 @@ def main(argv=None):
                     help="a measure_clip record; a few of its headline numbers are "
                          "printed under the provenance, labelled as diagnostics")
     a = ap.parse_args(argv)
+    scale = require_finite(
+        "scale", a.scale, SheetPopulationError,
+        {"gate": "ARGS", "andon": "SheetPopulationError", "flag": "--scale"},
+        positive=True)
 
     with open(a.meta, encoding="utf-8") as fh:
         meta = json.load(fh)
@@ -269,12 +278,12 @@ def main(argv=None):
 
     idx = [int(v) for v in a.at.split(",") if v.strip()]
     plate = parse_plate(a.sheet_plate, SheetPopulationError, flag="--sheet-plate")
-    # ---- the output directory is created only once every in-tool andon above
-    #      has fired -- the plate parse included.
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     sheet = build(a.start, paths, idx, meta, prompt_id=a.prompt_id,
-                  measurements=measurements, captions=captions, scale=a.scale,
+                  measurements=measurements, captions=captions, scale=scale,
                   plate=plate)
+    # ---- the output directory is created only once every in-tool andon above
+    #      and the sheet build itself have succeeded (zero stranded directories).
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     sheet.save(a.out)
     print(f"STARTFRAME_SHEET {a.out} {sheet.width}x{sheet.height} "
           f"plate={tuple(int(v) for v in plate)}")

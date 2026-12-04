@@ -36,9 +36,11 @@ import fetch_t2v_run as FT2V  # noqa: E402
 import fit_reference as FIT  # noqa: E402
 import make_e13_sheet as ME13  # noqa: E402
 import make_overlay_sheet as MOS  # noqa: E402
+import make_pick_sheet as MPS  # noqa: E402
 import make_plate as MP  # noqa: E402
 import make_review_clip as MRC  # noqa: E402
 import make_sheet as MSH  # noqa: E402
+import make_startframe_sheet as SFS  # noqa: E402
 import make_zoom_sheet as MZS  # noqa: E402
 import measure_cascade_clip as MCC  # noqa: E402
 import measure_lift as ML  # noqa: E402
@@ -921,3 +923,145 @@ def test_measure_lift_accepts_argv_and_uses_run_tool_main(tmp_path):
     assert payload["tool"] == "measure_lift"
     assert payload["gate"] == "DETECT"
     assert payload["evidence"]["clause"] == "source_rate_not_positive"
+
+
+# --------------------------------------------------------------------------- F-7dd4ae13
+
+
+def test_encode_stream_png_sequence_normalizes_output_path(tmp_path, monkeypatch):
+    frames_dir = tmp_path / "stream_frames"
+    _write_png(frames_dir / "00000.png", size=(4, 4), colour=(12, 34, 56))
+    seen_cmds = []
+
+    monkeypatch.setattr(EC, "gate_ffmpeg_binary", lambda: None)
+    monkeypatch.setattr(EC, "ffmpeg_version", lambda: "ffmpeg version test")
+    monkeypatch.chdir(tmp_path)
+
+    rel_out = "-stream.mkv"
+    abs_out = os.path.abspath(rel_out)
+
+    def fake_ffmpeg(cmd, **kw):
+        seen_cmds.append((list(cmd), dict(kw)))
+        if kw.get("subject") == "encode":
+            Path(abs_out).write_bytes(b"stub-video")
+            return subprocess.CompletedProcess(cmd, 0, b"", b"")
+        return subprocess.CompletedProcess(cmd, 0, bytes([12, 34, 56] * (4 * 4)), b"")
+
+    monkeypatch.setattr(EC, "run_ffmpeg", fake_ffmpeg)
+    receipt = EC.encode_stream_png_sequence(str(frames_dir), rel_out, "ffv1-gbrp")
+
+    enc_cmd, enc_kw = seen_cmds[0]
+    dec_cmd, _ = seen_cmds[1]
+    assert enc_cmd[-1] == abs_out
+    assert enc_kw["output_path"] == abs_out
+    assert dec_cmd[dec_cmd.index("-i") + 1] == abs_out
+    assert receipt["video"] == abs_out
+    assert Path(abs_out + ".receipt.json").is_file()
+
+    def failing_ffmpeg(cmd, **kw):
+        return subprocess.CompletedProcess(cmd, 1, b"", b"encode error")
+
+    monkeypatch.setattr(EC, "run_ffmpeg", failing_ffmpeg)
+    with pytest.raises(EC.EncodeFailure) as ei_fail:
+        EC.encode_stream_png_sequence(str(frames_dir), "-fail.mkv", "ffv1-gbrp")
+    assert ei_fail.value.evidence["clause"] == "ffmpeg_refused_the_stream_encode"
+    assert ei_fail.value.evidence["out"] == os.path.abspath("-fail.mkv")
+
+
+# --------------------------------------------------------------------------- F-b6a950cc
+
+
+def test_make_sheet_guards_manifest_empty_population_and_frames_flag(tmp_path):
+    missing_run = tmp_path / "missing_run"
+    missing_run.mkdir()
+    with pytest.raises(MSH.MakeSheetError) as ei_miss:
+        MSH.build_sheet(str(missing_run))
+    assert ei_miss.value.evidence["clause"] == "run_manifest_unreadable"
+
+    bad_run = tmp_path / "bad_run"
+    bad_run.mkdir()
+    (bad_run / "manifest.json").write_text("{bad json", encoding="utf-8")
+    with pytest.raises(MSH.MakeSheetError) as ei_bad_json:
+        MSH.build_sheet(str(bad_run))
+    assert ei_bad_json.value.evidence["clause"] == "run_manifest_unreadable"
+
+    invalid_run = tmp_path / "invalid_run"
+    _write_json(invalid_run / "manifest.json", {"unexpected": 1})
+    with pytest.raises(MSH.MakeSheetError) as ei_invalid:
+        MSH.build_sheet(str(invalid_run))
+    assert ei_invalid.value.evidence["clause"] == "run_manifest_invalid"
+
+    zero_frames_run = tmp_path / "zero_frames_run"
+    _write_json(zero_frames_run / "manifest.json", {"frame_count": 0, "channel_dirs": ["depth"]})
+    (zero_frames_run / "depth").mkdir()
+    with pytest.raises(MSH.MakeSheetError) as ei_frames:
+        MSH.build_sheet(str(zero_frames_run))
+    assert ei_frames.value.evidence["clause"] == "sheet_frames_empty"
+
+    no_chan_run = tmp_path / "no_chan_run"
+    _write_json(no_chan_run / "manifest.json", {"frame_count": 2, "channel_dirs": ["missing_chan"]})
+    with pytest.raises(MSH.MakeSheetError) as ei_chan:
+        MSH.build_sheet(str(no_chan_run))
+    assert ei_chan.value.evidence["clause"] == "sheet_channels_empty"
+
+    out_dir = tmp_path / "sheet_out"
+    with pytest.raises(MSH.MakeSheetError) as ei_flag:
+        MSH.main([f"--run={no_chan_run}", f"--out={out_dir / 'sheet.png'}", "--frames=0,bad"])
+    assert ei_flag.value.evidence["clause"] == "frames_flag_not_integers"
+    assert not out_dir.exists()
+
+
+# --------------------------------------------------------------------------- F-2b4aa918
+
+
+@pytest.mark.parametrize("bad_scale", ["nan", "inf", "-inf", "0", "-0.5"])
+def test_pick_and_startframe_sheets_require_finite_positive_scale(tmp_path, bad_scale):
+    frames_dir = tmp_path / "frames"
+    _write_png(frames_dir / "00000.png", size=(32, 24))
+    _write_png(frames_dir / "00001.png", size=(32, 24))
+
+    pick_out_dir = tmp_path / "pick_out"
+    with pytest.raises(MPS.PickSheetError) as ei_pick:
+        MPS.main([
+            f"--frames={frames_dir}", "--at=0,1", "--target=64x48",
+            "--visible-rows=0,24", f"--scale={bad_scale}",
+            f"--out={pick_out_dir / 'pick.png'}",
+        ])
+    assert ei_pick.value.evidence["clause"] == "value_not_finite"
+    assert not pick_out_dir.exists()
+
+    start_png = _write_png(tmp_path / "start.png", size=(32, 24))
+    meta_path = _write_json(tmp_path / "meta.json", {"experiment": "T"})
+    sf_out_dir = tmp_path / "sf_out"
+    with pytest.raises(SFS.SheetPopulationError) as ei_sf:
+        SFS.main([
+            f"--start={start_png}", f"--frames={frames_dir}",
+            f"--meta={meta_path}", "--at=0,1", f"--scale={bad_scale}",
+            f"--out={sf_out_dir / 'sf.png'}",
+        ])
+    assert ei_sf.value.evidence["clause"] == "value_not_finite"
+    assert not sf_out_dir.exists()
+
+
+def test_pick_and_startframe_build_validate_scale_and_no_stranded_outdir(tmp_path):
+    frames_dir = tmp_path / "frames"
+    _write_png(frames_dir / "00000.png", size=(32, 24))
+    start_png = _write_png(tmp_path / "start.png", size=(32, 24))
+    meta_path = _write_json(tmp_path / "meta.json", {"experiment": "T"})
+
+    with pytest.raises(MPS.PickSheetError) as ei_pick_build:
+        MPS.build([], {}, scale=float("nan"))
+    assert ei_pick_build.value.evidence["clause"] == "value_not_finite"
+
+    with pytest.raises(SFS.SheetPopulationError) as ei_sf_build:
+        SFS.build(str(start_png), [str(frames_dir / "00000.png")], [0], {"experiment": "T"}, scale=0.0)
+    assert ei_sf_build.value.evidence["clause"] == "value_not_finite"
+
+    stranded_dir = tmp_path / "stranded_sf"
+    with pytest.raises(SFS.SheetPopulationError, match=r"are not among them"):
+        SFS.main([
+            f"--start={start_png}", f"--frames={frames_dir}",
+            f"--meta={meta_path}", "--at=99", "--scale=0.5",
+            f"--out={stranded_dir / 'sf.png'}",
+        ])
+    assert not stranded_dir.exists()

@@ -41,6 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from armature_core import startframe as SF  # noqa: E402
 from armature_core.errors import ArmatureError  # noqa: E402
+from armature_core.parts import require_finite  # noqa: E402
 from sheet_compose import font as sheet_font  # noqa: E402
 
 TOOL_VERSION = "E12.1"
@@ -283,6 +284,10 @@ def provenance_lines(rec):
 
 
 def build(cands, rec, scale=0.6, title=None, per_row=3):
+    scale = require_finite(
+        "scale", scale, PickSheetError,
+        {"gate": "ARGS", "andon": "PickSheetError", "flag": "--scale"},
+        positive=True)
     tiles = []
     for c in cands:
         im = Image.open(c["path"]).convert("RGB")
@@ -366,6 +371,10 @@ def parse_args(argv=None):
 
 def main(argv=None):
     a = parse_args(argv)
+    scale = require_finite(
+        "scale", a.scale, PickSheetError,
+        {"gate": "ARGS", "andon": "PickSheetError", "flag": "--scale"},
+        positive=True)
     tw, _, thh = a.target.partition("x")
     target = (int(tw), int(thh))
     # F-3092e646's SIBLING, enumerated and read: the cast sat ABOVE its own length and
@@ -418,8 +427,9 @@ def main(argv=None):
                    "candidates or decides between them"),
     }
 
+    sheet = build(cands, rec, scale=scale, title=a.title)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    build(cands, rec, scale=a.scale, title=a.title).save(a.out)
+    sheet.save(a.out)
     rpath = os.path.splitext(a.out)[0] + ".json"
     with open(rpath, "w", encoding="utf-8") as fh:
         json.dump(rec, fh, indent=2)

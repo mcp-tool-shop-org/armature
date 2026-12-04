@@ -964,6 +964,7 @@ def encode_stream_png_sequence(frames_dir, path, codec, fps=16, invert=False,
                              "value": codec, "known": sorted(CODECS)})
     gate_encode_rate(fps)
     gate_ffmpeg_binary()
+    abs_path = os.path.abspath(path)
     names = frame_population(frames_dir, expect=expect)
     if not names:
         raise EncodeFailure(
@@ -1022,26 +1023,26 @@ def encode_stream_png_sequence(frames_dir, path, codec, fps=16, invert=False,
                 h, w = a.shape[:2]
 
         pattern = os.path.join(td, "%05d.png")
-        os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+        os.makedirs(os.path.dirname(abs_path) or ".", exist_ok=True)
         cmd = [
             FFMPEG, "-y", "-hide_banner", "-loglevel", "error",
             "-framerate", str(fps), "-i", pattern,
             *CODECS[codec]["args"],
-            path,
+            abs_path,
         ]
         proc = run_ffmpeg(cmd, timeout_s=timeout_for_frames(len(names)), subject="encode",
-                          input_path=pattern, output_path=path)
-        if proc.returncode != 0 or not os.path.isfile(path):
+                          input_path=pattern, output_path=abs_path)
+        if proc.returncode != 0 or not os.path.isfile(abs_path):
             raise EncodeFailure(
                 f"ffmpeg failed to stream-encode {codec}: "
                 f"{proc.stderr.decode('utf-8', 'replace')[:500]}",
                 {"gate": "ENCODE", "andon": "EncodeFailure",
                  "clause": "ffmpeg_refused_the_stream_encode",
-                 "codec": codec, "out": path, "returncode": proc.returncode,
-                 "wrote_the_file": os.path.isfile(path), "ffmpeg": FFMPEG,
+                 "codec": codec, "out": abs_path, "returncode": proc.returncode,
+                 "wrote_the_file": os.path.isfile(abs_path), "ffmpeg": FFMPEG,
                  "stderr_tail": proc.stderr.decode("utf-8", "replace")[-800:]})
 
-        decoded = decode(path, w, h)
+        decoded = decode(abs_path, w, h)
         if len(decoded) != len(names):
             raise EncodeFailure(
                 f"stream Gate R: decode returned {len(decoded)} frames, source has "
@@ -1063,7 +1064,7 @@ def encode_stream_png_sequence(frames_dir, path, codec, fps=16, invert=False,
             gates.gate_r_round_trip(
                 batch_src, decoded[start:end],
                 source_label=f"{frames_dir} stream batch {start}:{end}",
-                decoded_label=f"{path} [{codec}] batch {start}:{end}")
+                decoded_label=f"{abs_path} [{codec}] batch {start}:{end}")
             if progress is not None:
                 progress("stream-gate-R", end, len(names))
 
@@ -1076,7 +1077,7 @@ def encode_stream_png_sequence(frames_dir, path, codec, fps=16, invert=False,
                 else "no alpha channel in any source frame"),
             "encode_path": "stream_png_sequence",
         }
-        with open(path, "rb") as fh:
+        with open(abs_path, "rb") as fh:
             video_sha = hashlib.sha256(fh.read()).hexdigest()
         receipt = {
             "tool": "encode_control",
@@ -1095,14 +1096,14 @@ def encode_stream_png_sequence(frames_dir, path, codec, fps=16, invert=False,
             "ffmpeg_source": ffmpeg_source(),
             **_ffmpeg_skip_fields(),
             **runtime_provenance({"numpy": np, "Pillow": Image}),
-            "video": path,
+            "video": abs_path,
             "video_sha256": video_sha,
             "source_frames_sha256": source_hasher.hexdigest(),
             "gate_R": {"verdict": "PASS", "path": "stream_batched"},
             "stream": True,
             "stream_batch_size": max(1, batch_size),
         }
-        with open(path + ".receipt.json", "w", encoding="utf-8") as fh:
+        with open(abs_path + ".receipt.json", "w", encoding="utf-8") as fh:
             json.dump(receipt, fh, indent=2)
         return receipt
 

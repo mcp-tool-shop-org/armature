@@ -105,13 +105,45 @@ def _load_rgb(path, plate=SHEET_PLATE):
 
 
 def build_sheet(run_dir, frames=None, channels=None):
-    manifest = json.load(open(os.path.join(run_dir, "manifest.json"), encoding="utf-8"))
+    manifest_path = os.path.join(run_dir, "manifest.json")
+    try:
+        with open(manifest_path, encoding="utf-8") as fh:
+            manifest = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise MakeSheetError(
+            f"make_sheet: manifest at {manifest_path!r} cannot be read "
+            f"({type(exc).__name__}: {exc})",
+            {"gate": "INPUT", "andon": "MakeSheetError",
+             "clause": "run_manifest_unreadable",
+             "path": os.path.abspath(manifest_path),
+             "error": type(exc).__name__}) from exc
+    if not isinstance(manifest, dict) or "frame_count" not in manifest or (
+            channels is None and "channel_dirs" not in manifest):
+        raise MakeSheetError(
+            f"make_sheet: manifest at {manifest_path!r} lacks required fields",
+            {"gate": "INPUT", "andon": "MakeSheetError",
+             "clause": "run_manifest_invalid",
+             "path": os.path.abspath(manifest_path)})
     count = manifest["frame_count"]
     if frames is None:
         n = min(5, count)
         frames = [round(i * (count - 1) / max(n - 1, 1)) for i in range(n)]
     if channels is None:
-        channels = [c for c in manifest["channel_dirs"] if os.path.isdir(os.path.join(run_dir, c))]
+        channels = [c for c in (manifest.get("channel_dirs") or [])
+                    if os.path.isdir(os.path.join(run_dir, c))]
+    if not frames:
+        raise MakeSheetError(
+            f"make_sheet: no frames selected for {run_dir!r} (frame_count={count})",
+            {"gate": "INPUT", "andon": "MakeSheetError",
+             "clause": "sheet_frames_empty",
+             "run_dir": os.path.abspath(run_dir), "frame_count": count})
+    if not channels:
+        raise MakeSheetError(
+            f"make_sheet: no channels found in {run_dir!r}",
+            {"gate": "INPUT", "andon": "MakeSheetError",
+             "clause": "sheet_channels_empty",
+             "run_dir": os.path.abspath(run_dir),
+             "channel_dirs": list(manifest.get("channel_dirs") or [])})
 
     first = _load_rgb(os.path.join(run_dir, channels[0], f"{frames[0]:05d}.png"))
     tw, th = first.size
@@ -452,7 +484,20 @@ def main(argv=None):
     if dailies is not None:
         return run_dailies(dailies)
     args = parse_argv(rest, required=("run", "out"), optional=("frames", "channels"))
-    frames = [int(v) for v in args["frames"].split(",")] if args.get("frames") else None
+    frames = None
+    if args.get("frames"):
+        frames = []
+        for raw in args["frames"].split(","):
+            tok = raw.strip()
+            try:
+                frames.append(int(tok))
+            except ValueError as exc:
+                raise MakeSheetError(
+                    f"make_sheet: --frames takes comma-separated integers; got {args['frames']!r}",
+                    {"gate": "ARGV", "andon": "MakeSheetError",
+                     "clause": "frames_flag_not_integers",
+                     "flag": "--frames", "supplied": args["frames"],
+                     "token": raw}) from exc
     channels = args["channels"].split(",") if args.get("channels") else None
     sheet = build_sheet(args["run"], frames=frames, channels=channels)
     out = args["out"]
