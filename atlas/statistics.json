@@ -113,7 +113,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tests",
-      "qualifyingSourceCommits": 521,
+      "qualifyingSourceCommits": 522,
       "rebaseline": null
     },
     {
@@ -285,8 +285,8 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 9,
-        "lines": 333,
+        "commits": 10,
+        "lines": 341,
         "path": "atlas/README.md"
       },
       {
@@ -295,18 +295,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 9,
-        "lines": 1611,
+        "commits": 10,
+        "lines": 1627,
         "path": "atlas/page.json"
       },
       {
-        "commits": 9,
-        "lines": 6294,
+        "commits": 10,
+        "lines": 6378,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 9,
-        "lines": 126761,
+        "commits": 10,
+        "lines": 127297,
         "path": "atlas/structure.json"
       },
       {
@@ -1900,8 +1900,8 @@
         "path": "tests/test_gate_survives_optimize.py"
       },
       {
-        "commits": 88,
-        "lines": 5973,
+        "commits": 89,
+        "lines": 5979,
         "path": "tests/test_gates.py"
       },
       {
@@ -2300,8 +2300,8 @@
         "path": "tests/test_record_index_binding.py"
       },
       {
-        "commits": 116,
-        "lines": 8168,
+        "commits": 117,
+        "lines": 8186,
         "path": "tests/test_refusal_clauses.py"
       },
       {
@@ -3085,9 +3085,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-04T09:02:24.206Z",
+  "generatedAt": "2026-12-04T09:18:40.130Z",
   "generatedFrom": {
-    "commit": "5616c78680fe38ea71eca2d66573c1fc1eee35f1"
+    "commit": "c56e0069eaa21b47c08a66debbf2bb39d5586b12"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3529,16 +3529,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-04T03:59:17-05:00",
+    "headDate": "2026-12-04T04:02:33-05:00",
     "inScopeFiles": 524,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 785,
+    "qualifyingCommits": 786,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-07T08:59:17.000Z",
+    "since": "2026-06-07T09:02:33.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

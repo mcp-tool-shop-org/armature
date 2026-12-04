@@ -764,8 +764,9 @@ def test_every_family_raise_in_this_domain_names_the_clause_that_pulled():
 #: one this wave fixed.
 REPEATED_CLAUSE_WORDS = {
     # One refusal, two profiles: `stickwidth` and `hand_stickwidth` refuse the same unknown
-    # `stickwidth_type` with the same message shape.
-    "aapose": {"unknown_stickwidth_type"},
+    # `stickwidth_type` with the same message shape; `_require_finite_vec3` refuses non-finite
+    # hand vectors at both TypeError/ValueError and non-finite component doors.
+    "aapose": {"hand_vector_not_finite", "unknown_stickwidth_type"},
     # WAVE 35: character-class bind refuses the same mesh/bone shape checks at more than
     # one door — one refusal shape per word, not two triage keys.
     "binding": {"bone_radius_not_positive", "no_deforming_bones", "vertices_not_n_by_3"},
@@ -782,6 +783,12 @@ REPEATED_CLAUSE_WORDS = {
     "framing": {"empty_point_cloud", "frame_size_not_positive", "point_cloud_not_finite"},
     # WAVE 34: character-class adapter refuses a mismatched class at two import doors.
     "landmarks": {"character_class_mismatch"},
+    # Stage A Wave 4: motion-record and root-provider readers refuse unreadable JSON/dict
+    # and non-finite root vectors across both type/parse doors.
+    "lift_solve": {
+        "motion_record_unreadable", "root_provider_root_not_finite",
+        "root_provider_unreadable",
+    },
     # WAVE 37: write_png and read_png share one refusal shape per word across both doors.
     "pngio": {
         "bit1_not_grayscale", "png_scanline_length", "png_truncated",

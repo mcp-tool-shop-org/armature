@@ -5788,7 +5788,7 @@
             "test_the_tool_name_defaults_to_the_lowercased_prefix_and_can_be_overridden",
             "test_the_two_copies_of_the_path_segment_rule_are_gone_from_the_tools"
           ],
-          "hash": "06a8c5409412160ea2d30e439234e33a8e58afdecda5119749a614ae195e70c9",
+          "hash": "d9bdb629c2481fd6a9d70a3b6130d631c16e831ef7a9ed339abb9bf54a35d5b1",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/parts.py",
@@ -48021,7 +48021,7 @@
   ],
   "engine": "1.27.0",
   "generatedFrom": {
-    "commit": "5616c78680fe38ea71eca2d66573c1fc1eee35f1",
+    "commit": "c56e0069eaa21b47c08a66debbf2bb39d5586b12",
     "tracked": 519
   },
   "landings": [
