@@ -23,6 +23,8 @@ numbers, which are about single-digit pixel differences, are computed at full re
 where they mean something.
 """
 
+import math
+
 import numpy as np
 
 from .errors import ArmatureError
@@ -88,6 +90,24 @@ def frame_fidelity(src, dec):
     }
 
 
+def _require_band_frac(name, val):
+    f = None
+    if not (isinstance(val, bool) or type(val).__name__ == "bool_"):
+        try:
+            cand = float(val)
+            if math.isfinite(cand) and 0.0 <= cand <= 1.0:
+                f = cand
+        except (TypeError, ValueError, OverflowError):
+            f = None
+    if f is None:
+        raise ClipCompareError(
+            f"gradient_split {name}={val!r} must be a finite fraction in [0.0, 1.0]",
+            {"gate": None, "andon": "ClipCompareError",
+             "clause": "gradient_band_fraction_out_of_range",
+             "param": name, "value": repr(val)})
+    return f
+
+
 def gradient_split(src, dec, top_frac=0.10, flat_frac=0.50):
     """Mean error over the source's steepest-gradient pixels vs its flattest.
 
@@ -125,6 +145,14 @@ def gradient_split(src, dec, top_frac=0.10, flat_frac=0.50):
             f"shape mismatch: source {s.shape} vs decoded {d.shape}",
             {"gate": None, "andon": "ClipCompareError", "clause": "shape_mismatch",
              "source_shape": list(s.shape), "decoded_shape": list(d.shape)})
+    if s.shape[0] < 2 or s.shape[1] < 2:
+        raise ClipCompareError(
+            f"gradient_split needs frames at least 2x2 to compute spatial gradients, got {s.shape}",
+            {"gate": None, "andon": "ClipCompareError",
+             "clause": "frame_too_small_for_gradient",
+             "source_shape": list(s.shape)})
+    top_frac = _require_band_frac("top_frac", top_frac)
+    flat_frac = _require_band_frac("flat_frac", flat_frac)
     lum = s.mean(axis=-1)
     gy, gx = np.gradient(lum)
     g = np.hypot(gy, gx).ravel()
@@ -155,6 +183,11 @@ def gradient_split(src, dec, top_frac=0.10, flat_frac=0.50):
 
 def downsample(frame, step=8):
     """Every `step`-th pixel in both axes. Cheap, and it preserves gross layout."""
+    if isinstance(step, bool) or type(step).__name__ == "bool_" or not isinstance(step, int) or step < 1:
+        raise ClipCompareError(
+            f"downsample step={step!r} must be an integer >= 1",
+            {"gate": None, "andon": "ClipCompareError",
+             "clause": "invalid_downsample_step", "step": repr(step)})
     return _f(frame)[::step, ::step, :]
 
 
@@ -200,6 +233,11 @@ def order_check(sources, decoded, step=8):
             {"gate": None, "andon": "ClipCompareError", "clause": "length_mismatch",
              "n_sources": len(sources), "n_decoded": len(decoded)})
     n = len(sources)
+    if n == 0:
+        raise ClipCompareError(
+            "order_check received an empty clip (n=0); there are no frames to order",
+            {"gate": None, "andon": "ClipCompareError",
+             "clause": "empty_clip", "n": 0})
     S = np.stack([downsample(f, step).ravel() for f in sources])
     D = np.stack([downsample(f, step).ravel() for f in decoded])
     tie_atol = 0.0

@@ -21,9 +21,20 @@ every downstream gate reports green on: the names check out, the rest pose is pr
 build is deterministic, and the bones are simply in the wrong places.
 """
 
+import math
+
 import numpy as np
 
 from .errors import GateFailure, LandmarkError
+
+
+def _require_finite_verts(verts, where):
+    if not np.isfinite(verts).all():
+        bad = int((~np.isfinite(verts)).any(axis=-1).sum())
+        raise LandmarkError(
+            f"{where}: vertex cloud contains {bad} non-finite vertex/element(s)",
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "vertices_not_finite", "where": where, "n_non_finite": bad})
 
 #: Fraction of total X width below which two X-clusters in a band count as one structure.
 GAP_FRAC = 0.02
@@ -73,6 +84,7 @@ def band_profile(verts, n_bands=200, gap_frac=GAP_FRAC, min_cluster_frac=MIN_CLU
         raise LandmarkError(f"expected an (N, 3) vertex array, got shape {verts.shape}",
             {"gate": None, "andon": "LandmarkError",
              "clause": "vertices_not_n_by_3"})
+    _require_finite_verts(verts, "band_profile")
     if len(verts) < n_bands:
         raise LandmarkError(
             f"{len(verts)} vertices cannot be resolved into {n_bands} bands; "
@@ -330,6 +342,7 @@ def facing(verts, z_ankle, height, z_ground):
     refused, and `foot_margin_fraction` rides the record for the maintainer's eye.
     """
     verts = np.asarray(verts, dtype=np.float64)
+    _require_finite_verts(verts, "facing")
     foot = verts[verts[:, 2] < z_ground + 0.03 * height]
     shin = verts[(verts[:, 2] >= z_ankle) & (verts[:, 2] < z_ankle + 0.05 * height)]
     if len(foot) == 0 or len(shin) == 0:
@@ -455,7 +468,29 @@ def derive_from_imported_sites(sites, character_class="imported_sites"):
             "imported_sites adapter was given an empty site table",
             {"gate": None, "andon": "LandmarkError",
              "clause": "imported_sites_empty"})
-    marks = {k: tuple(float(c) for c in v) for k, v in sites.items()}
+    marks = {}
+    for k, v in sites.items():
+        ok = (
+            hasattr(v, "__len__")
+            and not isinstance(v, (str, bytes, dict))
+            and len(v) == 3
+        )
+        coords = None
+        if ok:
+            try:
+                vals = (v[0], v[1], v[2])
+                if not any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in vals):
+                    fvals = (float(vals[0]), float(vals[1]), float(vals[2]))
+                    if all(math.isfinite(c) for c in fvals):
+                        coords = fvals
+            except (TypeError, ValueError, OverflowError):
+                coords = None
+        if coords is None:
+            raise LandmarkError(
+                f"imported site {k!r} coordinate {v!r} is not a finite 3-vector",
+                {"gate": None, "andon": "LandmarkError",
+                 "clause": "imported_site_not_finite", "site": k, "value": repr(v)})
+        marks[k] = coords
     prov = {k: "MEASURED(imported_sites)" for k in marks}
     return _landmark_dict_shape(marks, prov, character_class)
 
@@ -481,6 +516,7 @@ def derive_proportion_fallback(verts, character_class="proportion_fallback"):
             {"gate": None, "andon": "LandmarkError",
              "clause": "proportion_fallback_bad_cloud",
              "shape": list(verts.shape)})
+    _require_finite_verts(verts, "derive_proportion_fallback")
     lo, hi = verts.min(axis=0), verts.max(axis=0)
     mid = 0.5 * (lo + hi)
     h = float(hi[2] - lo[2])

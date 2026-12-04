@@ -69,6 +69,11 @@ def sphere_fit(points):
         raise LandmarkError(f"a sphere fit needs at least 4 points in 3D, got {p.shape}",
             {"gate": None, "andon": "LandmarkError",
              "clause": "too_few_points_for_a_sphere_fit"})
+    if not np.isfinite(p).all():
+        raise LandmarkError(
+            "sphere_fit received non-finite vertex coordinates",
+            {"gate": None, "andon": "LandmarkError",
+             "clause": "sphere_points_not_finite"})
     a = np.hstack([2.0 * p, np.ones((len(p), 1))])
     sol, *_ = np.linalg.lstsq(a, (p ** 2).sum(axis=1), rcond=None)
     centre = sol[:3]
@@ -156,6 +161,14 @@ def snap_sites_to_balls(derived, balls, snappable=SNAPPABLE,
             raise LandmarkError(f"snappable site {site!r} is not a derived landmark",
                 {"gate": None, "andon": "LandmarkError",
                  "clause": "snappable_site_is_not_a_landmark"})
+        missing_ends = [end for end in (seg_a, seg_b) if end not in marks]
+        if missing_ends:
+            raise LandmarkError(
+                f"snappable site {site!r} segment {seg_a}->{seg_b} is missing endpoint(s) "
+                f"{missing_ends} in derived landmarks",
+                {"gate": None, "andon": "LandmarkError",
+                 "clause": "snappable_segment_endpoint_missing",
+                 "site": site, "missing": missing_ends})
         here = np.asarray(marks[site], dtype=np.float64)
         seg_len = float(np.linalg.norm(np.asarray(marks[seg_a]) - np.asarray(marks[seg_b])))
         if seg_len <= 0:
@@ -248,28 +261,46 @@ def verdict(table):
     offs = np.array([v["offset"] for v in matched.values()])
     fracs = np.array([v["offset_as_fraction_of_segment"] for v in matched.values()])
     vectors = np.array([v["offset_vector"] for v in matched.values()])
-    spread = float(offs.max() / offs.min()) if offs.min() > 0 else float("inf")
+    off_min = float(offs.min())
+    off_max = float(offs.max())
+    spread = (
+        float(off_max / off_min)
+        if off_min > 0.0
+        else (None if off_max > 0.0 else 1.0)
+    )
     common = vectors.mean(axis=0)
     residual_after_common = np.linalg.norm(vectors - common, axis=1)
+    if spread is None:
+        ruling_text = (
+            "THE SUBJECT — the pivots are genuinely misplaced. A projection or overlay error "
+            "applies one transform to every marker and would produce near-equal offsets; "
+            f"minimum offset is {off_min:.4f} while maximum is {off_max:.4f} (unbounded ratio), "
+            f"and removing the best single translation still leaves up to "
+            f"{residual_after_common.max():.4f} of error."
+        )
+    elif spread > 3.0:
+        ruling_text = (
+            "THE SUBJECT — the pivots are genuinely misplaced. A projection or overlay error "
+            "applies one transform to every marker and would produce near-equal offsets; "
+            "these differ by a factor of "
+            f"{spread:.1f} between joints, and removing the best single translation still "
+            f"leaves up to {residual_after_common.max():.4f} of error."
+        )
+    else:
+        ruling_text = (
+            "THE INSTRUMENT — the offsets are near-uniform, which is what one wrong transform "
+            "looks like. Check the overlay projector before moving any bone."
+        )
     out = {
         "n_matched": len(matched),
-        "offset_min": float(offs.min()), "offset_max": float(offs.max()),
+        "offset_min": off_min, "offset_max": off_max,
         "offset_spread_ratio": spread,
         "fraction_of_segment_min": float(fracs.min()),
         "fraction_of_segment_max": float(fracs.max()),
         "best_common_translation": [float(v) for v in common],
         "residual_after_removing_common_translation_max":
             float(residual_after_common.max()),
-        "ruling": (
-            "THE SUBJECT — the pivots are genuinely misplaced. A projection or overlay error "
-            "applies one transform to every marker and would produce near-equal offsets; "
-            "these differ by a factor of "
-            f"{spread:.1f} between joints, and removing the best single translation still "
-            f"leaves up to {residual_after_common.max():.4f} of error."
-            if spread > 3.0 else
-            "THE INSTRUMENT — the offsets are near-uniform, which is what one wrong transform "
-            "looks like. Check the overlay projector before moving any bone."
-        ),
+        "ruling": ruling_text,
     }
     if len(matched) < 2:
         # One offset separates nothing: the spread is 1.0 and the residual 0.0 whatever

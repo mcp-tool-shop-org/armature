@@ -170,13 +170,28 @@ def mat_to_quat(m):
 
 
 def quat_normalise(q):
-    n = math.sqrt(sum(c * c for c in q))
-    if n < 1e-12:
+    vals = None
+    if hasattr(q, "__len__") and not isinstance(q, (str, bytes, dict)) and len(q) == 4:
+        try:
+            raw = (q[0], q[1], q[2], q[3])
+            if not any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in raw):
+                fvals = (float(raw[0]), float(raw[1]), float(raw[2]), float(raw[3]))
+                if all(math.isfinite(c) for c in fvals):
+                    vals = fvals
+        except (TypeError, ValueError, OverflowError):
+            vals = None
+    if vals is None:
+        raise ResampleError(
+            f"quaternion {q!r} contains non-finite or unreadable components",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "quaternion_not_finite", "quaternion": repr(q)})
+    n = math.sqrt(sum(c * c for c in vals))
+    if not math.isfinite(n) or n < 1e-12:
         raise ResampleError("a zero quaternion names no orientation and cannot be "
                             "normalised",
             {"gate": None, "andon": "ResampleError",
              "clause": "zero_quaternion"})
-    return tuple(c / n for c in q)
+    return tuple(c / n for c in vals)
 
 
 def quat_to_mat(q):
@@ -203,6 +218,11 @@ def slerp(q0, q1, t):
       orientations coincide, so below `SLERP_LINEAR_EPS` a normalised linear blend is used.
       At that separation the two agree far beyond float64's ability to tell them apart.
     """
+    t = require_finite(
+        "t", repr(t) if isinstance(t, bool) else t, ResampleError,
+        {"gate": None, "andon": "ResampleError", "clause": "slerp_t_not_finite"},
+        positive=False,
+    )
     q0 = quat_normalise(q0)
     q1 = quat_normalise(q1)
     d = quat_dot(q0, q1)
@@ -233,6 +253,11 @@ def geodesic_deg(a, b):
     r = tuple(tuple(sum(a[k][i] * b[k][j] for k in range(3)) for j in range(3))
               for i in range(3))
     tr = r[0][0] + r[1][1] + r[2][2]
+    if not math.isfinite(tr):
+        raise ResampleError(
+            f"geodesic_deg received non-finite rotation trace {tr!r}",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "geodesic_trace_not_finite", "trace": repr(tr)})
     return math.degrees(math.acos(max(-1.0, min(1.0, (tr - 1.0) / 2.0))))
 
 
@@ -339,6 +364,17 @@ def monotonic(n_src, n_dst):
 
 def fps_for(fps_src, n_src, n_dst):
     """The playback rate that leaves the first-to-last wall-clock span unchanged."""
+    fps_src = require_finite(
+        "fps_src", repr(fps_src) if isinstance(fps_src, bool) else fps_src,
+        ResampleError,
+        {"gate": None, "andon": "ResampleError", "clause": "fps_src_not_finite"},
+        positive=False,
+    )
+    if isinstance(n_src, bool) or not isinstance(n_src, int) or n_src < 2:
+        raise ResampleError(
+            f"fps_for needs at least 2 source samples, got n_src={n_src!r}",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "fps_for_too_few_source_samples", "n_src": repr(n_src)})
     return fps_src * (n_dst - 1) / (n_src - 1)
 
 
@@ -346,6 +382,24 @@ def fps_for(fps_src, n_src, n_dst):
 
 def lerp_vec(a, b, t):
     return tuple(x + t * (y - x) for x, y in zip(a, b))
+
+
+def _require_root_vec(fr, k):
+    root = fr.get("root")
+    vals = None
+    if isinstance(root, (list, tuple)) and len(root) == 3:
+        try:
+            if not any(isinstance(v, bool) or type(v).__name__ == "bool_" for v in root):
+                fvals = [float(v) for v in root]
+                if all(math.isfinite(v) for v in fvals):
+                    vals = fvals
+        except (TypeError, ValueError, OverflowError):
+            vals = None
+    if vals is None:
+        raise ResampleError(f"frame {k}: root is {root!r}, not a finite 3-vector",
+            {"gate": None, "andon": "ResampleError",
+             "clause": "root_is_not_a_3_vector", "frame": k})
+    return vals
 
 
 def _as_mat(m):
@@ -378,11 +432,7 @@ def resample_frames(frames, n_dst):
                  "clause": "bone_set_changes_between_frames"})
         for name in names:
             require_rotation(_as_mat(fr["local"][name]), f"frame {k}, bone {name!r}")
-        root = fr.get("root")
-        if not (isinstance(root, (list, tuple)) and len(root) == 3):
-            raise ResampleError(f"frame {k}: root is {root!r}, not a 3-vector",
-                {"gate": None, "andon": "ResampleError",
-                 "clause": "root_is_not_a_3_vector"})
+        _require_root_vec(fr, k)
 
     out = []
     for j, (i, t) in enumerate(sample_map(n_src, n_dst)):
@@ -551,12 +601,14 @@ def decimate_frames(frames, max_step_deg, bones=None):
             f"decimate_frames needs at least 2 frames, got {n}",
             {"gate": None, "andon": "ResampleError",
              "clause": "too_few_frames_to_decimate", "n": n})
-    budget = float(max_step_deg)
-    if not (budget > 0.0) or budget != budget:
-        raise ResampleError(
-            f"max_step_deg={max_step_deg!r} is not a finite positive geodesic budget",
-            {"gate": None, "andon": "ResampleError",
-             "clause": "decimate_budget_not_positive", "max_step_deg": max_step_deg})
+    budget = require_finite(
+        "max_step_deg",
+        repr(max_step_deg) if isinstance(max_step_deg, bool) else max_step_deg,
+        ResampleError,
+        {"gate": None, "andon": "ResampleError",
+         "clause": "decimate_budget_not_positive", "max_step_deg": max_step_deg},
+        positive=True,
+    )
     bone_names = list(bones or (frames[0].get("local") or {}))
     if not bone_names:
         raise ResampleError(
@@ -574,6 +626,7 @@ def decimate_frames(frames, max_step_deg, bones=None):
                  "missing": missing})
         for name in bone_names:
             require_rotation(_as_mat(local[name]), f"frame {k}, bone {name!r}")
+        _require_root_vec(fr, k)
 
     kept_idx = [0]
     last = 0
@@ -594,13 +647,8 @@ def decimate_frames(frames, max_step_deg, bones=None):
         # the full registered set when the caller passed a subset.
         for b, mat in (src.get("local") or {}).items():
             local.setdefault(b, [list(r) for r in _as_mat(mat)])
-        root = src.get("root")
-        if not (isinstance(root, (list, tuple)) and len(root) == 3):
-            raise ResampleError(
-                f"frame {src_i}: root is {root!r}, not a 3-vector",
-                {"gate": None, "andon": "ResampleError",
-                 "clause": "root_is_not_a_3_vector", "frame": src_i})
-        out.append({"frame": j, "local": local, "root": list(root),
+        root = _require_root_vec(src, src_i)
+        out.append({"frame": j, "local": local, "root": root,
                     "source_frame": int(src.get("frame", src_i))})
 
     endpoints_match(frames, out)

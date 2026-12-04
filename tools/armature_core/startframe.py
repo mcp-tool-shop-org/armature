@@ -111,7 +111,7 @@ def composite_colour(text):
         raise AlphaGate(f"the composite colour carries a non-number: {text!r}",
                         {"clause": "composite_colour_carries_a_non_number",
              "gate": "ALPHA", "andon": "AlphaGate", "supplied": text}) from None
-    if any(c < 0.0 or c > 1.0 for c in rgb):
+    if any(not math.isfinite(c) or c < 0.0 or c > 1.0 for c in rgb):
         raise AlphaGate(
             f"composite values are linear scene-referred floats in [0,1], got {rgb}. sRGB "
             f"bytes like 52,41,31 are NOT linear floats — that form would render as a "
@@ -496,6 +496,31 @@ def gate_backdrop(void_vs_plate_255, plate_vs_flat_255, transparent_fraction, wh
     return ev
 
 
+def _require_finite_cloud(points, where):
+    """Validate that every 3D point coordinate in `points` is a finite number."""
+    ev = {"gate": "WHOLE", "andon": "StartFrameGate",
+          "clause": "point_cloud_not_finite", "where": where}
+    out = []
+    for i, p in enumerate(points):
+        coords = None
+        if not isinstance(p, (str, bytes, dict)):
+            try:
+                coords = tuple(p)
+            except TypeError:
+                coords = None
+        if coords is None or len(coords) < 3:
+            require_finite(
+                f"point[{i}]", repr(p), StartFrameGate, dict(ev, index=i),
+                positive=False)
+        out.append(tuple(
+            require_finite(
+                f"point[{i}][{axis_i}]",
+                repr(raw) if isinstance(raw, bool) else raw,
+                StartFrameGate, dict(ev, index=i), positive=False)
+            for axis_i, raw in enumerate(coords[:3])))
+    return out
+
+
 def framing_cloud(points, cap=1500):
     """Reduce a vertex cloud to at most `cap` points, keeping every axis extreme.
 
@@ -512,13 +537,14 @@ def framing_cloud(points, cap=1500):
     The reduction is deterministic (a fixed stride, then a sorted merge), because a
     composition that changes between two runs of the same tool is not a recipe.
     """
-    pts = [tuple(float(c) for c in p) for p in points]
-    if not pts:
+    raw_pts = list(points)
+    if not raw_pts:
         raise StartFrameGate(
-            f"no vertices to frame (n_points={len(pts)}); a camera solved against nothing "
+            f"no vertices to frame (n_points={len(raw_pts)}); a camera solved against nothing "
             f"frames the origin and the render would be of an empty room",
             {"clause": "no_vertices_to_frame",
              "gate": "WHOLE", "andon": "StartFrameGate", "n_points": 0})
+    pts = _require_finite_cloud(raw_pts, "framing_cloud")
     if cap < 8:
         raise StartFrameGate(
             f"cap={cap} is below the 8 bbox corners this reduction must keep",
@@ -562,8 +588,18 @@ def silhouette_extent(points, target, radius, azimuth_deg, elevation_deg,
     decimated to `framing_cloud`'s cap, so this is a lower bound on the true silhouette and
     Gate CROP — which measures rendered alpha — is what binds the gap.
     """
+    pts = list(points)
+    if not pts:
+        raise StartFrameGate(
+            f"no points were given (n_points={len(pts)}, n_behind=0), so "
+            f"there is no silhouette to measure. This is the subject selection "
+            f"returning nothing, not a camera pointed the wrong way",
+            {"gate": "WHOLE", "andon": "StartFrameGate",
+             "clause": "no_points_given",
+             "n_points": 0, "n_behind": 0})
+    pts = _require_finite_cloud(pts, "silhouette_extent")
     xs, ys, behind = [], [], 0
-    for p in points:
+    for p in pts:
         fx, fy, ok = framing.project(p, target, radius, azimuth_deg, elevation_deg,
                                      lens_mm, sensor_mm, width, height, ortho_scale)
         if not ok:
@@ -572,29 +608,13 @@ def silhouette_extent(points, target, radius, azimuth_deg, elevation_deg,
         xs.append(fx * width)
         ys.append(fy * height)
     if not xs:
-        # Two causes, two clauses (F-3bc3659d, wave 14). `xs` is also empty when `points`
-        # is empty, and the one message then read "every one of 0 points is behind the
-        # camera" beside `n_behind: 0` — a refusal naming a cause it had just measured as
-        # not having happened. An empty cloud is the ordinary shape of a scene where the
-        # subject selection returned nothing (a renamed collection, a filter that matched
-        # no mesh, a `render_visible_meshes` result whose only member was the importer's
-        # decoy), which is a different defect from a camera pointed the wrong way and
-        # wants a different fix. Both are refused; only the sentence was wrong.
-        if not len(points):
-            raise StartFrameGate(
-                f"no points were given (n_points={len(points)}, n_behind={behind}), so "
-                f"there is no silhouette to measure. This is the subject selection "
-                f"returning nothing, not a camera pointed the wrong way",
-                {"gate": "WHOLE", "andon": "StartFrameGate",
-                 "clause": "no_points_given",
-                 "n_points": 0, "n_behind": behind})
         raise StartFrameGate(
-            f"every one of {len(points)} points is behind the camera; there is no "
+            f"every one of {len(pts)} points is behind the camera; there is no "
             f"silhouette to measure", {"gate": "WHOLE", "andon": "StartFrameGate",
              "clause": "every_point_behind_the_camera",
-             "n_points": len(points), "n_behind": behind})
+             "n_points": len(pts), "n_behind": behind})
     return {"x0": min(xs), "x1": max(xs), "y0": min(ys), "y1": max(ys),
-            "n_behind": behind, "n_points": len(points)}
+            "n_behind": behind, "n_points": len(pts)}
 
 
 def gate_whole(extent, width, height, margin_px):

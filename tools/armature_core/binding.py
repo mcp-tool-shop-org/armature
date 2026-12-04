@@ -40,9 +40,50 @@ the evaluation is live - none of them looks at a weight sum. The diagnostics bel
 in the dict itself, so no manifest line can quote a constant as corroboration.
 """
 
+import math
+
 import numpy as np
 
 from .errors import ArmatureError
+
+
+def _validate_binding_geometry(p, bones, where):
+    if not np.isfinite(p).all():
+        raise ArmatureError(
+            f"{where}: vertex positions contain non-finite coordinates",
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "binding_geometry_not_finite", "where": where})
+    for b in bones:
+        for key in ("head", "tail"):
+            vec = None
+            raw = b.get(key) if isinstance(b, dict) else None
+            if raw is not None:
+                try:
+                    cand = np.asarray(raw, dtype=np.float64)
+                    if cand.shape == (3,) and np.isfinite(cand).all():
+                        vec = cand
+                except (TypeError, ValueError):
+                    vec = None
+            if vec is None:
+                raise ArmatureError(
+                    f"{where}: bone {b.get('name')!r} {key} {raw!r} is not a finite 3-vector",
+                    {"gate": None, "andon": "ArmatureError",
+                     "clause": "binding_bone_endpoint_not_finite",
+                     "where": where, "bone": b.get("name") if isinstance(b, dict) else None,
+                     "endpoint": key})
+
+
+def _valid_positive_finite(radii, name):
+    if name not in radii:
+        return False
+    v = radii[name]
+    if isinstance(v, bool) or type(v).__name__ == "bool_":
+        return False
+    try:
+        f = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return math.isfinite(f) and f > 0.0
 
 #: Width of the joint blend, in units of normalised distance. Fixed, and dimensionless.
 BLEND_BAND = 0.35
@@ -87,6 +128,7 @@ def rigid_segment_weights(verts, bones, radii, blend_band=BLEND_BAND):
         raise ArmatureError("no deforming bones to assign vertices to",
             {"gate": None, "andon": "ArmatureError",
              "clause": "no_deforming_bones"})
+    _validate_binding_geometry(p, bones, "rigid_segment_weights")
     # THE BAND IS A BOUND ON A MODULE CONSTANT, so it goes through the home that bounds
     # those (F-95c9a97e, wave 25). `if not (blend_band > 0)` refused zero, negatives and
     # NaN — and ADMITTED `inf`, because `inf > 0` is True. MEASURED in this worktree on
@@ -133,7 +175,7 @@ def rigid_segment_weights(verts, bones, radii, blend_band=BLEND_BAND):
              "module_blend_band": BLEND_BAND})
 
     names = [b["name"] for b in bones]
-    missing = [n for n in names if n not in radii or not (radii[n] > 0)]
+    missing = [n for n in names if not _valid_positive_finite(radii, n)]
     if missing:
         raise ArmatureError(
             f"no positive measured radius for {missing}; the assignment normalises by each "
@@ -339,6 +381,7 @@ def bounded_heat_weights(verts, bones, radii, power=HEAT_POWER):
             "no deforming bones to assign vertices to",
             {"gate": None, "andon": "ArmatureError",
              "clause": "no_deforming_bones"})
+    _validate_binding_geometry(p, bones, "bounded_heat_weights")
     power = tightened(
         "power", power, HEAT_POWER, ArmatureError,
         {"gate": None, "andon": "ArmatureError", "where": "bounded_heat_weights",
@@ -350,7 +393,7 @@ def bounded_heat_weights(verts, bones, radii, power=HEAT_POWER):
              "clause": "heat_power_out_of_bounds",
              "power": float(power), "heat_power_max": HEAT_POWER_MAX})
     names = [b["name"] for b in bones]
-    missing = [n for n in names if n not in radii or not (radii[n] > 0)]
+    missing = [n for n in names if not _valid_positive_finite(radii, n)]
     if missing:
         raise ArmatureError(
             f"no positive measured radius for {missing}",

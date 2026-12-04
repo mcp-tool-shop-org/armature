@@ -151,13 +151,25 @@ def compose_view_list(azimuths, elevations=None):
     that revisit the same direction at the same elevation are refused here, before
     `gate_set_distinct` spends renders comparing pixels.
     """
-    az = [float(a) for a in azimuths]
+    az = []
+    for i, raw in enumerate(azimuths):
+        try:
+            a = float("nan") if isinstance(raw, bool) else float(raw)
+        except (TypeError, ValueError):
+            a = float("nan")
+        if not math.isfinite(a):
+            raise TurnaroundPlanRefusal(
+                f"azimuths[{i}]={raw!r} is not a finite degree value",
+                {"gate": None, "andon": "TurnaroundPlanRefusal",
+                 "clause": "azimuth_not_finite",
+                 "index": i, "value": repr(raw)})
+        az.append(a)
     el = normalize_elevations(len(az), elevations)
     views = [{"azimuth_deg": a, "elevation_deg": e, "index": i}
              for i, (a, e) in enumerate(zip(az, el))]
     seen = {}
     for v in views:
-        key = (v["azimuth_deg"] % 360.0, v["elevation_deg"])
+        key = (round(v["azimuth_deg"] % 360.0, 9) % 360.0, v["elevation_deg"])
         if key in seen:
             raise TurnaroundGate(
                 f"view list revisits direction azimuth={key[0]} elevation={key[1]} at "
@@ -181,13 +193,24 @@ def orbit_azimuths(n_views, start_deg, sweep_deg):
     imports bpy and this one must not — `test_turnaround.py` pins the two formulas
     together so the duplication cannot drift silently.
     """
-    n = int(n_views)
-    if n < 1:
+    try:
+        n = 0 if isinstance(n_views, bool) else int(n_views)
+    except (TypeError, ValueError, OverflowError):
+        n = 0
+    if n < 1 or (isinstance(n_views, float) and n_views != n):
         raise TurnaroundGate(
-            f"a turnaround of {n} view(s) is not a turnaround",
+            f"a turnaround of {n_views if isinstance(n_views, bool) else n} view(s) is not a turnaround",
             {"clause": "no_views",
              "gate": "TURN", "andon": "TurnaroundGate", "n_views": n})
-    out = [float(start_deg) + float(sweep_deg) * (i / float(n)) for i in range(n)]
+    for _name, _raw in (("start_deg", start_deg), ("sweep_deg", sweep_deg)):
+        require_finite(
+            _name, repr(_raw) if isinstance(_raw, bool) else _raw,
+            TurnaroundGate,
+            {"gate": "TURN", "andon": "TurnaroundGate",
+             "clause": "orbit_angle_not_finite"},
+            positive=False)
+    start_f, sweep_f = float(start_deg), float(sweep_deg)
+    out = [start_f + sweep_f * (i / float(n)) for i in range(n)]
     # WAVE 22, F-99e5de1a — the mechanism that produces a NON-ADJACENT revisit, bounded at
     # the function that produces it. `orbit_azimuths(8, 0, 720)` returned
     # `[0, 90, 180, 270, 360, 450, 540, 630]` — the same four azimuths twice, at stride 4 —
@@ -218,7 +241,7 @@ def orbit_azimuths(n_views, start_deg, sweep_deg):
     # quotient is how many TIMES each direction is visited; the stride between two views
     # pointing the same way is `len(seen)`. Both halves are corrected here rather than
     # deleted, because the correction is the useful part.
-    seen = {a % 360.0 for a in out}
+    seen = {round(a % 360.0, 9) % 360.0 for a in out}
     if len(seen) != n:
         raise TurnaroundGate(
             f"a sweep of {sweep_deg} over {n} view(s) revisits an azimuth: the plan names "

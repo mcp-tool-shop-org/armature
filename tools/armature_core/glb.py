@@ -173,7 +173,23 @@ def read_chunks(path):
                      "chunk_kind": kind, "declared_length": length,
                      "bytes_read": len(data), "offset": at})
             if kind == CHUNK_JSON:
-                js = json.loads(data.decode("utf-8"))
+                try:
+                    js = json.loads(
+                        data.decode("utf-8"),
+                        parse_constant=lambda tok: _reject_json_constant(tok, path),
+                    )
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise MalformedGLB(
+                        f"{path}: JSON chunk is not valid UTF-8 JSON ({exc})",
+                        {"gate": None, "andon": "MalformedGLB",
+                         "clause": "malformed_json_chunk", "path": str(path)}) from exc
+                if not isinstance(js, dict):
+                    raise MalformedGLB(
+                        f"{path}: JSON chunk root must be an object, got "
+                        f"{type(js).__name__}",
+                        {"gate": None, "andon": "MalformedGLB",
+                         "clause": "json_root_not_an_object",
+                         "got_type": type(js).__name__, "path": str(path)})
             elif kind == CHUNK_BIN:
                 binary = data
         if js is None:
@@ -182,6 +198,42 @@ def read_chunks(path):
                 {"gate": None, "andon": "MalformedGLB", "clause": "no_json_chunk",
                  "declared_total": total, "file_size": declared_size})
         return js, binary
+
+
+def _reject_json_constant(tok, path):
+    raise MalformedGLB(
+        f"{path}: JSON chunk contains non-finite constant {tok!r}",
+        {"gate": None, "andon": "MalformedGLB",
+         "clause": "json_chunk_non_finite_constant",
+         "constant": tok, "path": str(path)})
+
+
+def _as_strict_int(val, what, path, minimum=None):
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise MalformedGLB(
+            f"{path}: {what} expected an integer, got {val!r}",
+            {"gate": None, "andon": "MalformedGLB",
+             "clause": "glb_field_not_an_integer",
+             "what": what, "value": repr(val), "path": str(path)})
+    if minimum is not None and val < minimum:
+        raise MalformedGLB(
+            f"{path}: {what}={val} must be >= {minimum}",
+            {"gate": None, "andon": "MalformedGLB",
+             "clause": "glb_integer_below_minimum",
+             "what": what, "value": val, "minimum": minimum, "path": str(path)})
+    return val
+
+
+def _require_container(obj, expected_type, what, path):
+    if not isinstance(obj, expected_type):
+        raise MalformedGLB(
+            f"{path}: {what} must be {expected_type.__name__}, got "
+            f"{type(obj).__name__}",
+            {"gate": None, "andon": "MalformedGLB",
+             "clause": "glb_container_wrong_type",
+             "what": what, "expected": expected_type.__name__,
+             "got_type": type(obj).__name__, "path": str(path)})
+    return obj
 
 
 def _image_blob(views, binary, image, index, path):
@@ -212,15 +264,15 @@ def _image_blob(views, binary, image, index, path):
             {"gate": None, "andon": "MalformedGLB", "clause": "bufferview_out_of_range",
              "image_index": index, "bufferView": ref, "n_views": len(views),
              "path": str(path)})
-    view = views[ref]
+    view = _require_container(views[ref], dict, f"bufferView[{ref}]", path)
     if "byteLength" not in view:
         raise MalformedGLB(
             f"{path}: image {index} names bufferView {ref}, which declares no byteLength, "
             f"so there is no range to hash",
             {"gate": None, "andon": "MalformedGLB", "clause": "bufferview_no_bytelength",
              "image_index": index, "bufferView": ref, "path": str(path)})
-    start = int(view.get("byteOffset", 0))
-    length = int(view["byteLength"])
+    start = _as_strict_int(view.get("byteOffset", 0), f"bufferView[{ref}].byteOffset", path)
+    length = _as_strict_int(view["byteLength"], f"bufferView[{ref}].byteLength", path)
     if start < 0 or length < 0:
         raise MalformedGLB(
             f"{path}: image {index} names bufferView {ref} with byteOffset {start} and "
@@ -434,14 +486,15 @@ def _accessor_values(js, bin_chunk, accessor_index, path):
     the atlas path's `_image_blob` census (`test_glb.py` AST walk). Animation ingest
     validates its own index/range here and leaves Gate ATLAS untouched.
     """
-    accessors = js.get("accessors") or []
-    if not isinstance(accessor_index, int) or accessor_index < 0 or accessor_index >= len(accessors):
+    accessors = _require_container(js.get("accessors") or [], list, "accessors", path)
+    if isinstance(accessor_index, bool) or not isinstance(accessor_index, int) \
+            or accessor_index < 0 or accessor_index >= len(accessors):
         raise MalformedGLB(
             f"{path}: animation names accessor {accessor_index!r} outside the "
             f"{len(accessors)} declared accessor(s)",
             {"gate": None, "andon": "MalformedGLB", "clause": "animation_accessor_out_of_range",
              "accessor": accessor_index, "n_accessors": len(accessors), "path": str(path)})
-    acc = accessors[accessor_index]
+    acc = _require_container(accessors[accessor_index], dict, f"accessor[{accessor_index}]", path)
     if "bufferView" not in acc:
         raise MalformedGLB(
             f"{path}: accessor {accessor_index} carries no bufferView; sparse/empty "
@@ -449,16 +502,17 @@ def _accessor_values(js, bin_chunk, accessor_index, path):
             {"gate": None, "andon": "MalformedGLB",
              "clause": "animation_accessor_has_no_bufferview",
              "accessor": accessor_index, "path": str(path)})
-    buffer_views = js.get("bufferViews") or []
+    buffer_views = _require_container(js.get("bufferViews") or [], list, "bufferViews", path)
     view_i = acc["bufferView"]
-    if not isinstance(view_i, int) or view_i < 0 or view_i >= len(buffer_views):
+    if isinstance(view_i, bool) or not isinstance(view_i, int) \
+            or view_i < 0 or view_i >= len(buffer_views):
         raise MalformedGLB(
             f"{path}: accessor {accessor_index} names bufferView {view_i!r} outside the "
             f"{len(buffer_views)} declared view(s)",
             {"gate": None, "andon": "MalformedGLB",
              "clause": "animation_bufferview_out_of_range",
              "accessor": accessor_index, "bufferView": view_i, "path": str(path)})
-    view = buffer_views[view_i]
+    view = _require_container(buffer_views[view_i], dict, f"bufferView[{view_i}]", path)
     ctype = acc.get("componentType")
     if ctype not in COMPONENT:
         raise MalformedGLB(
@@ -475,16 +529,33 @@ def _accessor_values(js, bin_chunk, accessor_index, path):
              "clause": "animation_unsupported_accessor_type",
              "accessor": accessor_index, "type": atype, "path": str(path)})
     ncomp = TYPE_COUNT[atype]
-    count = int(acc.get("count", 0))
+    count = _as_strict_int(acc.get("count", 0), f"accessor[{accessor_index}].count", path)
     if count < 1:
         raise MalformedGLB(
             f"{path}: accessor {accessor_index} declares count {count}",
             {"gate": None, "andon": "MalformedGLB",
              "clause": "animation_accessor_empty",
              "accessor": accessor_index, "count": count, "path": str(path)})
-    byte_offset = int(view.get("byteOffset", 0)) + int(acc.get("byteOffset", 0))
-    stride = int(view["byteStride"]) if "byteStride" in view else csize * ncomp
-    need = byte_offset + stride * (count - 1) + csize * ncomp
+    v_off = _as_strict_int(view.get("byteOffset", 0), f"bufferView[{view_i}].byteOffset", path, minimum=0)
+    a_off = _as_strict_int(acc.get("byteOffset", 0), f"accessor[{accessor_index}].byteOffset", path, minimum=0)
+    elem_size = csize * ncomp
+    stride = (_as_strict_int(view["byteStride"], f"bufferView[{view_i}].byteStride", path, minimum=elem_size)
+              if "byteStride" in view else elem_size)
+    byte_offset = v_off + a_off
+    acc_span = a_off + stride * (count - 1) + elem_size
+    if "byteLength" in view:
+        v_len = _as_strict_int(view["byteLength"], f"bufferView[{view_i}].byteLength", path, minimum=0)
+        if acc_span > v_len or v_off + v_len > len(bin_chunk):
+            raise MalformedGLB(
+                f"{path}: accessor {accessor_index} spans bytes [{byte_offset}, "
+                f"{byte_offset + stride * (count - 1) + elem_size}) outside bufferView "
+                f"{view_i} byteLength {v_len} (BIN holds {len(bin_chunk)})",
+                {"gate": None, "andon": "MalformedGLB",
+                 "clause": "animation_accessor_past_bufferview",
+                 "accessor": accessor_index, "bufferView": view_i,
+                 "acc_span": acc_span, "view_byte_length": v_len,
+                 "bin_bytes": len(bin_chunk), "path": str(path)})
+    need = byte_offset + stride * (count - 1) + elem_size
     if need > len(bin_chunk):
         raise MalformedGLB(
             f"{path}: accessor {accessor_index} reads past the BIN chunk "
@@ -494,10 +565,17 @@ def _accessor_values(js, bin_chunk, accessor_index, path):
              "accessor": accessor_index, "need": need, "bin_bytes": len(bin_chunk),
              "path": str(path)})
     out = []
-    for i in range(count):
-        start = byte_offset + i * stride
-        vals = struct.unpack_from("<" + fmt * ncomp, bin_chunk, start)
-        out.append([float(v) for v in vals])
+    try:
+        for i in range(count):
+            start = byte_offset + i * stride
+            vals = struct.unpack_from("<" + fmt * ncomp, bin_chunk, start)
+            out.append([float(v) for v in vals])
+    except struct.error as exc:
+        raise MalformedGLB(
+            f"{path}: accessor {accessor_index} unpack failed ({exc})",
+            {"gate": None, "andon": "MalformedGLB",
+             "clause": "animation_accessor_unpack_failed",
+             "accessor": accessor_index, "path": str(path)}) from exc
     return out, atype
 
 def _quat_to_mat3(q):
@@ -581,15 +659,15 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
         sitelist_names = list(_sitelist.ALL_NAMES)
 
     js, bin_chunk = read_chunks(path)
-    animations = js.get("animations") or []
+    animations = _require_container(js.get("animations") or [], list, "animations", path)
     if not animations:
         raise MalformedGLB(
             f"{path}: the container carries no animations[]; a static mesh has nothing "
             f"for the lift/resample/aapose chain to ingest as a performance",
             {"gate": None, "andon": "MalformedGLB", "clause": "no_animations",
              "path": str(path)})
-    if not isinstance(animation_index, int) or animation_index < 0 \
-            or animation_index >= len(animations):
+    if isinstance(animation_index, bool) or not isinstance(animation_index, int) \
+            or animation_index < 0 or animation_index >= len(animations):
         raise MalformedGLB(
             f"{path}: animation_index {animation_index!r} is outside the "
             f"{len(animations)} animation(s) declared",
@@ -597,10 +675,11 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
              "clause": "animation_index_out_of_range",
              "animation_index": animation_index, "n_animations": len(animations),
              "path": str(path)})
-    anim = animations[animation_index]
-    nodes = js.get("nodes") or []
+    anim = _require_container(animations[animation_index], dict, f"animations[{animation_index}]", path)
+    nodes = _require_container(js.get("nodes") or [], list, "nodes", path)
     node_names = []
-    for i, node in enumerate(nodes):
+    for i, raw_node in enumerate(nodes):
+        node = _require_container(raw_node, dict, f"nodes[{i}]", path)
         node_names.append(node.get("name") or f"node_{i}")
 
     if retarget is None:
@@ -608,8 +687,8 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
     else:
         retarget = dict(retarget)
 
-    channels = anim.get("channels") or []
-    samplers = anim.get("samplers") or []
+    channels = _require_container(anim.get("channels") or [], list, f"animations[{animation_index}].channels", path)
+    samplers = _require_container(anim.get("samplers") or [], list, f"animations[{animation_index}].samplers", path)
     if not channels:
         raise MalformedGLB(
             f"{path}: animation {animation_index} declares no channels",
@@ -620,8 +699,10 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
     tracks = []  # (bone_or_None_for_root_only, path_kind, times, values, interpolation)
     unmapped = []
     duration = 0.0
-    for ci, ch in enumerate(channels):
-        target = ch.get("target") or {}
+    for ci, raw_ch in enumerate(channels):
+        ch = _require_container(raw_ch, dict, f"channels[{ci}]", path)
+        raw_target = ch.get("target")
+        target = {} if raw_target is None else _require_container(raw_target, dict, f"channels[{ci}].target", path)
         node_i = target.get("node")
         path_kind = target.get("path")
         samp_i = ch.get("sampler")
@@ -635,7 +716,8 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
                 {"gate": None, "andon": "MalformedGLB",
                  "clause": "animation_scale_channel_unsupported",
                  "channel": ci, "node": node_i, "path": str(path)})
-        if not isinstance(node_i, int) or node_i < 0 or node_i >= len(nodes):
+        if isinstance(node_i, bool) or not isinstance(node_i, int) \
+                or node_i < 0 or node_i >= len(nodes):
             raise MalformedGLB(
                 f"{path}: animation channel {ci} names node {node_i!r} outside the "
                 f"{len(nodes)} node(s)",
@@ -648,16 +730,17 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
             unmapped.append({"channel": ci, "node": node_i, "name": node_name,
                              "mapped_to": bone, "path": path_kind})
             continue
-        if not isinstance(samp_i, int) or samp_i < 0 or samp_i >= len(samplers):
+        if isinstance(samp_i, bool) or not isinstance(samp_i, int) \
+                or samp_i < 0 or samp_i >= len(samplers):
             raise MalformedGLB(
                 f"{path}: animation channel {ci} names sampler {samp_i!r} outside the "
                 f"{len(samplers)} sampler(s)",
                 {"gate": None, "andon": "MalformedGLB",
                  "clause": "animation_sampler_out_of_range",
                  "channel": ci, "sampler": samp_i, "path": str(path)})
-        samp = samplers[samp_i]
-        times_raw, ttype = _accessor_values(js, bin_chunk, samp["input"], path)
-        values_raw, vtype = _accessor_values(js, bin_chunk, samp["output"], path)
+        samp = _require_container(samplers[samp_i], dict, f"samplers[{samp_i}]", path)
+        times_raw, ttype = _accessor_values(js, bin_chunk, samp.get("input"), path)
+        values_raw, vtype = _accessor_values(js, bin_chunk, samp.get("output"), path)
         if ttype != "SCALAR":
             raise MalformedGLB(
                 f"{path}: sampler {samp_i} input type is {ttype!r}, expected SCALAR",
@@ -665,6 +748,24 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
                  "clause": "animation_sampler_input_not_scalar",
                  "sampler": samp_i, "type": ttype, "path": str(path)})
         times = [row[0] for row in times_raw]
+        if any(not math.isfinite(t) for t in times):
+            raise MalformedGLB(
+                f"{path}: sampler {samp_i} input times carry non-finite values",
+                {"gate": None, "andon": "MalformedGLB",
+                 "clause": "animation_times_not_finite",
+                 "sampler": samp_i, "path": str(path)})
+        if any(times[k] < times[k - 1] for k in range(1, len(times))):
+            raise MalformedGLB(
+                f"{path}: sampler {samp_i} input times are not non-decreasing",
+                {"gate": None, "andon": "MalformedGLB",
+                 "clause": "animation_times_decreasing",
+                 "sampler": samp_i, "path": str(path)})
+        if any(not math.isfinite(v) for row in values_raw for v in row):
+            raise MalformedGLB(
+                f"{path}: sampler {samp_i} output values carry non-finite values",
+                {"gate": None, "andon": "MalformedGLB",
+                 "clause": "animation_values_not_finite",
+                 "sampler": samp_i, "path": str(path)})
         if path_kind == "rotation" and vtype != "VEC4":
             raise MalformedGLB(
                 f"{path}: rotation sampler {samp_i} output type is {vtype!r}, expected VEC4",
@@ -734,12 +835,20 @@ def read_animation(path, animation_index=0, fps=24.0, retarget=None,
              "clause": "animation_no_usable_tracks",
              "animation_index": animation_index, "path": str(path)})
 
-    fps = float(fps)
-    if not (fps > 0.0) or fps != fps:
+    try:
+        fps = float("nan") if isinstance(fps, bool) else float(fps)
+    except (TypeError, ValueError):
+        fps = float("nan")
+    if not math.isfinite(fps) or not (fps > 0.0):
         raise MalformedGLB(
             f"{path}: fps={fps!r} is not a positive finite frame rate",
             {"gate": None, "andon": "MalformedGLB", "clause": "animation_fps_not_positive",
-             "fps": fps, "path": str(path)})
+             "fps": repr(fps), "path": str(path)})
+    if not math.isfinite(duration * fps):
+        raise MalformedGLB(
+            f"{path}: animation duration={duration!r} * fps={fps!r} overflows float range",
+            {"gate": None, "andon": "MalformedGLB", "clause": "animation_duration_overflow",
+             "duration": repr(duration), "fps": fps, "path": str(path)})
     n_frames = max(1, int(math.floor(duration * fps + 1e-9)) + 1)
     identity = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
     root_bone_candidates = [t["bone"] for t in tracks if t["path"] == "translation"]

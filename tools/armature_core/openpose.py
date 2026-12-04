@@ -22,6 +22,7 @@ import math
 import numpy as np
 
 from .errors import ArmatureError
+from .parts import require_finite
 
 #: F20, retrieved 2026-08-10. 19 pairs, 1-indexed.
 LIMB_SEQ = [
@@ -196,8 +197,11 @@ def body_from_sites(sites, conf=1.0):
             f"{type(sites).__name__}",
             {"gate": None, "andon": "ArmatureError",
              "clause": "body_sites_not_a_mapping"})
-    c = float(conf)
-    if not (c == c) or c < 0.0:
+    try:
+        c = float("nan") if isinstance(conf, bool) else float(conf)
+    except (TypeError, ValueError):
+        c = float("nan")
+    if not math.isfinite(c) or c < 0.0:
         raise ArmatureError(
             f"body_from_sites conf={conf!r} is not a non-negative finite confidence",
             {"gate": None, "andon": "ArmatureError",
@@ -210,14 +214,31 @@ def body_from_sites(sites, conf=1.0):
         if key is None:
             missing.append(name)
             continue
-        p = np.asarray(sites[key], dtype=np.float64).reshape(-1)
-        if p.size < 2:
+        raw_pt = sites[key]
+        bad_coord = isinstance(raw_pt, (str, bytes, dict))
+        p = None
+        if not bad_coord:
+            try:
+                p = np.asarray(raw_pt, dtype=np.float64).reshape(-1)
+            except (TypeError, ValueError):
+                bad_coord = True
+        if p is not None and p.size < 2:
             raise ArmatureError(
                 f"site {key!r} (OpenPose {name!r}) needs at least 2 coordinates, "
                 f"got shape {p.shape}",
                 {"gate": None, "andon": "ArmatureError",
                  "clause": "body_site_too_short", "site": key, "openpose": name,
                  "shape": list(p.shape)})
+        has_bool = (
+            isinstance(raw_pt, (list, tuple))
+            and any(isinstance(v, bool) for v in raw_pt[:2])
+        )
+        if bad_coord or has_bool or not (math.isfinite(float(p[0])) and math.isfinite(float(p[1]))):
+            require_finite(
+                f"sites[{key!r}]", repr(raw_pt), ArmatureError,
+                {"gate": None, "andon": "ArmatureError",
+                 "clause": "body_site_not_finite", "site": key, "openpose": name},
+                positive=False)
         rows.append((float(p[0]), float(p[1]), c))
     if missing:
         raise ArmatureError(
@@ -237,6 +258,38 @@ def body_from_sites(sites, conf=1.0):
     return out
 
 
+def require_readable_keypoints(kp, threshold, where):
+    """Refuse an OpenPose keypoint record whose threshold, confidences, or drawn coords are non-finite."""
+    require_finite(
+        "threshold", repr(threshold) if isinstance(threshold, bool) else threshold,
+        ConventionError,
+        {"gate": None, "andon": "ConventionError", "where": where,
+         "clause": "threshold_not_a_number"},
+        positive=False)
+    t = float(threshold)
+    arr = np.asarray(kp, dtype=np.float64)
+    conf = [float(c) for c in arr[:, 2]]
+    bad = [i for i, c in enumerate(conf) if not math.isfinite(c)]
+    if bad:
+        detail = {"gate": None, "andon": "ConventionError", "where": where,
+                  "clause": "confidence_not_a_number", "indices": bad,
+                  "n_keypoints": len(conf)}
+        for i in bad:
+            require_finite(f"confidence[{i}]", conf[i], ConventionError, detail,
+                           positive=False)
+    drawn = [i for i, c in enumerate(conf) if not (c < t)]
+    bad_xy = [i for i in drawn
+              if not (math.isfinite(float(arr[i, 0])) and math.isfinite(float(arr[i, 1])))]
+    if bad_xy:
+        detail = {"gate": None, "andon": "ConventionError", "where": where,
+                  "clause": "drawn_keypoint_coordinate_not_a_number",
+                  "indices": bad_xy, "threshold": t, "n_drawn": len(drawn)}
+        for i in bad_xy:
+            for axis, name in ((0, "x"), (1, "y")):
+                require_finite(f"{name}[{i}]", arr[i, axis], ConventionError, detail,
+                               positive=False)
+
+
 def draw_body(canvas, kp2ds, threshold=DEFAULT_THRESHOLD, stickwidth=DEFAULT_STICKWIDTH):
     """ControlNet `draw_bodypose` body pass over an (18, 3) keypoint array.
 
@@ -253,6 +306,7 @@ def draw_body(canvas, kp2ds, threshold=DEFAULT_THRESHOLD, stickwidth=DEFAULT_STI
             f"{kp.shape}",
             {"gate": None, "andon": "ArmatureError", "clause": "body_keypoints_wrong_shape",
              "shape": list(kp.shape), "expected": [KEYPOINT_COUNT, 3]})
+    require_readable_keypoints(kp, threshold, "draw_body")
 
     sw = int(stickwidth)
     for i, (k1, k2) in enumerate(LIMB_SEQ):
@@ -297,6 +351,7 @@ def draw_hand(canvas, keypoints, threshold=DEFAULT_THRESHOLD,
             f"{kp.shape}",
             {"gate": None, "andon": "ArmatureError", "clause": "hand_keypoints_wrong_shape",
              "shape": list(kp.shape), "expected": [HAND_KEYPOINT_COUNT, 3]})
+    require_readable_keypoints(kp, threshold, "draw_hand")
     sw = int(stickwidth)
     drawn_limbs = 0
     drawn_joints = 0

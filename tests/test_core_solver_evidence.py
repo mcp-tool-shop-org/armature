@@ -297,12 +297,13 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
         #   route_gates 50 -> 53  F-ebb1ebb4 / F-6fcab339 / F-f1234354:
         #                       `ruled_name_with_unknown_suffix`, `hosted_nodes_without_a_tier`
         #                       and `generator_family_contradicted`.
-        "assembly": 23, "blender_scene": 8, "canon": 1, "cli": 2, "donor_gate": 17, "framing": 6,
+        # Stage A (core-solvers): assembly 23 -> 26, framing 6 -> 9, lift_solve 8 -> 9.
+        "assembly": 26, "blender_scene": 8, "canon": 1, "cli": 2, "donor_gate": 17, "framing": 9,
         # WAVE 34 pin-fix: gates 28 -> 29 (measured); cli 0 -> 2 GateCanon raises via
         # function-local imports, now visible to `_gate_raises` after the errors fallback.
         # WAVE 35 pin-fix: donor_gate 15 -> 17, lift_solve 5 -> 8, turnaround 16 -> 17
         # (measured on the merged MEDIUM-execute tree).
-        "gates": 29, "glb": 4, "landmarks": 2, "lift_solve": 8, "parts": 8,
+        "gates": 29, "glb": 4, "landmarks": 2, "lift_solve": 9, "parts": 8,
                 # WAVE 20 (core-gates, 2026-09-05): +3 in `route_gates.RouteGate`, RE-DERIVED with
         # `==` in this worktree against the merged base `475f4eb`, which every census here read
         # GREEN first. BRANCH-LOCAL — the coordinator re-measures at the merge.
@@ -379,7 +380,8 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
     # Shot diagnostics (feat/shot-diagnostics, 2026-11-11): 228 -> 235 (+7 MeasureWeightGate in measure_weights).
     # post-#26 licence-gate gaps: 235 -> 236 (+1 route_gates unclassified_in_gated_family).
     # conditional rulings and review lows: 236 -> 242 (+6 MeasureWeightGate in measure_weights).
-    assert sum(with_gates.values()) == 242
+    # Stage A (core-solvers): 242 -> 249 (+3 assembly, +3 framing, +1 lift_solve).
+    assert sum(with_gates.values()) == 249
 
 
 def test_the_exemptions_are_real_members_and_outside_this_domain():

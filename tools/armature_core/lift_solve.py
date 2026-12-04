@@ -337,9 +337,34 @@ def _norm(a):
     return math.sqrt(_dot(a, a))
 
 
+def _require_finite_vec3(v, what):
+    ok = (
+        hasattr(v, "__len__")
+        and not isinstance(v, (str, bytes, dict))
+        and len(v) == 3
+    )
+    coords = None
+    if ok:
+        try:
+            vals = (v[0], v[1], v[2])
+            if not any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in vals):
+                fvals = (float(vals[0]), float(vals[1]), float(vals[2]))
+                if all(math.isfinite(c) for c in fvals):
+                    coords = fvals
+        except (TypeError, ValueError, OverflowError):
+            coords = None
+    if coords is None:
+        raise SolveError(
+            f"{what} is not a finite 3-vector: {v!r}",
+            {"gate": None, "andon": "SolveError",
+             "clause": "direction_not_finite", "what": what, "value": repr(v)})
+    return coords
+
+
 def _unit(a, what="a direction"):
+    a = _require_finite_vec3(a, what)
     n = _norm(a)
-    if n < 1e-12:
+    if not math.isfinite(n) or n < 1e-12:
         raise SolveError(f"{what} has zero length; it cannot be normalised",
             {"gate": None, "andon": "SolveError",
              "clause": "vector_has_zero_length"})
@@ -404,6 +429,11 @@ def geodesic_deg(a, b):
     """
     r = mat_mul(mat_t(a), b)
     tr = r[0][0] + r[1][1] + r[2][2]
+    if not math.isfinite(tr):
+        raise SolveError(
+            f"geodesic_deg received non-finite rotation trace {tr!r}",
+            {"gate": None, "andon": "SolveError",
+             "clause": "geodesic_trace_not_finite", "trace": repr(tr)})
     return math.degrees(math.acos(max(-1.0, min(1.0, (tr - 1.0) / 2.0))))
 
 
@@ -415,8 +445,11 @@ def frame_from(x_hint, y_hint, what="a frame"):
     they share, and wrong the moment they stop sharing it.
     """
     ex = _unit(x_hint, f"{what}: the x hint")
+    y_hint = _require_finite_vec3(y_hint, f"{what}: the y hint")
     y = _sub(y_hint, _scale(ex, _dot(y_hint, ex)))
-    if _norm(y) < 1e-9 * max(_norm(y_hint), 1e-12):
+    yn = _norm(y)
+    yhn = _norm(y_hint)
+    if not math.isfinite(yn) or not math.isfinite(yhn) or yn < 1e-9 * max(yhn, 1e-12):
         raise SolveError(f"{what}: the y hint is parallel to the x hint, so the frame is "
                          f"degenerate and any rotation read from it would be noise",
             {"gate": None, "andon": "SolveError",
@@ -628,6 +661,33 @@ def unused_landmarks_for(hand_mode="mitten", face_mode="hold", foot_mode="ankle_
     return unused
 
 
+def _require_finite_sites(sites, site_map, table_name):
+    names = list(dict.fromkeys(
+        list(site_map) + [opt for opt in OPTIONAL_TORSO_LANDMARKS if opt in sites]
+    ))
+    for s in names:
+        v = sites[s]
+        ok = (
+            hasattr(v, "__len__")
+            and not isinstance(v, (str, bytes, dict))
+            and len(v) == 3
+        )
+        finite = False
+        if ok:
+            try:
+                vals = (v[0], v[1], v[2])
+                if not any(isinstance(c, bool) or type(c).__name__ == "bool_" for c in vals):
+                    finite = all(math.isfinite(float(c)) for c in vals)
+            except (TypeError, ValueError, OverflowError):
+                finite = False
+        if not finite:
+            raise SolveError(
+                f"{table_name} site {s!r} coordinate {v!r} is not a finite 3-vector",
+                {"gate": None, "andon": "SolveError",
+                 "clause": "site_not_finite", "table": table_name,
+                 "site": s, "value": repr(v)})
+
+
 def solve_frame(rest, obs, root_provider=None, hand_mode="mitten",
                 face_mode="hold", foot_mode="ankle_as_toe"):
     """Joint rotations on the 22-bone rig from one frame of observed site positions.
@@ -680,6 +740,9 @@ def solve_frame(rest, obs, root_provider=None, hand_mode="mitten",
                 f"not; unlocking spine/neck needs the same site on both sides",
                 {"gate": None, "andon": "SolveError",
                  "clause": "optional_landmark_missing_from_rest", "site": opt})
+
+    _require_finite_sites(rest, site_map, "rest")
+    _require_finite_sites(obs, site_map, "obs")
 
     r = _derived_points(rest)
     o = _derived_points(obs)
@@ -1152,6 +1215,23 @@ def validate_motion_record(frames):
                 f"hold its previous pose while every gate downstream stayed green",
                 {"clause": "frame_is_missing_a_bone",
                  "gate": "SOLVE", "andon": "SolveGate", "frame": i, "missing": missing})
+        root = fr.get("root")
+        root_ok = isinstance(root, (list, tuple)) and len(root) == 3
+        if root_ok:
+            try:
+                root_ok = not any(
+                    isinstance(v, bool) or type(v).__name__ == "bool_"
+                    for v in root
+                ) and all(math.isfinite(float(v)) for v in root)
+            except (TypeError, ValueError, OverflowError):
+                root_ok = False
+        if not root_ok:
+            raise SolveGate(
+                f"frame {i} root {root!r} is not a finite 3-vector; a missing or "
+                f"non-finite root leaves translation unanchored across the clip",
+                {"clause": "root_is_not_a_3_vector",
+                 "gate": "SOLVE", "andon": "SolveGate", "frame": i,
+                 "root": repr(root)})
     return {"gate": "SOLVE", "andon": "SolveGate", "n_frames": len(frames),
             "verdict": f"{len(frames)} contiguous frames, all {len(sitelist.ALL_NAMES)} "
                        f"registered bones present on each"}
@@ -1232,10 +1312,10 @@ def load_motion_record(path):
             {"clause": "motion_record_unreadable",
              "gate": "SOLVE", "andon": "SolveGate", "path": str(path)})
     schema = doc.get("motion_schema", 1)
-    try:
-        schema_i = int(schema)
-    except (TypeError, ValueError):
+    if isinstance(schema, bool) or not isinstance(schema, int):
         schema_i = -1
+    else:
+        schema_i = schema
     if schema_i < 1:
         raise SolveGate(
             f"{path}: motion_schema {schema!r} is not a positive integer",

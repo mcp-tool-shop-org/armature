@@ -788,10 +788,9 @@ REPEATED_CLAUSE_WORDS = {
         "png_unsupported_filter", "unsupported_bit_depth", "zero_dimension",
     },
     # WAVE 37: motion-record resampling refuses the same bone/root shapes at more than
-    # one frame door — one refusal shape per word.
+    # one frame door — one refusal shape per word. Stage A unified root checks in one helper.
     "resample": {
         "bone_set_changes_between_frames", "frame_zero_carries_no_bones",
-        "root_is_not_a_3_vector",
     },
     # WAVE 34: GaitParams' constructor WalkError and gate_stance_frac_is_modelled's
     # GaitGate share stance_frac_outside_0_1 — one interval, two doors.
@@ -833,6 +832,8 @@ LANDMARK_CLAUSES = {
     "character_class_mismatch", "imported_sites_empty", "imported_sites_required",
     "proportion_fallback_bad_cloud", "proportion_fallback_degenerate_bbox",
     "unknown_character_class",
+    # Stage A: non-finite vertex clouds and imported sites.
+    "vertices_not_finite", "imported_site_not_finite",
 }
 
 
@@ -841,7 +842,7 @@ def test_the_seventeen_anatomical_refusals_are_seventeen_distinct_clauses():
 
     WAVE 34 pin-fix: character-class / imported-site work added six clause words;
     `character_class_mismatch` is raised at two sites, so the site count is 24 over 23
-    distinct words. The name keeps the historical seventeen as the anatomical core.
+    distinct words. Stage A adds 2 finite-coordinate clauses -> 25 distinct, 26 total.
     """
     import re
 
@@ -850,8 +851,8 @@ def test_the_seventeen_anatomical_refusals_are_seventeen_distinct_clauses():
         "appeared": sorted(set(words) - LANDMARK_CLAUSES),
         "vanished": sorted(LANDMARK_CLAUSES - set(words)),
     }
-    assert len(set(words)) == 23, sorted(set(words))
-    assert len(words) == 24, words
+    assert len(set(words)) == 25, sorted(set(words))
+    assert len(words) == 26, words
 
 
 def test_a_landmark_refusal_reaches_a_halt_line_with_its_clause_on_it(capsys):

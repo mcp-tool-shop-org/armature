@@ -71,6 +71,7 @@ class PngWriteError(ArmatureError):
 
 
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+_MAX_PNG_RAW_BYTES = 256 * 1024 * 1024
 
 COLOR_GRAY = 0
 COLOR_RGB = 2
@@ -181,12 +182,14 @@ def write_png(path, arr, bit_depth=8):
     return len(blob)
 
 
-def _read_chunk(data, offset):
+def _read_chunk(data, offset, path=None):
+    prefix = f"{path}: " if path is not None else ""
+    p_str = None if path is None else str(path)
     if offset + 8 > len(data):
         raise PngWriteError(
-            f"PNG truncated while reading chunk header at offset {offset}",
+            f"{prefix}PNG truncated while reading chunk header at offset {offset}",
             {"gate": None, "andon": "PngWriteError", "clause": "png_truncated",
-             "offset": offset})
+             "offset": offset, "path": p_str})
     length = struct.unpack(">I", data[offset:offset + 4])[0]
     tag = data[offset + 4:offset + 8]
     start = offset + 8
@@ -194,17 +197,17 @@ def _read_chunk(data, offset):
     crc_end = end + 4
     if crc_end > len(data):
         raise PngWriteError(
-            f"PNG truncated while reading chunk {tag!r}",
+            f"{prefix}PNG truncated while reading chunk {tag!r}",
             {"gate": None, "andon": "PngWriteError", "clause": "png_truncated",
-             "tag": tag.decode("latin1", "replace"), "length": length})
+             "tag": tag.decode("latin1", "replace"), "length": length, "path": p_str})
     payload = data[start:end]
     want = struct.unpack(">I", data[end:crc_end])[0]
     got = zlib.crc32(tag + payload) & 0xFFFFFFFF
     if want != got:
         raise PngWriteError(
-            f"PNG chunk {tag!r} CRC mismatch",
+            f"{prefix}PNG chunk {tag!r} CRC mismatch",
             {"gate": None, "andon": "PngWriteError", "clause": "png_crc_mismatch",
-             "tag": tag.decode("latin1", "replace")})
+             "tag": tag.decode("latin1", "replace"), "path": p_str})
     return tag, payload, crc_end
 
 
@@ -230,7 +233,7 @@ def read_png(path):
             {"gate": None, "andon": "PngWriteError", "clause": "png_bad_signature",
              "path": str(path)})
     offset = len(_PNG_MAGIC)
-    tag, ihdr, offset = _read_chunk(data, offset)
+    tag, ihdr, offset = _read_chunk(data, offset, path=path)
     if tag != b"IHDR" or len(ihdr) != 13:
         raise PngWriteError(
             f"{path}: first chunk is not a 13-byte IHDR",
@@ -272,20 +275,55 @@ def read_png(path):
             {"gate": None, "andon": "PngWriteError", "clause": "bit1_not_grayscale",
              "path": str(path)})
 
+    row_bytes = (width + 7) // 8 if bit_depth == 1 else width * channels
+    expect = height * (1 + row_bytes)
+    if expect > _MAX_PNG_RAW_BYTES:
+        raise PngWriteError(
+            f"{path}: image dimensions {width}x{height} require {expect} scanline bytes, "
+            f"exceeding {_MAX_PNG_RAW_BYTES} limit",
+            {"gate": None, "andon": "PngWriteError", "clause": "png_dimensions_exceed_limit",
+             "path": str(path), "width": width, "height": height, "expected": expect,
+             "max_raw_bytes": _MAX_PNG_RAW_BYTES})
+
     idat = bytearray()
+    saw_iend = False
     while offset < len(data):
-        tag, payload, offset = _read_chunk(data, offset)
+        tag, payload, offset = _read_chunk(data, offset, path=path)
         if tag == b"IDAT":
             idat.extend(payload)
         elif tag == b"IEND":
+            if payload:
+                raise PngWriteError(
+                    f"{path}: IEND chunk must be empty, got {len(payload)} bytes",
+                    {"gate": None, "andon": "PngWriteError",
+                     "clause": "png_iend_nonempty", "path": str(path),
+                     "length": len(payload)})
+            saw_iend = True
             break
+    if not saw_iend:
+        raise PngWriteError(
+            f"{path}: truncated PNG missing IEND chunk",
+            {"gate": None, "andon": "PngWriteError", "clause": "png_missing_iend",
+             "path": str(path)})
     if not idat:
         raise PngWriteError(
             f"{path}: no IDAT chunks",
             {"gate": None, "andon": "PngWriteError", "clause": "png_no_idat",
              "path": str(path)})
     try:
-        raw = zlib.decompress(bytes(idat))
+        dec = zlib.decompressobj()
+        raw = dec.decompress(bytes(idat), max_length=expect + 1)
+        if dec.unconsumed_tail or len(raw) > expect:
+            raise PngWriteError(
+                f"{path}: IDAT decompresses past expected {expect} byte(s)",
+                {"gate": None, "andon": "PngWriteError", "clause": "png_zlib_bomb",
+                 "path": str(path), "expected": expect, "decompressed": len(raw)})
+        raw += dec.flush()
+        if not dec.eof:
+            raise PngWriteError(
+                f"{path}: IDAT zlib stream incomplete (no end-of-stream marker)",
+                {"gate": None, "andon": "PngWriteError",
+                 "clause": "png_zlib_incomplete", "path": str(path)})
     except zlib.error as exc:
         raise PngWriteError(
             f"{path}: IDAT zlib decompress failed ({exc})",
@@ -293,8 +331,6 @@ def read_png(path):
              "path": str(path)}) from exc
 
     if bit_depth == 1:
-        row_bytes = (width + 7) // 8
-        expect = height * (1 + row_bytes)
         if len(raw) != expect:
             raise PngWriteError(
                 f"{path}: bit1 scanline bytes {len(raw)} != expected {expect}",
@@ -315,8 +351,6 @@ def read_png(path):
         arr = np.asarray(rows, dtype=np.uint8)
         return arr, COLOR_GRAY
 
-    row_bytes = width * channels
-    expect = height * (1 + row_bytes)
     if len(raw) != expect:
         raise PngWriteError(
             f"{path}: scanline bytes {len(raw)} != expected {expect}",

@@ -21,6 +21,7 @@ import json
 import math
 
 from .errors import ArmatureError, GateFailure
+from .parts import require_finite
 
 WORLD_UP = (0.0, 0.0, 1.0)
 
@@ -99,20 +100,34 @@ def _cross(a, b):
 
 
 def _norm(a):
-    n = math.sqrt(_dot(a, a))
-    if n < 1e-12:
+    try:
+        vals = [float("nan") if isinstance(v, bool) else float(v) for v in a]
+    except (TypeError, ValueError):
+        vals = None
+    if vals is None or len(vals) != 3 or not all(math.isfinite(v) for v in vals):
+        raw = [repr(v) for v in a] if hasattr(a, "__iter__") and not isinstance(a, (str, bytes)) else [repr(a)]
+        raise FramingError(
+            f"cannot normalise a non-finite direction: the vector "
+            f"{raw} has length nan",
+            {"gate": None, "andon": "FramingError", "clause": "non_finite_direction",
+             "vector": raw, "length": "nan"})
+    n = math.sqrt(_dot(vals, vals))
+    if not math.isfinite(n) or n < 1e-12:
+        n_ev = n if math.isfinite(n) else repr(n)
         raise FramingError(
             f"cannot normalise a zero-length direction: the vector "
-            f"{[float(v) for v in a]} has length {n}",
+            f"{vals} has length {n_ev}",
             {"gate": None, "andon": "FramingError", "clause": "zero_length_direction",
-             "vector": [float(v) for v in a], "length": n})
-    return _scale(a, 1.0 / n)
+             "vector": vals, "length": n_ev})
+    return _scale(vals, 1.0 / n)
 
 
 def _finite(value):
     """Is `value` a number that is finite? A PREDICATE, never a raiser — `_finite_positive`'s
     sibling for the quantities that may legitimately be zero or negative (a screen fraction
     measured from the frame's left edge, a vertical offset)."""
+    if isinstance(value, bool):
+        return False
     try:
         return math.isfinite(float(value))
     except (TypeError, ValueError):
@@ -129,6 +144,8 @@ def _finite_positive(value):
     is spelled at its own site with a literal dict carrying `gate`, `andon` and `clause`.
     A diagnostic and a gate are different objects (docs/engineering-rules.md#diagnostics-versus-gates); this is the diagnostic.
     """
+    if isinstance(value, bool):
+        return False
     try:
         f = float(value)
     except (TypeError, ValueError):
@@ -268,7 +285,8 @@ def camera_basis(target, position):
     back = _norm(_sub(position, target))            # camera local +Z
     up_hint = WORLD_UP
     proj = _sub(up_hint, _scale(back, _dot(up_hint, back)))
-    if math.sqrt(_dot(proj, proj)) < 1e-9:
+    pn = math.sqrt(_dot(proj, proj))
+    if not math.isfinite(pn) or pn < 1e-9:
         raise FramingError(
             f"the camera is looking straight up or down from "
             f"{[float(v) for v in position]} to {[float(v) for v in target]}; the up "
@@ -351,9 +369,28 @@ def load_pinned_camera(path, expect):
             f"there is no shape of it that means 'do not check'",
             {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
              "expect": expect, "clause": "empty_expectation"})
+    if not isinstance(expect, dict):
+        raise PinnedCameraGate(
+            f"{path}: expect must be a dict mapping field -> expected number, got "
+            f"{type(expect).__name__}",
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "expect": repr(expect), "clause": "expectation_not_a_mapping"})
 
-    with open(path, "r", encoding="utf-8") as fh:
-        rec = json.load(fh)
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        raise PinnedCameraGate(
+            f"{path}: cannot read pinned camera JSON ({exc})",
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "clause": "pinned_camera_json_unreadable"}) from exc
+    if not isinstance(rec, dict):
+        raise PinnedCameraGate(
+            f"{path}: pinned camera record must be a JSON object, got "
+            f"{type(rec).__name__}",
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "got_type": type(rec).__name__,
+             "clause": "pinned_camera_root_not_an_object"})
     cam = rec.get("camera")
     if not isinstance(cam, dict) or "target" not in cam or "radius" not in cam:
         raise PinnedCameraGate(
@@ -369,14 +406,37 @@ def load_pinned_camera(path, expect):
             f"{path}: camera.target is not a 3-vector: {target!r}",
             {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
              "field": "target", "got": target, "clause": "target_not_a_3_vector"})
-    radius = float(cam["radius"])
-    if not (radius > 0.0):
-        raise PinnedCameraGate(
-            f"{path}: camera.radius is {radius}, which is not a distance",
+    parsed_target = tuple(
+        require_finite(
+            f"target[{idx}]", repr(raw_v) if isinstance(raw_v, bool) else raw_v,
+            PinnedCameraGate,
             {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
-             "field": "radius", "got": radius, "clause": "radius_not_a_distance"})
+             "field": "target", "index": idx,
+             "clause": "target_coordinate_not_finite"},
+            positive=False)
+        for idx, raw_v in enumerate(target)
+    )
+    raw_radius = cam["radius"]
+    try:
+        radius = float("nan") if isinstance(raw_radius, bool) else float(raw_radius)
+    except (TypeError, ValueError):
+        radius = float("nan")
+    if not (math.isfinite(radius) and radius > 0.0):
+        raise PinnedCameraGate(
+            f"{path}: camera.radius is {raw_radius!r} (read as {radius}), which is not a "
+            f"distance",
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "field": "radius",
+             "got": radius if math.isfinite(radius) else repr(raw_radius),
+             "clause": "radius_not_a_distance"})
 
     for field, ours in sorted(expect.items()):
+        ours_f = require_finite(
+            f"expect[{field!r}]", repr(ours) if isinstance(ours, bool) else ours,
+            PinnedCameraGate,
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "field": field, "clause": "expected_field_not_finite"},
+            positive=False)
         theirs = cam.get(field)
         if theirs is None:
             raise PinnedCameraGate(
@@ -384,18 +444,25 @@ def load_pinned_camera(path, expect):
                 f"to match the {ours} this caller projects at. A camera that agrees by "
                 f"silence is not a camera that agrees",
                 {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
-                 "field": field, "expected": ours, "got": None,
+                 "field": field, "expected": ours_f, "got": None,
                  "recorded_fields": sorted(cam), "clause": "field_absent"})
-        if abs(float(theirs) - float(ours)) > 1e-9:
+        theirs_f = require_finite(
+            f"camera.{field}", repr(theirs) if isinstance(theirs, bool) else theirs,
+            PinnedCameraGate,
+            {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
+             "field": field, "expected": ours_f,
+             "clause": "pinned_field_not_finite"},
+            positive=False)
+        if abs(theirs_f - ours_f) > 1e-9:
             raise PinnedCameraGate(
-                f"{path}: the pinned camera's {field} is {theirs} and this caller projects "
-                f"at {ours}. The result would be a plausible view of the same body from "
+                f"{path}: the pinned camera's {field} is {theirs_f} and this caller projects "
+                f"at {ours_f}. The result would be a plausible view of the same body from "
                 f"somewhere else, and every downstream check passes on that",
                 {"gate": "PIN", "andon": "PinnedCameraGate", "record": path,
-                 "field": field, "expected": float(ours), "got": float(theirs),
-                 "difference": abs(float(theirs) - float(ours)), "tolerance": 1e-9,
+                 "field": field, "expected": ours_f, "got": theirs_f,
+                 "difference": abs(theirs_f - ours_f), "tolerance": 1e-9,
                  "clause": "field_disagrees"})
-    return tuple(float(v) for v in target), radius
+    return parsed_target, radius
 
 
 def _extent(points, target, radius, az, el, lens, sensor, width, height):
@@ -529,6 +596,17 @@ def solve_camera(all_points, end_points, azimuth_deg, elevation_deg,
     # the direction that walks past every comparison rather than the direction a composition
     # may deliberately want.
     _who = "framing.solve_camera"
+    for _name, _value in (("azimuth_deg", azimuth_deg), ("elevation_deg", elevation_deg)):
+        if not _finite(_value):
+            raise FramingError(
+                f"{_name}={_value!r} is not a finite camera angle",
+                {"gate": None, "andon": "FramingError", "who": _who, "flag": _name,
+                 "clause": "angle_not_finite", _name: repr(_value)})
+    if isinstance(passes, bool) or not isinstance(passes, int) or passes < 1:
+        raise FramingError(
+            f"passes={passes!r} must be a positive integer >= 1",
+            {"gate": None, "andon": "FramingError", "who": _who, "flag": "passes",
+             "clause": "passes_not_positive", "passes": repr(passes)})
     if not _finite_positive(height_frac):
         raise FramingError(
             f"height_frac={height_frac!r} is not a finite positive fraction of the frame. "

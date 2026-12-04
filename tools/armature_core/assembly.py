@@ -555,6 +555,15 @@ def _problem(problems, clause, detail):
     problems.append({"clause": clause, "detail": detail})
 
 
+def _node_inputs(node, nid, role, problems):
+    inp = node.get("inputs") if isinstance(node, dict) else None
+    if not isinstance(inp, dict):
+        _problem(problems, "node_inputs_unreadable",
+                 f"{role} {nid} has missing or non-object 'inputs'")
+        return None
+    return inp
+
+
 def gate_batch_topology(graph, n_frames, batch_id, video_id, save_id, *, expected_sources):
     """Gate ASSEMBLY - ANDON - all `n_frames` reach the batch in order, and it is wired.
 
@@ -600,68 +609,73 @@ def gate_batch_topology(graph, n_frames, batch_id, video_id, save_id, *, expecte
     if batch is None or batch.get("class_type") != "BatchImagesNode":
         ev["clause"] = "batch_node_is_not_a_batch"
         raise AssemblyGate(f"node {batch_id} is not a BatchImagesNode", ev)
-    bi = batch["inputs"]
-    ev["n_slot_keys"] = len(bi)
+    bi = _node_inputs(batch, batch_id, "BatchImagesNode", problems)
+    ev["n_slot_keys"] = len(bi) if bi is not None else 0
 
-    if "images" in bi:
-        _problem(problems, "bare_images_list",
-                 "the batch uses a bare `images` list; COMFY_AUTOGROW_V3 needs dotted "
-                 "`images.image<N>` keys, and dry_run does NOT catch this (measured, E02)")
-    want = batch_slot_keys(n)
-    if sorted(bi) != sorted(want):
-        _problem(problems, "wrong_slot_key_set",
-                 f"batch slot keys are wrong: {len(bi)} key(s), expected {n} named "
-                 f"images.image0..images.image{n - 1}")
-    else:
-        got = [_link(bi[k]) for k in want]
-        expect = [[e, 0] for e in exp]
-        ev["slot_links"] = got
-        if got != expect:
-            bad = [j for j in range(n) if got[j] != expect[j]]
-            j = bad[0]
-            _problem(problems, "slot_bound_to_the_wrong_frame",
-                f"batch slot images.image{j} is bound to {got[j]!r}, not frame {j}'s "
-                f"LoadImage {expect[j]!r} ({len(bad)} slot(s) differ): the clip would play "
-                f"its frames out of sequence while the count and the distinct-source "
-                f"clause both still read right")
-    sources = [v[0] for v in bi.values() if isinstance(v, list) and len(v) == 2]
-    ev["distinct_sources"] = len(set(sources))
-    if len(sources) != len(bi):
-        _problem(problems, "slot_not_bound_to_a_link",
-                 "a batch slot is not bound to a link at all")
-    elif len(set(sources)) != n:
-        _problem(problems, "duplicated_load_image",
-            f"the batch's {len(bi)} slot(s) name only {len(set(sources))} distinct "
-            f"LoadImage node(s): a link is bound twice and a frame is duplicated while "
-            f"the count still reads right")
-    for src in sources:
-        node = graph.get(str(src))
-        if node is None:
-            _problem(problems, "slot_names_a_missing_node",
-                     f"batch slot names missing node {src}")
-        elif node.get("class_type") != "LoadImage":
-            _problem(problems, "slot_source_is_not_a_load_image",
-                     f"batch slot names {node.get('class_type')} node {src}, "
-                     f"not a LoadImage")
+    if bi is not None:
+        if "images" in bi:
+            _problem(problems, "bare_images_list",
+                     "the batch uses a bare `images` list; COMFY_AUTOGROW_V3 needs dotted "
+                     "`images.image<N>` keys, and dry_run does NOT catch this (measured, E02)")
+        want = batch_slot_keys(n)
+        if sorted(bi) != sorted(want):
+            _problem(problems, "wrong_slot_key_set",
+                     f"batch slot keys are wrong: {len(bi)} key(s), expected {n} named "
+                     f"images.image0..images.image{n - 1}")
+        else:
+            got = [_link(bi[k]) for k in want]
+            expect = [[e, 0] for e in exp]
+            ev["slot_links"] = got
+            if got != expect:
+                bad = [j for j in range(n) if got[j] != expect[j]]
+                j = bad[0]
+                _problem(problems, "slot_bound_to_the_wrong_frame",
+                    f"batch slot images.image{j} is bound to {got[j]!r}, not frame {j}'s "
+                    f"LoadImage {expect[j]!r} ({len(bad)} slot(s) differ): the clip would play "
+                    f"its frames out of sequence while the count and the distinct-source "
+                    f"clause both still read right")
+        sources = [str(v[0]) for v in bi.values() if isinstance(v, list) and len(v) == 2]
+        ev["distinct_sources"] = len(set(sources))
+        if len(sources) != len(bi):
+            _problem(problems, "slot_not_bound_to_a_link",
+                     "a batch slot is not bound to a link at all")
+        elif len(set(sources)) != n:
+            _problem(problems, "duplicated_load_image",
+                f"the batch's {len(bi)} slot(s) name only {len(set(sources))} distinct "
+                f"LoadImage node(s): a link is bound twice and a frame is duplicated while "
+                f"the count still reads right")
+        for src in sources:
+            node = graph.get(str(src))
+            if node is None:
+                _problem(problems, "slot_names_a_missing_node",
+                         f"batch slot names missing node {src}")
+            elif node.get("class_type") != "LoadImage":
+                _problem(problems, "slot_source_is_not_a_load_image",
+                         f"batch slot names {node.get('class_type')} node {src}, "
+                         f"not a LoadImage")
 
     video = graph.get(str(video_id))
     if video is None or video.get("class_type") != "CreateVideo":
         _problem(problems, "video_node_is_not_a_create_video",
                  f"node {video_id} is not a CreateVideo")
-    elif not _links_equal(video["inputs"].get("images"), [str(batch_id), 0]):
-        _problem(problems, "create_video_not_fed_by_the_batch",
-            f"CreateVideo.images is {video['inputs'].get('images')!r}, not the batch "
-            f"node's output - the video would be assembled from something other than the "
-            f"frames that were uploaded")
+    else:
+        vi = _node_inputs(video, video_id, "CreateVideo", problems)
+        if vi is not None and not _links_equal(vi.get("images"), [str(batch_id), 0]):
+            _problem(problems, "create_video_not_fed_by_the_batch",
+                f"CreateVideo.images is {vi.get('images')!r}, not the batch "
+                f"node's output - the video would be assembled from something other than the "
+                f"frames that were uploaded")
 
     save = graph.get(str(save_id))
     if save is None or save.get("class_type") != "SaveVideo":
         _problem(problems, "save_node_is_not_a_save_video",
                  f"node {save_id} is not a SaveVideo")
-    elif not _links_equal(save["inputs"].get("video"), [str(video_id), 0]):
-        _problem(problems, "save_video_not_fed_by_create_video",
-            f"SaveVideo.video is {save['inputs'].get('video')!r}, not CreateVideo's "
-            f"output; CreateVideo is `output_node: false`, so nothing would be saved at all")
+    else:
+        si = _node_inputs(save, save_id, "SaveVideo", problems)
+        if si is not None and not _links_equal(si.get("video"), [str(video_id), 0]):
+            _problem(problems, "save_video_not_fed_by_create_video",
+                f"SaveVideo.video is {si.get('video')!r}, not CreateVideo's "
+                f"output; CreateVideo is `output_node: false`, so nothing would be saved at all")
 
     # Optional audio (F-2ad2d7cf): until OPTIONAL_AUDIO_CLASSES is measured non-empty,
     # any class whose name suggests audio/mux is a topology defect — the product stance
@@ -801,36 +815,55 @@ def gate_slot_ceiling(graph, group_size=None, cap=None):
     ceiling = int(MAX_SLOTS_PER_NODE)
     ev = {"gate": "CASCADE", "andon": "CascadeGate",
           "module_ceiling": int(MAX_SLOTS_PER_NODE),
-          "cap_requested": None if cap is None else int(cap),
-          "declared_group_size": None if group_size is None else int(group_size),
+          "cap_requested": (None if cap is None
+                            else (repr(cap) if isinstance(cap, bool) or not isinstance(cap, int)
+                                  else cap)),
+          "declared_group_size": (None if group_size is None
+                                  else (repr(group_size)
+                                        if isinstance(group_size, bool) or not isinstance(group_size, int)
+                                        else group_size)),
           "ceiling": ceiling, "per_node": {}}
 
     if cap is not None:
-        if int(cap) > ceiling:
+        if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
+            ev["clause"] = "cap_below_one"
+            raise CascadeGate(
+                f"cap={cap!r} must be an integer >= 1", ev)
+        if cap > ceiling:
             ev["clause"] = "cap_would_loosen_the_module_ceiling"
             raise CascadeGate(
-                f"a caller asked this gate to run with a ceiling of {int(cap)}, above the "
+                f"a caller asked this gate to run with a ceiling of {cap}, above the "
                 f"module's own MAX_SLOTS_PER_NODE={ceiling}. `cap` may only TIGHTEN: a "
                 f"ceiling the caller supplies is a ceiling the caller can raise, and a gate "
                 f"whose ceiling grows with the graph it is measuring cannot see the growth. "
                 f"The runtime cap is INFERRED at {INFERRED_SLOT_CAP} from a single error "
                 f"message and was never measured at its boundary", ev)
-        ceiling = int(cap)
+        ceiling = cap
         ev["ceiling"] = ceiling
 
-    if group_size is not None and int(group_size) > ceiling:
-        ev["clause"] = "declared_group_size_above_the_ceiling"
-        raise CascadeGate(
-            f"the declared group size {int(group_size)} is above the ceiling {ceiling}. "
-            f"The runtime cap is INFERRED at {INFERRED_SLOT_CAP} from a single error "
-            f"message and was never measured at its boundary; a graph built above this "
-            f"ceiling is a graph whose execution depends on that inference being exact", ev)
+    if group_size is not None:
+        if isinstance(group_size, bool) or not isinstance(group_size, int) or group_size < 1:
+            ev["clause"] = "declared_group_size_below_one"
+            raise CascadeGate(
+                f"group_size={group_size!r} must be an integer >= 1", ev)
+        if group_size > ceiling:
+            ev["clause"] = "declared_group_size_above_the_ceiling"
+            raise CascadeGate(
+                f"the declared group size {group_size} is above the ceiling {ceiling}. "
+                f"The runtime cap is INFERRED at {INFERRED_SLOT_CAP} from a single error "
+                f"message and was never measured at its boundary; a graph built above this "
+                f"ceiling is a graph whose execution depends on that inference being exact", ev)
 
     over = []
     for nid, node in graph.items():
-        if node.get("class_type") != "BatchImagesNode":
+        if not isinstance(node, dict) or node.get("class_type") != "BatchImagesNode":
             continue
-        inputs = node.get("inputs", {}) or {}
+        if "inputs" in node and not isinstance(node.get("inputs"), dict):
+            ev["clause"] = "cascade_node_inputs_unreadable"
+            raise CascadeGate(
+                f"BatchImagesNode {nid} has unreadable 'inputs' "
+                f"({type(node.get('inputs')).__name__})", ev)
+        inputs = node.get("inputs") or {}
         k = len([key for key in inputs if key.startswith("images.image")])
         bare = _bare_images_arity(inputs)
         if bare is not None:
@@ -939,7 +972,10 @@ def gate_cascade_topology(graph, n_frames, group_ids, final_id, video_id, consum
                      f"group node {gid} is not a BatchImagesNode")
             per_group.append([])
             continue
-        gi = g["inputs"]
+        gi = _node_inputs(g, gid, "group BatchImagesNode", problems)
+        if gi is None:
+            per_group.append([])
+            continue
         want = batch_slot_keys(stop - start)
         if "images" in gi:
             _problem(problems, "bare_images_list",
@@ -960,7 +996,8 @@ def gate_cascade_topology(graph, n_frames, group_ids, final_id, video_id, consum
                     f"{start + j}'s LoadImage {expect[j]!r} ({len(bad)} slot(s) differ): "
                     f"the clip would play its frames out of sequence while the count, the "
                     f"distinct-source clause and the group order all still read right")
-        srcs = [gi[k][0] for k in want if isinstance(gi.get(k), list) and len(gi[k]) == 2]
+        srcs = [str(gi[k][0]) for k in want
+                if isinstance(gi.get(k), list) and len(gi[k]) == 2]
         per_group.append(srcs)
         seen_sources.extend(srcs)
         for src in srcs:
@@ -990,41 +1027,47 @@ def gate_cascade_topology(graph, n_frames, group_ids, final_id, video_id, consum
         _problem(problems, "final_node_is_not_a_batch",
                  f"node {final_id} is not a BatchImagesNode")
     else:
-        fi = final["inputs"]
-        want = batch_slot_keys(len(plan))
-        if sorted(fi) != sorted(want):
-            _problem(problems, "final_batch_wrong_slot_count",
-                     f"the final batch has {len(fi)} slot(s), expected {len(plan)}")
-        else:
-            got = [_link(fi[k]) for k in want]
-            expect = [[str(g), 0] for g in group_ids]
-            ev["final_links"] = got
-            if got != expect:
-                _problem(problems, "groups_out_of_order_in_the_final_batch",
-                    f"the final batch's slots are {got!r}, not the group nodes in order "
-                    f"{expect!r} - the clip's frames would be assembled out of sequence "
-                    f"while every count still read right")
+        fi = _node_inputs(final, final_id, "final BatchImagesNode", problems)
+        if fi is not None:
+            want = batch_slot_keys(len(plan))
+            if sorted(fi) != sorted(want):
+                _problem(problems, "final_batch_wrong_slot_count",
+                         f"the final batch has {len(fi)} slot(s), expected {len(plan)}")
+            else:
+                got = [_link(fi[k]) for k in want]
+                expect = [[str(g), 0] for g in group_ids]
+                ev["final_links"] = got
+                if got != expect:
+                    _problem(problems, "groups_out_of_order_in_the_final_batch",
+                        f"the final batch's slots are {got!r}, not the group nodes in order "
+                        f"{expect!r} - the clip's frames would be assembled out of sequence "
+                        f"while every count still read right")
 
     video = graph.get(str(video_id))
     if video is None or video.get("class_type") != "CreateVideo":
         _problem(problems, "video_node_is_not_a_create_video",
                  f"node {video_id} is not a CreateVideo")
-    elif not _links_equal(video["inputs"].get("images"), [str(final_id), 0]):
-        _problem(problems, "create_video_not_fed_by_the_final_batch",
-            f"CreateVideo.images is {video['inputs'].get('images')!r}, not the FINAL "
-            f"batch's output - the video would carry one group instead of the clip")
+    else:
+        vi = _node_inputs(video, video_id, "CreateVideo", problems)
+        if vi is not None and not _links_equal(vi.get("images"), [str(final_id), 0]):
+            _problem(problems, "create_video_not_fed_by_the_final_batch",
+                f"CreateVideo.images is {vi.get('images')!r}, not the FINAL "
+                f"batch's output - the video would carry one group instead of the clip")
 
     consumer = graph.get(str(consumer_id))
     if consumer is None:
         _problem(problems, "video_consumer_is_not_in_the_graph",
                  f"the constructed VIDEO's consumer, node {consumer_id}, is not in "
                  f"the graph")
-    elif not _links_equal(consumer["inputs"].get(consumer_input), [str(video_id), 0]):
-        _problem(problems, "video_consumer_not_fed_by_create_video",
-            f"{consumer.get('class_type')}.{consumer_input} is "
-            f"{consumer['inputs'].get(consumer_input)!r}, not CreateVideo's output. "
-            f"CreateVideo is `output_node: false`, so a VIDEO nothing consumes is a VIDEO "
-            f"that never exists")
+    else:
+        ci = _node_inputs(consumer, consumer_id, consumer.get("class_type") or "consumer",
+                          problems)
+        if ci is not None and not _links_equal(ci.get(consumer_input), [str(video_id), 0]):
+            _problem(problems, "video_consumer_not_fed_by_create_video",
+                f"{consumer.get('class_type')}.{consumer_input} is "
+                f"{ci.get(consumer_input)!r}, not CreateVideo's output. "
+                f"CreateVideo is `output_node: false`, so a VIDEO nothing consumes is a VIDEO "
+                f"that never exists")
 
     if problems:
         ev["problems"] = problems

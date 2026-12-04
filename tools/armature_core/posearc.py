@@ -148,12 +148,37 @@ def resolve_arc(name):
     return arc
 
 
+def _require_arc_count(count):
+    if isinstance(count, bool) or not isinstance(count, int) or count < 2:
+        raise SpecError(
+            f"a pose arc needs at least 2 frames, got {count!r}",
+            {"gate": None, "andon": "SpecError",
+             "clause": "too_few_frames_for_an_arc", "count": repr(count)})
+    return count
+
+
+def _require_finite_deg(name, val):
+    f = None
+    if not (isinstance(val, bool) or type(val).__name__ == "bool_"):
+        try:
+            cand = float(val)
+            if math.isfinite(cand):
+                f = cand
+        except (TypeError, ValueError, OverflowError):
+            f = None
+    if f is None:
+        raise SpecError(
+            f"{name} angle {val!r} is not a finite number of degrees",
+            {"gate": None, "andon": "SpecError",
+             "clause": "arc_angle_not_finite", "param": name, "value": repr(val)})
+    return f
+
+
 def angle_at_frame(index, count, start_deg, end_deg):
     """The authored angle at control frame `index`, in degrees."""
-    if count < 2:
-        raise SpecError(f"a pose arc needs at least 2 frames, got {count}",
-            {"gate": None, "andon": "SpecError",
-             "clause": "too_few_frames_for_an_arc"})
+    count = _require_arc_count(count)
+    start_deg = _require_finite_deg("start_deg", start_deg)
+    end_deg = _require_finite_deg("end_deg", end_deg)
     return start_deg + (end_deg - start_deg) * (index / float(count - 1))
 
 
@@ -272,6 +297,9 @@ def arc_readout(arc, count, start_deg, end_deg):
     Flagged for the advisor to overrule: it is a change to how a registered prediction is
     read, made before the prediction was registered and before anything was rendered.
     """
+    count = _require_arc_count(count)
+    start_deg = _require_finite_deg("start_deg", start_deg)
+    end_deg = _require_finite_deg("end_deg", end_deg)
     if start_deg == end_deg:
         raise SpecError(
             f"pose arc start and end are both {start_deg}°; that is a held pose, not a "

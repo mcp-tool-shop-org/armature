@@ -408,8 +408,28 @@ def _points_to_measure(objects, scene, census=None):
     return _evaluated_world_vertices(objects, census=census)
 
 
+def _require_finite_pts(pts, where):
+    """Validate that a vertex cloud is numeric and contains no NaN/Inf values."""
+    err = None
+    arr = None
+    try:
+        arr = np.asarray(pts, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        err = str(exc)
+    bad_count = 0 if arr is None else int((~np.isfinite(arr)).sum())
+    if err is not None or bad_count > 0:
+        raise ArmatureError(
+            f"{where}: vertex cloud is non-finite or unreadable"
+            + (f" ({err})" if err else f" ({bad_count} non-finite value(s))"),
+            {"gate": None, "andon": "ArmatureError",
+             "clause": "vertex_cloud_not_finite", "where": where,
+             "n_non_finite": bad_count})
+    return arr
+
+
 def _sphere(pts):
     """(center, half_extent, bounding_sphere_radius) over a vertex cloud, or None."""
+    pts = _require_finite_pts(pts, "_sphere")
     if pts.shape[0] == 0:
         return None
     lo, hi = pts.min(axis=0), pts.max(axis=0)
@@ -597,7 +617,7 @@ def union_sphere(frame_points):
     n_first = 0
     for pts in frame_points():
         n_first += 1
-        pts = np.asarray(pts, dtype=np.float64)
+        pts = _require_finite_pts(pts, "union_sphere")
         if pts.shape[0] == 0:
             continue
         f_lo, f_hi = pts.min(axis=0), pts.max(axis=0)
@@ -614,7 +634,7 @@ def union_sphere(frame_points):
     n_second = 0
     for pts in frame_points():
         n_second += 1
-        pts = np.asarray(pts, dtype=np.float64)
+        pts = _require_finite_pts(pts, "union_sphere")
         if pts.shape[0] == 0:
             continue
         radius = max(radius, float(np.linalg.norm(pts - center, axis=1).max()))
@@ -785,14 +805,39 @@ def auto_radius(sphere_radius, lens_mm, sensor_mm, width, height, margin):
     sphere: framing does not breathe as the camera goes round, which would otherwise
     put a second variable inside P3's measurement.
     """
+    for _name, _v in (("sphere_radius", sphere_radius), ("margin", margin)):
+        try:
+            _f = float("nan") if isinstance(_v, bool) else float(_v)
+        except (TypeError, ValueError):
+            _f = float("nan")
+        if not (math.isfinite(_f) and _f > 0.0):
+            _ev = {"gate": None, "andon": "CameraGeometry",
+                   "sphere_radius": repr(sphere_radius) if isinstance(sphere_radius, bool) else sphere_radius,
+                   "margin": repr(margin) if isinstance(margin, bool) else margin}
+            if _name == "sphere_radius":
+                _ev["clause"] = "sphere_radius_not_finite_and_positive"
+            else:
+                _ev["clause"] = "margin_not_finite_and_positive"
+            raise CameraGeometry(
+                f"{_name}={_v!r} is not a finite positive camera framing number",
+                _ev)
     hx, hy = half_fovs(lens_mm, sensor_mm, width, height)
-    return float(sphere_radius / math.sin(min(hx, hy)) * margin)
+    return float(float(sphere_radius) / math.sin(min(hx, hy)) * float(margin))
 
 
 def orbit_azimuth(frame_index, count, start_deg, sweep_deg):
     """Azimuth of one frame. `sweep` is the angle of the closed path: frame `count`
     would coincide with frame 0, so a 360 sweep does not render the first pose twice."""
-    return start_deg + sweep_deg * (frame_index / float(count))
+    try:
+        _n = int(count)
+    except (TypeError, ValueError, OverflowError):
+        _n = 0
+    if isinstance(count, bool) or _n < 1 or (isinstance(count, float) and count != _n):
+        raise CameraGeometry(
+            f"orbit_azimuth needs count >= 1, got {count!r}",
+            {"gate": None, "andon": "CameraGeometry",
+             "clause": "orbit_count_not_positive", "count": repr(count)})
+    return start_deg + sweep_deg * (frame_index / float(_n))
 
 
 def orbit_matrix(target, radius, elevation_deg, azimuth_deg):

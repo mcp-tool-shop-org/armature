@@ -689,6 +689,21 @@ def derive_edge(z, n_cam, mask, depth_rel_threshold, normal_angle_deg, extra=Non
     # clause anywhere. Same census, same class; `where` says which consumer refused.
     require_readable_normals(n_cam, m, "derive_edge", extra=extra)
     z = np.asarray(z, dtype=np.float64)
+    if m.any():
+        zc = _non_finite_census(z[m])
+        if zc["n_non_finite"]:
+            ev = {"gate": None, "andon": "DepthError",
+                  "clause": "non_finite_geometry_depth", "where": "derive_edge",
+                  "n": zc["n"], "n_finite": zc["n_finite"],
+                  "n_non_finite": zc["n_non_finite"], "n_nan": zc["n_nan"],
+                  "n_pos_inf": zc["n_pos_inf"], "n_neg_inf": zc["n_neg_inf"],
+                  "n_geometry_px": int(m.sum())}
+            ev.update(extra or {})
+            raise DepthError(
+                _context_prefix(extra)
+                + f"{zc['n_non_finite']} of {zc['n']} masked depth pixel(s) carry "
+                  f"non-finite values in derive_edge",
+                ev)
     z_safe = np.where(m, z, np.nan)
 
     grad = _neighbour_max(np.nan_to_num(z_safe, nan=0.0), m)
@@ -789,6 +804,21 @@ def _box_blur_u8(plane, radius):
     return (c2[kern - 1:, :] - top) / float(kern)
 
 
+def _require_nonempty_finite(arr, where, extra=None):
+    if arr.size == 0:
+        ev = {"gate": None, "andon": "ArmatureError",
+              "clause": "empty_channel_array", "where": where,
+              "shape": list(arr.shape)}
+        ev.update(extra or {})
+        raise ArmatureError(
+            _context_prefix(extra)
+            + f"{where}: input array has zero elements (shape {arr.shape})",
+            ev)
+    census = _non_finite_census(arr)
+    if census["n_non_finite"]:
+        encode_u8(arr, where=where, extra=extra)
+
+
 def encode_softedge(edge, radius=2, extra=None):
     """Soft geometric edge → uint8 (F-e37bc671). White ink, background 0.
 
@@ -798,10 +828,14 @@ def encode_softedge(edge, radius=2, extra=None):
     """
     e = np.asarray(edge, dtype=np.float64)
     if e.ndim != 2:
+        ev = {"gate": None, "andon": "ArmatureError",
+              "clause": "softedge_bad_shape", "shape": list(e.shape)}
+        ev.update(extra or {})
         raise ArmatureError(
-            f"encode_softedge expects an HxW plane, got shape {e.shape}",
-            {"gate": None, "andon": "ArmatureError",
-             "clause": "softedge_bad_shape", "shape": list(e.shape)})
+            _context_prefix(extra)
+            + f"encode_softedge expects an HxW plane, got shape {e.shape}",
+            ev)
+    _require_nonempty_finite(e, "encode_softedge", extra=extra)
     # Normalise any uint8 0/255 edge into [0,1] before blur.
     if e.max() > 1.0:
         e = e / 255.0
@@ -825,10 +859,14 @@ def encode_canny(edge, extra=None):
     """
     e = np.asarray(edge, dtype=np.float64)
     if e.ndim != 2:
+        ev = {"gate": None, "andon": "ArmatureError",
+              "clause": "canny_bad_shape", "shape": list(e.shape)}
+        ev.update(extra or {})
         raise ArmatureError(
-            f"encode_canny expects an HxW plane, got shape {e.shape}",
-            {"gate": None, "andon": "ArmatureError",
-             "clause": "canny_bad_shape", "shape": list(e.shape)})
+            _context_prefix(extra)
+            + f"encode_canny expects an HxW plane, got shape {e.shape}",
+            ev)
+    _require_nonempty_finite(e, "encode_canny", extra=extra)
     if e.max() > 1.0:
         e = e / 255.0
     binary = (e > 0.5).astype(np.float64)
@@ -852,18 +890,23 @@ def encode_flow(flow_uv, mask, max_mag, extra=None):
     caller to state the magnitude bound for THIS clip.
     """
     from .parts import require_finite
+    _ev_mag = {"gate": None, "andon": "ArmatureError",
+               "clause": "flow_max_mag_not_finite_and_positive",
+               "where": "encode_flow"}
+    _ev_mag.update(extra or {})
     max_mag = require_finite(
-        "max_mag", max_mag, ArmatureError,
-        {"gate": None, "andon": "ArmatureError",
-         "clause": "flow_max_mag_not_finite_and_positive",
-         "where": "encode_flow"},
-        positive=True)
+        "max_mag", repr(max_mag) if isinstance(max_mag, bool) else max_mag,
+        ArmatureError, _ev_mag, positive=True)
     f = np.asarray(flow_uv, dtype=np.float64)
     if f.ndim != 3 or f.shape[-1] != 2:
+        ev = {"gate": None, "andon": "ArmatureError",
+              "clause": "flow_bad_shape", "shape": list(f.shape)}
+        ev.update(extra or {})
         raise ArmatureError(
-            f"encode_flow expects HxWx2, got shape {f.shape}",
-            {"gate": None, "andon": "ArmatureError",
-             "clause": "flow_bad_shape", "shape": list(f.shape)})
+            _context_prefix(extra)
+            + f"encode_flow expects HxWx2, got shape {f.shape}",
+            ev)
+    _require_nonempty_finite(f, "encode_flow", extra=extra)
     m = np.asarray(mask) > 0
     u01 = np.clip(f[..., 0] / max_mag * 0.5 + 0.5, 0.0, 1.0)
     v01 = np.clip(f[..., 1] / max_mag * 0.5 + 0.5, 0.0, 1.0)

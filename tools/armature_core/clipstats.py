@@ -198,6 +198,7 @@ def frame_deltas(frames):
     image, all channels, so it moves with background and exposure as much as with the
     figure — see the module docstring.
     """
+    frames = list(frames)
     per = [float(np.abs(_as_float(b) - _as_float(a)).mean())
            for a, b in zip(frames, frames[1:])]
     return {"per_frame": per, "stats": _stats(per),
@@ -215,7 +216,9 @@ def luma_series(frames):
     E10's headline unaimed-at measurement. Segment medians are returned too, because E10's
     swing was strongly non-uniform across its clip and a single median hid that.
     """
+    frames = list(frames)
     means = [float(luma(f).mean()) for f in frames]
+    finite_means = [m for m in means if math.isfinite(m)]
     deltas = [abs(b - a) for a, b in zip(means, means[1:])]
     segments = {}
     if len(deltas) >= 4:
@@ -225,8 +228,9 @@ def luma_series(frames):
             hi = len(deltas) if i == 3 else (i + 1) * step
             segments[f"q{i + 1}"] = float(np.median(deltas[lo:hi]))
     return {"mean_luma_per_frame": means,
-            "mean_luma_over_clip": float(np.mean(means)) if means else None,
-            "luma_range_over_clip": float(max(means) - min(means)) if means else None,
+            "mean_luma_over_clip": float(np.mean(finite_means)) if finite_means else None,
+            "luma_range_over_clip": (float(max(finite_means) - min(finite_means))
+                                     if finite_means else None),
             "abs_delta_luma": deltas, "stats": _stats(deltas),
             "segment_medians": segments,
             "scale": scale_of(frames),
@@ -249,6 +253,7 @@ def similarity_to_first(frames):
     picture became a different picture". A clip that only dims reads a rising mean_abs at a
     near-flat correlation.
     """
+    frames = list(frames)
     if not frames:
         return {"per_frame_mean_abs": [], "per_frame_correlation": [],
                 "stats_mean_abs": _stats([]), "stats_correlation": _stats([]),
@@ -411,6 +416,7 @@ def distinct_frames(frames):
     single frame has no pair to compare, and `min_pair_mean_abs_difference` is then None
     rather than a number taken over nothing.
     """
+    frames = list(frames)
     seen = {hashlib.sha256(np.ascontiguousarray(f).tobytes()).hexdigest() for f in frames}
     flats = [_as_float(f).ravel() for f in frames]
     size = min((v.size for v in flats), default=0)
