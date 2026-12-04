@@ -17,6 +17,7 @@ so no unverified local `model.safetensors` can slip past on its filename alone.
 from collections.abc import Mapping
 import datetime
 import hashlib
+import json
 import os
 import re
 import sys
@@ -572,6 +573,142 @@ def validate_ruling(ruling, *, today=None):
         "date": str(snapshot["date"]).strip(),
         "scope": norm_scope,
         "licence_clause": str(snapshot["licence_clause"]).strip(),
+    }
+
+
+def _reject_non_finite_json(token):
+    raise ValueError(f"non-finite JSON constant {token!r} is not permitted")
+
+
+def parse_ruling_json(raw, *, flag="--ruling", today=None):
+    """Parse a JSON string (or mapping) and validate it via `validate_ruling`."""
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        return validate_ruling(raw, today=today)
+    hint = (
+        "pass JSON object {'by': '<decider>', 'date': 'YYYY-MM-DD', "
+        "'scope': '<repo_id>', 'licence_clause': '<clause>'}"
+    )
+    try:
+        parsed = json.loads(raw, parse_constant=_reject_non_finite_json)
+    except (json.JSONDecodeError, ValueError) as err:
+        msg = f"{flag} is not valid JSON: {err}"
+        raise MeasureWeightGate(
+            f"{msg} (hint: {hint})",
+            {
+                "gate": "MEASURE_WEIGHT",
+                "andon": "MeasureWeightGate",
+                "clause": "invalid_conditional_ruling",
+                "code": "invalid_conditional_ruling",
+                "flag": flag,
+                "message": msg,
+                "hint": hint,
+                "error": str(err),
+            },
+        ) from None
+    return validate_ruling(parsed, today=today)
+
+
+def parse_as_of_date(as_of=None, *, flag="--as-of"):
+    """Parse an optional ISO YYYY-MM-DD inspection date (defaulting to UTC today)."""
+    utc_today = datetime.datetime.now(datetime.timezone.utc).date()
+    if as_of is None:
+        return utc_today
+    parsed = None
+    err_detail = None
+    if isinstance(as_of, datetime.date) and not isinstance(as_of, datetime.datetime):
+        parsed = as_of
+    elif isinstance(as_of, str):
+        text = as_of.strip()
+        if _ISO_DATE_RE.fullmatch(text):
+            try:
+                parsed = datetime.date.fromisoformat(text)
+            except ValueError as err:
+                err_detail = str(err)
+    if parsed is None or parsed < RULING_MIN_DATE:
+        msg = f"{flag} must be a valid ISO YYYY-MM-DD date >= {RULING_MIN_DATE.isoformat()}; got {as_of!r}"
+        if err_detail:
+            msg += f" ({err_detail})"
+        raise MeasureWeightGate(
+            msg,
+            {
+                "gate": "MEASURE_WEIGHT",
+                "andon": "MeasureWeightGate",
+                "clause": "invalid_as_of_date",
+                "flag": flag,
+                "as_of": repr(as_of),
+            },
+        )
+    return parsed
+
+
+def list_weights_catalog(*, as_of=None, table=None, stems=None):
+    """Return `MEASUREMENT_WEIGHTS` and `DISTINCTIVE_BANNED_STEMS` with advisory status."""
+    as_of_date = parse_as_of_date(as_of, flag="--as-of")
+    as_of_iso = as_of_date.isoformat()
+    utc_today = datetime.datetime.now(datetime.timezone.utc).date()
+    use_gate_age = RULING_MIN_DATE <= as_of_date <= utc_today
+
+    def _age_for(row):
+        if use_gate_age:
+            return licence_age_reading(row, today=as_of_iso)
+        fetched = row.get("fetched")
+        advisory_after = licence_advisory_after(fetched)
+        return {
+            "fetched": fetched,
+            "advisory_after": advisory_after,
+            "today": as_of_iso,
+            "past_advisory_days": bool(advisory_after and as_of_iso > advisory_after),
+            "source": row.get("source"),
+        }
+
+    weights = []
+    for row in (MEASUREMENT_WEIGHTS if table is None else table):
+        sha256 = row.get("sha256")
+        pinned = isinstance(sha256, str) and len(sha256) == 64
+        age = _age_for(row)
+        entry = {
+            "repo_id": row.get("repo_id"),
+            "revision": row.get("revision"),
+            "filename": row.get("filename"),
+            "verdict": row.get("verdict"),
+            "licence": row.get("licence"),
+            "sha256": sha256,
+            "pinned": pinned,
+            "sha256_status": "pinned" if pinned else "unpinned",
+            "fetched": row.get("fetched"),
+            "licence_advisory_after": age["advisory_after"],
+            "past_advisory_days": age["past_advisory_days"],
+            "licence_age": age,
+            "source": row.get("source"),
+        }
+        if "license_url" in row:
+            entry["license_url"] = row["license_url"]
+        if "non_retrieval_reason" in row:
+            entry["non_retrieval_reason"] = row["non_retrieval_reason"]
+        weights.append(entry)
+
+    banned_stems = []
+    for stem, row in sorted((DISTINCTIVE_BANNED_STEMS if stems is None else stems).items()):
+        age = _age_for(row)
+        banned_stems.append({
+            "stem": stem,
+            "verdict": row.get("verdict"),
+            "licence": row.get("licence"),
+            "fetched": row.get("fetched"),
+            "licence_advisory_after": age["advisory_after"],
+            "past_advisory_days": age["past_advisory_days"],
+            "licence_age": age,
+            "source": row.get("source"),
+        })
+
+    return {
+        "cmd": "list",
+        "as_of": as_of_iso,
+        "advisory_days": LICENCE_ADVISORY_DAYS,
+        "weights": weights,
+        "distinctive_banned_stems": banned_stems,
     }
 
 

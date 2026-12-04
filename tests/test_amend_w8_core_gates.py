@@ -102,7 +102,8 @@ RECORDED_GATE_RAISES = {
     # 2026-12-04 Wave 12 core-gates-cli: 2 -> 4 (`subject_and_canon_both_set`, `missing_subject` on `canon check`).
     ("cli.py", "GateCanon"): 4,
     # 2026-12-04 core-gates-cli Stage A: cli +2 RouteGate (`frame_triple`, `unreadable_attribution`).
-    ("cli.py", "RouteGate"): 2,
+    # 2026-12-04 Wave 18 core-gates-cli (v0.6.0): 2 -> 5 (`_parse_attribution_json` x2 + `--attribution-file` read/conflict).
+    ("cli.py", "RouteGate"): 5,
     # WAVE 35 (feature-execute → pin-fix): 15 -> 17. `load_detection_rows` /
     # `check_donor_clip` (`unreadable_gate_input`) — the `armature donor check` CLI
     # surface. RE-DERIVED on merged main @ d932ebc.
@@ -183,7 +184,8 @@ RECORDED_GATE_RAISES = {
     # 2026-12-04 core-gates-cli Stage A: 51 -> 54 (`invalid_allow_argument`,
     # `non_finite_graph_value`, `unparseable_file`).
     # 2026-12-04 Wave 12 core-gates-cli: 54 -> 55 (`unknown_hosted_tier` in `verify`).
-    ("route_gates.py", "RouteGate"): 55,  # +3 w12: unreadable_node,
+    # 2026-12-04 Wave 18 core-gates-cli (v0.6.0): 55 -> 56 (`invalid_as_of_date` in `parse_as_of_date`).
+    ("route_gates.py", "RouteGate"): 56,  # +3 w12: unreadable_node,
                                           # uncredited_conditional_component,
                                           # attribution_for_unconditional_row
                                           # +1 w14: orphan_attribution (F-74787978) — the
@@ -339,7 +341,8 @@ def test_the_derived_population_is_the_one_this_file_records():
     # post-#26 licence-gate gaps: 120 -> 121 (+1 RouteGate unclassified_in_gated_family).
     # 2026-12-04 core-gates-cli Stage A: 121 -> 127 (+2 cli RouteGate, +1 donor_gate DonorGate, +3 route_gates RouteGate).
     # 2026-12-04 Wave 12 core-gates-cli: 127 -> 133 (+2 cli GateCanon, +3 donor_gate DonorGate, +1 route_gates RouteGate).
-    assert sum(counted.values()) == sum(RECORDED_GATE_RAISES.values()) == 133
+    # 2026-12-04 Wave 18 core-gates-cli (v0.6.0): 133 -> 137 (+3 cli RouteGate, +1 route_gates RouteGate).
+    assert sum(counted.values()) == sum(RECORDED_GATE_RAISES.values()) == 137
 
 
 def test_every_gate_raise_carries_evidence_naming_its_own_andon():

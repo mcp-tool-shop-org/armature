@@ -20,12 +20,14 @@ import importlib
 import json
 import math
 import os
+import sys
 
 import numpy as np
 
 from . import framing
 from . import measure_weights
 from .errors import ArmatureError
+from .parts import atomic_write_text, gate_out_writable
 
 TOOL_VERSION = "shotdiag.1"
 
@@ -2585,3 +2587,369 @@ def load_rgba_references(path_or_dir, *, role="subject", flag=None):
                 },
             ) from None
     return views
+
+
+def round_or_none(value, ndigits):
+    """`round(value, ndigits)`, or `None` when there is no value to round."""
+    return None if value is None else round(value, ndigits)
+
+
+def runtime_provenance(libraries=None):
+    """Interpreter + core imaging-library versions for a written shot record."""
+    libs = {}
+    if libraries is None:
+        for label, modname in (
+            ("numpy", "numpy"),
+            ("Pillow", "PIL"),
+            ("cv2", "cv2"),
+        ):
+            mod = sys.modules.get(modname)
+            if mod is not None:
+                libs[label] = getattr(mod, "__version__", "UNKNOWN")
+    else:
+        for label, mod in libraries.items():
+            if mod is None:
+                continue
+            ver = getattr(mod, "__version__", None)
+            if ver is None and label == "Pillow":
+                pil = sys.modules.get("PIL")
+                ver = getattr(pil, "__version__", "UNKNOWN") if pil else "UNKNOWN"
+            libs[label] = "UNKNOWN" if ver is None else ver
+    return {
+        "python_executable": sys.executable,
+        "python_version": sys.version,
+        "libraries": libs,
+    }
+
+
+def parse_positive_mm(raw, flag):
+    """Parse a positive finite focal-length or sensor-width number in mm."""
+    val = None
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        val = None
+    if val is None or not math.isfinite(val) or val <= 0.0:
+        raise ShotDiagError(
+            f"{flag} must be a positive finite number in mm; got {raw!r}",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "invalid_camera_intrinsics",
+                "flag": flag,
+                "value": str(raw),
+            },
+        )
+    return val
+
+
+def build_shot_summary(cam_block, id_block):
+    """Build the compact one-line summary block printed by `measure_shot` / `armature shot measure`."""
+    summary = {
+        "camera_fired_pairs": f"{cam_block['n_fired']}/{cam_block['n_pairs']}",
+        "rot_err_median_deg": round_or_none(cam_block["rot_err_deg"]["median"], 3),
+        "rot_err_p90_deg": round_or_none(cam_block["rot_err_deg"]["p90"], 3),
+        "tdir_err_median_deg": round_or_none(cam_block["tdir_err_deg"]["median"], 3),
+        "static_parallax_median_px": round_or_none(
+            cam_block["static_parallax_px"]["median"], 3
+        ),
+        "followed": cam_block["followed"],
+    }
+    if id_block is not None:
+        summary["identity_fired_frames"] = (
+            f"{id_block['n_fired']}/{id_block['n_frames']}"
+        )
+        summary["identity_score_median"] = round_or_none(
+            id_block["score"]["median"], 4
+        )
+    return summary
+
+
+def prepare_shot_diagnostics(
+    *,
+    frames_dir,
+    out_path,
+    render_run=None,
+    static=False,
+    masks_dir=None,
+    lens_mm=None,
+    sensor_mm=None,
+    label="shot",
+    floor_frames_dir=None,
+    reference=None,
+    decoy_reference=None,
+    decoy_label="decoy",
+    dinov2_weights=None,
+    weight_ruling=None,
+    overwrite=True,
+):
+    """Validate inputs, align frames/masks/manifest, and compute shot diagnostics without writing."""
+    parsed_lens_mm = (
+        parse_positive_mm(lens_mm, "--lens-mm") if lens_mm is not None else None
+    )
+    parsed_sensor_mm = (
+        parse_positive_mm(sensor_mm, "--sensor-mm") if sensor_mm is not None else None
+    )
+    parsed_ruling = (
+        measure_weights.parse_ruling_json(weight_ruling, flag="--weight-ruling")
+        if weight_ruling is not None
+        else None
+    )
+
+    if not render_run and not static:
+        raise ShotDiagError(
+            "measure_shot requires --render-run=<stage_render dir> or --static so "
+            "ground-truth camera motion is known before any metric is computed",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "no_ground_truth_camera",
+            },
+        )
+    if reference and not decoy_reference:
+        raise ShotDiagError(
+            "--reference requires --decoy-reference naming a distinct canonical "
+            "character so the decoy floor is computed alongside subject similarity",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "missing_decoy_reference",
+            },
+        )
+    if decoy_reference and not reference:
+        raise ShotDiagError(
+            "--decoy-reference was given without --reference",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "missing_subject_reference",
+            },
+        )
+    if dinov2_weights and not reference:
+        raise ShotDiagError(
+            "--dinov2-weights was given without --reference (and --decoy-reference); "
+            "masked identity requires subject and decoy references",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "missing_subject_reference",
+                "dinov2_weights": str(dinov2_weights),
+            },
+        )
+
+    out_info = gate_out_writable(
+        out_path,
+        exc=ShotDiagError,
+        flag="--out",
+        what="the shot diagnostics JSON record",
+    )
+    if not overwrite and out_info["exists"]:
+        raise ShotDiagError(
+            f"--out {out_info['path']!r} already exists; pass --overwrite to replace it",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "output_already_exists",
+                "out": out_info["path"],
+                "flag": "--overwrite",
+            },
+        )
+
+    frames, frame_indices = load_numbered_rgb_frames(frames_dir, flag="--frames")
+
+    cam_matrices = None
+    resolved_lens_mm = 50.0
+    resolved_sensor_mm = 36.0
+    spec_width = None
+    spec_height = None
+    masks = None
+    render_index_map = None
+
+    if render_run:
+        run_info = load_stage_render_run(
+            render_run, require_camera_matrices=not bool(static)
+        )
+        run_frame_nums = run_info["frame_numbers"]
+        pos_by_num = {}
+        for pos, fnum in enumerate(run_frame_nums):
+            pos_by_num.setdefault(fnum, pos)
+        missing_in_run = [fx for fx in frame_indices if fx not in pos_by_num]
+        if missing_in_run:
+            raise ShotDiagError(
+                f"generated frame index/indices {missing_in_run} are not present in "
+                f"stage_render manifest frame list {run_frame_nums}",
+                {
+                    "gate": None,
+                    "andon": "ShotDiagError",
+                    "clause": "frame_absent_from_manifest",
+                    "missing_frames": missing_in_run,
+                    "frame_indices": frame_indices,
+                    "manifest_frames": run_frame_nums,
+                },
+            )
+        render_index_map = [pos_by_num[fx] for fx in frame_indices]
+        if not static:
+            cam_matrices = run_info["camera_matrices"]
+        resolved_lens_mm = run_info["lens_mm"]
+        resolved_sensor_mm = run_info["sensor_mm"]
+        spec_width = run_info["spec_width"]
+        spec_height = run_info["spec_height"]
+        masks = run_info["masks"]
+        if masks is None and run_info.get("masks_by_frame"):
+            by_frame = run_info["masks_by_frame"]
+            if all(fx in by_frame for fx in frame_indices):
+                masks = [by_frame[fx] for fx in frame_indices]
+                if cam_matrices is not None:
+                    cam_matrices = [cam_matrices[ix] for ix in render_index_map]
+                render_index_map = None
+
+    if parsed_lens_mm is not None:
+        resolved_lens_mm = parsed_lens_mm
+    if parsed_sensor_mm is not None:
+        resolved_sensor_mm = parsed_sensor_mm
+
+    if masks_dir:
+        mask_rgb_frames, mask_indices = load_numbered_rgb_frames(
+            masks_dir, flag="--masks"
+        )
+        if mask_indices != frame_indices:
+            raise ShotDiagError(
+                f"--masks frame indices {mask_indices} do not match --frames indices {frame_indices}",
+                {
+                    "gate": None,
+                    "andon": "ShotDiagError",
+                    "clause": "frame_count_mismatch",
+                    "frame_indices": frame_indices,
+                    "mask_indices": mask_indices,
+                },
+            )
+        masks = [f[:, :, 0] > 127 for f in mask_rgb_frames]
+        if cam_matrices is not None and render_index_map is not None:
+            cam_matrices = [cam_matrices[ix] for ix in render_index_map]
+        render_index_map = None
+
+    if reference and masks is None:
+        raise ShotDiagError(
+            "masked identity requires per-frame character masks (from --render-run "
+            "mask/ or --masks=<dir>)",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "missing_subject_mask",
+            },
+        )
+
+    floor_rgb = None
+    if floor_frames_dir:
+        floor_rgb, floor_indices = load_numbered_rgb_frames(
+            floor_frames_dir, flag="--floor-frames"
+        )
+        if floor_indices != frame_indices:
+            raise ShotDiagError(
+                f"--floor-frames indices {floor_indices} do not match --frames indices {frame_indices}",
+                {
+                    "gate": None,
+                    "andon": "ShotDiagError",
+                    "clause": "frame_count_mismatch",
+                    "frame_indices": frame_indices,
+                    "floor_indices": floor_indices,
+                },
+            )
+
+    subj_refs = None
+    decoy_refs = None
+    active_embedder = None
+    if reference:
+        subj_refs = load_rgba_references(
+            reference, role="subject", flag="--reference"
+        )
+        decoy_refs = load_rgba_references(
+            decoy_reference, role="decoy", flag="--decoy-reference"
+        )
+        active_embedder = load_dinov2_vitb14_embedder(
+            dinov2_weights, ruling=parsed_ruling
+        )
+
+    cam_block = measure_camera_from_frames(
+        frames,
+        cam_matrices,
+        lens_mm=resolved_lens_mm,
+        sensor_mm=resolved_sensor_mm,
+        spec_width=spec_width,
+        spec_height=spec_height,
+        masks=masks,
+        is_static=bool(static),
+        index_map=render_index_map,
+    )
+
+    if floor_rgb is not None:
+        floor_cam = measure_camera_from_frames(
+            floor_rgb,
+            cam_matrices,
+            lens_mm=resolved_lens_mm,
+            sensor_mm=resolved_sensor_mm,
+            spec_width=spec_width,
+            spec_height=spec_height,
+            masks=masks,
+            is_static=bool(static),
+            index_map=render_index_map,
+        )
+        cam_block["instrument_floor"] = {
+            "n_pairs": floor_cam["n_pairs"],
+            "n_fired": floor_cam["n_fired"],
+            "rot_err_deg": floor_cam["rot_err_deg"],
+            "tdir_err_deg": floor_cam["tdir_err_deg"],
+            "static_parallax_px": floor_cam["static_parallax_px"],
+            "note": FLOOR_NOTE,
+        }
+
+    id_block = None
+    if reference:
+        id_block = measure_masked_identity(
+            frames,
+            masks,
+            subj_refs,
+            decoy_refs,
+            embedder=active_embedder,
+            dinov2_weights_path=dinov2_weights,
+            decoy_label=decoy_label,
+            index_map=render_index_map,
+        )
+
+    source_meta = {
+        "frames": os.path.abspath(frames_dir),
+        "frame_indices": frame_indices,
+    }
+    if render_index_map is not None:
+        source_meta["render_index_map"] = render_index_map
+    if render_run:
+        source_meta["render_run"] = os.path.abspath(render_run)
+    if masks_dir:
+        source_meta["masks"] = os.path.abspath(masks_dir)
+    if floor_frames_dir:
+        source_meta["floor_frames"] = os.path.abspath(floor_frames_dir)
+    if reference:
+        source_meta["reference"] = os.path.abspath(reference)
+        source_meta["decoy_reference"] = os.path.abspath(decoy_reference)
+
+    record = build_shot_record(
+        cam_block, id_block, label=label, source=source_meta
+    )
+    record.update(runtime_provenance())
+    summary = build_shot_summary(cam_block, id_block)
+
+    json.dumps(record, indent=2, allow_nan=False)
+    ok_obj = {"out": out_info["path"], "summary": summary}
+    json.dumps(ok_obj, allow_nan=False)
+    return {"record": record, "summary": summary, "ok": ok_obj}
+
+
+def write_shot_record(out_path, record):
+    """Serialize `record` strictly and write it atomically to `out_path`."""
+    payload_text = json.dumps(record, indent=2, allow_nan=False) + "\n"
+    target = os.path.abspath(os.fspath(out_path))
+    out_dir = os.path.dirname(target)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    atomic_write_text(target, payload_text)
+    return target

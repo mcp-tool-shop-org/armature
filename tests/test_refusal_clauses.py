@@ -878,7 +878,9 @@ def test_route_gate_is_the_member_the_typed_census_could_not_see():
     # `invalid_allow_argument`, `non_finite_graph_value`, `unparseable_file`;
     # +2 in `cli.py`: `frame_triple`, `unreadable_attribution`).
     # 2026-12-04 Wave 12 core-gates-cli: 82 -> 83 (+1 `unknown_hosted_tier` in `route_gates.verify`).
-    assert len(RAISE_SITES["RouteGate"]) == 83, sorted(RAISE_SITES["RouteGate"])
+    # 2026-12-04 Wave 18 core-gates-cli (v0.6.0): 83 -> 87 (+3 in `cli.py` for
+    # `_parse_attribution_json` and `--attribution-file`; +1 `parse_as_of_date` in `route_gates.py`).
+    assert len(RAISE_SITES["RouteGate"]) == 87, sorted(RAISE_SITES["RouteGate"])
     # WAVE 12 (core-gates, 2026-09-04): +3 = 57, itemised rather than replaced —
     #   +1  `_iter_nodes`' save-format branch: `unreadable_node`, the guard the API branch
     #       and `_iter_definitions` already carried and this one did not (a `None` inside
@@ -2257,6 +2259,7 @@ RECORDED_CLAUSES = [
     'insertions_are_not_the_named_ones',
     'interior_sample_past_the_span',
     'invalid_allow_argument',
+    'invalid_as_of_date',
     'invalid_camera_intrinsics',
     'invalid_camera_matrix',
     'invalid_conditional_ruling',

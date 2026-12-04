@@ -300,22 +300,101 @@ def _parse_frame(text):
     return parsed
 
 
+def _reject_non_finite_json(token):
+    raise ValueError(f"non-finite JSON constant {token!r} is not permitted")
+
+
+def _wrap_line(text, *, indent="", width=80):
+    return textwrap.fill(
+        str(text), width=width, initial_indent=indent, subsequent_indent=indent,
+        break_long_words=False, break_on_hyphens=False,
+    )
+
+
+def _print_wrapped_kv(label, value, *, width=80, label_w=18):
+    col_w = max(label_w, len(label) + 2)
+    prefix = f"  {label:<{col_w}}"
+    if isinstance(value, (list, tuple)):
+        text = ", ".join(str(v) for v in value) if value else "-"
+    elif value is None:
+        text = "-"
+    else:
+        text = str(value)
+    body_w = max(16, width - len(prefix))
+    lines = textwrap.wrap(
+        text, width=body_w, break_long_words=False, break_on_hyphens=False,
+    ) or ["-"]
+    print(prefix + lines[0])
+    hang = " " * len(prefix)
+    for line in lines[1:]:
+        print(hang + line)
+
+
+def _strip_underscore_keys(obj):
+    if isinstance(obj, dict):
+        return {
+            k: _strip_underscore_keys(v)
+            for k, v in obj.items()
+            if not str(k).startswith("_")
+        }
+    if isinstance(obj, list):
+        return [_strip_underscore_keys(v) for v in obj]
+    return obj
+
+
+def _parse_attribution_json(raw_text, *, label, RG):
+    try:
+        raw = json.loads(raw_text, parse_constant=_reject_non_finite_json)
+    except (json.JSONDecodeError, ValueError) as err:
+        raise RG.RouteGate(
+            f"{label} is not valid JSON: {err}",
+            {"gate": "ROUTE", "andon": "RouteGate",
+             "clause": "unreadable_attribution", "source": label, "error": str(err)},
+        ) from None
+    if isinstance(raw, dict):
+        return (raw,)
+    if isinstance(raw, list) and all(isinstance(item, dict) for item in raw):
+        return tuple(raw)
+    raise RG.RouteGate(
+        f"{label} must decode to a JSON object or list of attribution objects",
+        {"gate": "ROUTE", "andon": "RouteGate",
+         "clause": "unreadable_attribution", "source": label,
+         "got": type(raw).__name__},
+    )
+
+
 def _cmd_verify(args):
     from . import route_gates as RG
+
+    if args.attribution is not None and args.attribution_file is not None:
+        raise RG.RouteGate(
+            "--attribution and --attribution-file are mutually exclusive; pass only one",
+            {"gate": "ROUTE", "andon": "RouteGate",
+             "clause": "unreadable_attribution",
+             "conflict": ["--attribution", "--attribution-file"]},
+        )
 
     graph = RG.load_graph(args.graph)
     frame = _parse_frame(args.frame) if args.frame else None
     attribution = ()
-    if args.attribution:
+    if args.attribution_file is not None:
         try:
-            raw = json.loads(args.attribution)
-        except json.JSONDecodeError as err:
+            with open(args.attribution_file, encoding="utf-8") as fh:
+                raw_text = fh.read()
+        except (OSError, UnicodeDecodeError) as err:
             raise RG.RouteGate(
-                f"--attribution is not valid JSON: {err}",
+                f"--attribution-file {args.attribution_file!r} could not be read: {err}",
                 {"gate": "ROUTE", "andon": "RouteGate",
-                 "clause": "unreadable_attribution", "error": str(err)},
+                 "clause": "unreadable_attribution",
+                 "path": str(args.attribution_file), "error": str(err)},
             ) from None
-        attribution = tuple(raw) if isinstance(raw, list) else (raw,)
+        attribution = _parse_attribution_json(
+            raw_text, label=f"--attribution-file {args.attribution_file!r}", RG=RG
+        )
+    elif args.attribution is not None:
+        attribution = _parse_attribution_json(
+            args.attribution, label="--attribution", RG=RG
+        )
     ev = RG.verify(
         graph,
         family=args.family,
@@ -345,8 +424,13 @@ def _cmd_spec_check(args):
         "path": os.path.abspath(args.spec),
         "name": spec.get("name"),
         "generator": spec.get("generator"),
+        "camera_type": (spec.get("camera") or {}).get("type"),
+        "channels": list(spec.get("channels") or []),
+        "render_engine": (spec.get("render") or {}).get("engine"),
+        "animation": (spec.get("subject") or {}).get("animation"),
         "resolution": dict(spec.get("resolution") or {}),
         "frames": dict(spec.get("frames") or {}),
+        "passthrough_keys": dict(spec.get("_passthrough_keys") or {}),
         "g1": False,
     }
     if args.g1:
@@ -363,12 +447,406 @@ def _cmd_spec_check(args):
         payload["asset_checked"] = True
         payload["asset_path"] = asset_path
         payload["asset_sha256"] = asset_digest
+    if getattr(args, "show_normalised", False):
+        payload["normalised"] = _strip_underscore_keys(spec)
     if args.json:
         print(json.dumps(payload, indent=2, default=str, allow_nan=False))
         return 0
     print(json.dumps({k: v for k, v in payload.items()
                       if k not in ("cmd",)}, indent=2, default=str, allow_nan=False))
     return _ok("SPEC", payload)
+
+
+def _cmd_spec_schema(args):
+    """Inspect allowed shot-spec blocks, enums, and defaults."""
+    from . import shotspec as SS
+
+    schema_doc = {
+        "cmd": "schema",
+        "spec_version": SS.SPEC_VERSION,
+        "spec_keys": {k: list(v) for k, v in SS.SPEC_KEYS.items()},
+        "known_channels": list(SS.KNOWN_CHANNELS),
+        "known_camera_types": list(SS.KNOWN_CAMERA_TYPES),
+        "camera_path_key_fields": list(SS.CAMERA_PATH_KEY_FIELDS),
+        "known_engines": list(SS.KNOWN_ENGINES),
+        "animation_modes": list(SS.ANIMATION_MODES),
+        "passthrough_prefix": SS.PASSTHROUGH_PREFIX,
+        "defaults": SS.DEFAULTS,
+    }
+    if args.json:
+        print(json.dumps(schema_doc, indent=2, default=str, allow_nan=False))
+        return 0
+    print(f"shotspec schema (spec_version={SS.SPEC_VERSION})")
+    print("\nSPEC_KEYS")
+    block_w = max((len(k) for k in SS.SPEC_KEYS), default=14) + 2
+    for block, keys in SS.SPEC_KEYS.items():
+        _print_wrapped_kv(block, list(keys), label_w=block_w)
+    print("\nENUMS")
+    _print_wrapped_kv("channels", list(SS.KNOWN_CHANNELS), label_w=24)
+    _print_wrapped_kv("camera_types", list(SS.KNOWN_CAMERA_TYPES), label_w=24)
+    _print_wrapped_kv("camera_path_keys", list(SS.CAMERA_PATH_KEY_FIELDS), label_w=24)
+    _print_wrapped_kv("render_engines", list(SS.KNOWN_ENGINES), label_w=24)
+    _print_wrapped_kv("animation_modes", list(SS.ANIMATION_MODES), label_w=24)
+    _print_wrapped_kv("passthrough_prefix", SS.PASSTHROUGH_PREFIX, label_w=24)
+    print("\nDEFAULTS")
+    for section, val in SS.DEFAULTS.items():
+        if isinstance(val, dict):
+            for sub_k, sub_v in val.items():
+                _print_wrapped_kv(f"{section}.{sub_k}", json.dumps(sub_v), label_w=26)
+        else:
+            _print_wrapped_kv(section, json.dumps(val), label_w=26)
+    return _ok("SPEC", {"cmd": "schema", "spec_version": SS.SPEC_VERSION,
+                        "blocks": sorted(SS.SPEC_KEYS)})
+
+
+def _cmd_weights_check(args):
+    """Run Gate MEASURE_WEIGHT on a local measurement weight file."""
+    from . import measure_weights as MW
+
+    ruling = MW.parse_ruling_json(args.ruling, flag="--ruling") if args.ruling is not None else None
+    ev = MW.gate_measurement_weight(
+        args.path,
+        repo_id=args.repo_id,
+        revision=args.revision,
+        ruling=ruling,
+    )
+    if args.json:
+        print(json.dumps(ev, indent=2, default=str, allow_nan=False))
+        return 0
+    print(json.dumps(ev, indent=2, default=str, allow_nan=False))
+    return _ok("MEASURE_WEIGHT", {
+        "cmd": "check",
+        "verdict": ev.get("verdict"),
+        "repo_id": ev.get("repo_id"),
+        "revision": ev.get("revision"),
+        "filename": ev.get("filename"),
+        "sha256": ev.get("sha256"),
+    })
+
+
+def _cmd_weights_list(args):
+    """List MEASUREMENT_WEIGHTS and DISTINCTIVE_BANNED_STEMS with 90-day advisory status."""
+    from . import measure_weights as MW
+
+    cat = MW.list_weights_catalog(as_of=args.as_of)
+    if args.json:
+        print(json.dumps(cat, indent=2, default=str, allow_nan=False))
+        return 0
+
+    weights = cat["weights"]
+    stems = cat["distinctive_banned_stems"]
+    print(f"MEASUREMENT_WEIGHTS ({len(weights)} rows, as of {cat['as_of']}, "
+          f"{cat['advisory_days']}d advisory)")
+    repo_w = max((len(str(r["repo_id"] or "")) for r in weights), default=16) + 2
+    verd_w = max((len(str(r["verdict"] or "")) for r in weights), default=10) + 2
+    sha_w = max((len(str(r["sha256_status"] or "")) for r in weights), default=8)
+    for r in weights:
+        if 2 + repo_w + verd_w + sha_w <= 80:
+            print(f"  {r['repo_id']:<{repo_w}}{r['verdict']:<{verd_w}}{r['sha256_status']}")
+        else:
+            print(_wrap_line(r["repo_id"], indent="  "))
+            print(f"    {r['verdict']:<{verd_w}}{r['sha256_status']}")
+        age_tag = "PAST_ADVISORY" if r["past_advisory_days"] else "in-date"
+        adv = r["licence_advisory_after"] or "-"
+        detail = (
+            f"rev={r['revision']}  file={r['filename']}  "
+            f"licence={r['licence']}  fetched={r['fetched']}  "
+            f"advisory_after={adv}  {age_tag}"
+        )
+        print(_wrap_line(detail, indent="    "))
+
+    print(f"\nDISTINCTIVE_BANNED_STEMS ({len(stems)} stems)")
+    stem_w = max((len(str(s["stem"])) for s in stems), default=12) + 2
+    for s in stems:
+        age_tag = "PAST_ADVISORY" if s["past_advisory_days"] else "in-date"
+        adv = s["licence_advisory_after"] or "-"
+        row_line = f"  {s['stem']:<{stem_w}}{s['verdict']:<{verd_w}}{adv}  {age_tag}"
+        if len(row_line) <= 80:
+            print(row_line)
+        else:
+            print(f"  {s['stem']}")
+            print(f"    {s['verdict']:<{verd_w}}{adv}  {age_tag}")
+        detail = f"licence={s['licence']}  fetched={s['fetched']}"
+        print(_wrap_line(detail, indent="    "))
+
+    return _ok("MEASURE_WEIGHT", {
+        "cmd": "list",
+        "as_of": cat["as_of"],
+        "n_weights": len(weights),
+        "n_banned_stems": len(stems),
+    })
+
+
+def _cmd_shot_measure(args):
+    """Run Tier A camera error and optional masked identity diagnostics."""
+    from . import shotdiag as SD
+
+    prepared = SD.prepare_shot_diagnostics(
+        frames_dir=args.frames,
+        out_path=args.out,
+        render_run=args.render_run,
+        static=bool(args.static),
+        masks_dir=args.masks,
+        lens_mm=args.lens_mm,
+        sensor_mm=args.sensor_mm,
+        label=args.label,
+        floor_frames_dir=args.floor_frames,
+        reference=args.reference,
+        decoy_reference=args.decoy_reference,
+        decoy_label=args.decoy_label,
+        dinov2_weights=args.dinov2_weights,
+        weight_ruling=args.weight_ruling,
+        overwrite=bool(args.overwrite),
+    )
+    SD.write_shot_record(args.out, prepared["record"])
+    if args.json:
+        out_doc = dict(prepared["record"])
+        out_doc["out"] = prepared["ok"]["out"]
+        out_doc["summary"] = prepared["summary"]
+        print(json.dumps(out_doc, indent=2, default=str, allow_nan=False))
+        return 0
+    return _ok("MEASURE_SHOT", prepared["ok"])
+
+
+def _annotate_route_hits(hits, RG, today):
+    out = []
+    for hit in hits:
+        rec = dict(hit)
+        fetched = rec.get("fetched")
+        adv = RG.licence_advisory_after(fetched)
+        age_days = RG.licence_age_days(fetched, today=today)
+        rec["licence_advisory_after"] = adv
+        rec["age_days"] = age_days
+        rec["past_advisory_days"] = bool(
+            age_days is not None and age_days > RG.LICENCE_ADVISORY_DAYS
+        )
+        out.append(rec)
+    return out
+
+
+def _cmd_routes_check_weight(args):
+    """Query route_gates rulings, gated families, and 90-day advisory dates for a weight/class."""
+    from . import route_gates as RG
+
+    today = RG._today()
+    name_hits = _annotate_route_hits(RG.rulings_for(args.name), RG, today)
+    class_hits = (
+        _annotate_route_hits(RG.rulings_for_class(args.node_class), RG, today)
+        if args.node_class
+        else []
+    )
+    gated_families = list(RG.gated_families_of(args.name, node_class=args.node_class))
+    unclassified = list(
+        RG.unclassified_gated_families_of(args.name, node_class=args.node_class)
+    )
+
+    all_hits = sorted(
+        name_hits + class_hits,
+        key=lambda r: (-RG.VERDICT_RANK.get(r.get("verdict"), 0), str(r.get("matched_on"))),
+    )
+    if all_hits:
+        verdict = all_hits[0]["verdict"]
+    elif unclassified:
+        verdict = "UNCLASSIFIED_GATED_FAMILY"
+    else:
+        verdict = "NOT IN THIS TABLE"
+
+    advisory_by_row = {
+        h["matched_on"]: h["licence_advisory_after"]
+        for h in all_hits
+        if h.get("matched_on")
+    }
+    dated_adv = sorted(d for d in advisory_by_row.values() if d)
+    payload = {
+        "cmd": "check-weight",
+        "name": args.name,
+        "node_class": args.node_class,
+        "verdict": verdict,
+        "rulings": name_hits,
+        "class_rulings": class_hits,
+        "gated_families": gated_families,
+        "unclassified_gated_families": unclassified,
+        "licence_advisory_after": dated_adv[0] if dated_adv else None,
+        "advisory_after_by_row": advisory_by_row,
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2, default=str, allow_nan=False))
+        return 0
+
+    _print_wrapped_kv("name", args.name, label_w=28)
+    if args.node_class:
+        _print_wrapped_kv("class", args.node_class, label_w=28)
+    _print_wrapped_kv("verdict", verdict, label_w=28)
+    _print_wrapped_kv("gated_families", gated_families, label_w=28)
+    _print_wrapped_kv("unclassified_gated_families", unclassified, label_w=28)
+    _print_wrapped_kv("licence_advisory_after", payload["licence_advisory_after"], label_w=28)
+    for label, hits in (("name_rulings", name_hits), ("class_rulings", class_hits)):
+        if not hits:
+            continue
+        print(f"\n{label} ({len(hits)})")
+        for h in hits:
+            adv = h["licence_advisory_after"] or "-"
+            age_tag = "PAST_ADVISORY" if h["past_advisory_days"] else "in-date"
+            print(_wrap_line(
+                f"{h['matched_on']}  {h['verdict']}  fetched={h.get('fetched')}  "
+                f"advisory_after={adv}  {age_tag}",
+                indent="  ",
+            ))
+            _print_wrapped_kv("licence", h.get("licence"), label_w=12)
+            if h.get("reason"):
+                _print_wrapped_kv("reason", h.get("reason"), label_w=12)
+
+    return _ok("ROUTE", {
+        "cmd": "check-weight",
+        "name": args.name,
+        "node_class": args.node_class,
+        "verdict": verdict,
+        "n_rulings": len(name_hits),
+        "n_class_rulings": len(class_hits),
+        "unclassified_gated_families": unclassified,
+    })
+
+
+def _cmd_routes_profiles(args):
+    """List G1 generator profiles, Gate L family rules, and hosted tier rules."""
+    from . import gates as G
+    from . import route_gates as RG
+
+    profiles = [
+        {**prof.as_dict(), "family": RG.PROFILE_FAMILY.get(name)}
+        for name, prof in sorted(G.GENERATOR_PROFILES.items())
+    ]
+    gen_rules = {k: dict(v) for k, v in sorted(RG.GENERATOR_RULES.items())}
+    hosted_rules = {
+        tier: {
+            "resolutions": list(row["resolutions"]),
+            "ratios": list(row["ratios"]),
+            "duration_s": list(row["duration_s"]),
+            "measured": row["measured"],
+        }
+        for tier, row in sorted(RG.HOSTED_TIER_RULES.items())
+    }
+    payload = {
+        "cmd": "profiles",
+        "generator_profiles": profiles,
+        "profile_family": dict(sorted(RG.PROFILE_FAMILY.items())),
+        "generator_rules": gen_rules,
+        "hosted_tier_rules": hosted_rules,
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2, default=str, allow_nan=False))
+        return 0
+
+    print(f"GENERATOR_PROFILES ({len(profiles)})")
+    prof_w = max((len(p["name"]) for p in profiles), default=16) + 2
+    fam_w = max((len(str(p["family"] or "-")) for p in profiles), default=6) + 2
+    for p in profiles:
+        row = (
+            f"  {p['name']:<{prof_w}}{str(p['family'] or '-'):<{fam_w}}"
+            f"div={p['dim_divisor']}  frames={p['frame_form']}  max={p['max_frames']}"
+        )
+        print(row if len(row) <= 80 else _wrap_line(row.strip(), indent="  "))
+
+    print(f"\nGENERATOR_RULES ({len(gen_rules)})")
+    for fam, rule in gen_rules.items():
+        print(_wrap_line(
+            f"{fam}  div={rule['dim_multiple']}  frames={rule['frame_form']}  "
+            f"max={rule['max_frames']}",
+            indent="  ",
+        ))
+
+    print(f"\nHOSTED_TIER_RULES ({len(hosted_rules)})")
+    for tier, row in hosted_rules.items():
+        print(f"  {tier}")
+        _print_wrapped_kv("resolutions", row["resolutions"], label_w=14)
+        _print_wrapped_kv("ratios", row["ratios"], label_w=14)
+        _print_wrapped_kv("duration_s", row["duration_s"], label_w=14)
+        _print_wrapped_kv("measured", row["measured"], label_w=14)
+
+    return _ok("ROUTE", {
+        "cmd": "profiles",
+        "n_profiles": len(profiles),
+        "n_families": len(gen_rules),
+        "n_hosted_tiers": len(hosted_rules),
+    })
+
+
+def _cmd_routes_rulings(args):
+    """List RULED_COMPONENTS and GATED_WEIGHT_FAMILIES with 90-day advisory status."""
+    from . import route_gates as RG
+
+    cat = RG.rulings_catalog(advisory_only=bool(args.advisory_only), as_of=args.as_of)
+    if args.json:
+        print(json.dumps(cat, indent=2, default=str, allow_nan=False))
+        return 0
+
+    rows = cat["ruled_components"]
+    print(f"RULED_COMPONENTS ({len(rows)} rows, as of {cat['as_of']}, "
+          f"{cat['advisory_days']}d advisory)")
+    key_w = max((len(str(r["key"])) for r in rows), default=16) + 2
+    verd_w = max((len(str(r["verdict"])) for r in rows), default=11) + 2
+    for r in rows:
+        adv = r["licence_advisory_after"] or "-"
+        age_tag = (
+            f"ADVISORY ({r['age_days']}d)"
+            if r["past_advisory_days"]
+            else f"in-date ({r['age_days']}d)"
+        )
+        if 2 + key_w + verd_w + len(adv) + 2 + len(age_tag) <= 80:
+            print(f"  {r['key']:<{key_w}}{r['verdict']:<{verd_w}}{adv}  {age_tag}")
+        else:
+            print(_wrap_line(r["key"], indent="  "))
+            print(f"    {r['verdict']:<{verd_w}}{adv}  {age_tag}")
+        print(_wrap_line(f"licence={r['licence']}  fetched={r['fetched']}", indent="    "))
+
+    if not cat["advisory_only"]:
+        fams = cat["gated_weight_families"]
+        print(f"\nGATED_WEIGHT_FAMILIES ({len(fams)} families)")
+        fam_w = max((len(f["family"]) for f in fams), default=14) + 2
+        for f in fams:
+            cleared = len(f["cleared_patterns"])
+            line = f"  {f['family']:<{fam_w}}{f['label']}  (cleared={cleared})"
+            if len(line) <= 80:
+                print(line)
+            else:
+                print(f"  {f['family']}")
+                print(_wrap_line(f"{f['label']}  (cleared={cleared})", indent="    "))
+
+    return _ok("ROUTE", {
+        "cmd": "rulings",
+        "as_of": cat["as_of"],
+        "advisory_only": cat["advisory_only"],
+        "n_ruled_components": len(rows),
+        "n_gated_families": len(cat["gated_weight_families"]),
+    })
+
+
+def _cmd_routes_attribution(args):
+    """Emit CONDITIONAL attribution entries for a graph without running verify."""
+    from . import route_gates as RG
+
+    graph = RG.load_graph(args.graph)
+    keys = RG.conditional_component_keys(graph)
+    entries = [RG.attribution_entry_for(k) for k in keys]
+    if args.json:
+        print(json.dumps(entries, indent=2, default=str, allow_nan=False))
+        return 0
+    if not entries:
+        print("no CONDITIONAL components requiring attribution")
+    else:
+        print(f"CONDITIONAL attribution entries ({len(entries)})")
+        for entry in entries:
+            print(f"\n  component  {entry['component']}")
+            _print_wrapped_kv("creditor", entry.get("creditor"), label_w=12)
+            _print_wrapped_kv("kind", entry.get("kind"), label_w=12)
+            _print_wrapped_kv("source", entry.get("source"), label_w=12)
+            _print_wrapped_kv("text", entry.get("text"), label_w=12)
+    return _ok("ROUTE", {
+        "cmd": "attribution",
+        "graph": os.path.abspath(args.graph),
+        "conditional_keys": keys,
+        "n_entries": len(entries),
+    })
 
 
 def _cmd_donor_check(args):
@@ -864,7 +1342,12 @@ def main(argv=None):
     p_ver.add_argument(
         "--attribution", default=None,
         help="JSON object or list of attribution entries for CONDITIONAL rows "
-             "(required keys per entry: component, creditor, source, text)")
+             "(mutually exclusive with --attribution-file; required keys per entry: "
+             "component, creditor, source, text)")
+    p_ver.add_argument(
+        "--attribution-file", default=None, dest="attribution_file", metavar="PATH",
+        help="path to a JSON file containing an attribution object or list "
+             "(mutually exclusive with --attribution)")
     p_ver.add_argument("--carries-no-sampler", action="store_true",
                        dest="carries_no_sampler",
                        help="assert the graph is not expected to carry a sampler")
@@ -882,7 +1365,7 @@ def main(argv=None):
         formatter_class=_EpilogUnwrapped,
     )
     spec_sub = p_spec.add_subparsers(dest="spec_cmd", required=True,
-                                     metavar="{check}")
+                                     metavar="{check,schema}")
     p_spec_chk = spec_sub.add_parser(
         "check",
         help="load and normalise a shot spec; optionally run --g1 and --asset",
@@ -900,8 +1383,22 @@ def main(argv=None):
     p_spec_chk.add_argument(
         "--asset", action="store_true",
         help="also run shotspec.resolve_asset to verify asset.path exists and matches asset.sha256")
+    p_spec_chk.add_argument(
+        "--show-normalised", action="store_true", dest="show_normalised",
+        help="emit the full normalised spec (internal _-prefixed keys stripped)")
     p_spec_chk.add_argument("--json", action="store_true", help="machine-readable output")
     p_spec_chk.set_defaults(_spec_func=_cmd_spec_check)
+
+    p_spec_sch = spec_sub.add_parser(
+        "schema",
+        help="inspect allowed shot-spec keys, enums, and defaults",
+        description="Print SPEC_KEYS, KNOWN_CHANNELS, KNOWN_CAMERA_TYPES, KNOWN_ENGINES, "
+                    "ANIMATION_MODES, and DEFAULTS from armature_core.shotspec.",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_spec_sch.add_argument("--json", action="store_true", help="machine-readable output")
+    p_spec_sch.set_defaults(_spec_func=_cmd_spec_schema)
 
     # Gate DONOR — grade a clip before lift (F-debb7f91).
     p_donor = sub.add_parser(
@@ -931,6 +1428,178 @@ def main(argv=None):
              "(lift_clip detection_raw.json)")
     p_donor_chk.add_argument("--json", action="store_true", help="machine-readable output")
     p_donor_chk.set_defaults(_donor_func=_cmd_donor_check)
+
+    # Gate MEASURE_WEIGHT — verify or inspect local measurement weights (F-4d6e8b62).
+    p_weights = sub.add_parser(
+        "weights",
+        help="Gate MEASURE_WEIGHT: verify a local weight file or list weight rulings",
+        description=(
+            "Check local measurement weight files offline via SHA-256 and inspect "
+            "MEASUREMENT_WEIGHTS / DISTINCTIVE_BANNED_STEMS with 90-day advisory aging."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    weights_sub = p_weights.add_subparsers(
+        dest="weights_cmd", required=True, metavar="{check,list}"
+    )
+    p_weights_chk = weights_sub.add_parser(
+        "check",
+        help="run Gate MEASURE_WEIGHT on a local measurement weight file",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_weights_chk.add_argument("path", help="local path to a measurement weight file")
+    p_weights_chk.add_argument(
+        "--repo-id", default=None, dest="repo_id",
+        help="declared repository id (e.g. facebook/dinov2-base)")
+    p_weights_chk.add_argument(
+        "--revision", default=None,
+        help="declared pinned revision / commit hash")
+    p_weights_chk.add_argument(
+        "--ruling", default=None,
+        help="JSON object for CONDITIONAL rows (required keys: by, date, scope, licence_clause)")
+    p_weights_chk.add_argument("--json", action="store_true", help="machine-readable output")
+    p_weights_chk.set_defaults(_weights_func=_cmd_weights_check)
+
+    p_weights_lst = weights_sub.add_parser(
+        "list",
+        help="list MEASUREMENT_WEIGHTS and DISTINCTIVE_BANNED_STEMS with advisory dates",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_weights_lst.add_argument(
+        "--as-of", default=None, dest="as_of", metavar="YYYY-MM-DD",
+        help="ISO date to evaluate 90-day advisory aging against (default: UTC today)")
+    p_weights_lst.add_argument("--json", action="store_true", help="machine-readable output")
+    p_weights_lst.set_defaults(_weights_func=_cmd_weights_list)
+
+    # Shot diagnostics — Tier A camera error and optional masked identity (F-eeb81702).
+    p_shot = sub.add_parser(
+        "shot",
+        help="shot diagnostics: Tier A camera error and optional masked identity",
+        description=(
+            "Run Tier A two-view camera error and optional masked DINOv2 identity "
+            "diagnostics on lossless NNNNN.png frames. Report-only — gates nothing."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    shot_sub = p_shot.add_subparsers(
+        dest="shot_cmd", required=True, metavar="{measure}"
+    )
+    p_shot_meas = shot_sub.add_parser(
+        "measure",
+        help="measure camera error and optional masked identity for a shot",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_shot_meas.add_argument(
+        "--frames", required=True,
+        help="directory of numerically named lossless NNNNN.png generated frames")
+    p_shot_meas.add_argument(
+        "--out", required=True,
+        help="path to write the shot diagnostics JSON record")
+    p_shot_meas.add_argument(
+        "--render-run", default=None, dest="render_run",
+        help="stage_render run directory holding manifest.json, optional spec.json, and mask/")
+    p_shot_meas.add_argument(
+        "--static", action="store_true",
+        help="declare a Static camera request (identity GT pose; reports pixel parallax)")
+    p_shot_meas.add_argument(
+        "--masks", default=None,
+        help="optional directory of numbered NNNNN.png character masks overriding stage_render mask/")
+    p_shot_meas.add_argument(
+        "--lens-mm", default=None, dest="lens_mm",
+        help="camera focal length in mm (defaults to stage_render spec.json or 50.0)")
+    p_shot_meas.add_argument(
+        "--sensor-mm", default=None, dest="sensor_mm",
+        help="camera sensor width in mm (defaults to stage_render spec.json or 36.0)")
+    p_shot_meas.add_argument(
+        "--label", default="shot",
+        help="label written into the diagnostics record (default: shot)")
+    p_shot_meas.add_argument(
+        "--floor-frames", default=None, dest="floor_frames",
+        help="optional directory of numbered NNNNN.png render frames for the F0 instrument floor")
+    p_shot_meas.add_argument(
+        "--reference", default=None,
+        help="optional authored RGBA reference PNG or directory to include masked identity")
+    p_shot_meas.add_argument(
+        "--decoy-reference", default=None, dest="decoy_reference",
+        help="authored RGBA reference PNG or directory of a distinct canonical character")
+    p_shot_meas.add_argument(
+        "--decoy-label", default="decoy", dest="decoy_label",
+        help="name of the decoy canonical character recorded in the identity block")
+    p_shot_meas.add_argument(
+        "--dinov2-weights", default=None, dest="dinov2_weights",
+        help="local path to DINOv2 model.safetensors (checked by Gate MEASURE_WEIGHT)")
+    p_shot_meas.add_argument(
+        "--weight-ruling", default=None, dest="weight_ruling",
+        help="JSON object for CONDITIONAL weights (required keys: by, date, scope, licence_clause)")
+    p_shot_meas.add_argument(
+        "--overwrite", action="store_true",
+        help="allow replacing an existing --out file")
+    p_shot_meas.add_argument("--json", action="store_true", help="machine-readable output")
+    p_shot_meas.set_defaults(_shot_func=_cmd_shot_measure)
+
+    # Route inspection — rulings, profiles, and graph attribution requirements (F-58aa8f98).
+    p_routes = sub.add_parser(
+        "routes",
+        help="inspect route licence rulings, generator/hosted profiles, and graph attribution",
+        description=(
+            "Inspect route_gates licence rulings, gated weight families, G1/hosted-tier "
+            "profiles, and graph CONDITIONAL attribution entries offline."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    routes_sub = p_routes.add_subparsers(
+        dest="routes_cmd", required=True,
+        metavar="{check-weight,profiles,rulings,attribution}",
+    )
+    p_routes_chk = routes_sub.add_parser(
+        "check-weight",
+        help="query rulings_for, rulings_for_class, and gated families for a weight/path",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_routes_chk.add_argument("name", help="weight filename or path to classify")
+    p_routes_chk.add_argument(
+        "--class", default=None, dest="node_class", metavar="NODE_CLASS",
+        help="optional ComfyUI node class name to check via rulings_for_class")
+    p_routes_chk.add_argument("--json", action="store_true", help="machine-readable output")
+    p_routes_chk.set_defaults(_routes_func=_cmd_routes_check_weight)
+
+    p_routes_prof = routes_sub.add_parser(
+        "profiles",
+        help="list G1 generator profiles, Gate L family rules, and hosted tier envelopes",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_routes_prof.add_argument("--json", action="store_true", help="machine-readable output")
+    p_routes_prof.set_defaults(_routes_func=_cmd_routes_profiles)
+
+    p_routes_rul = routes_sub.add_parser(
+        "rulings",
+        help="list RULED_COMPONENTS and GATED_WEIGHT_FAMILIES with 90-day advisory status",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_routes_rul.add_argument(
+        "--advisory-only", action="store_true", dest="advisory_only",
+        help="show only rows past the 90-day LICENCE_ADVISORY_DAYS horizon")
+    p_routes_rul.add_argument(
+        "--as-of", default=None, dest="as_of", metavar="YYYY-MM-DD",
+        help="ISO date to evaluate 90-day advisory aging against (default: today)")
+    p_routes_rul.add_argument("--json", action="store_true", help="machine-readable output")
+    p_routes_rul.set_defaults(_routes_func=_cmd_routes_rulings)
+
+    p_routes_attr = routes_sub.add_parser(
+        "attribution",
+        help="emit attribution_entry_for objects for CONDITIONAL components in a graph",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_routes_attr.add_argument("graph", help="path to a saved or API-format graph JSON")
+    p_routes_attr.add_argument("--json", action="store_true", help="machine-readable output")
+    p_routes_attr.set_defaults(_routes_func=_cmd_routes_attribution)
 
     a = ap.parse_args(argv)
     if hasattr(a, "_sub_roots") and a._sub_roots:
@@ -1028,6 +1697,15 @@ def main(argv=None):
 
     if a.cmd == "donor":
         return _run_subcommand("DONOR", a._donor_func, a)
+
+    if a.cmd == "weights":
+        return _run_subcommand("MEASURE_WEIGHT", a._weights_func, a)
+
+    if a.cmd == "shot":
+        return _run_subcommand("MEASURE_SHOT", a._shot_func, a)
+
+    if a.cmd == "routes":
+        return _run_subcommand("ROUTE", a._routes_func, a)
 
     ap.print_help()
     return 0

@@ -2276,6 +2276,80 @@ def licence_phrase_for(reading):
     return base
 
 
+def parse_as_of_date(as_of=None, *, flag="--as-of"):
+    """Parse an optional ISO YYYY-MM-DD date (defaulting to `_today()`)."""
+    if as_of is None:
+        return _today()
+    parsed = None
+    err_detail = None
+    if isinstance(as_of, datetime.date) and not isinstance(as_of, datetime.datetime):
+        parsed = as_of
+    elif isinstance(as_of, str):
+        text = as_of.strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            try:
+                parsed = datetime.date.fromisoformat(text)
+            except ValueError as err:
+                err_detail = str(err)
+    if parsed is None or parsed < datetime.date(2000, 1, 1):
+        msg = f"{flag} must be a valid ISO YYYY-MM-DD date >= 2000-01-01; got {as_of!r}"
+        if err_detail:
+            msg += f" ({err_detail})"
+        raise RouteGate(
+            msg,
+            {"gate": "ROUTE", "andon": "RouteGate", "clause": "invalid_as_of_date",
+             "flag": flag, "as_of": repr(as_of)})
+    return parsed
+
+
+def rulings_catalog(*, advisory_only=False, as_of=None):
+    """Return `RULED_COMPONENTS` and `GATED_WEIGHT_FAMILIES` with 90-day advisory status."""
+    as_of_date = parse_as_of_date(as_of, flag="--as-of")
+    ruled_rows = []
+    for key, rec in sorted(RULED_COMPONENTS.items()):
+        fetched = rec.get("fetched")
+        advisory_after = licence_advisory_after(fetched)
+        age_days = licence_age_days(fetched, today=as_of_date)
+        past_advisory = bool(age_days is not None and age_days > LICENCE_ADVISORY_DAYS)
+        if advisory_only and not past_advisory:
+            continue
+        row = {
+            "key": key,
+            "verdict": rec.get("verdict"),
+            "licence": rec.get("licence"),
+            "fetched": fetched,
+            "licence_advisory_after": advisory_after,
+            "advisory_after": advisory_after,
+            "age_days": age_days,
+            "past_advisory_days": past_advisory,
+            "source": rec.get("source"),
+            "reason": rec.get("reason"),
+        }
+        if rec.get("condition"):
+            row["condition"] = dict(rec["condition"])
+        ruled_rows.append(row)
+
+    family_rows = []
+    if not advisory_only:
+        for fam, spec in sorted(GATED_WEIGHT_FAMILIES.items()):
+            family_rows.append({
+                "family": fam,
+                "label": spec.get("label"),
+                "patterns": list(spec.get("patterns") or ()),
+                "cleared_patterns": list(spec.get("cleared_patterns") or ()),
+                "neutral_parent_patterns": list(spec.get("neutral_parent_patterns") or ()),
+            })
+
+    return {
+        "cmd": "rulings",
+        "as_of": as_of_date.isoformat(),
+        "advisory_days": LICENCE_ADVISORY_DAYS,
+        "advisory_only": bool(advisory_only),
+        "ruled_components": ruled_rows,
+        "gated_weight_families": family_rows,
+    }
+
+
 def _row_provenance(key):
     """`(fetched=…, source=…)` for a `RULED_COMPONENTS` key, for a refusal sentence."""
     row = RULED_COMPONENTS.get(key) or {}
