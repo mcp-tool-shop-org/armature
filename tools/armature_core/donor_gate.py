@@ -104,15 +104,38 @@ def frame_paths(frames_dir):
     all, so it reads the population the same way — and the RAW directory count rides in
     the evidence beside `n_total`, so a dropped file is visible rather than inferred.
     """
+    if isinstance(frames_dir, bool) or not isinstance(frames_dir, (str, os.PathLike)):
+        _unreadable_input(
+            f"frames_dir {frames_dir!r} is not a directory path",
+            frames_dir,
+            TypeError("expected str or PathLike"),
+        )
     try:
-        listing = os.listdir(frames_dir)
+        raw_dir = os.fspath(frames_dir)
+    except TypeError as err:
+        _unreadable_input(
+            f"frames_dir {frames_dir!r} is not a directory path: {err}",
+            frames_dir,
+            err,
+        )
+    if not isinstance(raw_dir, str) or not raw_dir.strip() or not os.path.isdir(raw_dir):
+        _unreadable_input(
+            f"frames_dir {frames_dir!r} is not an existing directory",
+            frames_dir,
+            FileNotFoundError("not a directory"),
+        )
+    try:
+        listing = os.listdir(raw_dir)
     except OSError as err:
         _unreadable_input(
             f"could not list frames directory {frames_dir!r}: {err}",
             frames_dir, err,
         )
     names = [f for f in listing if f.lower().endswith(".png")]
-    bad = [n for n in names if not os.path.splitext(n)[0].isdigit()]
+    bad = [
+        n for n in names
+        if not (lambda s: s.isascii() and s.isdigit())(os.path.splitext(n)[0])
+    ]
     if bad:
         raise DonorGate(
             f"{len(bad)} frame(s) in {frames_dir} are not numerically named "
@@ -282,6 +305,7 @@ def ankle_framing(rows, detect_evidence=None):
     """
     # · ANDON — the landmark TABLE, before the index comprehension reads it. See
     # `_require_landmark_table`: the named guard existed and only a test called it.
+    rows = list(rows) if rows is not None else []
     idx = _require_landmark_table()
     fired = [r for r in rows if r.get("fired") and r.get("image")]
     if not fired:
@@ -606,7 +630,11 @@ def check_donor_clip(frames_dir, detection):
     rows. Raises `DonorGate` on refuse; returns the gate evidence on pass. This is
     the library form of `armature donor check` (F-debb7f91).
     """
-    rows = load_detection_rows(detection) if isinstance(detection, str) else detection
+    rows = (
+        load_detection_rows(detection)
+        if isinstance(detection, (str, os.PathLike))
+        else detection
+    )
     if not isinstance(rows, list):
         raise DonorGate(
             f"detection rows must be a list; got {type(rows).__name__}",

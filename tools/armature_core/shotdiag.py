@@ -329,6 +329,60 @@ def intrinsics_from_spec(
     }
 
 
+def _is_ascii_digits(stem):
+    """True iff `stem` is a non-empty string of ASCII digits (rejects Unicode superscripts)."""
+    return bool(stem) and stem.isascii() and stem.isdigit()
+
+
+def _validate_rgb_uint8_frame(frame_rgb, *, frame_idx=None):
+    """Require an `(H, W, 3)` uint8 RGB frame without silently truncating float inputs."""
+    label = f"frame {frame_idx}" if frame_idx is not None else "frame_rgb"
+    arr = np.asarray(frame_rgb)
+    if arr.dtype != np.uint8:
+        ev = {
+            "gate": None,
+            "andon": "ShotDiagError",
+            "clause": "frame_shape_invalid",
+            "dtype": str(arr.dtype),
+            "shape": list(arr.shape),
+        }
+        if frame_idx is not None:
+            ev["frame"] = frame_idx
+        raise ShotDiagError(
+            f"{label} must have uint8 dtype; got {arr.dtype}",
+            ev,
+        )
+    if arr.ndim != 3 or arr.shape[2] != 3:
+        ev = {
+            "gate": None,
+            "andon": "ShotDiagError",
+            "clause": "frame_shape_invalid",
+            "shape": list(arr.shape),
+        }
+        if frame_idx is not None:
+            ev["frame"] = frame_idx
+        raise ShotDiagError(
+            f"{label} must have shape (H, W, 3); got {arr.shape}",
+            ev,
+        )
+    return arr
+
+
+def _to_float64_array(val, what):
+    """Convert embedder output to float64, refusing non-numeric payloads as ShotDiagError."""
+    try:
+        return np.asarray(val, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ShotDiagError(
+            f"{what} is not numeric: {exc}",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "non_finite_embedding",
+            },
+        ) from exc
+
+
 def _coerce_2d_mask(mask, idx=None):
     """Validate that `mask` is a numeric/boolean 2-D `(H, W)` array and return uint8 `(0/1)`."""
     label = f"mask {idx}" if idx is not None else "mask"
@@ -658,8 +712,18 @@ def estimate_pair_pose(
     homography across all rigid background inliers (`E_inliers | H_inliers`), which is ~0
     for a static hold or pure rotation and > 0 when a camera translates over 3D structure.
     """
-    p0 = np.asarray(pts0, dtype=np.float64)
-    pt = np.asarray(ptst, dtype=np.float64)
+    try:
+        p0 = np.asarray(pts0, dtype=np.float64)
+        pt = np.asarray(ptst, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ShotDiagError(
+            f"pts0 and ptst must be numeric (N, 2) correspondence arrays: {exc}",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "correspondence_length_mismatch",
+            },
+        ) from exc
     if p0.ndim != 2 or pt.ndim != 2 or p0.shape[1] != 2 or pt.shape[1] != 2 or len(p0) != len(pt):
         raise ShotDiagError(
             f"pts0 {p0.shape} and ptst {pt.shape} must be matching (N, 2) correspondence arrays",
@@ -667,6 +731,17 @@ def estimate_pair_pose(
                 "gate": None,
                 "andon": "ShotDiagError",
                 "clause": "correspondence_length_mismatch",
+                "shape_pts0": list(p0.shape),
+                "shape_ptst": list(pt.shape),
+            },
+        )
+    if not np.all(np.isfinite(p0)) or not np.all(np.isfinite(pt)):
+        raise ShotDiagError(
+            "pts0 and ptst correspondence arrays must contain only finite coordinates",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "non_finite_direction",
                 "shape_pts0": list(p0.shape),
                 "shape_ptst": list(pt.shape),
             },
@@ -1219,32 +1294,11 @@ def measure_camera_from_frames(
             },
         )
 
-    arr0 = np.asarray(seq[0], dtype=np.uint8)
-    if arr0.ndim != 3 or arr0.shape[2] != 3:
-        raise ShotDiagError(
-            f"frame 0 must have shape (H, W, 3); got {arr0.shape}",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "frame_shape_invalid",
-                "shape": list(arr0.shape),
-            },
-        )
+    arr0 = _validate_rgb_uint8_frame(seq[0], frame_idx=0)
     fh, fw = int(arr0.shape[0]), int(arr0.shape[1])
     rgb_frames = [arr0]
     for i, f in enumerate(seq[1:], start=1):
-        arr = np.asarray(f, dtype=np.uint8)
-        if arr.ndim != 3 or arr.shape[2] != 3:
-            raise ShotDiagError(
-                f"frame {i} must have shape (H, W, 3); got {arr.shape}",
-                {
-                    "gate": None,
-                    "andon": "ShotDiagError",
-                    "clause": "frame_shape_invalid",
-                    "frame": i,
-                    "shape": list(arr.shape),
-                },
-            )
+        arr = _validate_rgb_uint8_frame(f, frame_idx=i)
         if arr.shape != arr0.shape:
             raise ShotDiagError(
                 f"frame {i} has shape {arr.shape}, expected {arr0.shape}",
@@ -1483,8 +1537,19 @@ def crop_masked_frame(
 ):
     """Composite `frame_rgb` inside `mask` over `plate_rgb`, crop, and check patch occupancy."""
     out_size_int, _ = _validate_crop_out_size(out_size)
-    rgb = np.asarray(frame_rgb, dtype=np.uint8)
+    rgb = _validate_rgb_uint8_frame(frame_rgb)
     m = _coerce_2d_mask(mask) > 0
+    if rgb.shape[:2] != m.shape:
+        raise ShotDiagError(
+            f"frame shape {rgb.shape[:2]} does not match mask shape {m.shape}",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "mask_shape_invalid",
+                "frame_shape": list(rgb.shape),
+                "mask_shape": list(m.shape),
+            },
+        )
     mask_px = int(np.sum(m))
     if mask_px == 0 or not _has_native_full_patch(m, DINOV2_PATCH_SIZE):
         return {
@@ -1531,8 +1596,19 @@ def _crop_background_outside_mask(
 ):
     """Region outside the dilated character mask on the same frame, with inside replaced by plate."""
     out_size_int, grid_side = _validate_crop_out_size(out_size)
-    rgb = np.asarray(frame_rgb, dtype=np.uint8)
+    rgb = _validate_rgb_uint8_frame(frame_rgb)
     dilated, _ = dilate_mask_proportional(mask, dilation_frac=dilation_frac)
+    if rgb.shape[:2] != dilated.shape:
+        raise ShotDiagError(
+            f"frame shape {rgb.shape[:2]} does not match mask shape {dilated.shape}",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "mask_shape_invalid",
+                "frame_shape": list(rgb.shape),
+                "mask_shape": list(dilated.shape),
+            },
+        )
     outside = ~dilated
     plate = np.asarray(plate_rgb, dtype=np.uint8).reshape(1, 1, 3)
     comp = np.where(outside[:, :, None], rgb, plate)
@@ -1613,8 +1689,8 @@ def _embed_one(embedder, rgb_224):
                     "keys": sorted(map(str, out)),
                 },
             )
-        cls_raw = np.asarray(out["cls"], dtype=np.float64)
-        patches_raw = np.asarray(out["patches"], dtype=np.float64)
+        cls_raw = _to_float64_array(out["cls"], "embedder cls vector")
+        patches_raw = _to_float64_array(out["patches"], "embedder patches tensor")
         cls_v = _normalise_vec(cls_raw.reshape(-1))
         if patches_raw.ndim != 2 or patches_raw.shape[1] != cls_v.shape[0]:
             raise ShotDiagError(
@@ -1629,7 +1705,8 @@ def _embed_one(embedder, rgb_224):
             )
         patches_v = _normalise_vec(patches_raw)
         return {"cls": cls_v, "patches": patches_v}
-    cls_v = _normalise_vec(np.asarray(out, dtype=np.float64).reshape(-1))
+    cls_raw = _to_float64_array(out, "embedder output")
+    cls_v = _normalise_vec(cls_raw.reshape(-1))
     patches_v = np.tile(cls_v, (DINOV2_GRID_SIDE * DINOV2_GRID_SIDE, 1))
     return {"cls": cls_v, "patches": patches_v}
 
@@ -1648,9 +1725,21 @@ def _score_against_refs(target_emb, target_tokens, ref_items):
             "target embedding contains non-finite values",
             {"gate": None, "andon": "ShotDiagError", "clause": "non_finite_embedding"},
         )
+    t_tokens = np.asarray(target_tokens, dtype=bool).reshape(-1)
+    if t_patches_all.ndim != 2 or t_patches_all.shape[0] != t_tokens.shape[0]:
+        raise ShotDiagError(
+            f"target patches shape {t_patches_all.shape} does not match target_tokens length {t_tokens.shape[0]}",
+            {
+                "gate": None,
+                "andon": "ShotDiagError",
+                "clause": "non_finite_embedding",
+                "patches_shape": list(t_patches_all.shape),
+                "token_count": int(t_tokens.shape[0]),
+            },
+        )
     best_cls = -2.0
     best_patch = -2.0
-    t_idx = np.flatnonzero(target_tokens)
+    t_idx = np.flatnonzero(t_tokens)
     t_patches = t_patches_all[t_idx] if t_idx.size else t_patches_all
     for ref in ref_items:
         r_cls = np.asarray(ref["emb"]["cls"], dtype=np.float64)
@@ -1661,7 +1750,19 @@ def _score_against_refs(target_emb, target_tokens, ref_items):
                 {"gate": None, "andon": "ShotDiagError", "clause": "non_finite_embedding"},
             )
         cls_sim = float(np.dot(t_cls, r_cls))
-        r_idx = np.flatnonzero(ref["token_mask"])
+        r_tokens = np.asarray(ref["token_mask"], dtype=bool).reshape(-1)
+        if r_patches_all.ndim != 2 or r_patches_all.shape[0] != r_tokens.shape[0]:
+            raise ShotDiagError(
+                f"reference patches shape {r_patches_all.shape} does not match token_mask length {r_tokens.shape[0]}",
+                {
+                    "gate": None,
+                    "andon": "ShotDiagError",
+                    "clause": "non_finite_embedding",
+                    "patches_shape": list(r_patches_all.shape),
+                    "token_count": int(r_tokens.shape[0]),
+                },
+            )
+        r_idx = np.flatnonzero(r_tokens)
         r_patches = r_patches_all[r_idx] if r_idx.size else r_patches_all
         sim_mat = t_patches @ r_patches.T
         patch_sim = float(np.mean(np.max(sim_mat, axis=1)))
@@ -1867,32 +1968,11 @@ def measure_masked_identity(
             },
         )
 
-    arr0 = np.asarray(frame_list[0], dtype=np.uint8)
-    if arr0.ndim != 3 or arr0.shape[2] != 3:
-        raise ShotDiagError(
-            f"frame 0 must have shape (H, W, 3); got {arr0.shape}",
-            {
-                "gate": None,
-                "andon": "ShotDiagError",
-                "clause": "frame_shape_invalid",
-                "shape": list(arr0.shape),
-            },
-        )
+    arr0 = _validate_rgb_uint8_frame(frame_list[0], frame_idx=0)
     fh, fw = int(arr0.shape[0]), int(arr0.shape[1])
     rgb_frames = [arr0]
     for i, f in enumerate(frame_list[1:], start=1):
-        arr = np.asarray(f, dtype=np.uint8)
-        if arr.ndim != 3 or arr.shape[2] != 3:
-            raise ShotDiagError(
-                f"frame {i} must have shape (H, W, 3); got {arr.shape}",
-                {
-                    "gate": None,
-                    "andon": "ShotDiagError",
-                    "clause": "frame_shape_invalid",
-                    "frame": i,
-                    "shape": list(arr.shape),
-                },
-            )
+        arr = _validate_rgb_uint8_frame(f, frame_idx=i)
         if arr.shape != arr0.shape:
             raise ShotDiagError(
                 f"frame {i} has shape {arr.shape}, expected {arr0.shape}",
@@ -2163,7 +2243,7 @@ def load_numbered_rgb_frames(directory):
             },
         ) from None
     pngs = [n for n in listing if n.lower().endswith(".png")]
-    bad = [n for n in pngs if not os.path.splitext(n)[0].isdigit()]
+    bad = [n for n in pngs if not _is_ascii_digits(os.path.splitext(n)[0])]
     if bad:
         raise ShotDiagError(
             f"{len(bad)} PNG file(s) in {directory} are not numerically named: {sorted(bad)[:5]}",
@@ -2321,6 +2401,13 @@ def load_stage_render_run(run_dir, *, require_camera_matrices=True):
                 raise ValueError("spec.camera must be an object")
             lens_mm = float(cam_spec.get("lens_mm", lens_mm))
             sensor_mm = float(cam_spec.get("sensor_mm", sensor_mm))
+            if spec_width is None:
+                res_spec = spec.get("resolution")
+                if isinstance(res_spec, dict):
+                    spec_width = res_spec.get("width")
+                    spec_height = res_spec.get("height")
+                elif isinstance(res_spec, (list, tuple)) and len(res_spec) >= 2:
+                    spec_width, spec_height = res_spec[0], res_spec[1]
             if spec_width is None and isinstance(spec.get("render"), dict):
                 spec_width = spec["render"].get("width")
                 spec_height = spec["render"].get("height")
@@ -2356,7 +2443,7 @@ def load_stage_render_run(run_dir, *, require_camera_matrices=True):
         pngs = [
             n
             for n in mask_entries
-            if n.lower().endswith(".png") and os.path.splitext(n)[0].isdigit()
+            if n.lower().endswith(".png") and _is_ascii_digits(os.path.splitext(n)[0])
         ]
         if pngs:
             Image = _pil_image_module()

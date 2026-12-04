@@ -160,18 +160,29 @@ def load(path):
     fires inside the irreversible write. The sentence now catches up to the receipt, in
     the shape `route_gates.load_graph` already uses for the same job (`f"{path}: …"`).
     """
-    embedded = getattr(canon_census, "EMBEDDED_SURFACES", {}).get(os.path.basename(path))
-    if embedded is not None:
-        doc = json.loads(json.dumps(embedded))
-    elif not os.path.isfile(path):
-        _raise(f"no canon file {path}", {"path": path, "clause": "missing_file"})
-    else:
+    if isinstance(path, bool) or not isinstance(path, (str, os.PathLike)):
+        _raise(f"no canon file {path!r}", {"path": repr(path), "clause": "missing_file"})
+    try:
+        path = os.fspath(path)
+    except TypeError:
+        _raise(f"no canon file {path!r}", {"path": repr(path), "clause": "missing_file"})
+    if not isinstance(path, str) or not path.strip():
+        _raise(f"no canon file {path!r}", {"path": repr(path), "clause": "missing_file"})
+    if os.path.isfile(path):
         try:
             with open(path, encoding="utf-8") as fh:
                 doc = json.load(fh)
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
             _raise(f"could not read canon {path}: {err}",
                    {"path": path, "clause": "unreadable"})
+    else:
+        embedded = None
+        if os.path.abspath(os.path.dirname(os.path.abspath(path))) == os.path.abspath(DEFAULT_ROOT):
+            embedded = getattr(canon_census, "EMBEDDED_SURFACES", {}).get(os.path.basename(path))
+        if embedded is not None:
+            doc = json.loads(json.dumps(embedded))
+        else:
+            _raise(f"no canon file {path}", {"path": path, "clause": "missing_file"})
     if not isinstance(doc, dict):
         _raise(f"{path}: canon must be an object, got {type(doc).__name__}",
                {"path": path, "clause": "not_object"})
@@ -422,6 +433,7 @@ def resolve(subject, *, census=None, search_roots=None):
         tried.append(path)
         if os.path.isfile(path) or (
             not os.path.isabs(rel)
+            and os.path.abspath(root) == os.path.abspath(DEFAULT_ROOT)
             and rel in getattr(canon_census, "EMBEDDED_SURFACES", {})
         ):
             doc = load(path)
@@ -831,7 +843,26 @@ def _gate_out_dir(out_dir):
     """
     if out_dir is None:
         return None
-    path = str(out_dir)
+    if isinstance(out_dir, bool) or not isinstance(out_dir, (str, os.PathLike)):
+        _raise(
+            f"--out {out_dir!r} is not a valid directory path",
+            {"clause": "out_dir_is_not_a_directory", "out_dir": repr(out_dir),
+             "entries": None},
+        )
+    try:
+        path = os.fspath(out_dir)
+    except TypeError as err:
+        _raise(
+            f"--out {out_dir!r} is not a valid directory path: {err}",
+            {"clause": "out_dir_is_not_a_directory", "out_dir": repr(out_dir),
+             "entries": None, "error": str(err)},
+        )
+    if not isinstance(path, str) or not path.strip():
+        _raise(
+            f"--out must not be an empty or whitespace directory path ({path!r})",
+            {"clause": "out_dir_is_not_a_directory", "out_dir": path,
+             "entries": None},
+        )
     if not os.path.exists(path):
         return path
     if not os.path.isdir(path):
@@ -843,7 +874,14 @@ def _gate_out_dir(out_dir):
             {"clause": "out_dir_is_not_a_directory", "out_dir": path,
              "entries": None},
         )
-    entries = sorted(os.listdir(path))
+    try:
+        entries = sorted(os.listdir(path))
+    except OSError as err:
+        _raise(
+            f"--out {path!r} could not be listed: {err}",
+            {"clause": "out_dir_is_not_a_directory", "out_dir": path,
+             "entries": None, "error": str(err)},
+        )
     if entries:
         _raise(
             f"--out {path!r} already holds {len(entries)} entr"

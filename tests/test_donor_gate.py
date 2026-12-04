@@ -509,3 +509,33 @@ def test_donor_gate_wraps_missing_dirs_corrupt_pngs_and_bad_detection_files(tmp_
     with pytest.raises(DG.DonorGate) as json_det:
         DG.load_detection_rows(str(bad_json))
     assert json_det.value.evidence["clause"] == "unreadable_gate_input"
+
+
+def test_donor_gate_defensive_none_generator_superscript_and_pathlike(tmp_path):
+    """F-7fbd792c & F-e62b5874: frame_paths(None), Unicode superscripts, generator rows, and Path detection."""
+    for bad_dir in (None, "", 123):
+        with pytest.raises(DG.DonorGate) as dir_exc:
+            DG.frame_paths(bad_dir)
+        assert dir_exc.value.evidence["clause"] == "unreadable_gate_input"
+
+    sup_dir = tmp_path / "sup_frames"
+    sup_dir.mkdir()
+    _png(sup_dir / "00000.png", 0)
+    _png(sup_dir / "\u00b2.png", 10)
+    with pytest.raises(DG.DonorGate) as sup_exc:
+        DG.frame_paths(sup_dir)
+    assert sup_exc.value.evidence["clause"] == "frames_not_numerically_named"
+
+    rows = _rows((0.5, 0.5), n=5)
+    framing_gen = DG.ankle_framing(r for r in rows)
+    assert framing_gen["n_frames_considered"] == 5
+    assert framing_gen["both_ankles_in_image"] == 1.0
+
+    clip_dir = tmp_path / "clip_frames"
+    clip_dir.mkdir()
+    for i in range(4):
+        _png(clip_dir / f"{i:05d}.png", i * 40)
+    det_path = tmp_path / "det_path.json"
+    det_path.write_text(json.dumps(_rows((0.5, 0.5), n=4)), encoding="utf-8")
+    ev = DG.check_donor_clip(clip_dir, det_path)
+    assert ev["gate"] == "DONOR"

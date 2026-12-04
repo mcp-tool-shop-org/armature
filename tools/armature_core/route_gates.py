@@ -2286,6 +2286,22 @@ def _row_provenance(key):
             + (f", advisory after {licence_advisory_after(fetched)}" if fetched else ""))
 
 
+def _stringify_graph_keys(obj, _seen=None):
+    """Stringify dict keys for `json.dumps(..., sort_keys=True)` without hiding non-finite floats."""
+    if isinstance(obj, dict):
+        if _seen is None:
+            _seen = set()
+        if id(obj) in _seen:
+            raise ValueError("Circular reference detected")
+        _seen = _seen | {id(obj)}
+        return {str(k): _stringify_graph_keys(v, _seen) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_stringify_graph_keys(v, _seen) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(_stringify_graph_keys(v, _seen) for v in obj)
+    return obj
+
+
 def graph_digest(graph):
     """A stable sha256 over the NORMALISED graph, so a stored receipt names what it ruled.
 
@@ -2298,12 +2314,13 @@ def graph_digest(graph):
     """
     try:
         encoded = json.dumps(
-            normalise_graph(graph), sort_keys=True, default=repr,
+            _stringify_graph_keys(normalise_graph(graph)),
+            sort_keys=True, default=repr,
             separators=(",", ":"), allow_nan=False,
         )
-    except ValueError as err:
+    except (TypeError, ValueError) as err:
         raise RouteGate(
-            f"graph carries a non-finite float value that cannot be serialized as strict "
+            f"graph carries a non-finite or unserializable value that cannot be serialized as strict "
             f"JSON: {err}",
             {"gate": "ROUTE", "andon": "RouteGate",
              "clause": "non_finite_graph_value", "error": str(err)},

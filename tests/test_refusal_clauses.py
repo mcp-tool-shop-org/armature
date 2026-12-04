@@ -2614,6 +2614,7 @@ RECORDED_CLAUSES = [
     'spatial_is_not_an_object',
     'spatial_needs_a_ref',
     'spec_is_not_an_object',
+    'spec_not_serializable',
     'spec_or_asset_path_unreadable',
     'spec_value_not_finite',
     'spec_value_not_positive',

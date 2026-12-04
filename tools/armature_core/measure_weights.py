@@ -292,9 +292,9 @@ def licence_advisory_after(fetched):
         return None
     try:
         when = datetime.date.fromisoformat(str(fetched))
-    except ValueError:
+        return (when + datetime.timedelta(days=LICENCE_ADVISORY_DAYS)).isoformat()
+    except (ValueError, OverflowError):
         return None
-    return (when + datetime.timedelta(days=LICENCE_ADVISORY_DAYS)).isoformat()
 
 
 def _resolve_today_or_raise(today):
@@ -733,7 +733,7 @@ def gate_measurement_weight(
         r for r in rows
         if (repo_id is not None and r.get("repo_id") == repo_id)
         and (revision is None or r.get("revision") == revision)
-        and r.get("filename") == basename
+        and r.get("filename") in stem_names
     ]
 
     # Check explicit digest matches first: bytes govern over any filename collision

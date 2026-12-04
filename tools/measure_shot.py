@@ -356,11 +356,12 @@ def main(argv=None):
     ok_obj = {"out": os.path.abspath(a.out), "summary": summary}
     json.dumps(ok_obj, allow_nan=False)
 
+    from armature_core.parts import atomic_write_text
+
     out_dir = os.path.dirname(os.path.abspath(a.out))
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
-    with open(a.out, "w", encoding="utf-8") as fh:
-        fh.write(payload_text)
+    atomic_write_text(a.out, payload_text)
 
     print("MEASURE_SHOT_OK " + json.dumps(ok_obj, allow_nan=False))
     return 0

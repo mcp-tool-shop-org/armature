@@ -525,8 +525,9 @@ def test_dump_spec_refuses_rather_than_writing_a_bare_nan(tmp_path):
     spec = shotspec.normalise_spec(_spec())
     spec["camera"]["lens_mm"] = float("nan")
     p = tmp_path / "shot.json"
-    with pytest.raises(ValueError):
+    with pytest.raises(SpecError) as exc:
         shotspec.dump_spec(spec, p)
+    assert exc.value.evidence["clause"] == "spec_not_serializable"
     if p.exists():
         assert "NaN" not in p.read_text(encoding="utf-8")
 

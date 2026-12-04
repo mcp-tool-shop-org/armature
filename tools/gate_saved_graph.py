@@ -1530,9 +1530,11 @@ def main(argv=None):
     # alone: this tool created the directory before the round trip, the topology comparison
     # and Gates ROUTE / S / L, so a halted admission left an empty directory beside real
     # ones, to be read later as a run that happened.
+    from armature_core.parts import atomic_write_text
+
+    payload = json.dumps(record, indent=2, ensure_ascii=False, allow_nan=False)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    with open(a.out, "w", encoding="utf-8") as fh:
-        json.dump(record, fh, indent=2, ensure_ascii=False, allow_nan=False)
+    atomic_write_text(a.out, payload)
 
     # Wave 32, F-32072072 / F-402fd2b8 — sentinel alone; pretty body; ASCII dash; path key.
     print("SAVED_ADMISSION_OK")

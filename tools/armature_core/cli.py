@@ -35,22 +35,19 @@ DOCS = "https://mcp-tool-shop-org.github.io/armature/"
 
 def _halt(prefix, exc):
     """Print `<PREFIX>_HALT` with the six-key receipt and return the exit code."""
-    from .errors import ArmatureError
-    from .parts import halt_keysafe, halt_outcome, printable_halt_line
+    from .parts import emit_halt
 
-    code, outcome = halt_outcome(exc)
-    evidence = getattr(exc, "evidence", None)
-    record = {
-        "tool": prefix.lower(),
-        "outcome": outcome,
-        "gate": getattr(exc, "gate", None),
-        "error": type(exc).__name__,
-        "message": str(exc),
-        "evidence": halt_keysafe(evidence) if evidence is not None else None,
-    }
-    line = json.dumps(record, default=str, allow_nan=False, sort_keys=True)
-    print(printable_halt_line(f"{prefix}_HALT {line}"))
-    return code if isinstance(exc, ArmatureError) else 1
+    return emit_halt(prefix, exc)
+
+
+def _run_subcommand(prefix, fn, *args):
+    """Run a CLI subcommand under the shared halt contract."""
+    try:
+        return fn(*args)
+    except (SystemExit, KeyboardInterrupt):
+        raise
+    except BaseException as exc:  # noqa: BLE001 — unexpected crash emits <PREFIX>_HALT
+        return _halt(prefix, exc)
 
 
 def _ok(prefix, payload):
@@ -158,46 +155,49 @@ def _cmd_canon_subjects(args):
         })
     if args.json:
         print(json.dumps(rows, indent=2, default=str, allow_nan=False))
-    else:
-        for row in rows:
-            print(f"{row['subject']:<16} {row['verdict']:<14} "
-                  f"{row['surfaces'] or '-'}")
-            if row.get("reason") and row["verdict"] == "IDENTITY_ONLY":
-                print(f"  {row['reason']}")
+        return 0
+    for row in rows:
+        print(f"{row['subject']:<16} {row['verdict']:<14} "
+              f"{row['surfaces'] or '-'}")
+        if row.get("reason") and row["verdict"] == "IDENTITY_ONLY":
+            print(f"  {row['reason']}")
     return _ok("CANON", {"cmd": "subjects", "n": len(rows),
                          "subjects": [r["subject"] for r in rows]})
 
 
 def _gates_index():
-    """gate id → SURFACE module name, reverse of `_gates_carried` (F-9a78b722)."""
+    """gate id → list of carrying SURFACE module names, reverse of `_gates_carried` (F-9a78b722)."""
     index = {}
     for name, _purpose in SURFACE:
         for gid in _gates_carried(name):
-            index.setdefault(gid, name)
+            mods = index.setdefault(gid, [])
+            if name not in mods:
+                mods.append(name)
     return index
 
 
 def _cmd_gates(args):
-    """Reverse lookup: halt receipt gate id → owning SURFACE module."""
+    """Reverse lookup: halt receipt gate id → owning SURFACE module(s)."""
     index = _gates_index()
     if args.gate:
-        mod = index.get(args.gate)
-        if mod is None:
+        mods = index.get(args.gate)
+        if not mods:
             known = sorted(index)
             print(f"unknown gate {args.gate!r}; known: {known}")
             return 2
-        payload = {"gate": args.gate, "module": mod}
+        payload = {"gate": args.gate, "module": mods[0], "modules": mods}
         if args.json:
             print(json.dumps(payload, indent=2, allow_nan=False))
         else:
-            print(f"{args.gate}  {mod}")
+            print(f"{args.gate}  {', '.join(mods)}")
         return 0
-    rows = [{"gate": g, "module": index[g]} for g in sorted(index)]
+    rows = [{"gate": g, "module": index[g][0], "modules": index[g]}
+            for g in sorted(index)]
     if args.json:
         print(json.dumps(rows, indent=2, allow_nan=False))
     else:
         for row in rows:
-            print(f"  {row['gate']:<8} {row['module']}")
+            print(f"  {row['gate']:<8} {', '.join(row['modules'])}")
     return 0
 
 
@@ -809,32 +809,16 @@ def main(argv=None):
         return 0
 
     if a.cmd == "canon":
-        from .errors import ArmatureError
-        try:
-            return a._canon_func(a)
-        except ArmatureError as exc:
-            return _halt("CANON", exc)
+        return _run_subcommand("CANON", a._canon_func, a)
 
     if a.cmd == "verify":
-        from .errors import ArmatureError
-        try:
-            return _cmd_verify(a)
-        except ArmatureError as exc:
-            return _halt("VERIFY", exc)
+        return _run_subcommand("VERIFY", _cmd_verify, a)
 
     if a.cmd == "spec":
-        from .errors import ArmatureError
-        try:
-            return a._spec_func(a)
-        except ArmatureError as exc:
-            return _halt("SPEC", exc)
+        return _run_subcommand("SPEC", a._spec_func, a)
 
     if a.cmd == "donor":
-        from .errors import ArmatureError
-        try:
-            return a._donor_func(a)
-        except ArmatureError as exc:
-            return _halt("DONOR", exc)
+        return _run_subcommand("DONOR", a._donor_func, a)
 
     ap.print_help()
     return 0

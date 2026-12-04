@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from conftest import TOOLS  # noqa: F401
+from conftest import TOOLS, load_ok_payload  # noqa: F401
 import gate_b_frames as GBF
 from armature_core.errors import ArmatureError, GateBBatching, GateRRoundTrip
 
@@ -139,3 +139,46 @@ def test_gate_b_cli_emits_six_key_halt_on_exit_2_without_traceback(tmp_path):
     assert payload["tool"] == "gate_b"
     assert payload["error"] == "ArmatureError"
     assert payload["evidence"]["clause"] == "missing_frames_dir"
+
+
+def test_gate_b_frames_out_writable_upfront_superscript_painted_mismatch_and_ok(tmp_path, monkeypatch, capsys):
+    """F-e62b5874: gate_out_writable runs before loading frames, superscript PNGs don't crash int(), painted shape mismatch raises ArmatureError."""
+    # 1. Directory --out fails upfront BEFORE frame_paths is ever called.
+    out_dir = tmp_path / "dir_out"
+    out_dir.mkdir()
+    called = []
+    real_fp = GBF.frame_paths
+    monkeypatch.setattr(GBF, "frame_paths", lambda d: (called.append(d), real_fp(d))[1])
+    with pytest.raises(ArmatureError) as out_exc:
+        GBF.main(["--sticks", str(tmp_path / "missing_s"), "--batchprobe", str(tmp_path / "missing_b"),
+                  "--out", str(out_dir)])
+    assert out_exc.value.evidence["clause"] == "out_path_is_a_directory"
+    assert called == []
+    monkeypatch.undo()
+
+    # 2. Superscript '².png' does not crash int() in frame_paths.
+    sup_dir = tmp_path / "sup_frames"
+    sup_dir.mkdir()
+    Image.fromarray(np.zeros((4, 6, 3), dtype=np.uint8)).save(sup_dir / "00000.png")
+    Image.fromarray(np.zeros((4, 6, 3), dtype=np.uint8)).save(sup_dir / "\u00b2.png")
+    got_paths = GBF.frame_paths(sup_dir)
+    assert [os.path.basename(p) for p in got_paths] == ["00000.png"]
+
+    # 3. Painted frame shape mismatch raises ArmatureError(frame_sizes_differ).
+    p_dir = tmp_path / "painted_mismatch"
+    p_dir.mkdir()
+    Image.fromarray(np.zeros((4, 6, 3), dtype=np.uint8)).save(p_dir / "00000.png")
+    Image.fromarray(np.zeros((8, 6, 3), dtype=np.uint8)).save(p_dir / "00001.png")
+    with pytest.raises(ArmatureError) as paint_exc:
+        GBF.mean_abs_frame_deltas(GBF.frame_paths(p_dir))
+    assert paint_exc.value.evidence["clause"] == "frame_sizes_differ"
+
+    # 4. Happy-path main emits GATE_B_OK and writes --out atomically.
+    sticks = write_frames(tmp_path / "s_ok", 4)
+    batch = write_frames(tmp_path / "b_ok", 4)
+    out_json = tmp_path / "evidence.json"
+    rc = GBF.main(["--sticks", str(sticks), "--batchprobe", str(batch), "--out", str(out_json)])
+    assert rc == 0
+    ok_payload = load_ok_payload(capsys.readouterr().out, "GATE_B_OK")
+    assert ok_payload["out"] == str(out_json)
+    assert out_json.is_file()

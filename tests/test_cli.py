@@ -16,6 +16,7 @@ import os
 
 import pytest
 
+from conftest import load_ok_payload
 from armature_core import cli
 
 CORE_DIR = os.path.join(
@@ -424,3 +425,149 @@ def test_cli_verify_canon_spec_donor_and_canon_gate_halt_cleanly_at_exit_2(tmp_p
         "--detection", str(tmp_path / "missing_det.json"),
     ]) == 2
     assert _parse_halt(capsys.readouterr().out, "DONOR")["evidence"]["clause"] == "unreadable_gate_input"
+
+
+def test_gates_subcommand_exposes_all_owning_modules_including_parts_for_gate_d(capsys):
+    """F-00c5bc73: `armature gates --gate D --json` must expose both rig_gates and parts."""
+    rc_d = cli.main(["gates", "--gate", "D", "--json"])
+    assert rc_d == 0
+    payload_d = json.loads(capsys.readouterr().out)
+    assert payload_d["gate"] == "D"
+    assert payload_d["module"] == "rig_gates"
+    assert "rig_gates" in payload_d["modules"]
+    assert "parts" in payload_d["modules"]
+
+    rc_all = cli.main(["gates", "--json"])
+    assert rc_all == 0
+    rows = json.loads(capsys.readouterr().out)
+    by_gate = {r["gate"]: r for r in rows}
+    assert "parts" in by_gate["D"]["modules"]
+    assert by_gate["ALPHA"]["modules"] == ["turnaround", "startframe"]
+
+    rc_bad = cli.main(["gates", "--gate", "NO_SUCH_GATE"])
+    assert rc_bad == 2
+    assert "unknown gate" in capsys.readouterr().out
+
+
+def test_canon_subjects_json_is_valid_json_and_text_keeps_canon_ok(capsys):
+    """F-3746ca88: `canon subjects --json` prints pure JSON; text mode keeps CANON_OK."""
+    rc_json = cli.main(["canon", "subjects", "--json"])
+    out_json = capsys.readouterr().out
+    assert rc_json == 0
+    assert "CANON_OK" not in out_json
+    rows = json.loads(out_json)
+    by_subj = {r["subject"]: r for r in rows}
+    assert by_subj["BLACKGUARD"]["verdict"] == "ARMED"
+    assert by_subj["PERFORMER"]["verdict"] == "IDENTITY_ONLY"
+
+    rc_txt = cli.main(["canon", "subjects"])
+    out_txt = capsys.readouterr().out
+    assert rc_txt == 0
+    ok_payload = load_ok_payload(out_txt, "CANON_OK")
+    assert ok_payload["cmd"] == "subjects"
+    assert "BLACKGUARD" in ok_payload["subjects"]
+
+
+def test_cli_unexpected_exception_emits_halt_json_at_exit_1(monkeypatch, capsys):
+    """F-3746ca88: unexpected exceptions in CLI subcommands emit six-key *_HALT JSON via parts."""
+    def _boom(_args):
+        raise RuntimeError("boom \u2264 5")
+
+    monkeypatch.setattr(cli, "_cmd_verify", _boom)
+    rc = cli.main(["verify", "ignored.json"])
+    out = capsys.readouterr().out
+    assert rc == 1
+    halt = _parse_halt(out, "VERIFY")
+    assert halt["gate"] is None
+    assert halt["error"] == "RuntimeError"
+    assert "<=" in halt["message"]
+    assert "\u2264" not in halt["message"]
+    assert halt["outcome"].startswith("FAILED")
+
+
+def test_cli_happy_paths_canon_verify_spec_and_donor(tmp_path, capsys):
+    """F-f12adea9: happy-path CLI coverage for canon, verify, spec check --g1, and donor check."""
+    import numpy as np
+    from PIL import Image
+    from armature_core import lift_solve as LS
+
+    canon_dir = tmp_path / "canon_root"
+    canon_dir.mkdir()
+    canon_file = canon_dir / "hero.surfaces.json"
+    canon_file.write_text(json.dumps({
+        "schema": 1,
+        "surfaces": [
+            {"id": "coat", "occupant": {"kind": "prompt", "phrase": "red coat", "ratified": True}},
+        ],
+        "legal_clauses": [
+            {"id": "c1", "phrase": "studio", "class": "framing"},
+        ],
+    }), encoding="utf-8")
+    census_file = tmp_path / "census.json"
+    census_file.write_text(json.dumps({
+        "HERO": {"surfaces": "hero.surfaces.json"},
+        "GHOST": {"surfaces": None, "reason": "identity only"},
+    }), encoding="utf-8")
+
+    # canon resolve (ARMED and IDENTITY_ONLY), coverage, check, spend
+    assert cli.main(["canon", "--roots", str(canon_dir), "--census", str(census_file),
+                     "resolve", "--subject", "HERO"]) == 0
+    assert load_ok_payload(capsys.readouterr().out, "CANON_OK")["verdict"] == "RESOLVED"
+
+    assert cli.main(["canon", "--census", str(census_file),
+                     "resolve", "--subject", "GHOST"]) == 0
+    assert load_ok_payload(capsys.readouterr().out, "CANON_OK")["verdict"] == "IDENTITY_ONLY"
+
+    assert cli.main(["canon", "coverage", "--canon", str(canon_file)]) == 0
+    assert load_ok_payload(capsys.readouterr().out, "CANON_OK")["ratified"] == 1
+
+    assert cli.main(["canon", "check", "--canon", str(canon_file),
+                     "--prompt", "red coat studio"]) == 0
+    assert load_ok_payload(capsys.readouterr().out, "CANON_OK")["verdict"] == "COVERED"
+
+    spend_out = tmp_path / "fresh_spend_dir"
+    assert cli.main(["canon", "--roots", str(canon_dir), "--census", str(census_file),
+                     "spend", "--subject", "HERO", "--prompt", "red coat studio",
+                     "--out", str(spend_out)]) == 0
+    assert load_ok_payload(capsys.readouterr().out, "CANON_OK")["verdict"] == "ARMED"
+
+    # verify happy path
+    graph_path = tmp_path / "clean_graph.json"
+    graph_path.write_text(json.dumps({
+        "10": {"class_type": "UNETLoader", "inputs": {"unet_name": "wan2.1_t2v_14b_bf16.safetensors"}},
+        "49": {"class_type": "EmptyHunyuanLatentVideo",
+               "inputs": {"width": 832, "height": 480, "length": 81, "batch_size": 1}},
+        "3": {"class_type": "KSampler", "inputs": {"seed": 42, "control_after_generate": "fixed"}},
+    }), encoding="utf-8")
+    assert cli.main(["verify", str(graph_path), "--frame", "832,480,81"]) == 0
+    assert load_ok_payload(capsys.readouterr().out, "VERIFY_OK")["cmd"] == "verify"
+
+    # spec check --g1 happy path
+    asset = tmp_path / "hero.glb"
+    asset.write_bytes(b"glb")
+    spec_path = tmp_path / "shot.json"
+    spec_path.write_text(json.dumps({
+        "spec_version": 1,
+        "name": "cli_test",
+        "generator": "wan-vace",
+        "asset": {"path": str(asset)},
+        "resolution": {"width": 832, "height": 480},
+        "frames": {"count": 33, "fps": 24},
+        "channels": ["depth"],
+    }), encoding="utf-8")
+    assert cli.main(["spec", "check", str(spec_path), "--g1"]) == 0
+    spec_ok = load_ok_payload(capsys.readouterr().out, "SPEC_OK")
+    assert spec_ok["g1"] is True
+
+    # donor check happy path
+    frames_dir = tmp_path / "donor_frames"
+    frames_dir.mkdir()
+    for i in range(4):
+        arr = np.full((8, 8, 3), i * 30, dtype=np.uint8)
+        Image.fromarray(arr).save(frames_dir / f"{i:05d}.png")
+    lm = [[0.5, 0.5]] * len(LS.POSE_LANDMARKS)
+    det_path = tmp_path / "det.json"
+    det_path.write_text(json.dumps([{"frame": i, "fired": True, "image": lm} for i in range(4)]),
+                        encoding="utf-8")
+    assert cli.main(["donor", "check", "--frames", str(frames_dir), "--detection", str(det_path)]) == 0
+    assert "verdict" in load_ok_payload(capsys.readouterr().out, "DONOR_OK")

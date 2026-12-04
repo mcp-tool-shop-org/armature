@@ -987,6 +987,69 @@ def halt_outcome(exc):
     return 1, "FAILED — an unhandled error"
 
 
+def emit_halt(prefix, exc, *, tool=None):
+    """Format and print `<PREFIX>_HALT <json>` under the halt contract, returning the exit code."""
+    import traceback
+
+    name = prefix.lower() if tool is None else tool
+    _code, _outcome = halt_outcome(exc)
+    _sentinel = {
+        "tool": name, "outcome": halt_ascii_standins(_outcome), "gate": None,
+        "evidence": None, "error": type(exc).__name__,
+        "message": "the halt line could not be built"}
+    _line = json.dumps(_sentinel)
+    try:
+        if _code == 1:
+            # Only the crash. See "THE TRACEBACK IS THE CRASH'S DIAGNOSTIC" above.
+            traceback.print_exc()
+        _detail = getattr(exc, "evidence", None)
+        _evidence = (halt_keysafe(_detail)
+                     if isinstance(_detail, dict) else None)
+        _sentinel = {
+            "tool": name,
+            "outcome": halt_ascii_standins(_outcome),
+            "gate": getattr(exc, "gate", None),
+            "evidence": _evidence_clause_first(_evidence),
+            "error": type(exc).__name__,
+            "message": halt_ascii_standins(str(exc))}
+        _line = json.dumps(_sentinel, default=str, allow_nan=False,
+                           ensure_ascii=False)
+    except BaseException:                                         # noqa: BLE001
+        pass
+    finally:
+        try:
+            print(printable_halt_line(prefix + "_HALT " + _line))
+        except BaseException:                                     # noqa: BLE001
+            # NOTHING from the print reaches `sys.exit`. A closed, detached or
+            # exotic stdout costs the halt LINE; it must never cost the exit code,
+            # because an exit 0 on a fired andon is read as a success by every
+            # caller and by `blender -b -P` itself.
+            pass
+    return _code
+
+
+def atomic_write_text(path, text, *, encoding="utf-8"):
+    """Write `text` to `path` via a same-directory temp file and `os.replace`."""
+    import tempfile
+
+    target = os.path.abspath(os.fspath(path))
+    parent = os.path.dirname(target) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", suffix=".tmp", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding=encoding) as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, target)
+    except BaseException:
+        try:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
 def run_tool_main(main, prefix, tool=None):
     """Run `main()` under the halt contract and exit. NEVER RETURNS.
 
@@ -1073,48 +1136,12 @@ def run_tool_main(main, prefix, tool=None):
     the character, and a cp1252 stdout opened with `errors="strict"` (this rig's default
     console encoding) carries a `\\uXXXX` escape for that one character and still exits 2.
     """
-    import traceback
-
-    name = prefix.lower() if tool is None else tool
     try:
         raise SystemExit(main())
     except SystemExit:
         raise
     except BaseException as exc:                # noqa: BLE001 — the halt must be loud
-        _code, _outcome = halt_outcome(exc)
-        _sentinel = {
-            "tool": name, "outcome": halt_ascii_standins(_outcome), "gate": None,
-            "evidence": None, "error": type(exc).__name__,
-            "message": "the halt line could not be built"}
-        _line = json.dumps(_sentinel)
-        try:
-            if _code == 1:
-                # Only the crash. See "THE TRACEBACK IS THE CRASH'S DIAGNOSTIC" above.
-                traceback.print_exc()
-            _detail = getattr(exc, "evidence", None)
-            _evidence = (halt_keysafe(_detail)
-                         if isinstance(_detail, dict) else None)
-            _sentinel = {
-                "tool": name,
-                "outcome": halt_ascii_standins(_outcome),
-                "gate": getattr(exc, "gate", None),
-                "evidence": _evidence_clause_first(_evidence),
-                "error": type(exc).__name__,
-                "message": halt_ascii_standins(str(exc))}
-            _line = json.dumps(_sentinel, default=str, allow_nan=False,
-                               ensure_ascii=False)
-        except BaseException:                                         # noqa: BLE001
-            pass
-        finally:
-            try:
-                print(printable_halt_line(prefix + "_HALT " + _line))
-            except BaseException:                                     # noqa: BLE001
-                # NOTHING from the print reaches `sys.exit`. A closed, detached or
-                # exotic stdout costs the halt LINE; it must never cost the exit code,
-                # because an exit 0 on a fired andon is read as a success by every
-                # caller and by `blender -b -P` itself.
-                pass
-            sys.exit(_code)
+        sys.exit(emit_halt(prefix, exc, tool=tool))
 
 
 def single_path_segment(value, flag, exc, extra=None):

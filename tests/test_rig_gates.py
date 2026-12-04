@@ -521,3 +521,12 @@ def test_the_liveness_clause_still_reads_a_live_deform_and_still_fires_on_a_dead
     assert ev["verdict"].startswith("the deform is live")
     with pytest.raises(GatePRestPose, match=r"did not move when a bone was posed"):
         rig_gates.gate_p_evaluation_is_live(a, a.copy(), DIAGONAL)
+
+
+def test_round_trip_positions_refuses_matching_non_finite_coordinates():
+    """F-6ff4777d: identical +inf/-inf/nan vertex coordinates must refuse instead of passing setdiff1d."""
+    for bad in (float("inf"), float("-inf"), float("nan")):
+        verts = np.array([[0.0, 0.0, 0.0], [bad, 1.0, 2.0]], dtype=np.float32)
+        with pytest.raises(GatePRestPose) as exc:
+            rig_gates.gate_p_round_trip_positions(verts, verts.copy(), DIAGONAL)
+        assert exc.value.evidence["clause"] == "value_not_finite"

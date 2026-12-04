@@ -491,3 +491,73 @@ def test_load_spec_refuses_missing_non_utf8_and_invalid_json_with_spec_error(tmp
     with pytest.raises(SpecError) as json_exc:
         shotspec.load_spec(str(bad_json))
     assert json_exc.value.evidence["clause"] == "unreadable_spec"
+
+
+def test_camera_path_keys_validate_fields_types_finiteness_positivity_and_target(tmp_path):
+    """F-079e5c65: path/track camera.keys entries are validated for unknown keys, types, finiteness, radius>0, and target."""
+    good_key = {
+        "frame": 0,
+        "azimuth_deg": 15.0,
+        "elevation_deg": -8.0,
+        "radius": 2.5,
+        "target": "bbox_center",
+        "_note": "allowed passthrough",
+    }
+    good = shotspec.normalise_spec(_with_camera(tmp_path, type="path", keys=[
+        good_key,
+        {"frame": 16, "azimuth_deg": 90.0, "elevation_deg": 5.0, "radius": 3.0, "target": [0.0, 0.5, 1.0]},
+    ]))
+    assert len(good["camera"]["keys"]) == 2
+
+    # Unknown non-'_' key
+    with pytest.raises(SpecError) as unk_exc:
+        shotspec.normalise_spec(_with_camera(tmp_path, type="track", keys=[dict(good_key, extra_typo=1)]))
+    assert unk_exc.value.evidence["clause"] == "unknown_spec_key"
+
+    # Bool or str frame
+    for bad_frame in ("bad", True, 1.5):
+        with pytest.raises(SpecError) as frm_exc:
+            shotspec.normalise_spec(_with_camera(tmp_path, type="path", keys=[dict(good_key, frame=bad_frame)]))
+        assert frm_exc.value.evidence["clause"] == "spec_value_wrong_type"
+
+    # Non-finite angle
+    for ang_field in ("azimuth_deg", "elevation_deg"):
+        with pytest.raises(SpecError) as ang_exc:
+            shotspec.normalise_spec(_with_camera(tmp_path, type="path", keys=[dict(good_key, **{ang_field: float("nan")})]))
+        assert ang_exc.value.evidence["clause"] == "spec_value_not_finite"
+
+    # Non-positive / non-finite / bool radius
+    with pytest.raises(SpecError) as rad_neg:
+        shotspec.normalise_spec(_with_camera(tmp_path, type="path", keys=[dict(good_key, radius=-5.0)]))
+    assert rad_neg.value.evidence["clause"] == "spec_value_not_positive"
+
+    with pytest.raises(SpecError) as rad_bool:
+        shotspec.normalise_spec(_with_camera(tmp_path, type="path", keys=[dict(good_key, radius=True)]))
+    assert rad_bool.value.evidence["clause"] == "spec_value_wrong_type"
+
+    # Bad target shape or non-finite coordinate
+    with pytest.raises(SpecError) as tgt_shape:
+        shotspec.normalise_spec(_with_camera(tmp_path, type="path", keys=[dict(good_key, target=[0.0, 1.0])]))
+    assert tgt_shape.value.evidence["clause"] == "camera_target_shape"
+
+    with pytest.raises(SpecError) as tgt_nan:
+        shotspec.normalise_spec(_with_camera(tmp_path, type="path", keys=[dict(good_key, target=[float("nan"), 0.0, 0.0])]))
+    assert tgt_nan.value.evidence["clause"] == "spec_value_not_finite"
+
+
+def test_dump_spec_is_atomic_and_never_truncates_existing_file_on_error(tmp_path):
+    """F-6f2bfdf0: dump_spec serializes in memory first and swaps atomically so errors leave existing files intact."""
+    spec = shotspec.normalise_spec(_minimal(tmp_path))
+    target = tmp_path / "spec.json"
+    shotspec.dump_spec(spec, str(target))
+    original_bytes = target.read_bytes()
+
+    for bad_val in (float("nan"), object()):
+        broken = dict(spec)
+        broken["camera"] = dict(spec["camera"], lens_mm=bad_val)
+        with pytest.raises(SpecError) as exc:
+            shotspec.dump_spec(broken, str(target))
+        assert exc.value.evidence["clause"] == "spec_not_serializable"
+        assert target.read_bytes() == original_bytes
+        leftovers = [p.name for p in tmp_path.iterdir() if p.name.startswith(".tmp_")]
+        assert leftovers == []

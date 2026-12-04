@@ -749,5 +749,57 @@ def test_identity_validates_crop_out_size_mask_dims_bool_index_and_corrupt_ref(t
     bad_ref = tmp_path / "corrupt_ref.png"
     bad_ref.write_bytes(b"not-a-png")
     with pytest.raises(ShotDiagError) as ref_exc:
-        SD.load_rgba_references([str(bad_ref)])
-    assert ref_exc.value.evidence["clause"] == "missing_subject_reference"
+        SD.load_rgba_references(str(bad_ref))
+    assert ref_exc.value.evidence["clause"] == "reference_unreadable"
+
+    with pytest.raises(ShotDiagError) as miss_ref_exc:
+        SD.load_rgba_references(str(tmp_path / "missing_ref.png"))
+    assert miss_ref_exc.value.evidence["clause"] == "missing_subject_reference"
+
+
+def test_shotdiag_identity_boundary_validation_non_numeric_tokens_masks_and_float_frames():
+    """F-88fd3043: non-numeric embedder, token count mismatch, crop shape/dtype checks, float frame rejection."""
+    # 1. _embed_one refuses non-numeric embedder outputs as ShotDiagError.
+    dummy_224 = np.zeros((SD.DINOV2_INPUT_SIZE, SD.DINOV2_INPUT_SIZE, 3), dtype=np.uint8)
+    with pytest.raises(ShotDiagError) as num_exc:
+        SD._embed_one(lambda _img: {"cls": ["bad", "vec"], "patches": np.ones((4, 2))}, dummy_224)
+    assert num_exc.value.evidence["clause"] == "non_finite_embedding"
+
+    with pytest.raises(ShotDiagError) as num_arr_exc:
+        SD._embed_one(lambda _img: ["not", "a", "number"], dummy_224)
+    assert num_arr_exc.value.evidence["clause"] == "non_finite_embedding"
+
+    # 2. _score_against_refs refuses mismatched patch-token counts instead of raising IndexError.
+    good_emb = {"cls": np.array([1.0, 0.0]), "patches": np.tile(np.array([1.0, 0.0]), (4, 1))}
+    bad_tokens = np.ones(16, dtype=bool)
+    with pytest.raises(ShotDiagError) as tok_exc:
+        SD._score_against_refs(good_emb, bad_tokens, [{"emb": good_emb, "token_mask": np.ones(4, dtype=bool)}])
+    assert tok_exc.value.evidence["clause"] == "non_finite_embedding"
+
+    # 3. crop_masked_frame and _crop_background_outside_mask reject bad frame shape/dtype and mask mismatch.
+    bad_float_frame = np.full((32, 32, 3), 0.5, dtype=np.float32)
+    mask_32 = np.ones((32, 32), dtype=bool)
+    with pytest.raises(ShotDiagError) as flt_crop_exc:
+        SD.crop_masked_frame(bad_float_frame, mask_32)
+    assert flt_crop_exc.value.evidence["clause"] == "frame_shape_invalid"
+
+    with pytest.raises(ShotDiagError) as flt_bg_exc:
+        SD._crop_background_outside_mask(bad_float_frame, mask_32)
+    assert flt_bg_exc.value.evidence["clause"] == "frame_shape_invalid"
+
+    frame_32 = np.zeros((32, 32, 3), dtype=np.uint8)
+    mask_16 = np.ones((16, 16), dtype=bool)
+    with pytest.raises(ShotDiagError) as mm_crop_exc:
+        SD.crop_masked_frame(frame_32, mask_16)
+    assert mm_crop_exc.value.evidence["clause"] == "mask_shape_invalid"
+
+    with pytest.raises(ShotDiagError) as mm_bg_exc:
+        SD._crop_background_outside_mask(frame_32, mask_16)
+    assert mm_bg_exc.value.evidence["clause"] == "mask_shape_invalid"
+
+    # 4. measure_masked_identity refuses float frames instead of silently truncating [0, 1] to 0.
+    subj_ref = _make_rgba_character((228, 52, 38), (245, 205, 45))
+    decoy_ref = _make_rgba_character((28, 88, 226), (45, 212, 215))
+    with pytest.raises(ShotDiagError) as id_flt_exc:
+        SD.measure_masked_identity([bad_float_frame], [mask_32], [subj_ref], [decoy_ref], embedder=_deterministic_embedder)
+    assert id_flt_exc.value.evidence["clause"] == "frame_shape_invalid"

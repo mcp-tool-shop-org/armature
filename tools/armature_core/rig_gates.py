@@ -359,6 +359,10 @@ def gate_p_round_trip_positions(source, roundtrip, bbox_diagonal, *, max_probe=2
             raise GatePRestPose(
                 f"expected a non-empty (N, 3) vertex array for the {label}, got "
                 f"{arr.shape}", ev)
+    # Require finite coordinates before np.unique / np.setdiff1d so matching inf tuples
+    # cannot compare equal and exit early with a clean verdict.
+    _require_finite_measurement("source", raw_a, GatePRestPose, ev)
+    _require_finite_measurement("roundtrip", raw_b, GatePRestPose, ev)
     # · ANDON — the same half-covered quantity as `gate_p_rest_pose`'s: `inf > 0` passes.
     _require_numeric("bbox_diagonal", bbox_diagonal, GatePRestPose, ev)
     bbox_diagonal = require_finite("bbox_diagonal", bbox_diagonal, GatePRestPose, ev,
