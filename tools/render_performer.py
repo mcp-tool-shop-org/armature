@@ -212,24 +212,24 @@ def parse_args():
                          "are SECONDS, so a mismatch renders a different span")
     ap.add_argument("--floor", type=int, default=1,
                     help="1 draws a ground plane; recorded either way")
-    ap.add_argument("--camera-path", default=None,
+    ap.add_argument("--camera-path", default=None,  # F-82f88f23
                     help="optional keyframed orbit JSON consumed via framing.sample_camera_at "
-                         "/ solve_path (F-82f88f23). Default: today's single solve_camera")
-    ap.add_argument("--set", action="append", default=None,
-                    help="owned 3D set/prop GLB imported as non-deforming scenery "
-                         "(F-0f6135ad). Appendable. Excluded from subject framing; "
+                         "/ solve_path. Default: today's single solve_camera")
+    ap.add_argument("--set", action="append", default=None,  # F-0f6135ad
+                    help="owned 3D set/prop GLB imported as non-deforming scenery. "
+                         "Appendable. Excluded from subject framing; "
                          "included in the render")
-    ap.add_argument("--width", type=int, default=WIDTH,
+    ap.add_argument("--width", type=int, default=WIDTH,  # F-4d4508b0
                     help=f"frame width in pixels (default {WIDTH}); generator-legal "
-                         f"multiples of 16 (F-4d4508b0)")
+                         f"multiples of 16")
     ap.add_argument("--height", type=int, default=HEIGHT,
                     help=f"frame height in pixels (default {HEIGHT}); same rule as --width")
-    ap.add_argument("--review-clip", action="store_true",
-                    help="after frames gate green, shell make_review_clip on --out "
-                         "(F-86b53f15). Absent: RENDER_PERFORMER_OK still carries next:")
-    ap.add_argument("--engine", default="eevee", choices=ENGINE_CHOICES,
-                    help="eevee (default, control speed) or cycles (opt-in beauty; "
-                         "F-787129aa)")
+    ap.add_argument("--review-clip", action="store_true",  # F-86b53f15
+                    help="after frames gate green, shell make_review_clip on --out. "
+                         "Absent: RENDER_PERFORMER_OK still carries next:")
+    ap.add_argument("--engine", default="eevee", choices=ENGINE_CHOICES,  # F-787129aa
+                    help="eevee (default, control speed) or cycles (opt-in beauty "
+                         "renderer)")
     return ap.parse_args(argv)
 
 
@@ -299,15 +299,41 @@ def _run_child_script(exe, script_path, args, *, timeout_s, timeout_clause, exec
              "error": type(exc).__name__}) from exc
 
 
+def resolve_cpython_executable(python_exe=None):
+    """Resolve CPython interpreter for child Pillow/CV2 scripts launched under Blender (F-c63248a0).
+
+    Precedence: explicit `python_exe` -> `ARMATURE_PYTHON` env -> `<repo>/.venv` -> `sys.executable`.
+    """
+    import os as _os
+    import sys as _sys
+
+    if python_exe:
+        return python_exe
+    env_py = (_os.environ.get("ARMATURE_PYTHON") or "").strip()
+    if env_py:
+        return env_py
+    repo_root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    for rel in (
+        _os.path.join(".venv", "Scripts", "python.exe"),
+        _os.path.join(".venv", "bin", "python"),
+        _os.path.join(".venv", "bin", "python3"),
+    ):
+        cand = _os.path.join(repo_root, rel)
+        if _os.path.isfile(cand):
+            return cand
+    return _sys.executable
+
+
 def maybe_compose_panels(panels_json, *, compose=True, python_exe=None,
                          timeout_s=DEFAULT_SUBPROCESS_TIMEOUT_S):
-    """Optionally spawn the repo venv sheet_compose on panels.json (F-938485d6).
+    """Optionally spawn the repo venv sheet_compose on panels.json (F-938485d6 / F-c63248a0).
 
     Default compose=True. panels.json remains the compensator-friendly intermediate.
     Returns a record with sheet path / skipped reason; never launches Blender.
     """
+    import json as _json
     import os as _os
-    import sys as _sys
+
     panels_json = _os.path.abspath(panels_json)
     if not compose:
         return {"composed": False, "panels": panels_json, "sheet": None,
@@ -316,6 +342,18 @@ def maybe_compose_panels(panels_json, *, compose=True, python_exe=None,
         raise ArmatureError(
             f"panels.json missing at {panels_json}; cannot compose",
             {"clause": "panels_json_missing_for_compose", "panels": panels_json})
+    out_dir = _os.path.dirname(panels_json)
+    filename = "sheet.png"
+    try:
+        with open(panels_json, encoding="utf-8") as _fh:
+            _spec = _json.load(_fh)
+        if isinstance(_spec, dict):
+            if isinstance(_spec.get("out"), str) and _spec["out"].strip():
+                out_dir = _spec["out"]
+            if isinstance(_spec.get("filename"), str) and _spec["filename"].strip():
+                filename = _spec["filename"]
+    except (OSError, ValueError):
+        pass
     tools_dir = _os.path.dirname(_os.path.abspath(__file__))
     compose_py = _os.path.join(tools_dir, "sheet_compose.py")
     if not _os.path.isfile(compose_py):
@@ -324,21 +362,24 @@ def maybe_compose_panels(panels_json, *, compose=True, python_exe=None,
         compose_py = alt if _os.path.isfile(alt) else compose_py
     _require_child_script(compose_py, clause="compose_script_missing",
                           label="sheet_compose.py")
-    exe = python_exe or _sys.executable
+    exe = resolve_cpython_executable(python_exe)
     proc = _run_child_script(
         exe, compose_py, [panels_json], timeout_s=timeout_s,
         timeout_clause="compose_panels_timed_out",
         exec_clause="compose_panels_exec_failed")
     if proc.returncode != 0:
         raise RenderGate(
-            f"sheet_compose failed with exit code {proc.returncode}: "
-            f"{(proc.stderr or proc.stdout or '').strip()[:300]}",
+            f"sheet_compose failed with exit code {proc.returncode} (python={exe!r}): "
+            f"{(proc.stderr or proc.stdout or '').strip()[:300]}. Under Blender's "
+            f"bundled Python (no Pillow), set ARMATURE_PYTHON=<venv-python> or pass "
+            f"--no-compose",
             {"gate": RenderGate.gate, "andon": "RenderGate",
              "clause": "compose_panels_failed", "script": compose_py,
+             "python": exe,
              "returncode": proc.returncode, "panels": panels_json,
              "stdout_tail": (proc.stdout or "")[-500:],
              "stderr_tail": (proc.stderr or "")[-500:]})
-    sheet = _os.path.join(_os.path.dirname(panels_json), "sheet.png")
+    sheet = _os.path.abspath(_os.path.join(out_dir, filename))
     return {
         "composed": True,
         "panels": panels_json,
@@ -352,14 +393,14 @@ def maybe_compose_panels(panels_json, *, compose=True, python_exe=None,
 
 
 def review_clip_next(frames_dir, out_dir=None):
-    """Invocation string / record for make_review_clip (F-cee7b569)."""
+    """Invocation string / record for make_review_clip (F-cee7b569 / F-c63248a0)."""
     import os as _os
     frames_dir = _os.path.abspath(frames_dir)
     out = _os.path.abspath(out_dir) if out_dir else _os.path.join(
         _os.path.dirname(frames_dir), "review")
     return {
         "tool": "make_review_clip",
-        "next": f"make_review_clip --frames={frames_dir} --out={out}",
+        "next": f"<venv-python> tools/make_review_clip.py --frames={frames_dir} --out={out}",
         "frames_dir": frames_dir,
         "out": out,
     }
@@ -367,9 +408,8 @@ def review_clip_next(frames_dir, out_dir=None):
 
 def maybe_run_review_clip(frames_dir, *, enabled=False, out_dir=None, python_exe=None,
                           timeout_s=DEFAULT_SUBPROCESS_TIMEOUT_S):
-    """Optionally shell make_review_clip after preview frames gate green (F-cee7b569)."""
+    """Optionally shell make_review_clip after preview frames gate green (F-cee7b569 / F-c63248a0)."""
     import os as _os
-    import sys as _sys
     nxt = review_clip_next(frames_dir, out_dir=out_dir)
     if not enabled:
         return dict(nxt, ran=False, reason="--review-clip not set")
@@ -377,7 +417,7 @@ def maybe_run_review_clip(frames_dir, *, enabled=False, out_dir=None, python_exe
     clip_py = _os.path.join(tools_dir, "make_review_clip.py")
     _require_child_script(clip_py, clause="review_clip_script_missing",
                           label="make_review_clip.py")
-    exe = python_exe or _sys.executable
+    exe = resolve_cpython_executable(python_exe)
     proc = _run_child_script(
         exe, clip_py, [f"--frames={nxt['frames_dir']}", f"--out={nxt['out']}"],
         timeout_s=timeout_s,
@@ -385,14 +425,18 @@ def maybe_run_review_clip(frames_dir, *, enabled=False, out_dir=None, python_exe
         exec_clause="review_clip_exec_failed")
     if proc.returncode != 0:
         raise RenderGate(
-            f"make_review_clip failed with exit code {proc.returncode}: "
-            f"{(proc.stderr or proc.stdout or '').strip()[:300]}",
+            f"make_review_clip failed with exit code {proc.returncode} (python={exe!r}): "
+            f"{(proc.stderr or proc.stdout or '').strip()[:300]}. Under Blender's "
+            f"bundled Python (no Pillow), set ARMATURE_PYTHON=<venv-python> or omit "
+            f"--review-clip",
             {"gate": RenderGate.gate, "andon": "RenderGate",
              "clause": "review_clip_failed", "script": clip_py,
+             "python": exe,
              "returncode": proc.returncode,
              "stdout_tail": (proc.stdout or "")[-500:],
              "stderr_tail": (proc.stderr or "")[-500:]})
     return dict(nxt, ran=True, returncode=proc.returncode,
+                python=exe,
                 stdout_tail=(proc.stdout or "")[-500:],
                 stderr_tail=(proc.stderr or "")[-500:])
 
@@ -778,6 +822,10 @@ def main():
     for i in range(count):
         blender_scene.set_scene_frame(scene, i)
         p = os.path.join(out, f"{i:05d}.png")
+        print(
+            f"render_performer frame {i + 1}/{count}  "
+            f"elapsed {time.time() - started:.1f}s -> {os.path.basename(p)}",
+            file=sys.stderr, flush=True)
         _before = rc.render_target_snapshot(p)
         scene.render.filepath = p
         render_result = bpy.ops.render.render(write_still=True)
@@ -844,6 +892,10 @@ def main():
     for o in meshes + arms:
         o.hide_render = True
     empty_plate = os.path.join(out, "empty_plate.png")
+    print(
+        f"render_performer empty_plate 1/1  "
+        f"elapsed {time.time() - started:.1f}s -> {os.path.basename(empty_plate)}",
+        file=sys.stderr, flush=True)
     _before = rc.render_target_snapshot(empty_plate)
     scene.render.filepath = empty_plate
     render_result = bpy.ops.render.render(write_still=True)

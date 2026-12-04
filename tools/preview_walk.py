@@ -35,6 +35,7 @@ import json
 import math
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -159,17 +160,17 @@ def parse_args():
                     help="the directory the shaded preview frames are written into. "
                          "Compensator: delete it; owner: the executor session")
     ap.add_argument("--scale", type=float, default=0.5, help="fraction of shot resolution")
-    ap.add_argument("--review-clip", action="store_true",
-                    help="after frames gate green, shell make_review_clip on --out "
-                         "(F-cee7b569). Absent: PREVIEW_WALK_OK still carries next:")
-    ap.add_argument("--camera-path", default=None,
-                    help="optional keyframed orbit JSON (F-82f88f23); default shot-spec camera")
-    ap.add_argument("--set", action="append", default=None,
-                    help="owned 3D set/prop GLB as non-deforming scenery (F-0f6135ad). "
+    ap.add_argument("--review-clip", action="store_true",  # F-cee7b569
+                    help="after frames gate green, shell make_review_clip on --out. "
+                         "Absent: PREVIEW_WALK_OK still carries next:")
+    ap.add_argument("--camera-path", default=None,  # F-82f88f23
+                    help="optional keyframed orbit JSON; default shot-spec camera")
+    ap.add_argument("--set", action="append", default=None,  # F-0f6135ad
+                    help="owned 3D set/prop GLB as non-deforming scenery. "
                          "Appendable; excluded from subject framing")
-    ap.add_argument("--write-camera-path", default=None,
+    ap.add_argument("--write-camera-path", default=None,  # F-dec5af66
                     help="author a framing.normalize_camera_keys JSON at this path from "
-                         "--azimuth-sweep / --elevation / --radius (F-dec5af66); may run "
+                         "--azimuth-sweep / --elevation / --radius; may run "
                          "without rendering when --out is still required for the preview")
     ap.add_argument("--azimuth-sweep", default=None,
                     help="start,end degrees for --write-camera-path (e.g. 225,315)")
@@ -271,6 +272,7 @@ def resolve_camera(spec, bounds, width, height):
 
 
 def main():
+    started = time.time()
     a = parse_args()
     # F-82f88f23: optional keyframed orbit; absent => shot-spec camera below.
     cam_keys = load_camera_path(getattr(a, "camera_path", None))
@@ -428,6 +430,10 @@ def main():
                 cam_solution["radius"] = float(sample["radius"])
                 cam_solution["radius_source"] = "camera_path"
         frame_path = os.path.join(a.out, f"{i:05d}.png")
+        print(
+            f"preview_walk frame {i + 1}/{count}  "
+            f"elapsed {time.time() - started:.1f}s -> {os.path.basename(frame_path)}",
+            file=sys.stderr, flush=True)
         _before = rc.render_target_snapshot(frame_path)
         scene.render.filepath = frame_path
         render_result = bpy.ops.render.render(write_still=True)

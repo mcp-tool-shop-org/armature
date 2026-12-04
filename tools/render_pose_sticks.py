@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """render_pose_sticks — the AAPose-20 driving frames, drawn to the pinned Wan convention.
 
-    python tools\\render_pose_sticks.py --keypoints=<keypoints.json> --out=<dir>
+    <venv-python> tools/render_pose_sticks.py --keypoints=<keypoints.json> --out=<dir>
 
 Stage 2 of the pose-stick commission (E08), and the half with no Blender in it.
 `tools/project_pose_keypoints.py` decides WHERE the joints are; this decides HOW they are

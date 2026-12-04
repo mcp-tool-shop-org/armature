@@ -363,13 +363,18 @@ def frames_by_number(names, *, where, what="frame(s)", exc=SheetPopulationError,
     numbered = [n for n in names if os.path.splitext(str(n))[0].isdigit()]
     unexpected = [n for n in names if n not in set(numbered)]
     if unexpected:
+        ev_unexpected = {"andon": exc.__name__,
+                         "clause": "stray_png_in_the_frame_population"}
+        ev_unexpected.update(evidence or {})
+        ev_unexpected.update(
+            gate="FRAMES", where=str(where),
+            unexpected=[str(u) for u in unexpected],
+            frames=sorted(str(n) for n in numbered))
         raise exc(
             f"{where} holds {len(unexpected)} PNG(s) that are not numbered {what} "
             f"({', '.join(str(u) for u in unexpected[:8])}); a stray sorts into the "
             f"population and is drawn as a tile of the run under a caption naming a frame",
-            dict(evidence or {}, gate="FRAMES", where=str(where),
-                 unexpected=[str(u) for u in unexpected],
-                 frames=sorted(str(n) for n in numbered)))
+            ev_unexpected)
     return {int(os.path.splitext(str(n))[0]): n for n in numbered}
 
 
@@ -400,6 +405,8 @@ def require_frames(requested, population, *, what, where, exc=SheetPopulationErr
     if numbers is not None:
         ev["frame_numbers"] = sorted(int(v) for v in numbers)[:64]
     if missing or not n or not requested:
+        ev["andon"] = exc.__name__
+        ev["clause"] = "requested_frames_missing"
         raise exc(
             f"{where} holds {n} {what} and frame(s) {missing} of the requested "
             f"{requested} are not among them; a panel built from whichever of them happen "
@@ -509,7 +516,8 @@ def resolve_font_path(name):
         f"no permitted typeface for {name!r}. Tried {', '.join(faces)} under "
         f"{', '.join(dirs) or '(no directories)'}.{note} Set {FONT_ENV} to a directory "
         f"holding one of them, or install an SIL OFL face (Liberation, Noto)",
-        {"requested": name, "faces_tried": list(faces), "directories": list(dirs),
+        {"gate": "FONT", "andon": "FontError", "clause": "no_permitted_typeface",
+         "requested": name, "faces_tried": list(faces), "directories": list(dirs),
          "found_but_licence_unverified": seen_unverified},
     )
 
@@ -546,13 +554,38 @@ def _panel(spec):
     return im.convert("RGB")
 
 
+def help_text():
+    """`--help` output for sheet_compose (F-26d788b8 / F-f31fc12f)."""
+    headline = ((__doc__ or "").strip().splitlines() or [None])[0]
+    return "\n".join([
+        "usage: <venv-python> tools/sheet_compose.py <out-dir>/panels.json",
+        "",
+        headline,
+        "",
+        "arguments:",
+        "  <panels.json>  rows-schema panel layout JSON written by make_rig_sheet,",
+        "                 make_skeleton_sheet, make_binding_sheet, or make_parts_sheet.",
+        f"                 Override typeface search with ${FONT_ENV}.",
+    ])
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else list(argv)
-    if not args or not args[0]:
+    if any(str(t) in ("--help", "-h") for t in args):
+        print(help_text())
+        raise SystemExit(0)
+    if not args or not str(args[0]).strip():
         raise SheetPopulationError(
             "sheet_compose expects <panels.json> as its argument",
             {"gate": "ARGS", "andon": "SheetPopulationError",
              "clause": "sheet_spec_path_missing"})
+    if len(args) > 1:
+        raise SheetPopulationError(
+            f"sheet_compose takes a single <panels.json> path; got {len(args)} "
+            f"arguments ({args!r})",
+            {"gate": "ARGS", "andon": "SheetPopulationError",
+             "clause": "unexpected_extra_arguments",
+             "argv": [str(t) for t in args]})
     spec_path = args[0]
     try:
         with open(spec_path, encoding="utf-8") as fh:

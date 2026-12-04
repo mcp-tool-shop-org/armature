@@ -166,26 +166,26 @@ def parse_args(argv=None):
     ap = argparse.ArgumentParser(
         prog=HELP_PROG, description=HELP_DESCRIPTION,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--glb", action="append", required=True,
+    ap.add_argument("--glb", action="append", required=True,  # F-5b7048d5
                     help="the RIGGED performer GLB this action is keyed onto (E07's "
-                         "export); read only. Appendable (F-5b7048d5): first entry is the "
-                         "keyed performer; further entries are companion figures imported "
+                         "export); read only. Appendable: first entry is the keyed "
+                         "performer; further entries are companion figures imported "
                          "into the same scene and listed in provenance (not keyed)")
-    ap.add_argument("--manifest", action="append", default=None,
+    ap.add_argument("--manifest", action="append", default=None,  # F-5b7048d5
                     help="that rig's own rig_manifest.json -- the rest landmark table the "
                          "gait is authored against, never typed in. Appendable per --glb "
-                         "index when companions carry their own manifests (F-5b7048d5)")
+                         "index when companions carry their own manifests")
     ap.add_argument("--out", required=True,
                     help="the GLB to write, carrying the walk action. Compensator: delete "
                          "it; owner: the executor session")
-    ap.add_argument("--hand-mode", default="mitten", choices=("mitten", "articulated"),
+    ap.add_argument("--hand-mode", default="mitten", choices=("mitten", "articulated"),  # F-30f9bf58
                     help="mitten (default) keys walk.GAIT_BONES only and HOLDS any "
                          "HAND_CHAIN / toe.* bones at identity with a named reason; "
                          "articulated keys finger sites when the motion record carries "
-                         "them (F-30f9bf58)")
-    ap.add_argument("--hand-pose", default="hold", choices=HAND_POSES,
+                         "them")
+    ap.add_argument("--hand-pose", default="hold", choices=HAND_POSES,  # F-6966f488
                     help="when --hand-mode=articulated: fist|point|spread write HAND_CHAIN "
-                         "locals; hold (default) keeps identity (F-6966f488). Ignored on "
+                         "locals; hold (default) keeps identity. Ignored on "
                          "mitten")
     ap.add_argument("--fps", type=int, default=16,
                     help="frames per second the action is keyed at (default 16); glTF "
@@ -203,14 +203,14 @@ def parse_args(argv=None):
     ap.add_argument("--steps", type=int, default=5,
                     help="footfalls inside the walking span (default 5); gait path only")
     # F-3415ebd2: general key_motion path — channel JSON or a named pose library.
-    ap.add_argument("--motion", default=None,
+    ap.add_argument("--motion", default=None,  # F-6966f488
                     help="channel JSON in the lift_solve motion-record schema "
                          "(frames[].local bone->3x3 + frames[].root). Optional hand block "
-                         "hand_pose=fist|point|spread|hold applies when articulated "
-                         "(F-6966f488). Mutually exclusive with --pose-library and gait")
-    ap.add_argument("--pose-library", default=None, choices=POSE_LIBRARIES,
+                         "hand_pose=fist|point|spread|hold applies when articulated. "
+                         "Mutually exclusive with --pose-library and gait")
+    ap.add_argument("--pose-library", default=None, choices=POSE_LIBRARIES,  # F-3415ebd2 / F-b11474d7
                     help="build a rest/idle/hold/sit/turn/run/gesture channel table and "
-                         "key it (F-3415ebd2 / F-b11474d7). Frame count is --n-hold. "
+                         "key it. Frame count is --n-hold. "
                          "Mutually exclusive with --motion and with the gait factory")
     return ap.parse_args(argv)
 

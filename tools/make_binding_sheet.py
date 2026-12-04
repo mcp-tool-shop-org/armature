@@ -120,8 +120,8 @@ def parse_args():
                    help="the directory panels.json and its frames are written into; "
                         "`sheet_compose.py <out>/panels.json` composes the sheet. "
                         "Compensator: delete it; owner: the executor session")
-    p.add_argument("--compose", dest="compose", action="store_true", default=True,
-                   help="after panels.json is valid, spawn sheet_compose (default; F-938485d6)")
+    p.add_argument("--compose", dest="compose", action="store_true", default=True,  # F-938485d6
+                   help="after panels.json is valid, spawn sheet_compose (default)")
     p.add_argument("--no-compose", dest="compose", action="store_false",
                    help="stop after panels.json; operator runs sheet_compose by hand")
     return p.parse_args(argv)

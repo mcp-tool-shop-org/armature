@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """build_animate_payload — E08's `WanAnimateToVideo` graph, built in this repo.
 
-    python tools\\build_animate_payload.py --uploads=<uploads.json> --out=<dir> \
+    <venv-python> tools/build_animate_payload.py --uploads=<uploads.json> --out=<dir> \
         --subject=PERFORMER --no-canon
            [--seed=2026081201 | --seeds-registry=specs\\E08-seeds.json]
 
@@ -270,12 +270,12 @@ def parse_args(argv=None):
                          "contradicts the file raises `fit_disagrees_with_the_file` "
                          "(the clause `build_i2v_payload`'s start-frame path already "
                          "carries)")
-    build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", default=None,
+    build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", default=None,  # wave 37, F-49ed6f1d
                     help="the committed seed registration Gate S checks --seed against, and "
                          "the list the default seed is taken from. Omitted, defaults from "
                          "SEEDS_REGISTRY_BY_EXPERIMENT for E08/E10. "
-                         "--seeds-registry is a deprecated alias for one wave "
-                         "(wave 37, F-49ed6f1d)")
+                         "--seeds-registry is a deprecated alias "
+                         "for --seeds")
     build_opts.add_argument("--experiment", default=EXPERIMENT,
                     help="names the output files and the server-side filename prefixes; "
                          "E10 selects specs/E10-seeds.json and length 81 when those flags "

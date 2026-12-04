@@ -153,7 +153,9 @@ def compare_channel(dir_a, dir_b):
             f"{len(only_b)} only on the b side). Comparing the "
             f"{len(set(names_a) & set(names_b))} shared name(s) would report a "
             f"reproduction over a population nobody described",
-            {"dir_a": dir_a, "dir_b": dir_b,
+            {"gate": "COMPARE", "andon": "CompareError",
+             "clause": "frame_names_disagree",
+             "dir_a": dir_a, "dir_b": dir_b,
              "frames_a": len(names_a), "frames_b": len(names_b),
              "names_a": names_a[:32], "names_b": names_b[:32],
              "only_in_a": only_a[:32], "only_in_b": only_b[:32],
@@ -205,7 +207,9 @@ def compare_channel(dir_a, dir_b):
             f"{dir_a} and {dir_b} differ in SHAPE and were never compared "
             f"({', '.join(m['frame'] for m in shape_mismatch[:6])}); the pixel "
             f"verdict would be read over the {rec['frames_compared']} that remained",
-            {"dir_a": dir_a, "dir_b": dir_b,
+            {"gate": "COMPARE", "andon": "CompareError",
+             "clause": "shape_mismatch",
+             "dir_a": dir_a, "dir_b": dir_b,
              "frames_a": len(names_a), "frames_b": len(names_b),
              "frames_compared": rec["frames_compared"],
              "shape_mismatch": shape_mismatch[:8],
@@ -217,7 +221,9 @@ def compare_channel(dir_a, dir_b):
             f"{len(names_a)} PNG(s) on the a side, {len(names_b)} on the b side, "
             f"{len(shared)} shared name(s), {len(shape_mismatch)} of those "
             f"shape-mismatched. A zero difference over zero pixels is not a measurement",
-            {"dir_a": dir_a, "dir_b": dir_b,
+            {"gate": "COMPARE", "andon": "CompareError",
+             "clause": "empty_frames",
+             "dir_a": dir_a, "dir_b": dir_b,
              "names_a": names_a[:32], "names_b": names_b[:32],
              "shared": shared[:32], "frames_compared": 0,
              "shape_mismatch": shape_mismatch[:8]},
@@ -275,7 +281,9 @@ def compare_runs(run_a, run_b):
             f"(master is excluded by design); a report over no channels reads exactly "
             f"like a run that reproduced. For two flat NNNNN.png generation directories "
             f"pass --mode=frames",
-            {"run_a": os.path.abspath(run_a), "run_b": os.path.abspath(run_b),
+            {"gate": "COMPARE", "andon": "CompareError",
+             "clause": "no_shared_channels",
+             "run_a": os.path.abspath(run_a), "run_b": os.path.abspath(run_b),
              "channels_a": sorted(chans_a), "channels_b": sorted(chans_b),
              "shared": [], "hint": "--mode=frames"},
         )
@@ -485,9 +493,9 @@ def main(argv=None):
     ap.add_argument("--channel", default=None,
                     help="with --sheet under --mode=channels: which channel subdirectory "
                          "to tile (default: the channel with the worst max_abs_diff)")
-    ap.add_argument("--sheet", default=None,
-                    help="write A | B | abs-diff tiles for the worst frames to this PNG "
-                         "(F-fbe241bc); sidecar <sheet>.scale.json states the view scale")
+    ap.add_argument("--sheet", default=None,  # F-fbe241bc
+                    help="write A | B | abs-diff tiles for the worst frames to this PNG; "
+                         "sidecar <sheet>.scale.json states the view scale")
     ap.add_argument("--sheet-k", type=int, default=3,
                     help="with --sheet: how many worst frames to tile (default 3)")
     ap.add_argument("--out", default=None,

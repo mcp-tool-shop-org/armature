@@ -656,12 +656,12 @@ def sheet_main(a):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = argparse.ArgumentParser(  # F-38b79919, F-88c4045d
         description="the provider's repeat variance per frame index — the noise floor "
                     "every one-run gap has to be read against. --mode=fixed-seed is the "
                     "same-seed repeats; --mode=seed-spread is the different-seed "
-                    "denominator (F-38b79919). --sheet builds the floor visual "
-                    "(F-88c4045d)",
+                    "denominator. --sheet builds the floor visual "
+                    "from --floor JSON",
         epilog=HALT_EPILOG)
     ap.add_argument("--mode", default="fixed-seed", choices=("fixed-seed", "seed-spread"),
                     help="fixed-seed (default): same payload, same seed, different "
@@ -677,9 +677,9 @@ def main(argv=None):
     # F-d5940490: --root/--out used to hard-point at outputs/E02/…. The instrument is the
     # repo's provider-variance tool, not an E02 script; an omitted --root must refuse
     # rather than silently write under another experiment's tree.
-    ap.add_argument("--root", required=True,
+    ap.add_argument("--root", required=True,  # F-d5940490
                     help="directory the run names are resolved under. Required — no "
-                         "experiment-named default (F-d5940490)")
+                         "experiment-named default")
     ap.add_argument("--early", default=None,
                     help="a-b, inclusive. Omitted, the window is derived from the run's "
                          "own frame count (argparse eats leading minus signs, so pass "
@@ -693,20 +693,20 @@ def main(argv=None):
     ap.add_argument("--expect", type=int, default=None,
                     help="the frame count the spec declares; every run's numbered frames "
                          "must be exactly shotspec.frame_names(expect, 'png')")
-    ap.add_argument("--out", default=None,
+    ap.add_argument("--out", default=None,  # F-d5940490
                     help="path the record is written to. Default <root>/floor.json for "
-                         "fixed-seed, <root>/seed_spread.json for seed-spread "
-                         "(F-d5940490). An existing file is refused unless --overwrite")
+                         "fixed-seed, <root>/seed_spread.json for seed-spread. "
+                         "An existing file is refused unless --overwrite")
     ap.add_argument("--overwrite", action="store_true",
                     help="replace an existing --out floor record. WITHOUT it the run "
                          "REFUSES rather than overwriting, by name "
                          "(clause output_already_exists), before any write")
     # F-88c4045d: the floor sheet lives HERE (make_floor_sheet.py is outside the frozen
     # owned glob). --sheet builds the visual beside the JSON product.
-    ap.add_argument("--sheet", action="store_true",
+    ap.add_argument("--sheet", action="store_true",  # F-88c4045d
                     help="build the floor sheet (re-run frames beside each other) from "
-                         "--floor JSON instead of measuring. Equivalent of make_floor_sheet "
-                         "(F-88c4045d); owned path is this tool")
+                         "--floor JSON instead of measuring. Equivalent of make_floor_sheet; "
+                         "owned path is this tool")
     ap.add_argument("--floor", default=None,
                     help="with --sheet: path to a floor.json / seed_spread.json record")
     ap.add_argument("--frames", default="0,8,16",

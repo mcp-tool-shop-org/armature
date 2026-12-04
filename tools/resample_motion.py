@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """resample_motion — the same dance, more in-betweens.
 
-    python tools\\resample_motion.py --motion=<lifted_ema.motion.json> --frames=81
+    <venv-python> tools/resample_motion.py --motion=<lifted_ema.motion.json> --frames=81
            --out=<dir> [--fps-src=16]
 
 E10's commission. It resamples a motion record from its native sample count to another
@@ -93,15 +93,15 @@ class ResampleArgError(ArmatureError):
 
 
 def parse_args(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = argparse.ArgumentParser(  # F-2e3c2374
         description="the same dance, densified or decimated: --mode=densify (default) "
                     "resamples to more in-betweens; --mode=decimate keeps a geodesic "
-                    "budget of keyframes with endpoints exact (F-2e3c2374)",
+                    "budget of keyframes with endpoints exact",
         epilog=HALT_EPILOG)
-    ap.add_argument("--mode", default="densify", choices=("densify", "decimate"),
+    ap.add_argument("--mode", default="densify", choices=("densify", "decimate"),  # F-2e3c2374
                     help="densify (default): more samples over the same duration. "
-                         "decimate: keep --budget keyframes (endpoints always kept) "
-                         "(F-2e3c2374)")
+                         "decimate: keep --budget keyframes (endpoints always "
+                         "kept)")
     ap.add_argument("--motion", required=True,
                     help="a motion record: {frames: [{frame, local: {bone: 3x3}, root}]}")
     ap.add_argument("--frames", type=int, default=None,

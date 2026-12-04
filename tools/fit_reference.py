@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """fit_reference — put a reference image into a generator's frame without losing the figure.
 
-    python tools\\fit_reference.py --src=<twin.png> --out=<dir> --width=832 --height=480
+    <venv-python> tools/fit_reference.py --src=<twin.png> --out=<dir> --width=832 --height=480
                                    [--mode=letterbox] [--pad=auto]
 
 **Why this exists, measured 2026-08-12.** `WanAnimateToVideo` does not letterbox its
@@ -117,15 +117,15 @@ def parse_args(argv=None):
                          "legality table these two are checked against")
     # F-c3572bf5: without --route this tool happily wrote an illegal plate that Gate G1
     # only refused later at control export / payload build. When set, G1 runs HERE.
-    ap.add_argument("--route", default=None, choices=sorted(GENERATOR_PROFILES),
+    ap.add_argument("--route", default=None, choices=sorted(GENERATOR_PROFILES),  # F-c3572bf5
                     help="generator profile to hold the fit against via "
                          "gates.g1_generator_legality before writing. Omitted, bare "
-                         "--width/--height stay exploratory and ungated (F-c3572bf5)")
-    ap.add_argument("--length", type=int, default=None,
+                         "--width/--height stay exploratory and ungated")
+    ap.add_argument("--length", type=int, default=None,  # F-c3572bf5
                     help="frame count checked with --route. Omitted under --route, the "
                          "profile's frame_residue is used as a legal placeholder so a "
                          "reference fit that does not author a clip still exercises G1 "
-                         "on width/height (F-c3572bf5)")
+                         "on width/height")
     ap.add_argument("--mode", default="letterbox", choices=("letterbox",),
                     help="how the source is fitted. Only 'letterbox' exists, and that is "
                          "the maintainer's 2026-08-12 decision: the node's own centre-crop "

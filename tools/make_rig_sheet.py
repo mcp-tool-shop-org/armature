@@ -88,8 +88,8 @@ def parse_args():
                    help="what the AFTER column actually is. Derived from the mesh when "
                         "omitted -- a hard-coded label outlived its route once already and "
                         "described a 4096 bake on a mesh that was never baked.")
-    p.add_argument("--compose", dest="compose", action="store_true", default=True,
-                   help="after panels.json is valid, spawn sheet_compose (default; F-938485d6)")
+    p.add_argument("--compose", dest="compose", action="store_true", default=True,  # F-938485d6
+                   help="after panels.json is valid, spawn sheet_compose (default)")
     p.add_argument("--no-compose", dest="compose", action="store_false",
                    help="stop after panels.json")
     return vars(p.parse_args(argv))

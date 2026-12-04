@@ -605,6 +605,22 @@ OPTIONAL_FLAGS = ("asset",)
 KNOWN_FLAGS = REQUIRED_FLAGS + OPTIONAL_FLAGS
 
 
+def help_text():
+    """`--help` output for stage_render (F-f31fc12f)."""
+    headline = ((__doc__ or "").strip().splitlines() or [None])[0]
+    return "\n".join([
+        "usage: blender -b -P tools/stage_render.py -- --spec=<spec.json> --out=<run dir> "
+        "[--asset=<subject.glb>]",
+        "",
+        headline,
+        "",
+        "arguments:",
+        "  --spec=<spec.json>     shot spec JSON validated by shotspec.load_spec (required)",
+        "  --out=<run dir>        output directory for control channels and manifest.json (required)",
+        "  --asset=<subject.glb>  optional GLB overriding spec.asset.path",
+    ])
+
+
 def _parse_argv(argv, known=KNOWN_FLAGS, required=REQUIRED_FLAGS):
     """`--key=value` tokens into a dict, refusing an unknown key BY NAME.
 
@@ -642,6 +658,9 @@ def _parse_argv(argv, known=KNOWN_FLAGS, required=REQUIRED_FLAGS):
     beside it now: `{gate, andon, clause, token, key, known}`, with `clause` one of
     `not_a_flag`, `unknown_flag`, `missing_required`.
     """
+    if any(t in ("--help", "-h") for t in argv):
+        print(help_text())
+        raise SystemExit(0)
     known = tuple(known)
     args = {}
     for token in argv:
@@ -822,8 +841,9 @@ def main(argv=None):
 
     def _progress(stage, done, total):
         watch["stage"], watch["done"], watch["total"] = stage, done, total
-        print(f"stage_render {stage} {done}/{total}  "
-              f"elapsed {time.monotonic() - started:.1f}s  bound none",
+        pct = (100.0 * done / total) if total else 100.0
+        print(f"stage_render {stage} {done}/{total} ({pct:.0f}%)  "
+              f"elapsed {time.monotonic() - started:.1f}s",
               file=sys.stderr, flush=True)
 
     try:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""build_camera_i2v_payload — E11's camera-held graph, built in this repo.
 
-    python tools\build_camera_i2v_payload.py --uploads=<uploads.json> --out=<dir> --subject=PERFORMER --no-canon
+    <venv-python> tools/build_camera_i2v_payload.py --uploads=<uploads.json> --out=<dir> --subject=PERFORMER --no-canon
            --negative-source=<wan22_shared_config.py> --seeds-registry=specs\E11-seeds.json
            --w1-record=<E11-probe-payload-record.json> --start-frame=<start.png>
            [--seed=2026081233 | --seeds-registry=specs\\E12-seeds.json]
@@ -405,11 +405,11 @@ def parse_args(argv=None):
                          "the tool computes from --start-frame, or the build halts. It is "
                          "never the recorded value: a digest nothing checks is worse than "
                          "an absent one")
-    build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", default=None,
+    build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", default=None,  # wave 37, F-49ed6f1d
                     help="the committed seed registration Gate S checks --seed against, and "
                          "the list the default seed is taken from. "
-                         "--seeds-registry is a deprecated alias for one wave "
-                         "(wave 37, F-49ed6f1d)")
+                         "--seeds-registry is a deprecated alias "
+                         "for --seeds")
     build_opts.add_argument("--experiment", default=EXPERIMENT,
                     help="names the output files and the server-side filename prefixes "
                          "(default: %(default)s)")

@@ -1180,11 +1180,11 @@ def build(frames_dir, out_path, codec, invert=False, fps=16, expect=None,
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = argparse.ArgumentParser(  # F-b8bf8e7d
         description="build the control video a paid run uploads, and prove the encoder "
                     "round trip is lossless (Gate R). --run=<stage_render out> encodes "
-                    "every manifest.channel_dirs entry into one control_pack.receipt.json "
-                    "(F-b8bf8e7d)",
+                    "every manifest.channel_dirs entry into one "
+                    "control_pack.receipt.json",
         epilog=HALT_EPILOG)
     ap.add_argument("--frames", help="the channel directory of NNNNN.png control frames "
                                      "to encode, in index order (single-channel mode)")
@@ -1213,21 +1213,21 @@ def main(argv=None):
     # needs --allow-trap (runtime gate below). auto is the per-channel pack selector
     # (F-1bfe3e49). choices= keeps a typo an argparse exit-2 before any frame is opened
     # (wave-28 F-7c3f8a26); the closed set now includes auto + the trap.
-    ap.add_argument("--allow-trap", action="store_true",
+    ap.add_argument("--allow-trap", action="store_true",  # F-06be7ebb
                     help="offer x264-qp0-yuv420 (THE TRAP) as a --codec choice; without "
                          "this flag the trap is surveyed but not selectable for a normal "
-                         "encode (F-06be7ebb)")
-    ap.add_argument("--codec", default="ffv1-gbrp",
+                         "encode")
+    ap.add_argument("--codec", default="ffv1-gbrp",  # F-1bfe3e49
                     choices=[*SAFE_CODECS, CODEC_AUTO, TRAP_CODEC],
                     help="the bridge to encode with (default ffv1-gbrp). With --run, "
-                         "codec=auto picks recommended_gray/recommended_rgb per channel "
-                         "(F-1bfe3e49). Explicit codec remains an all-channels override "
-                         "that still runs gate_codec_safe_for_mode. x264-qp0-yuv420 needs "
+                         "codec=auto picks recommended_gray/recommended_rgb per channel. "
+                         "Explicit codec remains an all-channels override that still runs "
+                         "gate_codec_safe_for_mode. x264-qp0-yuv420 needs "
                          "--allow-trap")
-    ap.add_argument("--codec-from", default=None,
+    ap.add_argument("--codec-from", default=None,  # F-06be7ebb
                     help="select codec from a --survey-out JSON by measured source mode "
                          "(recommended_gray / recommended_rgb); for --run this is "
-                         "equivalent to --codec=auto using that table (F-06be7ebb)")
+                         "equivalent to --codec=auto using that table")
     ap.add_argument("--fps", type=int, default=16,
                     help="the rate written into the control video and into its receipt "
                          "(default 16); it reaches ffmpeg as `-r <fps>` on the INPUT side, "
@@ -1243,10 +1243,10 @@ def main(argv=None):
     ap.add_argument("--alpha-over", default=None,
                     help="R,G,B of the plate an RGBA source is composited over. Without "
                          "it an alpha channel is a refusal, not a silent drop")
-    ap.add_argument("--stream", action="store_true",
+    ap.add_argument("--stream", action="store_true",  # F-a0dda17d
                     help="encode via a temporary %%05d.png sequence ffmpeg reads; Gate R "
-                         "compares decode against on-disk sources in batches "
-                         "(F-a0dda17d). Default stays in-memory for short packs")
+                         "compares decode against on-disk sources in batches. "
+                         "Default stays in-memory for short packs")
     ap.add_argument("--survey", action="store_true",
                     help="DIAGNOSTIC: measure every candidate bridge against a grayscale "
                          "probe and a true-RGB probe, print the table (with "

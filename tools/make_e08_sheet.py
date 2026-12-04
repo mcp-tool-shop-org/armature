@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""make_e08_sheet — the Gate 0 sheet: previz | control | output | reference | provenance.
 
-    python tools\make_e08_sheet.py --previz=<dir> --out=outputs/E08/sheets/E08-gate0.png
+    <venv-python> tools/make_e08_sheet.py --previz=<dir> --out=outputs/E08/sheets/E08-gate0.png
 
 facet ran four arms and two gates before it built a sheet like this, and when the sheet
 finally existed the maintainer read the whole thesis off one panel. So it is built BEFORE any

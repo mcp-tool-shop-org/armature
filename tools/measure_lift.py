@@ -337,8 +337,14 @@ def detect(render_dir, model_path, fps):
         output_segmentation_masks=False)
 
     rows = []
+    t0 = time.monotonic()
+    total = len(frames)
     with vision.PoseLandmarker.create_from_options(options) as landmarker:
         for i, name in enumerate(frames):
+            print(
+                f"measure_lift detect {i + 1}/{total}  "
+                f"elapsed {time.monotonic() - t0:.1f}s -> {name}",
+                file=sys.stderr, flush=True)
             image = mp.Image.create_from_file(os.path.join(render_dir, name))
             res = landmarker.detect_for_video(image, int(round(i * 1000.0 / fps)))
             fired = bool(res.pose_world_landmarks)
@@ -491,8 +497,14 @@ def summarise(values):
 def solve_series(rest, obs_frames, diagonal):
     """Solve every frame and collect the per-frame diagnostics. No gate here — the
     observation comes from another body, so a residual is the measurement."""
+    t0 = time.monotonic()
+    total = len(obs_frames)
     locals_, roots, rt, lengths, under, cond = [], [], [], [], [], []
-    for obs in obs_frames:
+    for idx, obs in enumerate(obs_frames):
+        print(
+            f"measure_lift solve {idx + 1}/{total}  "
+            f"elapsed {time.monotonic() - t0:.1f}s",
+            file=sys.stderr, flush=True)
         s = LS.solve_frame(rest, obs)
         locals_.append({k: [list(r) for r in v] for k, v in s["local"].items()})
         roots.append(list(s["root"]["hips_delta_translation"]))

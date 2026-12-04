@@ -277,15 +277,15 @@ def main(argv=None):
                          "shaped like evidence")
     ap.add_argument("--sample", default="0,37,75,112,149",
                     help="output frame indices (argparse eats leading minus signs)")
-    ap.add_argument("--measurements", default=None,
-                    help="optional measure_clip.json; diagnostics under provenance "
-                         "(F-79c25d9e)")
-    ap.add_argument("--tracking", default=None,
-                    help="optional measure_tracking.json (F-79c25d9e)")
-    ap.add_argument("--floor", default=None,
-                    help="optional floor.json / seed_spread.json (F-79c25d9e)")
-    ap.add_argument("--smoothness", default=None,
-                    help="optional measure_smoothness.json (F-79c25d9e)")
+    ap.add_argument("--measurements", default=None,  # F-79c25d9e
+                    help="optional measure_clip.json; diagnostics under "
+                         "provenance")
+    ap.add_argument("--tracking", default=None,  # F-79c25d9e
+                    help="optional measure_tracking.json")
+    ap.add_argument("--floor", default=None,  # F-79c25d9e
+                    help="optional floor.json / seed_spread.json")
+    ap.add_argument("--smoothness", default=None,  # F-79c25d9e
+                    help="optional measure_smoothness.json")
     a = ap.parse_args(argv)
 
     payload = _read_e13_json(a.payload, flag="--payload")

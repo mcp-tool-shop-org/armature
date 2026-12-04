@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""make_crop_strip — named native-resolution crops across frames, in one strip.
 
-    python tools\make_crop_strip.py --frames=<dir> --out=<strip.png> --scale=3
+    <venv-python> tools/make_crop_strip.py --frames=<dir> --out=<strip.png> --scale=3
            --boxes="0:380,4,470,96;32:352,12,442,112" [--title="face"]
 
 `make_zoom_sheet` locates its crops from a keypoint projection, which exists only on the

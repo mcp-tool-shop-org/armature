@@ -192,13 +192,18 @@ def _load_l_f64(path):
         return np.asarray(im.convert("L"), dtype=np.float64)
 
 
-def load_profile(frames_dir):
+def load_profile(frames_dir, *, flag=None):
     """Temporal-energy profile of a frame directory: n-1 values, one per adjacent pair."""
     names = _frame_names(frames_dir)
     if len(names) < 3:
+        flag_note = f"{flag} " if flag else ""
         raise TrackingError(
-            f"{frames_dir}: {len(names)} frame(s); a correlation over fewer than two "
-            f"deltas is degenerate"
+            f"{flag_note}{frames_dir}: {len(names)} frame(s); a correlation over fewer "
+            f"than two deltas is degenerate",
+            {"gate": "FRAMES", "andon": "TrackingError",
+             "clause": "too_few_frames_for_correlation",
+             "frames_dir": os.path.abspath(frames_dir),
+             "n_frames": len(names), "flag": flag},
         )
     stack = np.stack([
         _load_l_f64(os.path.join(frames_dir, n))
@@ -208,7 +213,7 @@ def load_profile(frames_dir):
     return profile, names
 
 
-def pearson(x, y):
+def pearson(x, y, *, run_dir=None, control_dir=None):
     """Pearson r, with the constant-input case raised rather than returned as nan.
 
     A clip whose every frame is identical has a zero-variance profile, and `np.corrcoef`
@@ -219,15 +224,34 @@ def pearson(x, y):
     x = np.asarray(x, dtype=np.float64)
     y = np.asarray(y, dtype=np.float64)
     if x.shape != y.shape:
-        raise TrackingError(f"profiles have different lengths: {x.shape} vs {y.shape}")
+        raise TrackingError(
+            f"profiles have different lengths: {x.shape} vs {y.shape}",
+            {"gate": "PROFILE", "andon": "TrackingError",
+             "clause": "correspondence_length_mismatch",
+             "run_shape": list(x.shape), "control_shape": list(y.shape),
+             "run_dir": run_dir, "control_dir": control_dir},
+        )
     for name, v in (("run", x), ("control", y)):
+        which_dir = run_dir if name == "run" else control_dir
+        which_flag = "--run" if name == "run" else "--control"
+        dir_note = f" ({which_dir})" if which_dir else ""
         if not np.isfinite(v).all():
-            raise TrackingError(f"{name} profile carries non-finite values")
+            raise TrackingError(
+                f"{name} profile{dir_note} ({which_flag}) carries non-finite values",
+                {"gate": "PROFILE", "andon": "TrackingError",
+                 "clause": "profile_not_finite",
+                 "side": name, "flag": which_flag, "frames_dir": which_dir,
+                 "run_dir": run_dir, "control_dir": control_dir},
+            )
         if v.std() == 0:
             raise TrackingError(
-                f"the {name} profile is constant — every frame differs from its "
-                f"neighbour by the same amount, so there is no timing to correlate. "
-                f"A correlation is undefined here, not low."
+                f"the {name} profile{dir_note} ({which_flag}) is constant — every frame "
+                f"differs from its neighbour by the same amount, so there is no timing to "
+                f"correlate. A correlation is undefined here, not low.",
+                {"gate": "PROFILE", "andon": "TrackingError",
+                 "clause": "profile_is_constant",
+                 "side": name, "flag": which_flag, "frames_dir": which_dir,
+                 "run_dir": run_dir, "control_dir": control_dir},
             )
     return float(np.corrcoef(x, y)[0, 1])
 
@@ -243,12 +267,16 @@ def _manifest_sha256(frames_dir, names):
 
 def measure(run_dir, control_dir, label=None):
     """The statistic for one run against one control, with its provenance."""
-    run_profile, run_names = load_profile(run_dir)
-    ctl_profile, ctl_names = load_profile(control_dir)
+    run_profile, run_names = load_profile(run_dir, flag="--run")
+    ctl_profile, ctl_names = load_profile(control_dir, flag="--control")
     if len(run_names) != len(ctl_names):
         raise TrackingError(
             f"frame counts differ: run {run_dir} has {len(run_names)}, control "
-            f"{control_dir} has {len(ctl_names)}; the two profiles are not the same axis"
+            f"{control_dir} has {len(ctl_names)}; the two profiles are not the same axis",
+            {"gate": "FRAMES", "andon": "TrackingError",
+             "clause": "frame_counts_differ",
+             "run_dir": run_dir, "control_dir": control_dir,
+             "run_frames": len(run_names), "control_frames": len(ctl_names)},
         )
     return {
         "tool": "measure_tracking",
@@ -256,7 +284,8 @@ def measure(run_dir, control_dir, label=None):
         "label": label,
         "statistic": "pearson(temporal_energy(run), temporal_energy(control))",
         "colour_mode": "L (PIL ITU-R 601-2 luma)",
-        "timing_correlation": pearson(run_profile, ctl_profile),
+        "timing_correlation": pearson(
+            run_profile, ctl_profile, run_dir=run_dir, control_dir=control_dir),
         "n_frames": len(run_names),
         "n_deltas": len(run_profile),
         "run": {
@@ -296,16 +325,18 @@ def anchor(e02_root="outputs/E02", tolerance=ANCHOR_TOLERANCE):
         run_dir, ctl_dir = d(rec["run"]), os.path.join(e02_root, rec["control"])
         if not (os.path.isdir(run_dir) and os.path.isdir(ctl_dir)):
             return None
-        p, _ = load_profile(run_dir)
-        c, _ = load_profile(ctl_dir)
+        p, _ = load_profile(run_dir, flag="--run")
+        c, _ = load_profile(ctl_dir, flag="--control")
         profiles[arm] = p
-        got = pearson(p, c)
+        got = pearson(p, c, run_dir=run_dir, control_dir=ctl_dir)
         rows.append({
             "row": f"{arm} vs control", "published": rec["value"], "recomputed": got,
             "delta": abs(got - rec["value"]), "frames": rec["run"],
         })
     for (a, b), pub in E02_PUBLISHED_CROSS.items():
-        got = pearson(profiles[a], profiles[b])
+        got = pearson(profiles[a], profiles[b],
+                      run_dir=d(E02_PUBLISHED[a]["run"]),
+                      control_dir=d(E02_PUBLISHED[b]["run"]))
         rows.append({
             "row": f"corr({a}, {b})", "published": pub, "recomputed": got,
             "delta": abs(got - pub), "frames": f"{E02_PUBLISHED[a]['run']} | "
@@ -318,7 +349,11 @@ def anchor(e02_root="outputs/E02", tolerance=ANCHOR_TOLERANCE):
             "the instrument does not reproduce E02's published figures, so it is not "
             "measuring what E02 measured: "
             + "; ".join(f"{m['row']} published {m['published']:+.3f} recomputed "
-                        f"{m['recomputed']:+.4f}" for m in missed)
+                        f"{m['recomputed']:+.4f}" for m in missed),
+            {"gate": "ANCHOR", "andon": "AnchorMismatch",
+             "clause": "anchor_figures_do_not_reproduce",
+             "e02_root": os.path.abspath(e02_root),
+             "tolerance": tolerance, "missed": missed},
         )
     return rows
 

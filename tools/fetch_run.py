@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """fetch_run — turn a get_output dump into a run directory on disk.
 
-    python tools/fetch_run.py --dump=<get_output.txt> --run=<name> [--node-map=41=a,71=b]
+    <venv-python> tools/fetch_run.py --dump=<get_output.txt> --run=<name> [--node-map=41=a,71=b]
 
 (`[--arm=A1a]` stood here until wave 12, F-4150910d. No parser in this file declares
 `--arm`; the documented line exited 2 on argparse's "unrecognized arguments", which
@@ -1327,27 +1327,27 @@ def main(argv=None):
                          "<run>_<index><ext>, comma separated. Defaults to E02's H.264 "
                          "review tap (114); pass --video-nodes=none for a graph with no "
                          "video output")
-    ap.add_argument("--record", default=None,
-                    help="builder payload record carrying fetch.node_map / "
-                         "fetch.video_nodes / fetch.root_hint (wave 34, F-dc84b444). "
-                         "When given, missing --node-map/--video-nodes/--root are read "
-                         "from it so a post-credit fetch does not invent E02 defaults")
-    ap.add_argument("--route", default=None, choices=sorted(ROUTE_FETCH_PROFILES),
-                    help="named fetch profile from ROUTE_FETCH_PROFILES (wave 35, "
-                         "F-b68afab7). Fills missing --node-map/--video-nodes/--root from "
-                         "the builder-emitted recipe for that route. Prefer --record when "
-                         "a payload record exists. Routes with order_gate refuse here and "
-                         "point at fetch_t2v_run")
-    ap.add_argument("--force", action="store_true",
+    ap.add_argument("--record", default=None,  # wave 34, F-dc84b444
+                    help="builder payload record carrying fetch.node_map, "
+                         "fetch.video_nodes and fetch.root_hint. When given, missing "
+                         "--node-map, --video-nodes and --root are read from it so a "
+                         "post-credit fetch does not invent E02 defaults")
+    ap.add_argument("--route", default=None, choices=sorted(ROUTE_FETCH_PROFILES),  # wave 35, F-b68afab7
+                    help="named fetch profile from ROUTE_FETCH_PROFILES. Fills missing "
+                         "--node-map, --video-nodes and --root from the builder-emitted "
+                         "recipe for that route. Prefer --record when a payload record "
+                         "exists. Routes with order_gate refuse here and point at "
+                         "fetch_t2v_run")
+    ap.add_argument("--force", action="store_true",  # wave 35, F-0bd5c9c9
                     help="replace an existing run directory at --root/--run. Without it a "
                          "re-fetch into a used directory refuses by name "
                          "(`output_already_exists`) rather than blending two runs "
-                         "(wave 35, F-0bd5c9c9; fetch_t2v_run refuses a used --out the "
-                         "same way via plan-to-disk / --force)")
-    ap.add_argument("--resume", action="store_true",
+                         "(fetch_t2v_run refuses a used --out the same way via "
+                         "plan-to-disk / --force)")
+    ap.add_argument("--resume", action="store_true",  # wave 37, F-520d6fd1
                     help="continue a PARTIAL fetch: re-read urls.json when present, "
                          "download only missing or empty planned jobs, then re-arm "
-                         "verify_downloads (wave 37, F-520d6fd1). Mutually exclusive "
+                         "verify_downloads. Mutually exclusive "
                          "with --force")
     a = ap.parse_args(argv)
     if a.force and a.resume:

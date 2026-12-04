@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""make_pick_sheet — Gate PLATE's instrument: candidate plates, side by side, for the eye.
 
-    python tools\make_pick_sheet.py --frames=<lossless dir> --at=12,20,24,30,38,57
+    <venv-python> tools/make_pick_sheet.py --frames=<lossless dir> --at=12,20,24,30,38,57
            --target=1024x576 --visible-rows=0,182 --out=<sheet.png> [--scale=0.6]
 
 Gate PLATE is a human gate: which picture of a world this generation is conditioned on is

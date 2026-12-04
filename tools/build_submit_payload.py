@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""submit_comfy_cloud — the ONE in-repo tool that may spend Comfy Cloud credits.
+"""build_submit_payload — the ONE in-repo tool that may spend Comfy Cloud credits.
 
-    <venv-python> tools\\submit_comfy_cloud.py \\
+    <venv-python> tools/build_submit_payload.py \\
         --api=<api.json> --saved=<saved.json> --admission=<admission.json> \\
         --seeds=specs/E09-A3-seeds.json [--record=<payload-record.json>] \\
         [--ledger=<path>] --dry-run
@@ -521,22 +521,47 @@ def _curl_get_json(url, *, api_key, timeout_s=DEFAULT_REQUEST_TIMEOUT_S):
              "stdout": (proc.stdout or "")[:500]}) from exc
 
 
-def history_entry_complete(entry):
-    """True when a /api/history/{prompt_id} entry looks finished."""
+def history_entry_failure(entry):
+    """Return failure details when /api/history/{prompt_id} reports remote execution failure."""
     if not isinstance(entry, dict):
+        return None
+    status = entry.get("status")
+    if not isinstance(status, dict):
+        return None
+    status_str = str(status.get("status_str") or "").strip()
+    status_low = status_str.lower()
+    errors = []
+    messages = status.get("messages")
+    if isinstance(messages, list):
+        for msg in messages:
+            if (isinstance(msg, (list, tuple)) and len(msg) >= 1
+                    and str(msg[0]) in ("execution_error", "execution_interrupted")):
+                errors.append({"event": str(msg[0]),
+                               "detail": msg[1] if len(msg) > 1 else None})
+    if status_low in ("error", "failed") or errors:
+        return {"status_str": status_str or "error", "errors": errors}
+    return None
+
+
+def history_entry_complete(entry):
+    """True when a /api/history/{prompt_id} entry succeeded (not failed/errored)."""
+    if not isinstance(entry, dict):
+        return False
+    if history_entry_failure(entry) is not None:
         return False
     status = entry.get("status")
     if isinstance(status, dict):
         if status.get("completed") is True:
             return True
-        if str(status.get("status_str") or "").lower() in ("success", "error", "failed"):
+        if str(status.get("status_str") or "").lower() == "success":
             return True
     if entry.get("outputs"):
         return True
     return False
 
 
-def poll_history(prompt_id, *, base_url, api_key, timeout_s, interval_s):
+def poll_history(prompt_id, *, base_url, api_key, timeout_s, interval_s,
+                 spend_receipt=None):
     """Bounded poll of /api/history/{prompt_id} via curl.exe (wave 37, F-0fc24d24)."""
     import time
 
@@ -547,15 +572,39 @@ def poll_history(prompt_id, *, base_url, api_key, timeout_s, interval_s):
     interval = _validate_positive_wait(
         interval_s, "--wait-interval", "wait_interval_not_positive")
     url = clean_base + f"/api/history/{clean_pid}"
-    deadline = time.monotonic() + timeout_val
+    started = time.monotonic()
+    deadline = started + timeout_val
     polls = 0
     last = None
     while True:
         polls += 1
         last = _curl_get_json(url, api_key=api_key)
+        elapsed = time.monotonic() - started
+        print(
+            f"build_submit_payload poll {polls}  elapsed {elapsed:.1f}s  "
+            f"bound {timeout_val}s -> {clean_pid}",
+            file=sys.stderr, flush=True)
         entry = None
         if isinstance(last, dict):
             entry = last.get(clean_pid) if clean_pid in last else last
+        failure = history_entry_failure(entry)
+        if failure is not None:
+            receipt_note = (
+                f" Spend receipt recorded at {spend_receipt}."
+                if spend_receipt else
+                " Credits were already logged to the spend ledger before polling."
+            )
+            raise SubmitGate(
+                f"--wait: Comfy Cloud reported terminal failure "
+                f"(status_str={failure['status_str']!r}) for prompt_id={clean_pid!r} "
+                f"at {url} after {polls} poll(s).{receipt_note} Inspect the remote "
+                f"error before deciding anything; do not blindly re-submit",
+                {"gate": "SUBMIT", "andon": "SubmitGate",
+                 "clause": "cloud_execution_failed",
+                 "prompt_id": clean_pid, "url": url, "polls": polls,
+                 "status_str": failure["status_str"],
+                 "execution_errors": failure["errors"],
+                 "spend_receipt": spend_receipt})
         if history_entry_complete(entry):
             return {"prompt_id": clean_pid, "url": url, "polls": polls,
                     "completed": True, "history": last,
@@ -569,7 +618,8 @@ def poll_history(prompt_id, *, base_url, api_key, timeout_s, interval_s):
                 {"gate": "SUBMIT", "andon": "SubmitGate",
                  "clause": "wait_exceeded_the_time_bound",
                  "prompt_id": clean_pid, "url": url, "polls": polls,
-                 "timeout_s": timeout_s, "interval_s": interval})
+                 "timeout_s": timeout_s, "interval_s": interval,
+                 "spend_receipt": spend_receipt})
         time.sleep(interval)
 
 
@@ -693,31 +743,31 @@ def main(argv=None):
     ap.add_argument("--seeds", required=True,
                     help="committed seed registration; also supplies ceiling.submissions "
                          "/ ceiling.per_arm")
+    # Wave 37: F-fcc2d66d (--arm), F-0fc24d24 (--wait), F-b64e4ff5 (--write-record).
     ap.add_argument("--record", default=None,
-                    help="builder payload record for route_facts (attribution / "
-                         "carries_no_sampler); also the target for --write-record")
+                    help="builder payload record for --write-record and route_facts "
+                         "(attribution / carries_no_sampler)")
     ap.add_argument("--ledger", default=None,
                     help="spend ledger JSON (default: <seeds-stem>-spend-ledger.json "
                          "beside --seeds)")
     ap.add_argument("--arm", default=None,
                     help="arm id counted against ceiling.per_arm when that map is "
-                         "present (wave 37, F-fcc2d66d); required then, recorded on "
-                         "every live ledger row")
+                         "present; required then, recorded on every live ledger row")
     ap.add_argument("--dry-run", action="store_true",
                     help="arm every gate and print the receipt; do NOT POST and do NOT "
                          "append a live ledger row / spend receipt")
     ap.add_argument("--wait", action="store_true",
                     help="after a live POST, poll /api/history/{prompt_id} via curl.exe "
-                         "until complete or --wait-timeout (wave 37, F-0fc24d24). "
-                         "Default off so dry-run/CI stay offline")
+                         "until complete or --wait-timeout. Default off so dry-run/CI "
+                         "stay offline")
     ap.add_argument("--wait-timeout", type=int, default=DEFAULT_WAIT_TIMEOUT_S,
                     help=f"seconds to poll under --wait (default: {DEFAULT_WAIT_TIMEOUT_S})")
     ap.add_argument("--wait-interval", type=int, default=DEFAULT_WAIT_INTERVAL_S,
                     help=f"seconds between history polls (default: {DEFAULT_WAIT_INTERVAL_S})")
     ap.add_argument("--write-record", action="store_true",
-                    help="merge prompt_id / dump hint into --record under spend/ "
-                         "(wave 37, F-b64e4ff5). A sibling spend receipt is always "
-                         "written on a live success; dry-run touches neither")
+                    help="merge prompt_id / dump hint into --record under spend/. "
+                         "A sibling spend receipt is always written on a live success; "
+                         "dry-run touches neither")
     ap.add_argument("--base-url", default=DEFAULT_BASE_URL,
                     help=f"Comfy Cloud base URL (default: {DEFAULT_BASE_URL})")
     ap.add_argument("--api-key-env", default=DEFAULT_API_KEY_ENV,
@@ -834,9 +884,14 @@ def main(argv=None):
     # Record live spend BEFORE optional --wait polling (F-318e3f64): credits have already
     # left the rig once post_prompt returns a prompt_id, so a timeout or GET failure in
     # poll_history must never leave the ledger un-incremented.
+    record_arg = (
+        f"--record={os.path.abspath(a.record)}"
+        if a.record else "--record=<payload-record.json>"
+    )
     dump_hint = (
         f"{clean_base_url}/api/history/{prompt_id} "
-        f"(save the JSON dump, then fetch_run --dump=<that> --record=...)")
+        f"(save the JSON dump, then <venv-python> tools/fetch_run.py "
+        f"--dump=<that> --run=<name> {record_arg})")
     entry = {
         "utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "prompt_id": prompt_id,
@@ -868,10 +923,11 @@ def main(argv=None):
     if a.wait:
         wait_ev = poll_history(
             prompt_id, base_url=clean_base_url, api_key=api_key,
-            timeout_s=a.wait_timeout, interval_s=a.wait_interval)
+            timeout_s=a.wait_timeout, interval_s=a.wait_interval,
+            spend_receipt=receipt_path)
         dump_hint = (
             f"history complete; dump from {wait_ev['url']} then "
-            f"fetch_run/--record against that dump")
+            f"<venv-python> tools/fetch_run.py --dump=<that> --run=<name> {record_arg}")
         spend_block["dump_hint"] = dump_hint
         receipt_path = write_spend_receipt(spend_receipt_target, spend_block)
 

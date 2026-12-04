@@ -296,11 +296,11 @@ def parse_args(argv=None):
     ap.add_argument("--fresh", default=None,
                     help="a GLB re-solved from the same inputs, to compare against it "
                          "(GLB mode)")
-    ap.add_argument("--pinned-motion", default=None,
-                    help="pinned lift_solve motion-record JSON (F-6a7e819f); mutually "
+    ap.add_argument("--pinned-motion", default=None,  # F-6a7e819f
+                    help="pinned lift_solve motion-record JSON; mutually "
                          "exclusive with --pinned GLB mode unless both layers are compared")
-    ap.add_argument("--fresh-motion", default=None,
-                    help="fresh lift_solve motion-record JSON (F-6a7e819f)")
+    ap.add_argument("--fresh-motion", default=None,  # F-6a7e819f
+                    help="fresh lift_solve motion-record JSON")
     ap.add_argument("--out", required=True,
                     help="the JSON record to write. Compensator: delete it; owner: the "
                          "executor session")

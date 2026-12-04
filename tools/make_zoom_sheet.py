@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """make_zoom_sheet — native-resolution crops where structure is hardest, with their boxes.
 
-    python tools\\make_zoom_sheet.py --frames=<painted dir> --keypoints=<keypoints.json>
+    <venv-python> tools/make_zoom_sheet.py --frames=<painted dir> --keypoints=<keypoints.json>
            --site=LWrist --at=15,16,31,32,49,64 --out=<sheet.png> [--crop=140 --scale=4]
 
 *Sheets locate; full size decides.* The Gate 0 sheet fits five 832x480 frames across a

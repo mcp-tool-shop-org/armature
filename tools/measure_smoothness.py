@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """measure_smoothness — how big a step the driving signal takes, per keypoint, per frame.
 
-    python tools\\measure_smoothness.py --a=<keypoints.json> --b=<keypoints.json>
+    <venv-python> tools/measure_smoothness.py --a=<keypoints.json> --b=<keypoints.json>
            --out=<record.json> [--label-a=E08 --label-b=E10]
 
 E10's attribution instrument. The maintainer's eye named E08's motion choppy; the lever

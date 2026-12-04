@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""measure_clip — the numbers a generated clip can be quoted by.
 
-    python tools\measure_clip.py --frames=<lossless dir> --out=<measurements.json>
+    <venv-python> tools/measure_clip.py --frames=<lossless dir> --out=<measurements.json>
            [--label=E11] [--compare=<another lossless dir> --compare-label=E08]
            [--horizon-band=0,240]
 
@@ -50,7 +50,12 @@ TOOL_VERSION = "E11.1"
 
 HALT_EPILOG = 'Halt contract: exit 0 on success, 2 on a deliberate refusal (one <TOOL>_HALT JSON line; evidence.clause is the branch word), 1 on a crash. See README §"Reading a halt".'
 
-def frame_paths(directory):
+
+class ClipMeasureError(ArmatureError):
+    """Typed refusal for measure_clip carrying structured halt evidence (F-243a64bf)."""
+
+
+def frame_paths(directory, *, flag="--frames"):
     """The numbered frames of a directory, in index order.
 
     Numbered rather than `*.png`, for the reason `gate_b_frames` records: tools in this
@@ -58,13 +63,20 @@ def frame_paths(directory):
     a frame.
     """
     if not os.path.isdir(directory):
-        raise ArmatureError(f"{directory} is not a directory of frames")
+        raise ClipMeasureError(
+            f"{flag} {directory!r} is not a directory of frames",
+            {"gate": "FRAMES", "andon": "ClipMeasureError",
+             "clause": "frames_dir_is_not_a_directory",
+             "flag": flag, "frames_dir": os.path.abspath(directory)})
     names = [n for n in os.listdir(directory)
              if n.lower().endswith(".png") and os.path.splitext(n)[0].isdigit()]
     if not names:
-        raise ArmatureError(
-            f"{directory} carries no NNNNN.png frames; measurements over zero frames would "
-            f"print a table of nulls that reads like a result")
+        raise ClipMeasureError(
+            f"{flag} {directory!r} carries no NNNNN.png frames; measurements over zero "
+            f"frames would print a table of nulls that reads like a result",
+            {"gate": "FRAMES", "andon": "ClipMeasureError",
+             "clause": "no_numbered_frames_to_measure",
+             "flag": flag, "frames_dir": os.path.abspath(directory)})
     return [os.path.join(directory, n)
             for n in sorted(names, key=lambda n: int(os.path.splitext(n)[0]))]
 
@@ -74,8 +86,8 @@ def _load_rgb_array(path):
         return np.asarray(im.convert("RGB"), dtype=np.uint8)
 
 
-def load(directory):
-    return [_load_rgb_array(p) for p in frame_paths(directory)]
+def load(directory, *, flag="--frames"):
+    return [_load_rgb_array(p) for p in frame_paths(directory, flag=flag)]
 
 
 def round_or_none(value, ndigits):
@@ -147,24 +159,26 @@ def main(argv=None):
         try:
             parts = [int(v) for v in a.horizon_band.split(",")]
         except ValueError as exc:
-            raise ArmatureError(
+            raise ClipMeasureError(
                 f"--horizon-band={a.horizon_band!r} is not lo,hi integers",
-                {"clause": "horizon_band_not_integers", "flag": "--horizon-band",
+                {"gate": "ARGS", "andon": "ClipMeasureError",
+                 "clause": "horizon_band_not_integers", "flag": "--horizon-band",
                  "value": a.horizon_band}) from exc
         if len(parts) != 2:
-            raise ArmatureError(
+            raise ClipMeasureError(
                 f"--horizon-band={a.horizon_band!r} is not lo,hi",
-                {"clause": "horizon_band_not_pair", "flag": "--horizon-band",
+                {"gate": "ARGS", "andon": "ClipMeasureError",
+                 "clause": "horizon_band_not_pair", "flag": "--horizon-band",
                  "value": a.horizon_band})
         band = tuple(parts)
 
     record = {"tool": "measure_clip", "tool_version": TOOL_VERSION,
               "source": {"frames": os.path.abspath(a.frames)},
-              "arms": [measure(load(a.frames), a.label, band)],
+              "arms": [measure(load(a.frames, flag="--frames"), a.label, band)],
               "status": "DIAGNOSTIC — every number here gates nothing"}
     if a.compare:
         record["source"]["compare"] = os.path.abspath(a.compare)
-        record["arms"].append(measure(load(a.compare), a.compare_label, band))
+        record["arms"].append(measure(load(a.compare, flag="--compare"), a.compare_label, band))
 
     # ---- the summary is built BEFORE the record is written. It used to be built after,
     #      so a one-frame clip left a complete, well-formed measurements JSON on disk with

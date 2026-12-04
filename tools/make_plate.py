@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 r"""make_plate — turn a picked still into the plate that stands behind the performer.
 
-    python tools\make_plate.py --frames=<lossless dir> --index=32 --width=1024 --height=576
+    <venv-python> tools/make_plate.py --frames=<lossless dir> --index=32 --width=1024 --height=576
            --out=<dir> --why="..." [--prompt-id=...] [--source-note="..."]
-    python tools\make_plate.py --src=<photograph.png> --width=1024 --height=576
+    <venv-python> tools/make_plate.py --src=<photograph.png> --width=1024 --height=576
            --out=<dir> --why="..."
 
 E12's commission. A scene-bearing start frame needs a picture of the world to composite the

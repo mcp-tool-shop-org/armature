@@ -424,9 +424,9 @@ def main():
     ap.add_argument("--arc-end-deg", type=float, default=90.0,
                     help="the arc's last angle in degrees (default 90.0); same "
                          "--key=value form for a negative value")
-    ap.add_argument("--glb", default=None,
+    ap.add_argument("--glb", default=None,  # F-7d067bf8
                     help="optional operator GLB: skip wire construction and arc the "
-                         "imported armature instead (F-7d067bf8). Synthetic wire remains "
+                         "imported armature instead. Synthetic wire remains "
                          "the default when unset")
     ap.add_argument("--out", required=True,
                     help="the GLB to write; its `.joints.json` sidecar is written beside "

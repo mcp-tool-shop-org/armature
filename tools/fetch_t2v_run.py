@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """fetch_t2v_run — a get_output dump for the in-repo T2V graph, onto disk, in ORDER.
 
-    python tools/fetch_t2v_run.py --dump=<get_output.txt> --out=outputs/E09/b2-a3
+    <venv-python> tools/fetch_t2v_run.py --dump=<get_output.txt> --out=outputs/E09/b2-a3
 
 `fetch_run.py` serves E02's control-sequence graph and keys on ITS node ids (301/302/114).
 This graph's ids are ours: 70 = the lossless SaveImage tap, 81 = the convenience video.
@@ -300,20 +300,20 @@ def main(argv=None):
     ap.add_argument("--dump", required=True,
                     help="the results JSON the cloud returned for this prompt; every "
                          "download is planned from it and from nothing else")
-    ap.add_argument("--out", required=True,
+    ap.add_argument("--out", required=True,  # wave 35, F-0bd5c9c9
                     help="the run directory. Frames land in <out>/lossless/, the donor "
                          "video beside them, and the four JSON records this tool writes in "
                          "the root. A re-fetch into a used --out is refused unless --force "
-                         "is passed (wave 35, F-0bd5c9c9; deliberate — same shape as "
-                         "fetch_run --force, plus plan-to-disk as a second line of defence)")
+                         "is passed (same shape as fetch_run --force, plus "
+                         "plan-to-disk as a second line of defence)")
     ap.add_argument("--force", action="store_true",
                     help="replace an existing run directory at --out. Without it a "
                          "re-fetch into a used directory refuses by name "
                          "(`output_already_exists`) rather than blending two runs")
-    ap.add_argument("--resume", action="store_true",
+    ap.add_argument("--resume", action="store_true",  # wave 37, F-520d6fd1
                     help="continue a PARTIAL fetch: re-plan from --dump, download only "
                          "missing or empty jobs, then re-arm verify_downloads + Gate "
-                         "ORDER (wave 37, F-520d6fd1). Mutually exclusive with --force. "
+                         "ORDER. Mutually exclusive with --force. "
                          "(_urls.json is ephemeral here; the dump is the durable plan)")
     ap.add_argument("--prompt-id", default=None,
                     help="the cloud prompt id, recorded in download_manifest.json so a run "

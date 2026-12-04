@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """make_overlay_sheet — the pose sticks composited onto the render they claim to describe.
 
-    python tools\\make_overlay_sheet.py --keypoints=<keypoints.json> --render=<frame dir>
+    <venv-python> tools/make_overlay_sheet.py --keypoints=<keypoints.json> --render=<frame dir>
            --out=<sheet.png> [--frames=0,16,32,48,64]
 
 A DIAGNOSTIC. It gates nothing, decides nothing and is never quoted as a number. What it

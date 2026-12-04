@@ -1273,7 +1273,7 @@ def build_and_write(argv=None):
     build_opts.add_argument("--prefix", default="video/S03_assembly",
                        help="the server-side filename prefix for the saved video "
                             "(default: %(default)s)")
-    build_opts.add_argument("--subject", default=None, help="the character whose frames these are. This chain authors no generation, so Gate CANON is not armed here (see the note above `--out`) - but the record is the provenance of the artefact a reviewer opens, and until wave 22 it could not say whose frames it held. Optional: omitted, the record states `subject: null` and WHY, which is a recorded fact rather than a silence")
+    build_opts.add_argument("--subject", default=None, help="the character whose frames these are. This chain authors no generation, so Gate CANON is not armed here (see the note above `--out`) - but the record is the provenance of the artefact a reviewer opens and names whose frames it holds. Optional: omitted, the record states `subject: null` and WHY, which is a recorded fact rather than a silence")  # wave 22
     a = ap.parse_args(argv)
 
     out = os.path.abspath(a.out)

@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 """make_ab_clip — two clips at their OWN true tempos, side by side in one file.
 
-    python tools\\make_ab_clip.py --a=<frames dir> --a-fps=16 --a-label="E08 65f @ 16"
+    <venv-python> tools/make_ab_clip.py --a=<frames dir> --a-fps=16 --a-label="E08 65f @ 16"
            --b=<frames dir> --b-fps=20 --b-label="E10 81f @ 20" --out=<clip.webp>
-    python tools\\make_ab_clip.py --mode=gate0 --a=<control> --b=<output>
+    <venv-python> tools/make_ab_clip.py --mode=gate0 --a=<control> --b=<output>
            --a-fps=16 --b-fps=16 --meta=<payload.json> --out=<gate0.webp>
            [--reference=<plate.png|frames dir>]
 
@@ -380,11 +380,11 @@ def load_gate0_reference(path, n_frames):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = argparse.ArgumentParser(  # F-f174c9e2 / F-1cc5cd22
         description="two clips side by side in one file, each played at its OWN true "
                     "tempo, for the maintainer to judge in motion. --mode=gate0 is the "
                     "control|output|reference motion Gate 0 panel with a provenance "
-                    "banner (F-f174c9e2 / F-1cc5cd22)",
+                    "banner",
         epilog=HALT_EPILOG)
     ap.add_argument("--mode", default="ab", choices=("ab", "gate0"),
                     help="ab (default): two arms at their own tempos. gate0: "
@@ -409,10 +409,10 @@ def main(argv=None):
     ap.add_argument("--meta", default=None,
                     help="payload record JSON; required for --mode=gate0. Provenance "
                          "lines use the same NOT RECORDED convention as make_gate0_sheet")
-    ap.add_argument("--reference", default=None,
+    ap.add_argument("--reference", default=None,  # F-1cc5cd22
                     help="gate0 only: static reference plate (held across frames) or a "
                          "NNNNN.png directory (same-index sequence). Still Gate 0's "
-                         "third column, in motion (F-1cc5cd22)")
+                         "third column, in motion")
     ap.add_argument("--out", required=True, help="the A/B (or Gate 0) file to write")
     ap.add_argument("--lossless", type=int, default=1,
                     help="1 writes a lossless WebP; 0 writes quality 95. Recorded either "

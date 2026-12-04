@@ -171,8 +171,14 @@ def detect(frames_dir, model_path, fps):
         min_tracking_confidence=TRACKING_CONF,
         output_segmentation_masks=False)
     rows = []
+    t0 = time.monotonic()
+    total = len(names)
     with vision.PoseLandmarker.create_from_options(options) as lm:
         for i, name in enumerate(names):
+            print(
+                f"lift_clip detect {i + 1}/{total}  "
+                f"elapsed {time.monotonic() - t0:.1f}s -> {name}",
+                file=sys.stderr, flush=True)
             image = mp.Image.create_from_file(os.path.join(frames_dir, name))
             res = lm.detect_for_video(image, int(round(i * 1000.0 / fps)))
             fired = bool(res.pose_world_landmarks)
@@ -372,6 +378,10 @@ def main(argv=None):
     scale, per_frame_scale, rest_total = pose_invariant_scale(rest, obs)
     obs_scaled = [{k: LS._scale(v, scale) for k, v in f.items()} for f in obs]
 
+    print(
+        f"lift_clip solve {len(obs_scaled)}/{len(obs_scaled)}  "
+        f"elapsed {time.time() - started:.1f}s",
+        file=sys.stderr, flush=True)
     locals_, roots, rt, lengths, under, cond = [], [], [], [], [], []
     for f in obs_scaled:
         s = LS.solve_frame(rest, f)

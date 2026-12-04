@@ -90,15 +90,15 @@ def main(argv=None):
                     help="a payload/run record; its provenance is drawn as a fourth "
                          "column, every line from the record and NOT RECORDED where the "
                          "record does not carry it")
-    ap.add_argument("--measurements", default=None,
+    ap.add_argument("--measurements", default=None,  # F-79c25d9e
                     help="optional measure_clip.json; diagnostics under provenance "
-                         "(F-79c25d9e)")
-    ap.add_argument("--tracking", default=None,
-                    help="optional measure_tracking.json; diagnostic r= (F-79c25d9e)")
-    ap.add_argument("--floor", default=None,
-                    help="optional floor.json / seed_spread.json (F-79c25d9e)")
-    ap.add_argument("--smoothness", default=None,
-                    help="optional measure_smoothness.json (F-79c25d9e)")
+                         "recorded")
+    ap.add_argument("--tracking", default=None,  # F-79c25d9e
+                    help="optional measure_tracking.json; diagnostic r=")
+    ap.add_argument("--floor", default=None,  # F-79c25d9e
+                    help="optional floor.json / seed_spread.json")
+    ap.add_argument("--smoothness", default=None,  # F-79c25d9e
+                    help="optional measure_smoothness.json")
     ap.add_argument("--title", default=None,
                     help="the sheet's heading; default: derived from the arms")
     ap.add_argument("--control-label", default="CONTROL   depth, per-shot, near-bright",

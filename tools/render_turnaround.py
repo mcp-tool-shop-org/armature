@@ -433,21 +433,21 @@ def parse_args():
                     help="parallel projection with ONE ortho_scale shared by every view "
                          "— the sprite shot-set. Absent, the perspective path runs "
                          "unchanged (S04)")
-    ap.add_argument("--roster", default=None,
-                    help="JSON list of {glb, prefix} rendered in ONE Blender session "
-                         "(F-7071dc05 / F-8673b6ad). Implies --ortho and requires "
-                         "--ortho-scale; gates equal pinned ortho_scale across members")
+    ap.add_argument("--roster", default=None,  # F-7071dc05, F-8673b6ad
+                    help="JSON list of {glb, prefix} rendered in ONE Blender session. "
+                         "Implies --ortho and requires --ortho-scale; "
+                         "gates equal pinned ortho_scale across members")
     ap.add_argument("--ortho-scale", type=float, default=None,
                     help="pin the shared ortho_scale instead of solving it: one recorded "
                          "number a whole ROSTER renders on, so relative character heights "
                          "survive into the sheet. Used verbatim; --height-frac does not "
                          "participate. Requires --ortho (S05)")
-    ap.add_argument("--set", action="append", default=None,
-                    help="owned 3D set/prop GLB as non-deforming scenery (F-bfac5ade). "
+    ap.add_argument("--set", action="append", default=None,  # F-bfac5ade
+                    help="owned 3D set/prop GLB as non-deforming scenery. "
                          "Appendable; excluded from ortho framing solve; recorded in "
                          "turnaround provenance")
-    ap.add_argument("--engine", default="eevee", choices=("eevee", "cycles"),
-                    help="eevee (default) or cycles (F-787129aa)")
+    ap.add_argument("--engine", default="eevee", choices=("eevee", "cycles"),  # F-787129aa
+                    help="eevee (default) or cycles")
     a = ap.parse_args(argv)
     require_roster_pin(a)
     if not a.roster and not a.glb:

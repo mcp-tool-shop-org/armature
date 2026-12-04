@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 """build_routes_payload — owned spend-path dispatcher and route catalog CLI.
 
-    python tools/build_routes_payload.py list
-    python tools/build_routes_payload.py show E10
-    python tools/build_routes_payload.py dispatch E10 -- --out=... --uploads=...
-    python tools/build_routes_payload.py admit -- --saved=... --api=... --seeds=... --out=...
-    python tools/build_routes_payload.py fetch -- --dump=... --run=... --route=i2v
+    <venv-python> tools/build_routes_payload.py list
+    <venv-python> tools/build_routes_payload.py show E10
+    <venv-python> tools/build_routes_payload.py dispatch E10 -- --out=... --uploads=...
+    <venv-python> tools/build_routes_payload.py admit -- --saved=... --api=... --seeds=... --out=...
+    <venv-python> tools/build_routes_payload.py fetch -- --dump=... --run=... --record=...
+    <venv-python> tools/build_routes_payload.py fetch --t2v -- --dump=... --out=...
 
 Wave 35, F-dfbc5d79 / F-fb6e1577. The nine builders + gate_saved_graph + two fetchers
 had no owned umbrella that lists or forwards them. This CLI reads specs/routes.json and
@@ -63,7 +64,7 @@ def load_catalog(path=None):
     return doc
 
 
-def find_route(doc, route_id):
+def find_route(doc, route_id, *, catalog_path=None):
     """Return the route object for `route_id`, or raise."""
     rid = "" if route_id is None else str(route_id)
     for row in doc["routes"]:
@@ -71,10 +72,11 @@ def find_route(doc, route_id):
             return row
     known = sorted(r["id"] for r in doc["routes"]
                    if isinstance(r, dict) and isinstance(r.get("id"), str) and r["id"])
+    searched = str(catalog_path) if catalog_path else "specs/routes.json"
     raise RoutesGate(
-        f"route {rid!r} is not in {ROUTES_CATALOG}. Known: {known}",
+        f"route {rid!r} is not in {searched}. Known: {known}",
         {"gate": "ROUTES", "andon": "RoutesGate", "clause": "unknown_route",
-         "route": rid, "known": known})
+         "route": rid, "known": known, "catalog": searched})
 
 
 def cmd_list(args):
@@ -101,7 +103,7 @@ def cmd_list(args):
 
 def cmd_show(args):
     doc = load_catalog(args.catalog)
-    row = find_route(doc, args.route)
+    row = find_route(doc, args.route, catalog_path=args.catalog or "specs/routes.json")
     print("ROUTES_SHOW_OK " + json.dumps(row, ensure_ascii=False, allow_nan=False))
     return 0
 
@@ -164,7 +166,7 @@ def _forward(script_rel, forward_argv, *, dry_run=False, timeout=DEFAULT_FORWARD
 
 def cmd_dispatch(args):
     doc = load_catalog(args.catalog)
-    row = find_route(doc, args.route)
+    row = find_route(doc, args.route, catalog_path=args.catalog or "specs/routes.json")
     if row.get("status") == "narrative-only":
         raise RoutesGate(
             f"route {args.route!r} is narrative-only (no owned builder). See "
@@ -210,7 +212,7 @@ def cmd_admit(args):
     injected = {}
     if route_id:
         doc = load_catalog(args.catalog)
-        row = find_route(doc, route_id)
+        row = find_route(doc, route_id, catalog_path=args.catalog or "specs/routes.json")
         admission = row.get("admission") if isinstance(row.get("admission"), dict) else {}
         if (admission.get("experiment") is not None
                 and not _has_flag(forward, "experiment")
@@ -230,10 +232,11 @@ def cmd_admit(args):
 
 
 def cmd_fetch(args):
-    # Default to fetch_run; operator may pass --route=t2v which refuses toward fetch_t2v.
+    # Default to fetch_run; --t2v (before or after --) forwards to fetch_t2v_run.
     tool = "fetch_run.py"
     forward = list(args.forward or [])
-    if any(a == "--t2v" or a.startswith("--t2v=") for a in forward):
+    if bool(getattr(args, "t2v", False)) or any(
+            a == "--t2v" or a.startswith("--t2v=") for a in forward):
         tool = "fetch_t2v_run.py"
         forward = [a for a in forward if a != "--t2v" and not a.startswith("--t2v=")]
     return _forward(tool, forward, dry_run=args.dry_run,
@@ -261,26 +264,33 @@ def cmd_ledger(args):
 
 
 def main(argv=None):
+    # Wave 35 umbrella CLI; Wave 37 F-966d9a73 admit defaults.
     ap = argparse.ArgumentParser(
         description=(
             "List and dispatch the owned spend-path CLIs from specs/routes.json. "
             "Submits nothing; forwarded tools keep their own gates and dry-run paths."),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
-            "ROUTE: the owned umbrella for builders / admit / fetch (wave 35).\n"
+            "ROUTE: the owned umbrella for builders / admit / fetch.\n"
             "\n"
             "WHAT A REFUSAL COSTS: nothing but your time; this tool never posts."))
     ap.add_argument("--catalog", default=None,
-                    help=f"routes catalog JSON (default: {ROUTES_CATALOG})")
+                    help="routes catalog JSON (default: specs/routes.json)")
     sub = ap.add_subparsers(dest="cmd", required=True,
                             metavar="{list,show,dispatch,admit,fetch,ledger}")
 
-    p = sub.add_parser("list", help="print every catalog row")
+    p = sub.add_parser(
+        "list",
+        help="print every catalog row",
+        description="List routes declared in specs/routes.json (pass --live-only for executable routes).")
     p.add_argument("--live-only", action="store_true",
                    help="omit narrative-only and tool rows")
     p.set_defaults(func=cmd_list)
 
-    p = sub.add_parser("show", help="print one catalog row")
+    p = sub.add_parser(
+        "show",
+        help="print one catalog row",
+        description="Print the full catalog entry for one route id from specs/routes.json.")
     p.add_argument("route", help="route id (E08, E10, assembly, admit, …)")
     p.set_defaults(func=cmd_show)
 
@@ -302,8 +312,8 @@ def main(argv=None):
         "admit",
         help="forward to gate_saved_graph (optional --route injects admission defaults)",
         description="Forward to gate_saved_graph. Optional --route=E13 applies "
-                    "catalog admission.experiment/stage when those flags are omitted "
-                    "(wave 37, F-966d9a73). Keep `admit -- --saved=...` working.")
+                    "catalog admission.experiment/stage when those flags are omitted. "
+                    "Keep `admit -- --saved=...` working.")
     p.add_argument("--dry-run", action="store_true",
                    help="print the command that would run; do not exec")
     p.add_argument("--timeout", type=int, default=DEFAULT_FORWARD_TIMEOUT_S,
@@ -315,7 +325,13 @@ def main(argv=None):
                    help="args after -- passed to gate_saved_graph")
     p.set_defaults(func=cmd_admit)
 
-    p = sub.add_parser("fetch", help="forward to fetch_run (or fetch_t2v_run with --t2v)")
+    p = sub.add_parser(
+        "fetch",
+        help="forward to fetch_run (or fetch_t2v_run with --t2v)",
+        description="Forward to fetch_run.py by default, or fetch_t2v_run.py when "
+                    "--t2v is passed (before or after --).")
+    p.add_argument("--t2v", action="store_true",
+                   help="forward to fetch_t2v_run.py (Gate ORDER retrieval) instead of fetch_run.py")
     p.add_argument("--dry-run", action="store_true",
                    help="print the command that would run; do not exec")
     p.add_argument("--timeout", type=int, default=DEFAULT_FORWARD_TIMEOUT_S,
@@ -327,7 +343,9 @@ def main(argv=None):
     p = sub.add_parser(
         "ledger",
         help="show spend-ledger remaining against ceiling.submissions / per_arm "
-             "(read-only; never POSTs)")
+             "(read-only; never POSTs)",
+        description="Read-only spend-ledger summary against ceiling.submissions and "
+                    "ceiling.per_arm; never POSTs and never writes.")
     p.add_argument("--seeds", required=True,
                    help="committed seed registration declaring ceiling.*")
     p.add_argument("--ledger", default=None,

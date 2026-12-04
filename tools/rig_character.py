@@ -623,14 +623,14 @@ ARGUMENTS = (
     ("--envelope-radii", "|".join(ENVELOPE_RADII), False,
      "where envelope radii come from (default \"measured\"). Read only when "
      "--binding=envelope|hand, and therefore only on --mode=full"),
+    # F-30f9bf58 (--hand-mode), F-ce65f941 / F-0f3723ca (--pipeline).
     ("--hand-mode", "|".join(HAND_MODES), False,
      "mitten (default) keeps the 22-bone sitelist; articulated adds sitelist.HAND_CHAIN "
-     "finger bones plus toe.L/toe.R so finger/toe verts can carry named deform groups "
-     "(F-30f9bf58)"),
+     "finger bones plus toe.L/toe.R so finger/toe verts can carry named deform groups"),
     ("--pipeline", "repair-bind|retopo-bake-bind", False,
-     "write a stage_manifest.json sequencing a named live arm (F-ce65f941 / F-0f3723ca): "
+     "write a stage_manifest.json sequencing a named live arm: "
      "repair-bind (default when set) or retopo-bake-bind (rig_retopo -> rig_bake -> "
-     "rig_character). Empty keeps today's tribal multi-tool path"),
+     "rig_character). Empty keeps today's multi-tool path"),
     ("--repaired-from", "<path>", False,
      "optional path of the pre-repair / pre-retopo GLB when --pipeline is set; "
      "provenance only"),
@@ -1895,11 +1895,19 @@ def run_skeleton(args, out_dir, source_sha, started):
     clause is NOT YET RUN by design, not by omission.
     """
     hm = args.get("hand_mode") or "mitten"
+    print(
+        f"rig_character skeleton pass 1/2 (determinism-probe) on "
+        f"{os.path.basename(args['glb'])}  elapsed {time.time() - started:.1f}s",
+        file=sys.stderr, flush=True)
     first = build_pass(args["glb"], args["name"], args["bands"], "determinism-probe",
                        bind=False, hand_mode=hm)
     fp_first, offsets_first = first["fingerprint"], first["offset_table"]
     del first
 
+    print(
+        f"rig_character skeleton pass 2/2 (kept) on "
+        f"{os.path.basename(args['glb'])}  elapsed {time.time() - started:.1f}s",
+        file=sys.stderr, flush=True)
     ctx = build_pass(args["glb"], args["name"], args["bands"], "kept", bind=False,
                      hand_mode=hm)
     gate_d = unbound_determinism_record(
@@ -2019,6 +2027,10 @@ def main():
     source_sha = sha256_file(args["glb"])
 
     if args["measure_only"]:
+        print(
+            f"rig_character measure 1/1 on {os.path.basename(args['glb'])}  "
+            f"elapsed {time.time() - started:.1f}s",
+            file=sys.stderr, flush=True)
         # The binding the CLI declares (`--binding`, default "rigid"), stated rather than
         # left to a default. This call used to pass four positional arguments and let
         # `bind` fall through to `True`, which `apply_binding` refuses by design.
@@ -2082,12 +2094,20 @@ def main():
     # Two full builds from the same input. The second is the one kept; Gate D compares.
     mode = args["binding"]
     hm = args.get("hand_mode") or "mitten"
+    print(
+        f"rig_character full pass 1/2 (determinism-probe, bind={mode}) on "
+        f"{os.path.basename(args['glb'])}  elapsed {time.time() - started:.1f}s",
+        file=sys.stderr, flush=True)
     first = build_pass(args["glb"], args["name"], args["bands"], "determinism-probe",
                        bind=mode, envelope_radii=args["envelope_radii"], hand_mode=hm)
     fp_first = first["fingerprint"]
     gate_p_first = first["gate_p"]
     del first
 
+    print(
+        f"rig_character full pass 2/2 (kept, bind={mode}) on "
+        f"{os.path.basename(args['glb'])}  elapsed {time.time() - started:.1f}s",
+        file=sys.stderr, flush=True)
     ctx = build_pass(args["glb"], args["name"], args["bands"], "kept", bind=mode,
                      envelope_radii=args["envelope_radii"], hand_mode=hm)
     gate_d = unbound_determinism_record(
@@ -2175,6 +2195,12 @@ def main():
             glb=args["glb"], out_dir=out_dir,
             repaired_from=args.get("repaired_from"),
             pipeline=args.get("pipeline"))
+        for s_idx, s_name in enumerate(stage["stages"], 1):
+            print(
+                f"rig_character pipeline {args['pipeline']} stage "
+                f"{s_idx}/{len(stage['stages'])} ({s_name})  "
+                f"elapsed {time.time() - started:.1f}s",
+                file=sys.stderr, flush=True)
         stage_path = os.path.join(out_dir, "stage_manifest.json")
         with open(stage_path, "w", encoding="utf-8") as fh:
             json.dump(stage, fh, indent=2)

@@ -1,10 +1,13 @@
-"""rig_sheet_compose — assemble the panels `make_rig_sheet.py` rendered into the sheet.
+"""rig_sheet_compose — assemble legacy 3-row rig-sheet panels into a single sheet PNG.
 
-    <venv-python> tools\\rig_sheet_compose.py <out-dir>/panels.json
+    <venv-python> tools/rig_sheet_compose.py <out-dir>/panels.json
 
-Separate from the renderer because Blender's bundled Python carries no PIL. The renderer
-writes `panels.json`; this reads it and composites. Nothing irreversible waits on this step,
-which is why a two-step is acceptable here and would not be for a gate.
+Separate from the renderer because Blender's bundled Python carries no PIL. Composes the
+legacy `geometry` / `full` / `views` / `arc` / `insets` `panels.json` layout; current
+`make_rig_sheet.py` (and `make_skeleton_sheet.py` / `make_binding_sheet.py` /
+`make_parts_sheet.py`) emits the generic `rows` schema consumed by `tools/sheet_compose.py`.
+Nothing irreversible waits on this step, which is why a two-step is acceptable here and
+would not be for a gate.
 
 **Panels are pasted at their rendered size and never resampled.** Every camera in a row
 shares one orthographic scale, so a millimetre of character is the same number of pixels in
@@ -139,14 +142,40 @@ def over(body_path, bones_path, alpha=0.92):
     return Image.alpha_composite(a, b).convert("RGB")
 
 
+def help_text():
+    """`--help` output for rig_sheet_compose (F-26d788b8 / F-f31fc12f)."""
+    headline = ((__doc__ or "").strip().splitlines() or [None])[0]
+    return "\n".join([
+        "usage: <venv-python> tools/rig_sheet_compose.py <out-dir>/panels.json",
+        "",
+        headline,
+        "",
+        "arguments:",
+        "  <panels.json>  legacy 3-row panels document (geometry/full/views/arc/insets/out).",
+        "                 For rows-schema panels.json (from make_rig_sheet.py), run",
+        "                 `<venv-python> tools/sheet_compose.py <out-dir>/panels.json`.",
+    ])
+
+
 def gate_spec(argv):
     """ANDON - the panels document named on the command line exists and is this one."""
+    tail = [str(t) for t in argv[1:]]
+    if any(t in ("--help", "-h") for t in tail):
+        print(help_text())
+        raise SystemExit(0)
     if len(argv) < 2 or not str(argv[1]).strip():
         raise RigSheetComposeError(
-            "rig_sheet_compose takes the panels document `make_rig_sheet` wrote: "
-            "`<venv-python> tools/rig_sheet_compose.py <out-dir>/panels.json`",
+            "rig_sheet_compose takes one legacy panels.json path: "
+            "`<venv-python> tools/rig_sheet_compose.py <out-dir>/panels.json` "
+            "(for rows-schema panels.json from make_rig_sheet.py, use `tools/sheet_compose.py`)",
             {"gate": "ARGS", "andon": "RigSheetComposeError",
-             "clause": "panels_document_not_named", "argv": [str(t) for t in argv[1:]]})
+             "clause": "panels_document_not_named", "argv": tail})
+    if len(argv) > 2:
+        raise RigSheetComposeError(
+            f"rig_sheet_compose takes a single <panels.json> path; got {len(tail)} "
+            f"arguments ({tail!r})",
+            {"gate": "ARGS", "andon": "RigSheetComposeError",
+             "clause": "unexpected_extra_arguments", "argv": tail})
     path = str(argv[1])
     if not os.path.isfile(path):
         raise RigSheetComposeError(
@@ -164,14 +193,22 @@ def gate_spec(argv):
              "file": path, "type": type(spec).__name__})
     absent = [k for k in REQUIRED_SPEC_KEYS if k not in spec]
     if absent:
+        rows_hint = (
+            " `rows` is present — `make_rig_sheet.py` emits the generic `rows` schema "
+            "composed by `<venv-python> tools/sheet_compose.py <panels.json>`."
+            if "rows" in spec else
+            " For `rows`-schema panels.json (emitted by `make_rig_sheet.py`), run "
+            "`<venv-python> tools/sheet_compose.py <panels.json>`."
+        )
         raise RigSheetComposeError(
             f"{path} carries no {', '.join(absent)}; every one is read by a bare subscript "
             f"below, and a KeyError names one word and neither the document nor the step "
-            f"that wrote it",
+            f"that wrote it.{rows_hint}",
             {"gate": "INPUT", "andon": "RigSheetComposeError",
              "clause": "panels_document_is_missing_a_key",
              "file": path, "missing": absent,
-             "expected_keys": list(REQUIRED_SPEC_KEYS), "given": sorted(spec)})
+             "expected_keys": list(REQUIRED_SPEC_KEYS), "given": sorted(spec),
+             "compose_tool_for_rows_schema": "tools/sheet_compose.py"})
     return spec
 
 

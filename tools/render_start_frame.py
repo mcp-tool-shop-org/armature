@@ -428,10 +428,10 @@ def parse_args(argv=None):
                     help="which frame of the action to stage, 0-based (argparse eats "
                          "leading minus signs: pass flags as --flag=value). Ignored when "
                          "--frames is set; used as the first index with --end-frame")
-    ap.add_argument("--frames", default=None,
+    ap.add_argument("--frames", default=None,  # F-d7f9fed5
                     help="FLF2V pair as `i,j` (0-based). Stages BOTH indices in one "
                          "session under one lighting/framing/composite lock and writes a "
-                         "`pair` block in provenance (F-d7f9fed5). Refuses when i == j")
+                         "`pair` block in provenance. Refuses when i == j")
     ap.add_argument("--end-frame", type=int, default=None,
                     help="alternate FLF2V spelling: pair (--frame, --end-frame). Refuses "
                          "when equal to --frame")
@@ -471,22 +471,22 @@ def parse_args(argv=None):
                          "LIGHTS the scene, so the plate is the only thing that changes")
     ap.add_argument("--plate-why", default=None,
                     help="one sentence, into the provenance, on why THIS plate")
-    ap.add_argument("--camera-path", default=None,
-                    help="optional keyframed orbit JSON (F-82f88f23); default solve_camera")
-    ap.add_argument("--set", action="append", default=None,
-                    help="owned 3D set/prop GLB imported as non-deforming scenery "
-                         "(F-91411b51). Appendable. Excluded from subject framing solve; "
+    ap.add_argument("--camera-path", default=None,  # F-82f88f23
+                    help="optional keyframed orbit JSON; default solve_camera")
+    ap.add_argument("--set", action="append", default=None,  # F-91411b51
+                    help="owned 3D set/prop GLB imported as non-deforming scenery. "
+                         "Appendable. Excluded from subject framing solve; "
                          "included in the render. --plate remains the 2D fallback")
-    ap.add_argument("--engine", default="eevee", choices=ENGINE_CHOICES,
-                    help="eevee (default, control speed) or cycles (opt-in beauty; "
-                         "F-787129aa)")
-    ap.add_argument("--mode", default="start", choices=START_MODES,
+    ap.add_argument("--engine", default="eevee", choices=ENGINE_CHOICES,  # F-787129aa
+                    help="eevee (default, control speed) or cycles (opt-in beauty "
+                         "renderer)")
+    ap.add_argument("--mode", default="start", choices=START_MODES,  # F-d9a334e8
                     help="start (default FLF/conditioning plate) or beauty (identity "
-                         "reference master; F-d9a334e8). beauty defaults framing toward "
+                         "reference master). beauty defaults framing toward "
                          "the superseded render_reference recipe")
-    ap.add_argument("--hdri", default=None,
-                    help="EXR/HDR world environment replacing the default two studio suns "
-                         "(F-ff605a1f). Licence-row required when the file is external; "
+    ap.add_argument("--hdri", default=None,  # F-ff605a1f
+                    help="EXR/HDR world environment replacing the default two studio suns. "
+                         "Licence-row required when the file is external; "
                          "studio suns remain the default when unset")
     ap.add_argument("--hdri-licence-row", default=None,
                     help="license-map.md row id for --hdri; recorded in provenance")

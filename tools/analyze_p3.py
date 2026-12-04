@@ -226,15 +226,32 @@ def analyze(run_dir):
     }
 
 
+def help_text():
+    """`--help` output for analyze_p3 (F-f31fc12f)."""
+    headline = ((__doc__ or "").strip().splitlines() or [None])[0]
+    return "\n".join([
+        "usage: <venv-python> tools/analyze_p3.py --run=<run dir> [--out=<p3_sign.json>]",
+        "",
+        headline,
+        "",
+        "arguments:",
+        "  --run=<dir>   stage_render run directory holding manifest.json and depth/mask PNGs",
+        "  --out=<path>  optional JSON path where the full P3 sign report is written",
+    ])
+
+
 def main(argv=None):
-    argv = argv if argv is not None else sys.argv[1:]
+    argv = list(argv if argv is not None else sys.argv[1:])
+    if any(t in ("--help", "-h") for t in argv):
+        print(help_text())
+        raise SystemExit(0)
     # The refusal `make_sheet.parse_argv` carries, called rather than copied: two
     # hand-rolled parsers, one implementation, and both name the flag they wanted.
     # `--out` stays OPTIONAL here (the tool prints its P3_SIGN summary either way and only
     # writes the record when asked) -- the refusal added is the one for a MISSING --run and
     # for a token that is not `--key=value`, not a new requirement.
-    args = parse_argv(argv, required=("run",), optional=("out",), tool="analyze_p3",
-                      exc=AnalyzeP3Error)
+    args = parse_argv(argv, required=("run",), optional=("out",), help_fn=help_text,
+                      tool="analyze_p3", exc=AnalyzeP3Error)
     report = analyze(args["run"])
     if "out" in args:
         os.makedirs(os.path.dirname(os.path.abspath(args["out"])), exist_ok=True)

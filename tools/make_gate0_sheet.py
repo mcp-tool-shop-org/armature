@@ -399,20 +399,20 @@ def main(argv=None):
                          "route did not submit")
     # F-e2e302b5: Gate 0 is the sheet that must exist before any number is quoted; the
     # numbers themselves had no slot on it. Same loader conventions as startframe.
-    ap.add_argument("--measurements", default=None,
+    ap.add_argument("--measurements", default=None,  # F-e2e302b5
                     help="a measure_clip record; headline diagnostics print under "
-                         "provenance, labelled as diagnostics that gate nothing "
-                         "(F-e2e302b5)")
-    ap.add_argument("--tracking", default=None,
+                         "provenance, labelled as diagnostics that gate "
+                         "nothing")
+    ap.add_argument("--tracking", default=None,  # F-e2e302b5
                     help="optional measure_tracking.json; contributes the r= line beside "
-                         "--measurements (F-e2e302b5)")
-    ap.add_argument("--floor", default=None,
+                         "--measurements")
+    ap.add_argument("--floor", default=None,  # F-79c25d9e
                     help="optional floor.json / seed_spread.json; prints under provenance "
-                         "via sheet_compose.diagnostic_lines (F-79c25d9e)")
-    ap.add_argument("--smoothness", default=None,
-                    help="optional measure_smoothness.json; diagnostic only (F-79c25d9e)")
-    ap.add_argument("--lift", default=None,
-                    help="optional measure_lift.json; diagnostic only (F-79c25d9e)")
+                         "via sheet_compose.diagnostic_lines")
+    ap.add_argument("--smoothness", default=None,  # F-79c25d9e
+                    help="optional measure_smoothness.json; diagnostic only")
+    ap.add_argument("--lift", default=None,  # F-79c25d9e
+                    help="optional measure_lift.json; diagnostic only")
     a = ap.parse_args(argv)
 
     with open(a.meta, encoding="utf-8") as fh:

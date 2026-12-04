@@ -180,10 +180,10 @@ def parse_args():
                    help="replace this run's own files where --out already holds them "
                         "from an earlier run. WITHOUT it the run REFUSES rather than "
                         "overwriting, by name, before the output directory is touched")
-    p.add_argument("--camera-path", default=None,
+    p.add_argument("--camera-path", default=None,  # F-813d7a7f
                    help="optional keyframed orbit JSON (framing.normalize_camera_keys); "
-                        "reuses render_performer.load_camera_path / sample_camera_at "
-                        "(F-813d7a7f). Default: this tool's hard-coded preview orbits")
+                        "reuses render_performer.load_camera_path / sample_camera_at. "
+                        "Default: this tool's hard-coded preview orbits")
     p.add_argument("--name", required=True,
                    help="ONE path component — it is pasted into every written "
                         "filename, so a separator, an absolute path or a dot name "

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """project_pose_keypoints — the rig's AAPose-20 keypoints, per frame, in pixels.
 
-    python tools\\project_pose_keypoints.py --motion=<lifted_ema.motion.json>
+    <venv-python> tools/project_pose_keypoints.py --motion=<lifted_ema.motion.json>
            --manifest=<rig_manifest.json> --out=<dir> [--width=832 --height=480]
            [--camera-json=<a prior camera record>]
 

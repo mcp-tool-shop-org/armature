@@ -1,10 +1,10 @@
 #!/usr/bin/env python
-"""upload_assets — author the --uploads map six builders already require.
+"""build_uploads_payload — author the --uploads map six builders already require.
 
-    <venv-python> tools\\upload_assets.py --route=i2v --start-frame=<start.png> \\
+    <venv-python> tools/build_uploads_payload.py --route=i2v --start-frame=<start.png> \\
         --out=<uploads.json> --dry-run
 
-    <venv-python> tools\\upload_assets.py --route=assembly --frames-dir=<dir> \\
+    <venv-python> tools/build_uploads_payload.py --route=assembly --frames-dir=<dir> \\
         --out=<uploads.json> --dry-run
 
 Six builders declare `--uploads` and none authored that map in-repo (wave 34,
@@ -175,6 +175,8 @@ def resolve_name(path, *, dry_run, base_url, api_key):
 
 
 def build_map(a):
+    import time
+
     clean_base = _require_https_base_url(a.base_url)
     dry = bool(a.dry_run)
     key_env = a.api_key_env
@@ -197,15 +199,37 @@ def build_map(a):
     uploads = {}
     meta = {"route": route, "dry_run": dry, "tool": "upload_assets",
             "tool_version": TOOL_VERSION, "files": {}}
+    started = time.monotonic()
+    progress_state = {"uploaded": 0, "planned": 0}
 
-    def one(local_key, path):
+    def _upload_one(local_key, path):
+        planned = progress_state["planned"]
+        done_before = progress_state["uploaded"]
+        bound_s = max(1, planned) * DEFAULT_UPLOAD_TIMEOUT_S
         if not path or not os.path.isfile(path):
             raise UploadGate(
-                f"route {route!r} needs file for `{local_key}` at {path!r}",
+                f"route {route!r} needs file for `{local_key}` at {path!r} "
+                f"({done_before}/{planned} prior file(s) already uploaded)",
                 {"gate": "UPLOAD", "andon": "UploadGate",
                  "clause": "asset_missing", "key": local_key,
-                 "path": path})
-        name = resolve_name(path, dry_run=dry, base_url=clean_base, api_key=api_key)
+                 "path": path, "uploaded_count": done_before,
+                 "planned_count": planned})
+        try:
+            name = resolve_name(path, dry_run=dry, base_url=clean_base, api_key=api_key)
+        except UploadGate as exc:
+            ev = dict(exc.evidence or {})
+            ev["uploaded_count"] = done_before
+            ev["planned_count"] = planned
+            raise UploadGate(
+                f"{exc} ({done_before}/{planned} prior file(s) already uploaded)",
+                ev) from exc
+        progress_state["uploaded"] += 1
+        done_now = progress_state["uploaded"]
+        elapsed = time.monotonic() - started
+        print(
+            f"build_uploads_payload upload {done_now}/{planned}  "
+            f"elapsed {elapsed:.1f}s  bound {bound_s}s -> {os.path.basename(path)}",
+            file=sys.stderr, flush=True)
         uploads[local_key] = name
         meta["files"][local_key] = {
             "path": os.path.abspath(path),
@@ -216,16 +240,19 @@ def build_map(a):
         return name
 
     if route in ("i2v", "camera_i2v"):
-        one("start_frame", a.start_frame)
+        progress_state["planned"] = 1
+        _upload_one("start_frame", a.start_frame)
     elif route == "animate":
-        one("reference", a.reference)
-        one("pose_pack", a.pose_pack)
         if a.pose_frames is None:
             raise UploadGate(
                 "--pose-frames is required for --route=animate (integer frame count "
                 "checked against the shot length by build_animate_payload)",
                 {"gate": "UPLOAD", "andon": "UploadGate",
-                 "clause": "pose_frames_missing"})
+                 "clause": "pose_frames_missing",
+                 "uploaded_count": 0, "planned_count": 2})
+        progress_state["planned"] = 2
+        _upload_one("reference", a.reference)
+        _upload_one("pose_pack", a.pose_pack)
         uploads["pose_frames"] = int(a.pose_frames)
         meta["files"]["pose_frames"] = {"value": int(a.pose_frames)}
     elif route in ("assembly", "cascade", "r2v_a2"):
@@ -234,17 +261,11 @@ def build_map(a):
                 f"--frames-dir is required for --route={route}",
                 {"gate": "UPLOAD", "andon": "UploadGate",
                  "clause": "frames_dir_required", "route": route})
-        for name in list_frame_files(a.frames_dir):
+        frame_names = list_frame_files(a.frames_dir)
+        progress_state["planned"] = len(frame_names)
+        for name in frame_names:
             path = os.path.join(a.frames_dir, name)
-            server = resolve_name(
-                path, dry_run=dry, base_url=clean_base, api_key=api_key)
-            uploads[name] = server
-            meta["files"][name] = {
-                "path": os.path.abspath(path),
-                "sha256": file_sha256(path),
-                "server_name": server,
-                "bytes": os.path.getsize(path),
-            }
+            _upload_one(name, path)
         # Validate the key shape the builders will re-check.
         frame_order(uploads)
     else:
@@ -270,9 +291,10 @@ def main(argv=None):
             "names them."))
     ap.add_argument("--route", required=True, choices=ROUTES,
                     help="which builder schema to emit")
+    # Wave 37, F-7bdf1b38: refuse existing --out unless --overwrite is passed.
     ap.add_argument("--out", required=True,
                     help="path of the uploads JSON this tool writes; an existing file is "
-                         "refused unless --overwrite is passed (wave 37, F-7bdf1b38)")
+                         "refused unless --overwrite is passed")
     ap.add_argument("--overwrite", action="store_true",
                     help="replace an existing uploads map at --out. Without it a re-author "
                          "refuses by name (`output_already_exists`)")

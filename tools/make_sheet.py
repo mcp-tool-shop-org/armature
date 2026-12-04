@@ -52,7 +52,27 @@ class MakeSheetError(ArmatureError):
     """
 
 
-def parse_argv(argv, *, required, optional=(), tool="make_sheet", exc=None):
+def help_text():
+    """`--help` output for make_sheet (F-26d788b8 / F-f31fc12f)."""
+    headline = ((__doc__ or "").strip().splitlines() or [None])[0]
+    return "\n".join([
+        "usage: <venv-python> tools/make_sheet.py --run=<run dir> --out=<sheet.png> "
+        "[--frames=0,8,16,24] [--channels=depth,mask]",
+        "       <venv-python> tools/make_sheet.py --dailies-manifest=<run.json|run.toml>",
+        "",
+        headline,
+        "",
+        "arguments:",
+        "  --run=<dir>                  stage_render run directory holding manifest.json",
+        "  --out=<sheet.png>            output PNG path for the control-stack sheet",
+        "  --frames=0,8,16,24           optional comma-separated frame indices to sample",
+        "  --channels=depth,mask        optional comma-separated channel directory names",
+        "  --dailies-manifest=<path>    standalone run.json/run.toml orchestrating Gate 0 + dailies",
+    ])
+
+
+def parse_argv(argv, *, required, optional=(), also_known=(), help_fn=None,
+               tool="make_sheet", exc=None):
     """`--key=value` tokens into a dict, refusing by NAME rather than by KeyError.
 
     ONE implementation for the two hand-rolled parsers in this domain (`make_sheet` and
@@ -60,7 +80,12 @@ def parse_argv(argv, *, required, optional=(), tool="make_sheet", exc=None):
     is not `--key=value` names itself, and a missing required flag names the flag.
     """
     exc = exc or MakeSheetError
+    if help_fn is not None and any(t in ("--help", "-h") for t in argv):
+        print(help_fn())
+        raise SystemExit(0)
     known = set(required) | set(optional)
+    advertised = sorted(known | set(also_known))
+    andon = exc.__name__
     args = {}
     for token in argv:
         if not token.startswith("--") or "=" not in token:
@@ -68,22 +93,35 @@ def parse_argv(argv, *, required, optional=(), tool="make_sheet", exc=None):
                 f"{tool}: expected --key=value, got {token!r}; a token that lost its "
                 f"leading dashes registers a key nobody asked for and the refusal below "
                 f"then names the wrong thing",
-                {"gate": "ARGV", "tool": tool, "token": token, "argv": list(argv),
-                 "known_flags": sorted(known)})
+                {"gate": "ARGV", "andon": andon, "clause": "not_a_flag",
+                 "tool": tool, "token": token, "argv": list(argv),
+                 "known_flags": advertised})
         key, _, value = token[2:].partition("=")
         if key not in known:
             raise exc(
                 f"{tool}: unknown flag --{key}; this tool takes "
-                f"{', '.join('--' + k for k in sorted(known))}",
-                {"gate": "ARGV", "tool": tool, "flag": f"--{key}",
-                 "known_flags": sorted(known)})
+                f"{', '.join('--' + k for k in advertised)}",
+                {"gate": "ARGV", "andon": andon, "clause": "unknown_flag",
+                 "tool": tool, "flag": f"--{key}",
+                 "known_flags": advertised})
+        if not value:
+            raise exc(
+                f"{tool}: --{key}= carries no value; supply a non-empty value for --{key}",
+                {"gate": "ARGV", "andon": andon, "clause": "argument_carries_no_value",
+                 "tool": tool, "flag": f"--{key}", "token": token,
+                 "known_flags": advertised})
         args[key] = value
     for name in required:
         if name not in args:
+            extra_note = (
+                f" (or pass {', '.join('--' + k + '=<path>' for k in sorted(also_known))})"
+                if also_known else ""
+            )
             raise exc(
-                f"{tool}: missing --{name}=<value>",
-                {"gate": "ARGV", "tool": tool, "missing": f"--{name}",
-                 "given": sorted(args), "known_flags": sorted(known)})
+                f"{tool}: missing --{name}=<value>{extra_note}",
+                {"gate": "ARGV", "andon": andon, "clause": "missing_required",
+                 "tool": tool, "missing": f"--{name}",
+                 "given": sorted(args), "known_flags": advertised})
     return args
 
 MARGIN = 8
@@ -471,19 +509,39 @@ def run_dailies(manifest_path):
 
 
 def main(argv=None):
-    argv = argv if argv is not None else sys.argv[1:]
+    argv = list(argv if argv is not None else sys.argv[1:])
+    if any(t in ("--help", "-h") for t in argv):
+        print(help_text())
+        raise SystemExit(0)
     # F-ca0f0408: dailies pack from a run manifest (owned stand-in for make_dailies.py).
     dailies = None
+    manifest_tokens = []
     rest = []
     for token in argv:
         path = _manifest_path(token)
         if path is not None:
             dailies = path
+            manifest_tokens.append(token)
         else:
             rest.append(token)
     if dailies is not None:
+        if not dailies.strip():
+            raise MakeSheetError(
+                "make_sheet: --dailies-manifest= carries no value; supply a run.json/run.toml path",
+                {"gate": "ARGV", "andon": "MakeSheetError",
+                 "clause": "argument_carries_no_value", "tool": "make_sheet",
+                 "flag": "--dailies-manifest"})
+        if rest or len(manifest_tokens) > 1:
+            extra = rest if rest else manifest_tokens[1:]
+            raise MakeSheetError(
+                f"make_sheet: --dailies-manifest runs standalone and accepts no extra "
+                f"arguments (got {extra!r})",
+                {"gate": "ARGV", "andon": "MakeSheetError",
+                 "clause": "dailies_manifest_extra_arguments", "tool": "make_sheet",
+                 "extra": list(extra), "argv": list(argv)})
         return run_dailies(dailies)
-    args = parse_argv(rest, required=("run", "out"), optional=("frames", "channels"))
+    args = parse_argv(rest, required=("run", "out"), optional=("frames", "channels"),
+                      also_known=("dailies-manifest",), help_fn=help_text)
     frames = None
     if args.get("frames"):
         frames = []

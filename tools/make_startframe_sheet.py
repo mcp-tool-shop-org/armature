@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""make_startframe_sheet — Gate 0 for a route whose only conditioning is one image.
 
-    python tools\make_startframe_sheet.py --start=<start_frame.png>
+    <venv-python> tools/make_startframe_sheet.py --start=<start_frame.png>
            --frames=<lossless dir> --meta=<payload record.json> --out=<sheet.png>
            [--at=0,8,16,32,48,64] [--measurements=<measure_clip.json>] [--prompt-id=...]
 

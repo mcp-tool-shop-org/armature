@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""pack_pose_webp — the pose-stick frames as ONE lossless animated WebP.
+"""pack_pose_pack — the pose-stick frames as ONE lossless animated WebP.
 
-    python tools\\pack_pose_webp.py --frames=<sticks dir> --out=<dir> [--fps=16]
+    <venv-python> tools/pack_pose_pack.py --frames=<sticks dir> --out=<dir> [--fps=16]
 
 **Why this bridge instead of N x LoadImage.** E02's bridge was 33 `LoadImage` nodes into a
 `BatchImagesNode`, and it works. At 65 frames on a hosted session it is 65 minted upload
@@ -89,17 +89,17 @@ MIN_FPS_EXCLUSIVE = 0
 
 
 def parse_args(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = argparse.ArgumentParser(  # F-e4e327b1
         description="pack the pose-stick frames into ONE lossless animated file, the "
                     "single artefact the pose route uploads. --from-motion + --manifest "
-                    "runs project→render→pack in-process (F-e4e327b1)",
+                    "runs project→render→pack in-process",
         epilog=HALT_EPILOG)
     ap.add_argument("--frames", default=None, help="directory of NNNNN.png stick frames "
                                                    "(required unless --from-motion)")
-    ap.add_argument("--from-motion", default=None,
+    ap.add_argument("--from-motion", default=None,  # F-e4e327b1
                     help="motion record; with --manifest, runs project_pose_keypoints → "
                          "render_pose_sticks → pack in-process and refuses fps/size drift "
-                         "(F-e4e327b1)")
+                         "before writing")
     ap.add_argument("--manifest", default=None,
                     help="rig manifest; required with --from-motion")
     ap.add_argument("--width", type=int, default=832,

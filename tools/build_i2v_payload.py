@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""build_i2v_payload — E11's `WanImageToVideo` graph, built in this repo.
 
-    python tools\build_i2v_payload.py --uploads=<uploads.json> --out=<dir> --subject=PERFORMER --no-canon
+    <venv-python> tools/build_i2v_payload.py --uploads=<uploads.json> --out=<dir> --subject=PERFORMER --no-canon
            --negative-source=<wan22_shared_config.py> --seeds-registry=specs\E11-seeds.json
            --e08-record=<E08-probe-payload-record.json>
            [--seed=2026081231 | --seeds-registry=specs\\E11-seeds.json]
@@ -273,11 +273,11 @@ def parse_args(argv=None):
                     help="E08's committed payload record. The prompt and negative built "
                          "here are compared byte for byte against it and the build halts "
                          "on any drift — 'pinned verbatim' is a measurement, not a claim")
-    build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", default=None,
+    build_opts.add_argument("--seeds", "--seeds-registry", dest="seeds", default=None,  # wave 37, F-49ed6f1d
                     help="the committed seed registration Gate S checks --seed against, and "
                          "the list the default seed is taken from. "
-                         "--seeds-registry is a deprecated alias for one wave "
-                         "(wave 37, F-49ed6f1d)")
+                         "--seeds-registry is a deprecated alias "
+                         "for --seeds")
     build_opts.add_argument("--experiment", default=EXPERIMENT,
                     help="names the output files and the server-side filename prefixes "
                          "(default: %(default)s)")
