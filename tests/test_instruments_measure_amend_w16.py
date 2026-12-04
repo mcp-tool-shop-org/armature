@@ -120,7 +120,8 @@ def test_the_plain_refusal_population_is_the_thirty_this_wave_names():
     # declares no `__init__`, which is the property this census is about — the base's
     # constructor stores what it is passed and a bare-message refusal keeps its honest
     # `"evidence": null`. Nothing left the population. BRANCH-LOCAL.
-    assert len(live) == 35, sorted(live)
+    # Stage C (instruments): 35 -> 36 (+1 measure_clip.ClipMeasureError).
+    assert len(live) == 36, sorted(live)
     assert "make_pick_sheet.PickSheetError" in live
     assert "make_e13_sheet.E13SheetError" in live
     for q in ("make_cast_sheet.CastSheetError", "rig_sheet_compose.RigSheetComposeError",

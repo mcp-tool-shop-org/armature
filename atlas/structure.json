@@ -1977,7 +1977,7 @@
             "test_the_return_walk_does_not_descend_into_a_nested_def",
             "test_the_success_census_goes_RED_on_a_tool_that_prints_the_wrong_prefix"
           ],
-          "hash": "94e096a5355a097d93e078123a5729fc1f41013c105f6894f2395ca60455dbaa",
+          "hash": "8c43ddff7fb5b8a3c7ce52aae74ffcd0ca26b1e7931644e85b844f0b557f41b0",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/build_assembly_payload.py",
@@ -20965,7 +20965,7 @@
             "test_the_stage_render_halt_line_carries_the_flag_of_a_mistyped_token",
             "test_the_zero_raise_site_base_is_gone"
           ],
-          "hash": "dba0cdea71cf3e72f748843f5de268c4a4cf78f6c50d99046b50ae80ee93e48e",
+          "hash": "8c69ad08ee67d7a223ab4a0f63dfacfbce49fc38ad3fdec9020aa1559923152d",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/errors.py",
@@ -49983,7 +49983,7 @@
   ],
   "engine": "1.27.0",
   "generatedFrom": {
-    "commit": "ae8c391d1f6174def48c455d4ee10ca88cea1f59",
+    "commit": "84931e6498b34b919eca2184910fd9bde211061d",
     "tracked": 531
   },
   "landings": [
