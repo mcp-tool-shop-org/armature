@@ -134,7 +134,13 @@ before the tag because a tag is immutable. **v0.2.1 (2026-08-15) was the first t
 `armature_core` on PyPI as `armature-studio` and on npm as `@mcptoolshop/armature-studio`, published
 from the tag by OIDC; **v0.3.0 (2026-08-18)** put a gate in front of the money; **v0.4.0 (2026-09-06)**
 closed a 28-wave health run — 832 findings fixed, one halt contract for every instrument, a suite of
-7,538 tests. *(This section read "nothing ships to a package registry" until v0.2.1; re-measured
-2026-09-06 against the registries and the release list.)* The details, including a
+7,538 tests; and **v0.5.0 (2026-09-07)** landed Stage D visual polish plus the feature pass — the
+sanctioned dry-run / ceiling-gated submitter (`tools/build_submit_payload.py`), installed CLI
+commands (`check`, `modules`, `where`, `gates`, `canon`, `verify`, `spec check`, `donor check`), and
+8,051 passing tests (59 skipped). Subsequent post-v0.5.0 work added Tier A camera / gated DINOv2
+shot diagnostics (`shotdiag`, `tools/measure_shot.py`, `measure_weights`), structured `CONDITIONAL`
+rulings (`by`, `date`, `scope`, `licence_clause`), and licence-gate hardening. *(This section read
+"nothing ships to a package registry" until v0.2.1; re-measured against the registries and release
+list.)* The details, including a
 load-bearing constraint about which workflow filename the release path authenticates, are in
 [docs/publishing.md](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/publishing.md).

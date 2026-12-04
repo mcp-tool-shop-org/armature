@@ -32,6 +32,9 @@ export default defineConfig({
       // downscaled to 32px; it turns to mush, measured).
       favicon: '/favicon.svg',
       head: [
+        { tag: 'meta', attrs: { property: 'og:image', content: 'https://mcp-tool-shop-org.github.io/armature/logo-wide.png' } },
+        { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://mcp-tool-shop-org.github.io/armature/logo-wide.png' } },
         { tag: 'link', attrs: { rel: 'icon', href: '/armature/favicon.ico', sizes: '16x16 32x32 48x48 64x64' } },
         { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/armature/apple-touch-icon.png' } },
       ],

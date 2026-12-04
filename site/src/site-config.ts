@@ -2,16 +2,18 @@ import type { DefaultSiteConfig } from '@mcptoolshop/site-theme';
 
 // Every claim on this page traces to docs/research-grounding.md, docs/license-map.md,
 // docs/ROADMAP.md or README.md in this repo — or it says plainly that it has not been
-// measured. There is no install section because there is nothing to install.
+// measured.
 
 export const config: DefaultSiteConfig = {
   template: 'default',
   title: 'armature — You block the shot. The model shoots it.',
   description:
-    'Stage your character in Blender. Render the control sequence. Let the video model paint the life over it. Fourteen experiments in, the thesis is measured at product level, and every instrument refuses by name.',
+    'Image-to-video with a GLB instead of an image. Spatial previz, control sequences, and gates for video diffusion across film, cutscenes, character performance, and any shot at all — every instrument refuses by name.',
   logoBadge: 'AR',
   brandName: 'armature',
   repoUrl: 'https://github.com/mcp-tool-shop-org/armature',
+  packageUrl: 'https://pypi.org/project/armature-studio/',
+  packageLabel: 'PyPI · armature-studio',
   footerText:
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
@@ -20,10 +22,14 @@ export const config: DefaultSiteConfig = {
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
-      'Stage your character in Blender. Render the control sequence. Let the video model paint the life over it.',
+      'Image-to-video with a GLB instead of an image. Spatial previz, control sequences, and gates for video diffusion across film, cutscenes, character performance, and any shot at all. A game is one consumer, never the boundary.',
     primaryCta: { href: '#where-this-is', label: 'Where this actually is' },
-    secondaryCta: { href: 'handbook/', label: 'Read the handbook' },
-    previews: [],
+    secondaryCta: { href: '/armature/handbook/', label: 'Read the handbook' },
+    previews: [
+      { label: 'PyPI · armature-studio', code: 'pip install armature-studio' },
+      { label: 'npm launcher', code: 'npm install -g @mcptoolshop/armature-studio' },
+      { label: 'Verify install & gates', code: 'armature check && armature gates' },
+    ],
   },
 
   sections: [
@@ -56,7 +62,7 @@ export const config: DefaultSiteConfig = {
       features: [
         {
           title: '1 — Stage',
-          desc: 'A canonical character mesh is posed, animated and framed in headless Blender. You block the shot: where the character stands, how they move, what the camera does.',
+          desc: 'A canonical GLB mesh is staged, posed, animated, and framed in headless Blender. You block the shot — position, motion, and camera — for film, cutscenes, character performance, or any shot at all.',
         },
         {
           title: '2 — Render the control sequence',
@@ -74,8 +80,8 @@ export const config: DefaultSiteConfig = {
       id: 'where-this-is',
       title: 'Where this is',
       subtitle:
-        'armature was founded on 2026-08-10. The thesis it exists to test — does a CG-rendered control sequence hold a character through a video model — is now measured at product level across thirteen closed experiments, judged by the maintainer’s eye, and a negative result remains a full success here. The counters below are dated; README.md in the repo carries the live ones.',
-      columns: ['Counter', 'As of 2026-09-06'],
+        'armature was founded on 2026-08-10. The thesis it exists to test — does a CG-rendered control sequence hold a character through a video model — is now measured at product level across fourteen closed experiments (E01–E14, with E05 withdrawn un-run on a falsified premise), judged by the maintainer’s eye, and a negative result remains a full success here. The counters below are dated; README.md in the repo carries the live ones.',
+      columns: ['Counter', 'As of v0.5.0+'],
       rows: [
         [
           'Experiments',
@@ -103,11 +109,11 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'What exists today',
-          'v0.4.0 — the record’s current marked state: armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio), the routes, the instrument shelf (76 tools, every one answering --help), the spend gate, the licence map, the experiment record E01–E14, and this page',
+          'v0.5.0+ — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a launcher forwarding to Python), the installed CLI (check, modules, where, gates, canon, verify, spec check, donor check), the three measured routes, the 80-tool tools/ shelf (59 CPython tools — five using hand-parsed --key=value flags without --help — and 21 Blender-side bpy tools plus stage_render), shotdiag / measure_shot / measure_weights diagnostics, structured CONDITIONAL rulings, the spend gate (Gate CANON + build_submit_payload.py dry-run / ceiling-gated submitter), the licence map, the experiment record E01–E14, and this page',
         ],
         [
-          'Health run',
-          '28 dogfood-swarm waves over four days (2026-09-03 → 09-06): 832 findings fixed across defects, proactive health and operator-facing behaviour, 30 deferred as the visual-polish stage’s ground; one halt contract for every CPython instrument (exit 0 / 2 / 1, one strict-JSON halt line, a 698-word clause vocabulary held by the suite); the suite grew from 1,359 to 7,538 tests, identical under -O, with the package build and two clean installs green on every wave',
+          'Health & feature passes',
+          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass, growing the suite to 8,051 passed / 59 skipped, identical under -O, followed by post-v0.5.0 shot diagnostics (shotdiag, measure_shot, measure_weights), structured CONDITIONAL rulings, and licence-gate hardening',
         ],
       ],
     },

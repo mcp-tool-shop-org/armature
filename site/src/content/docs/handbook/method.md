@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-armature is a few days old and runs under a discipline that looks disproportionate to its size.
+armature runs under a discipline that looks disproportionate to its size.
 This page explains where it came from and what it costs, because the discipline is the reason
 anything on this site can be read at face value.
 

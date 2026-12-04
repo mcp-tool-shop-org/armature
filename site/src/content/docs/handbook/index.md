@@ -29,7 +29,7 @@ whose finding is stated plainly rather than buried: the first arc bought clean m
 the *mechanism* and zero frames of the *product*, and the work now runs under a binding
 trajectory rule because of it. **v0.2.1 — released 2026-08-15 — made the toolkit
 installable**: `armature_core` ships to PyPI as `armature-studio` and to npm as `@mcptoolshop/armature-studio`, published from a tag by OIDC with no long-lived token anywhere.
-Hard gates green and translations landed before that tag, as before it.
+Hard gates were green and README translations landed ahead of that tag.
 
 **v0.3.0 puts a gate in front of the money.** Cloud generation costs real credits and spent
 credits have no undo, so the bound used to be a sentence in a spec honoured by whoever read it.
@@ -40,13 +40,16 @@ It is now a check that runs inside the tools that author a spend — see
 a ten-family cross-model panel re-rated every finding, a local jury corroborated every wave, and
 832 findings were fixed with a test seen red first: one halt contract for every CPython instrument,
 a refusal that names what it measured and what to change, a progress line for every tool that
-waits, `--help` on every instrument, and a suite that grew from 1,359 tests to 7,538. What an
-operator now reads on screen is on its own page — [Reading a halt](reading-a-halt/).
+waits, `--help` on every instrument, a suite that grew from 1,359 tests to 7,538. What an
+operator now reads on screen is on its own page — [Reading a halt](/armature/handbook/reading-a-halt/).
 
 **v0.5.0 is Stage D plus the feature pass.** A sanctioned in-repo submitter sits on the spend
-(`tools/build_submit_payload.py`, dry-run, no live credits in the suite). The installed CLI
-grew `canon`, `verify`, `spec check`, `donor check`. The suite is **8051 passed / 59 skipped**
-(2026-09-07). Not 1.0.0: filled is still open.
+(`tools/build_submit_payload.py`, dry-run / ceiling-gated, no live credits in the suite). The
+installed CLI includes `check`, `modules`, `where`, `gates`, `canon`, `verify`, `spec check`, and
+`donor check`. The suite is **8,051 passed / 59 skipped** (2026-09-07; identical under `-O`). Post-v0.5.0
+additions landed `shotdiag` / `tools/measure_shot.py` / `measure_weights` (Tier A camera diagnostics and
+gated DINOv2 masked identity measurement), structured `CONDITIONAL` rulings (`by`, `date`, `scope`,
+`licence_clause`), and licence-gate hardening. Not 1.0.0: `filled` is still open.
 
 ## Install
 
@@ -60,8 +63,13 @@ npm install -g @mcptoolshop/armature-studio   # the same command, as a launcher
 
 ```bash
 armature check
+armature modules
+armature where
+armature gates
 armature canon --help
 armature verify --help
+armature spec check --help
+armature donor check --help
 ```
 
 What installs is `armature_core` — the gates, the framing and turnaround solvers, the
@@ -72,7 +80,7 @@ where a script on your Python could not import `bpy` at all, and shipping one wo
 promise the package cannot keep. The npm package is a launcher, not a port — a second copy of
 a threshold in a second language is how a threshold drifts.
 
-| | Measured, as of 2026-08-18 |
+| | Measured, as of v0.5.0+ |
 |---|---|
 | Experiments closed | **14** (one more withdrawn un-run on a falsified premise) — the control arc · rig repair and skeleton approval · **the first painted shot** · the clean-chain baseline · densified driving · the no-control route's instructive hard fail · **the free route's first held world** · **the composed route's identity verdict** (E13, its whole dispatch–halt–repair–run arc inside one date) · **the LoRA scene-lever priced live** (E14 — the character holds on `technically_color`, fails on the photo-real pair; zero partner credits) |
 | Routes | the **driven route** (rig-rendered pose → Animate; proven at shot level, parked — licence-clear for its unpark) · the **free route** (authored start frame → camera tier at the 6.0 / uni_pc baseline; LoRA scene-lever measured live — E14) · the **composed route**, graduated by E13: identity-locked, model-decided cinematography from authored references, worlds steered by what the references carry |
@@ -102,10 +110,15 @@ things — a prompt naming a garment the character does not own reads perfectly 
 
 Three details matter more than the feature:
 
-- **It fires before the output directory exists.** Nothing in this repository submits to a cloud
-  tier — the payload builders write files and a session submits them — so the irreversible step
-  this tree owns is *writing a payload*. The gate lives inside the seven builders that author
-  one, and a refusal leaves no directory behind to be mistaken later for work that happened.
+- **It fires before the output directory exists.** Gate CANON lives inside the seven payload
+  builders that call `gate_spend` (`build_animate_payload`, `build_assembly_payload`,
+  `build_camera_i2v_payload`, `build_i2v_payload`, `build_lora_arm_payload`, `build_payload`,
+  `build_r2v_payload`), as well as `canon_gate.py` and `armature canon spend` — so a refusal
+  leaves no output directory behind to be mistaken later for work that happened.
+- **Submission itself is gated by `tools/build_submit_payload.py`.** Since v0.5.0, the one
+  in-repo submitter verifies digest-matched admission records, re-runs `verify` and Gate S/L
+  in-process, checks the ceiling ledger (`ceiling.submissions`), and gates live `curl.exe`
+  submission behind `--dry-run` (which tests and CI always use so no live credits are spent).
 - **It raises; it is not an `assert`.** `assert` is deleted by `-O`, so the suite runs a second
   time under `-O` in CI to prove the gate still fires.
 - **The escape cannot be worn by a subject that has canon.** `--no-canon` on a character with a

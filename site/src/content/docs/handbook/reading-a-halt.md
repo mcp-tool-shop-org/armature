@@ -6,8 +6,8 @@ sidebar:
 ---
 
 Every instrument under `tools/` is a script an operator runs, and the whole of what it says to that
-operator was measured and rewritten in the health run of 2026-09-03 to 09-06. This page is the
-contract as it stands at v0.4.0. It is the same contract on the rig, on a CI runner, and inside
+operator was standardized in the health run of 2026-09-03 to 09-06 and extended through v0.5.0+.
+This page describes the contract on the rig, on a CI runner, and inside
 Blender's own interpreter; the suite holds every sentence of it as a census, so a tool that drifts
 from it fails a test by name.
 
@@ -39,16 +39,17 @@ keys:
   `FAILED — an unhandled error`.
 - `message` is the refusal's own prose, written for a person: what was measured (the value, the path,
   the frame, the file), which clause fired, and what to change (a flag, a file, a value).
-- `evidence.clause` is the machine-readable word a caller branches on. The vocabulary — 698 words at
-  v0.4.0 — is held by `tests/test_refusal_clauses.py`; a clause that is not in it fails the suite.
+- `evidence.clause` is the machine-readable word a caller branches on. The clause vocabulary —
+  698 words at v0.4.0, expanded with subsequent Stage D and post-v0.5.0 gates — is held by
+  `tests/test_refusal_clauses.py`; an unregistered clause fails the suite.
 - The record is strict JSON with the tool's prose left as prose; where the terminal's encoding cannot
   carry a character, that character falls back to a `\uXXXX` escape rather than the line failing to
   print, and the exit code is unaffected either way.
 
 The one implementation of the CPython contract is `armature_core.parts.run_tool_main`; its docstring
-is the specification, and 50 of the 54 CPython instruments adopt it by import. The recorded exceptions
-are the Blender-side handlers above and the clean-room classifier gate, which runs where the package
-cannot be imported.
+is the specification, and CPython instruments adopt it across `tools/` (`run_tool_main` is used in
+60 tool modules). The recorded exceptions are the Blender-side handlers above and the clean-room
+classifier gate, which runs where the package cannot be imported.
 
 ## Three refusals you will meet
 
@@ -79,17 +80,24 @@ exporter distinguishes a write failure inside the run (`control_sequence_write_f
 the path, the frame reached and the total) from an unreadable spec or asset
 (`spec_or_asset_path_unreadable`).
 
-## `--help`
+## `--help` and the installed CLI
 
-Every CPython instrument answers `python tools/<name>.py --help` with one sentence saying what it does
+The installed `armature` CLI (`armature_core.cli`) exposes eight top-level commands, each answering
+`--help`: `check`, `modules`, `where`, `gates`, `canon` (`resolve`, `coverage`, `check`, `spend`,
+`subjects`), `verify`, `spec check`, and `donor check`.
+
+Under `tools/` (80 scripts total: 59 plain-CPython tools and 21 Blender-side `bpy` tools, plus
+`stage_render` driving Blender lazily), every argparse-based CPython instrument answers
+`python tools/<name>.py --help` with one sentence saying what it does
 and to whom, text on every flag that reaches an operator, `choices=` where a value set exists, and the
-default named where a default matters. The four tools that spend or gate a spend — `build_r2v_payload`,
-`build_lora_arm_payload`, `gate_saved_graph`, `canon_gate` — carry an epilogue naming the route and
+default named where a default matters. The four spend/gate tools (`build_r2v_payload`,
+`build_lora_arm_payload`, `gate_saved_graph`, `canon_gate`) plus the sanctioned submitter
+(`build_submit_payload`, dry-run and ceiling-gated) carry an epilogue naming the route and
 what a refusal costs. Five instruments parse `--key=value` by hand rather than through argparse —
 `stage_render`, `make_sheet`, `analyze_p3`, `rig_sheet_compose`, `sheet_compose` — so `--help` is not
 a route they serve; each refuses an unknown token by name and prints its own flag set in the refusal.
-The 21 Blender-side tools run only as `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py`
-on one of those fails with `No module named 'bpy'`. The full list, by how each tool runs, is
+The 21 Blender-side `bpy` tools run only as `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py`
+on one of those fails with `No module named 'bpy'`. The snapshot inventory is in
 [docs/tools.md](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/tools.md), generated
 from the docstrings.
 
@@ -105,7 +113,8 @@ Blender-driving fixtures run; without it those tests skip visibly), and `ARMATUR
 packaging test invokes). CI's exact recipe is the `python-tests` job in `.github/workflows/ci.yml`,
 on Python 3.11 and 3.13; `verify.ps1` runs the suite twice (once under `-O`, because a gate that an
 optimiser flag can delete is not a gate) and then builds the package and installs it into two clean
-rooms. At v0.4.0 the suite reads 7,538 passed and 64 skipped on the rig, identical under `-O`.
+rooms. At v0.5.0 the suite reads 8,051 passed and 59 skipped on the rig (up from 7,538 passed / 64
+skipped at v0.4.0 and 7,811 / 66 after Stage D), identical under `-O`.
 
 Two things the suite holds that are easy to break from outside: every `<TOOL>_HALT` line must be
 strict JSON, and a tool's success token must be the one its halt token pairs with — a second all-caps
