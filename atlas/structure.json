@@ -40805,7 +40805,7 @@
               "line": 129
             }
           ],
-          "hash": "05b14c179ecb7d4645c0d28696798ada371e2e230cd18b5352e84c530daecc2d",
+          "hash": "5e4024dd667205d22e4fe3c3e7764a3865ff41a580a9ea2cb1176db0c2421264",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/gates.py",
@@ -49394,7 +49394,7 @@
   ],
   "engine": "1.27.0",
   "generatedFrom": {
-    "commit": "213962b9568212b04e1d02db72c2110a2cbfdc89",
+    "commit": "38ef2a7ce0b872a5bf958c0877cc79e3e06fc3ac",
     "tracked": 525
   },
   "landings": [
