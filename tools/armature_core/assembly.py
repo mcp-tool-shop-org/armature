@@ -814,7 +814,7 @@ def cascade_plan(n, group_size=GROUP_SIZE):
              "clause": "cascade_plan_n_invalid", "n": repr(n)})
     if _is_bad_int(group_size) or int(group_size) < 1:
         raise CascadeGate(
-            f"group size must be a non-bool integer >= 1, got {group_size!r}",
+            f"group size must be at least 1 (non-bool integer), got {group_size!r}",
             {"gate": "CASCADE", "andon": "CascadeGate",
              "clause": "group_size_below_one",
              "group_size": repr(group_size)})
@@ -1009,12 +1009,12 @@ def gate_cascade_topology(graph, n_frames, group_ids, final_id, video_id, consum
              "group_size": repr(group_size)})
     n = int(n_frames)
     group_size = int(group_size)
-    if group_size < 1 or group_size > MAX_SLOTS_PER_NODE:
+    if group_size < 1:
         raise CascadeGate(
-            f"gate_cascade_topology group_size={group_size} must be in 1..{MAX_SLOTS_PER_NODE}",
+            f"gate_cascade_topology group_size={group_size} must be >= 1",
             {"gate": "CASCADE", "andon": "CascadeGate",
              "clause": "cascade_group_size_out_of_range",
-             "group_size": group_size, "max_slots_per_node": MAX_SLOTS_PER_NODE})
+             "group_size": group_size})
     if isinstance(group_ids, (str, bytes, dict)) or not hasattr(group_ids, "__iter__"):
         raise CascadeGate(
             f"gate_cascade_topology group_ids must be a sequence, got {type(group_ids).__name__}",

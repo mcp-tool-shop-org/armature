@@ -5667,7 +5667,7 @@
             "test_this_runs_OWN_tokened_clip_is_tolerated_and_recorded_as_run_bound",
             "test_with_no_local_path_the_record_says_DECLARED_not_measured"
           ],
-          "hash": "0f0dc6cfacfec126a007ef05be3335bcdf76e075b2724ac37eec2d3b0f86b53c",
+          "hash": "ad1cda22dd539b41e50ffb76148d9545a185d435181b1892a9920d8111753c15",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -8712,7 +8712,7 @@
             "test_the_two_artifacts_never_share_a_path_and_the_gate_says_so",
             "test_unknown_experiment_and_arm_raise"
           ],
-          "hash": "9f4948b442bd59696c79307e877eb9a4360a47b580e28b71dec9f6bd41304d54",
+          "hash": "b412aa087a84e0f0e5d00c783ddca55d93c8ca7628af27d1137d90118dadb0fb",
           "importOrder": [
             "tests/conftest.py",
             "tools/build_payload.py",
@@ -18500,7 +18500,7 @@
             "test_the_stale_target_guard_does_not_test_before_for_truthiness",
             "test_the_subject_arg_refusal_is_in_the_family_so_the_halt_is_refused_not_failed"
           ],
-          "hash": "79365e17e3a6a90d198cd2b0edda8a3388ff6cbc591b2923fd89e000777570e6",
+          "hash": "a06e0ed68c427ef2dbc8098dc2447fa246c8275afa601ebc39e8c8ac2db7ebbc",
           "importsFiles": [
             "tests/blender_stub.py",
             "tests/test_sheet_sides.py",
@@ -28445,7 +28445,7 @@
             "test_turnaround_regressions_and_normalize_elevations",
             "test_walk_regressions_and_step_guard"
           ],
-          "hash": "72e36cdc6b27ccae97115a6a62d1ca25bdfa2a294b20e63ecc2c4a9c6d65fa66",
+          "hash": "4574bdcce155ebada9d5fdde0920fc836912308a9f635370809ee4a6c400b225",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/aapose.py",
@@ -28623,8 +28623,9 @@
             "test_resample_motion_functional_densify_and_decimate",
             "test_stage_b_additional_manifest_and_motion_refusal_clauses"
           ],
-          "hash": "efaa9f355d0ba14987cf797afecb8d8481fde6329fe286c9bb6d7e9c78f82e58",
+          "hash": "c7a179b73b247765434227778673b5fb08918114d4f337c582e62ca825679381",
           "importOrder": [
+            "tests/conftest.py",
             "tests/blender_stub.py",
             "tools/armature_core/__init__.py",
             "tools/armature_core/aapose.py",
@@ -28649,6 +28650,7 @@
           ],
           "importsFiles": [
             "tests/blender_stub.py",
+            "tests/conftest.py",
             "tools/armature_core/__init__.py",
             "tools/armature_core/aapose.py",
             "tools/armature_core/blender_scene.py",
@@ -29329,7 +29331,7 @@
               "line": 1178
             }
           ],
-          "hash": "982e47f14c0ff548bf04f92047a695535da8bd75fd45783038138b113cc2014f",
+          "hash": "ee8078e038aa327cc360949f07926322e66055c4d17f6401630cc42397e8ea87",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/route_gates.py",
@@ -40803,7 +40805,7 @@
               "line": 129
             }
           ],
-          "hash": "0d16390ecce58122fb40b02cb0eaedf599758c482a7195703904588ef4202b1c",
+          "hash": "05b14c179ecb7d4645c0d28696798ada371e2e230cd18b5352e84c530daecc2d",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/gates.py",
@@ -49392,7 +49394,7 @@
   ],
   "engine": "1.27.0",
   "generatedFrom": {
-    "commit": "93e903e1cf790c6568f9a47190a859f0838a93af",
+    "commit": "213962b9568212b04e1d02db72c2110a2cbfdc89",
     "tracked": 525
   },
   "landings": [

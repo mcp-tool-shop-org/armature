@@ -197,7 +197,7 @@ def main(argv=None):
         }
 
     payload = json.dumps(record, indent=2, allow_nan=False)
-    ok_line = "GATE_B_OK " + json.dumps({
+    ok_payload = json.dumps({
         "out": os.path.abspath(a.out),
         "count": gate_count["verdict"], "pixels": gate_px["verdict"],
         "painted": record.get("painted", {}).get("distinct_frames")},
@@ -205,7 +205,7 @@ def main(argv=None):
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     atomic_write_text(a.out, payload)
 
-    print(ok_line)
+    print("GATE_B_OK " + ok_payload)
     return 0
 
 

@@ -1264,7 +1264,7 @@ def test_every_preview_glb_refusal_names_a_clause():
     sites = [n for n in ast.walk(tree)
              if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call)
              and getattr(n.exc.func, "id", None) == "PreviewGlbGate"]
-    assert len(sites) == 4, len(sites)
+    assert len(sites) == 5, len(sites)
     clauses = []
     for node in sites:
         ev = next((a for a in node.exc.args if isinstance(a, ast.Dict)), None)
@@ -1274,5 +1274,5 @@ def test_every_preview_glb_refusal_names_a_clause():
                  and isinstance(v, ast.Constant)]
         assert found, ast.unparse(node)
         clauses.append(found[0])
-    assert sorted(clauses) == ["engine", "missing_or_empty", "no_render_visible_mesh",
-                               "operator_status"], sorted(clauses)
+    assert sorted(clauses) == ["camera_path_unreadable", "engine", "missing_or_empty",
+                               "no_render_visible_mesh", "operator_status"], sorted(clauses)

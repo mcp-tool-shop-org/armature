@@ -452,13 +452,17 @@ def _out_writes_and_their_gate(path):
     for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
         opens_out = False
         for call in [n for n in ast.walk(fn) if isinstance(n, ast.Call)]:
-            if getattr(call.func, "id", None) != "open" or not call.args:
+            callee = getattr(call.func, "id", None) or getattr(call.func, "attr", None)
+            if callee not in ("open", "atomic_write_text") or not call.args:
                 continue
             target = call.args[0]
-            mode = call.args[1].value if (len(call.args) > 1
-                                          and isinstance(call.args[1], ast.Constant)) else \
-                next((kw.value.value for kw in call.keywords
-                      if kw.arg == "mode" and isinstance(kw.value, ast.Constant)), "r")
+            if callee == "atomic_write_text":
+                mode = "w"
+            else:
+                mode = call.args[1].value if (len(call.args) > 1
+                                              and isinstance(call.args[1], ast.Constant)) else \
+                    next((kw.value.value for kw in call.keywords
+                          if kw.arg == "mode" and isinstance(kw.value, ast.Constant)), "r")
             if (isinstance(target, ast.Attribute) and target.attr == "out"
                     and isinstance(target.value, ast.Name)
                     and "w" in str(mode)):

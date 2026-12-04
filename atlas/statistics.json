@@ -113,7 +113,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tests",
-      "qualifyingSourceCommits": 527,
+      "qualifyingSourceCommits": 528,
       "rebaseline": null
     },
     {
@@ -132,7 +132,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tools",
-      "qualifyingSourceCommits": 383,
+      "qualifyingSourceCommits": 384,
       "rebaseline": null
     }
   ],
@@ -285,8 +285,8 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 11,
-        "lines": 347,
+        "commits": 12,
+        "lines": 375,
         "path": "atlas/README.md"
       },
       {
@@ -295,18 +295,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 11,
-        "lines": 1641,
+        "commits": 12,
+        "lines": 1763,
         "path": "atlas/page.json"
       },
       {
-        "commits": 11,
-        "lines": 6414,
+        "commits": 12,
+        "lines": 6915,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 11,
-        "lines": 127301,
+        "commits": 12,
+        "lines": 131010,
         "path": "atlas/structure.json"
       },
       {
@@ -1500,8 +1500,8 @@
         "path": "tests/test_amend_w10_builders.py"
       },
       {
-        "commits": 8,
-        "lines": 1861,
+        "commits": 9,
+        "lines": 1863,
         "path": "tests/test_amend_w12_core_gates.py"
       },
       {
@@ -1740,8 +1740,8 @@
         "path": "tests/test_build_lora_arm_payload.py"
       },
       {
-        "commits": 23,
-        "lines": 1579,
+        "commits": 24,
+        "lines": 1581,
         "path": "tests/test_build_payload.py"
       },
       {
@@ -1920,8 +1920,8 @@
         "path": "tests/test_gate_survives_optimize.py"
       },
       {
-        "commits": 89,
-        "lines": 5979,
+        "commits": 90,
+        "lines": 5984,
         "path": "tests/test_gates.py"
       },
       {
@@ -1935,13 +1935,13 @@
         "path": "tests/test_instrument_argv_smoke.py"
       },
       {
-        "commits": 35,
-        "lines": 3551,
+        "commits": 36,
+        "lines": 3554,
         "path": "tests/test_instrument_exits.py"
       },
       {
-        "commits": 55,
-        "lines": 4844,
+        "commits": 56,
+        "lines": 4865,
         "path": "tests/test_instrument_write_ordering.py"
       },
       {
@@ -1990,8 +1990,8 @@
         "path": "tests/test_instruments_amend_w25.py"
       },
       {
-        "commits": 5,
-        "lines": 1996,
+        "commits": 6,
+        "lines": 1998,
         "path": "tests/test_instruments_amend_w28.py"
       },
       {
@@ -2320,8 +2320,8 @@
         "path": "tests/test_record_index_binding.py"
       },
       {
-        "commits": 118,
-        "lines": 8187,
+        "commits": 119,
+        "lines": 8333,
         "path": "tests/test_refusal_clauses.py"
       },
       {
@@ -2470,8 +2470,8 @@
         "path": "tests/test_w_instruments_stage_a.py"
       },
       {
-        "commits": 1,
-        "lines": 1344,
+        "commits": 2,
+        "lines": 1451,
         "path": "tests/test_w_instruments_stage_b.py"
       },
       {
@@ -2560,8 +2560,8 @@
         "path": "tools/armature_core/framing.py"
       },
       {
-        "commits": 35,
-        "lines": 2296,
+        "commits": 36,
+        "lines": 2298,
         "path": "tools/armature_core/gates.py"
       },
       {
@@ -2595,8 +2595,8 @@
         "path": "tools/armature_core/openpose.py"
       },
       {
-        "commits": 29,
-        "lines": 2790,
+        "commits": 30,
+        "lines": 2870,
         "path": "tools/armature_core/parts.py"
       },
       {
@@ -2715,8 +2715,8 @@
         "path": "tools/build_routes_payload.py"
       },
       {
-        "commits": 5,
-        "lines": 1065,
+        "commits": 6,
+        "lines": 1068,
         "path": "tools/build_submit_payload.py"
       },
       {
@@ -2780,8 +2780,8 @@
         "path": "tools/fit_reference.py"
       },
       {
-        "commits": 11,
-        "lines": 485,
+        "commits": 12,
+        "lines": 488,
         "path": "tools/gate_b_frames.py"
       },
       {
@@ -2985,8 +2985,8 @@
         "path": "tools/probe_subject.py"
       },
       {
-        "commits": 15,
-        "lines": 1543,
+        "commits": 16,
+        "lines": 1547,
         "path": "tools/project_pose_keypoints.py"
       },
       {
@@ -3115,9 +3115,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-04T10:38:07.346Z",
+  "generatedAt": "2026-12-04T11:03:49.366Z",
   "generatedFrom": {
-    "commit": "93e903e1cf790c6568f9a47190a859f0838a93af"
+    "commit": "213962b9568212b04e1d02db72c2110a2cbfdc89"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3538,16 +3538,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-04T05:20:23-05:00",
+    "headDate": "2026-12-04T05:38:17-05:00",
     "inScopeFiles": 530,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 792,
+    "qualifyingCommits": 793,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-07T10:20:23.000Z",
+    "since": "2026-06-07T10:38:17.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

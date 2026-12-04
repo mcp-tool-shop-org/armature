@@ -1,18 +1,14 @@
 # armature: how it works
 
-Mapped at 2026-12-04 from commit 93e903e by Atlas 1.27.0.
+Mapped at 2026-12-04 from commit 213962b by Atlas 1.27.0.
 
 ## What this is
 
 8 parts, mostly Python (331 files), Astro (3), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-04 (c56e006)
+## What changed since 2026-12-04 (93e903e)
 
-- In tools/armature_core/cli.py, `main` gained a step, `emit_halt`, after `known_hosted_tiers`.
-- In tools/armature_core/cli.py, `main` lost a step, `halt_outcome`.
-- In tools/armature_core/cli.py, `main` lost a step, `halt_keysafe`.
-- And 5 more changes to the order of work.
-- 6 files added and 101 changed content, across 5 parts.
+Nothing structural changed since 2026-12-04; 7 files changed content.
 
 ## What comes in
 

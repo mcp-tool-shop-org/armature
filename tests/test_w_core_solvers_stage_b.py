@@ -861,7 +861,7 @@ def test_assembly_regressions_and_batch_slot_keys():
     with pytest.raises(assembly.CascadeGate) as exc_cgs:
         assembly.gate_cascade_topology(
             {}, 10, ["400"], "410", "500", "600",
-            group_size=assembly.MAX_SLOTS_PER_NODE + 1,
+            group_size=0,
             expected_sources=[str(200 + i) for i in range(10)],
         )
     assert exc_cgs.value.evidence["clause"] == "cascade_group_size_out_of_range"

@@ -33,6 +33,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from conftest import load_ok_payload
+
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 TOOLS = os.path.join(REPO, "tools")
@@ -1341,7 +1343,8 @@ def test_preview_walk_check_relift_glb_and_rig_parts_stubbed_functional(tmp_path
         bpy.data.objects = _BpyDataList(list(fake_parts.values()))
         rgp.main()
     assert (parts_out / "parts_manifest.json").is_file()
-    assert "RIG_PARTS_OK" in capsys.readouterr().out
+    ok = load_ok_payload(capsys.readouterr().out, "RIG_PARTS_OK")
+    assert isinstance(ok, dict) and ok
 
 
 def test_stage_b_additional_manifest_and_motion_refusal_clauses(tmp_path):
