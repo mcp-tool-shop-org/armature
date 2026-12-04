@@ -1159,9 +1159,9 @@ def test_the_delegated_edge_sees_the_three_classes_the_literal_walk_could_not():
     # OTHER sites of the same class.
     assert len(old.get("AnalyzeP3Error", ())) == 4, sorted(old.get("AnalyzeP3Error", ()))
     assert len(RAISE_SITES["AnalyzeP3Error"]) == 5, sorted(RAISE_SITES["AnalyzeP3Error"])
-    # Stage A pin-fix: MakeSheetError literal 10 -> 12 / total 11 -> 14 (measured).
-    assert len(old.get("MakeSheetError", ())) == 12, sorted(old.get("MakeSheetError", ()))
-    assert len(RAISE_SITES["MakeSheetError"]) == 14, sorted(RAISE_SITES["MakeSheetError"])
+    # Stage A Wave 4 pin-fix: MakeSheetError literal 12 -> 17 / total 14 -> 19 (measured).
+    assert len(old.get("MakeSheetError", ())) == 17, sorted(old.get("MakeSheetError", ()))
+    assert len(RAISE_SITES["MakeSheetError"]) == 19, sorted(RAISE_SITES["MakeSheetError"])
     assert "MakeSheetError" in POLICED
 
     # The delegated-only sites: present in the widened walk, invisible to the literal one.
@@ -2095,6 +2095,7 @@ RECORDED_CLAUSES = [
     'frames_dir_missing',
     'frames_dir_required',
     'frames_dirs_required',
+    'frames_flag_not_integers',
     'frames_is_not_a_comparable_count',
     'frames_not_numerically_named',
     'frames_or_from_motion_required',
@@ -2142,6 +2143,7 @@ RECORDED_CLAUSES = [
     'hand_has_no_length',
     'hand_keypoints_wrong_shape',
     'hand_length_not_positive',
+    'hand_vector_not_finite',
     'hands_from_sites_bad_columns',
     'hdri_is_not_a_file',
     'hdri_unsupported_format',
@@ -2259,6 +2261,8 @@ RECORDED_CLAUSES = [
     'motion_or_retarget_required',
     'motion_pair_incomplete',
     'motion_record_extra_key_collision',
+    'motion_record_frame_not_a_dict',
+    'motion_record_frames_not_a_list',
     'motion_record_has_no_frames',
     'motion_record_unreadable',
     'motion_schema_too_new',
@@ -2516,6 +2520,8 @@ RECORDED_CLAUSES = [
     'root_is_not_a_3_vector',
     'root_provider_missing_root',
     'root_provider_root_not_3vector',
+    'root_provider_root_not_finite',
+    'root_provider_scale_not_positive',
     'root_provider_unknown_source',
     'root_provider_unreadable',
     'roster_and_glb_both_set',
@@ -2538,8 +2544,10 @@ RECORDED_CLAUSES = [
     'ruled_name_with_unknown_suffix',
     'ruling_out_of_scope',
     'run_excludes_frames_and_out',
+    'run_manifest_invalid',
     'run_manifest_is_missing_a_key',
     'run_manifest_is_not_on_disk',
+    'run_manifest_unreadable',
     'runs_not_valid_for_seed_spread',
     'runs_required_for_fixed_seed',
     'sample_component_not_an_integer',
@@ -2568,6 +2576,7 @@ RECORDED_CLAUSES = [
     'shadow_floor_eps_is_zero',
     'shadow_layer_needs_floor_and_plate',
     'shape_mismatch',
+    'sheet_channels_empty',
     'sheet_frames_empty',
     'sheet_no_channel',
     'sheet_no_frames',
@@ -2884,7 +2893,6 @@ CLAUSES_NAMED_BY_NO_FIXTURE = [
     'fbx_importer_missing',
     'ffmpeg_refused_the_decode',
     'ffmpeg_refused_the_encode',
-    'ffmpeg_refused_the_stream_encode',
     'field_absent',
     'flag_component_not_an_integer',
     'floor_not_object',
@@ -2925,7 +2933,6 @@ CLAUSES_NAMED_BY_NO_FIXTURE = [
     'hand_binding_needs_articulated',
     'hand_has_no_length',
     'hand_keypoints_wrong_shape',
-    'hand_length_not_positive',
     'hdri_is_not_a_file',
     'hdri_unsupported_format',
     'hinge_hint_is_parallel_to_the_bone',
@@ -3000,7 +3007,6 @@ CLAUSES_NAMED_BY_NO_FIXTURE = [
     'segment_has_zero_length',
     'set_glb_is_not_a_file',
     'set_short',
-    'sheet_frames_empty',
     'sheet_no_channel',
     'sheet_no_frames',
     'sheet_requires_out',

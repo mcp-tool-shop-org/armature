@@ -48,22 +48,22 @@
     "fileCounts": {
       "added": 0,
       "assigned": 0,
-      "changed": 1,
+      "changed": 14,
       "moved": 0,
-      "parts": 1,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-04; 1 file changed content.",
+        "sentence": "Nothing structural changed since 2026-12-04; 14 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "aa33dcfbf3969922c195d97fed9a2d7d1adf981f",
-      "generatedAt": "2026-12-04T08:05:16.623Z"
+      "commit": "25adeee32e6aa7dea5a7d17f68973790415a9f32",
+      "generatedAt": "2026-12-04T08:21:37.898Z"
     },
     "unchanged": true
   },
@@ -145,10 +145,10 @@
     }
   ],
   "changesTogetherNote": [
-    "Window: 180 days; a pair counts from 10 shared commits, since 109 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
+    "Window: 180 days; a pair counts from 10 shared commits, since 110 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "25adeee32e6aa7dea5a7d17f68973790415a9f32",
+  "commit": "5616c78680fe38ea71eca2d66573c1fc1eee35f1",
   "defaultBranch": "main",
   "derived": "8 parts, mostly Python (329 files), CSS (2), JavaScript (2), TypeScript (2), Astro (1) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
@@ -336,7 +336,7 @@
   ],
   "engine": "1.27.0",
   "generated": [],
-  "generatedAt": "2026-12-04T08:21:37.898Z",
+  "generatedAt": "2026-12-04T09:02:24.206Z",
   "limits": [
     "43 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 40 more.",
     "117 writes and 60 reads use paths built at run time and are not named here.",
