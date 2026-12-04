@@ -15,7 +15,7 @@ Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) c
 
 ### 1. `armature check [--json]`
 
-Imports every module listed in `armature_core.cli.SURFACE` (33 modules) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`) without executing render bodies.
+Imports every module listed in `armature_core.cli.SURFACE` (32 modules; `cli` itself is the 33rd module in `armature_core`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`) without executing render bodies.
 
 - `blender_scene` is reported as `needs-blender` outside Blender (expected).
 - Any missing module or unresolved function-local dependency prints `UNRESOLVED: ...` and exits `1`. This is a non-gate probe (it does not emit `CHECK_OK` or `CHECK_HALT`).
@@ -34,7 +34,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (33 modules) and reso
 
 ### 2. `armature modules [--json]`
 
-Lists all 33 installed `armature_core` modules and what each one owns.
+Lists all 32 `SURFACE` modules in `armature_core` and what each one owns.
 
 - `--json` returns an array of `{"module": "<name>", "purpose": "<summary>", "gates": ["<GATE_ID>", ...]}` objects derived from the `GateFailure` subclasses each module exposes.
 

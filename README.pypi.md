@@ -21,6 +21,9 @@ pip install armature-studio
 
 ```bash
 armature check
+armature weights --help
+armature shot measure --help
+armature routes --help
 ```
 
 ## What this package is

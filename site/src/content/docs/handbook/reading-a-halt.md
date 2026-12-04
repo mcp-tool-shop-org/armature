@@ -6,7 +6,7 @@ sidebar:
 ---
 
 Every instrument under `tools/` is a script an operator runs, and the whole of what it says to that
-operator was standardized in the health run of 2026-09-03 to 09-06 and extended through v0.5.0+.
+operator was standardized in the health run of 2026-09-03 to 09-06 and extended through v0.6.0.
 This page describes the contract on the rig, on a CI runner, and inside
 Blender's own interpreter; the suite holds every sentence of it as a census, so a tool that drifts
 from it fails a test by name.
@@ -41,8 +41,8 @@ keys:
 - `message` is the refusal's own prose, written for a person: what was measured (the value, the path,
   the frame, the file), which clause fired, and what to change (a flag, a file, a value).
 - `evidence.clause` is the machine-readable word a caller branches on. The clause vocabulary —
-  **1,263** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
-  698 words at v0.4.0 across Stage D and post-v0.5.0 gates) — is pinned by equality; an unregistered
+  **1,283** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
+  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, and v0.6.0) — is pinned by equality; an unregistered
   clause fails the suite.
 - The record is strict JSON with the tool's prose left as prose; where the terminal's encoding cannot
   carry a character, that character falls back to a `\uXXXX` escape rather than the line failing to
@@ -104,9 +104,7 @@ dry-run / ceiling-gated Comfy Cloud submitter), `build_uploads_payload.py` (`Gat
 other network writer in the repo, authoring the `--uploads` maps six builders require via `--dry-run`
 SHA-256 names or live `curl.exe` multipart upload), and `build_routes_payload.py` (`Gate ROUTES`,
 the `specs/routes.json` route catalog and dispatcher across all nine graph builders,
-`gate_saved_graph`, `fetch_run`, `build_submit_payload`, and `build_uploads_payload`). Five instruments parse `--key=value` by hand rather than through argparse —
-`stage_render`, `make_sheet`, `analyze_p3`, `rig_sheet_compose`, `sheet_compose` — so `--help` is not
-a route they serve; each refuses an unknown token by name and prints its own flag set in the refusal.
+`gate_saved_graph`, `fetch_run`, `build_submit_payload`, and `build_uploads_payload`). All 80 scripts under `tools/` — including the hand-parsed `--key=value` instruments (`stage_render`, `make_sheet`, `analyze_p3`, `rig_sheet_compose`, `sheet_compose`, and their Blender-side siblings) — serve `--help` / `-h` at exit 0, and each hand-parsed instrument also refuses an unknown token by name and prints its own flag set in the refusal.
 The 21 top-level `bpy` tools (and `stage_render.py` when rendering) run under `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py`
 on a top-level `bpy` script fails with `No module named 'bpy'`. The snapshot inventory is in
 [docs/tools.md](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/tools.md), generated
@@ -116,7 +114,7 @@ from the docstrings.
 
 ```bash
 python -m pytest -q          # from the repo root, on the repo venv — never a system Python
-pwsh -NoProfile -File .\verify.ps1   # PowerShell 7.4+ (Windows & POSIX): tests, -O leg, package clean rooms, site build
+pwsh -NoProfile -File .\verify.ps1   # PowerShell 7.4+: tests, -O leg, package clean rooms, site build
 ```
 
 Six environment levers, all optional:
@@ -137,8 +135,7 @@ Six environment levers, all optional:
   `outputs/E09/b2-a3-render-lifted/render_provenance.json`).
 
 CI's exact recipe is the `python-tests` job in `.github/workflows/ci.yml`, on Python 3.11 and 3.13.
-`verify.ps1` (requires PowerShell 7.4+, supporting both Windows and POSIX `.venv` / clean-room
-layouts) runs the suite twice (once under `-O`, because a gate that an optimiser flag can delete is
+`verify.ps1` (requires PowerShell 7.4+ on the rig) runs the suite twice (once under `-O`, because a gate that an optimiser flag can delete is
 not a gate), builds and clean-room installs the Python and npm packages, and audits and builds the
 site:
 
@@ -150,7 +147,7 @@ site:
 - `-NoSite` / `-NoPackage` skip the site leg or packaging clean-room leg when iterating locally
   (not a full verify).
 
-The live suite runs **8,440+ passing tests** (8,440 passed / 8,523 collected on the rig; up from
+The live suite runs **8,602 passing tests** (up from
 7,538 passed / 64 skipped at v0.4.0, 7,811 / 66 after Stage D, and 8,051 / 59 at v0.5.0), identical
 under `-O`.
 

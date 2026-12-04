@@ -27,9 +27,9 @@ A test count is not the second bar. A demo reel is not the second bar. Until a s
 and used in a real project, armature is `built`, and the roadmap says so out loud. The studio has
 a name for the failure this prevents: tools that get built and never filled.
 
-At **v0.5.0+**, armature is **built** by the first bar's own terms — public, hard gates green
+At **v0.6.0**, armature is **built** by the first bar's own terms — public, hard gates green
 (`shipcheck audit` exit 0), published to PyPI and npm from v0.2.1 onward, 14 experiments closed,
-and 8,440+ passing tests. **`filled` remains open**, and this page keeps saying so out loud.
+and 8,602 passing tests. **`filled` remains open**, and this page keeps saying so out loud.
 
 ## The arc as run — recorded 2026-08-11, after the audit
 
@@ -46,11 +46,11 @@ advances toward the full GLB→video scope — with the same force as its licenc
 current line: the first performer built fresh through facet's route (F01/E33) → the named-bone
 rig (E07) → **the first authored performance of a real character (E08)**.
 
-## The arc as it stands — v0.5.0+ (14 experiments closed)
+## The arc as it stands — v0.6.0 (14 experiments closed)
 
 **Fourteen experiments have closed** (E01–E14, with E05 withdrawn un-run on a falsified premise),
 and the toolkit has progressed from **v0.1.0** (2026-08-13, the first marked state of the record,
-cut at twelve closed experiments before E13 and E14 closed later the same day) through **v0.5.0+**.
+cut at twelve closed experiments before E13 and E14 closed later the same day) through **v0.6.0**.
 The phase letters below map loosely onto what actually
 ran: foundation, the exporter and first contact (A–C) held; control (D) became the control
 arc and the **driven route**, proven at shot level and parked for AI-animation buildout;
@@ -119,7 +119,7 @@ Named in advance so they can be caught **by name**. Any session may call one; th
 
 The founding day-one questions (initial exporter control channels, first probe route, shot-as-unit,
 and reference stack vs adapter) were answered across E01–E14. What remains open in `README.md` at
-v0.5.0+ is concrete and evidence-gated:
+v0.6.0 is concrete and evidence-gated:
 
 - **`filled` (the second bar of done)** — an accepted armature-produced shot used in a real film,
   cutscene, or game project.
@@ -150,8 +150,11 @@ commands (`check`, `modules`, `where`, `gates`, `canon`, `verify`, `spec check`,
 upload (`tools/build_uploads_payload.py`, `Gate UPLOAD`) and route catalog / dispatch
 (`tools/build_routes_payload.py`, `Gate ROUTES`), Tier A camera and `Gate MEASURE_WEIGHT`-gated
 DINOv2 shot diagnostics (`shotdiag`, `tools/measure_shot.py`, `measure_weights`), structured
-`CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), and licence-gate hardening, growing
-the live suite to **8,440+ passing tests** (8,440 passed / 8,523 collected). *(This section read
+`CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), licence-gate hardening, and
+**v0.6.0 (2026-12-04)** — 16 health waves (207 findings fixed) plus 15 Law-8 capabilities across the
+11-subcommand CLI (`weights`, `shot`, `routes`, `spec schema`), `--launcher-json`, vectorized
+`framing.project_points`, glTF 2.0 `CUBICSPLINE` animation evaluation, and multi-route dailies,
+growing the live suite to **8,602 passing tests** (identical under `-O`). *(This section read
 "nothing ships to a package registry" until v0.2.1; re-measured against the registries and release
 list.)* The details, including a
 load-bearing constraint about which workflow filename the release path authenticates, are in

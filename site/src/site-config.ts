@@ -27,7 +27,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.5.0+ · 14 experiments closed · 8,500+ tests',
+    badge: 'v0.6.0 · 14 experiments closed · 8,600+ tests',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
@@ -90,7 +90,7 @@ export const config: DefaultSiteConfig = {
       title: 'Where this is',
       subtitle:
         'armature was founded on 2026-08-10. The thesis it exists to test — does a CG-rendered control sequence hold a character through a video model — is now measured at product level across fourteen closed experiments (E01–E14, with E05 withdrawn un-run on a falsified premise), judged by the maintainer’s eye, and a negative result remains a full success here. The counters below are dated; README.md in the repo carries the live ones.',
-      columns: ['Counter', 'As of v0.5.0+'],
+      columns: ['Counter', 'As of v0.6.0'],
       rows: [
         [
           'Experiments',
@@ -118,11 +118,11 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'What exists today',
-          'v0.5.0+ — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a launcher forwarding to Python), the installed CLI (check, modules, where, gates, canon, verify, spec check, donor check), the three measured routes, the 80-tool tools/ shelf (58 plain-CPython tools — 58/58 on run_tool_main, including 54 argparse tools and four hand-parsed --key=value tools — plus 22 Blender-reaching tools: 21 top-level bpy scripts and stage_render.py, making 59 run_tool_main callers in tools/*.py), shotdiag / measure_shot / measure_weights diagnostics (Gate MEASURE_WEIGHT), structured CONDITIONAL rulings, the spend and routing gates (Gate CANON via canon_spend, Gate SUBMIT via build_submit_payload.py, Gate UPLOAD via build_uploads_payload.py, and Gate ROUTES via build_routes_payload.py), the licence map, the experiment record E01–E14, and this page',
+          'v0.6.0 — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a zero-dependency launcher forwarding to Python with --launcher-json), the 11-subcommand installed CLI (check, modules, where, gates, canon, verify, spec, donor, weights, shot, routes), the three measured routes, the 80-tool tools/ shelf (58 plain-CPython tools — 58/58 on run_tool_main — plus 22 Blender-reaching tools: 21 top-level bpy scripts and stage_render.py, with all 80 serving --help/-h), shotdiag / measure_shot / measure_weights diagnostics (Gate MEASURE_WEIGHT), structured CONDITIONAL rulings, the spend and routing gates (Gate CANON via canon_spend, Gate SUBMIT via build_submit_payload.py, Gate UPLOAD via build_uploads_payload.py, and Gate ROUTES via build_routes_payload.py), the licence map, the experiment record E01–E14, and this page',
         ],
         [
           'Health & feature passes',
-          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag), followed by post-v0.5.0 shot diagnostics (shotdiag, measure_shot, measure_weights), structured CONDITIONAL rulings, upload and route dispatchers (build_uploads_payload.py, build_routes_payload.py), and licence-gate hardening — growing the live suite to 8,500+ passing tests, identical under -O',
+          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag); v0.6.0 (2026-12-04) folds post-v0.5.0 shot diagnostics (shotdiag, measure_shot, measure_weights), structured CONDITIONAL rulings, upload and route dispatchers (build_uploads_payload.py, build_routes_payload.py), a 16-wave Stages A–D health pass (207 findings fixed), and 15 Law-8 features — growing the live suite to 8,602 passing tests, identical under -O',
         ],
       ],
     },
