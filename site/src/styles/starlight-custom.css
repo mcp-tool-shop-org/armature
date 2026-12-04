@@ -14,7 +14,7 @@
   --sl-color-gray-2: #d4d4d8;
   --sl-color-gray-3: #a1a1aa;
   --sl-color-gray-4: #71717a;
-  --sl-color-gray-5: #71717a;
+  --sl-color-gray-5: #27272a;
   --sl-color-gray-6: #18181b;
   --sl-color-black: #09090b;
   --sl-color-bg: #09090b;
@@ -41,7 +41,7 @@
   --sl-color-gray-2: #27272a;
   --sl-color-gray-3: #52525b;
   --sl-color-gray-4: #71717a;
-  --sl-color-gray-5: #71717a;
+  --sl-color-gray-5: #d4d4d8;
   --sl-color-gray-6: #f4f4f5;
   --sl-color-gray-7: #fafafa;
   --sl-color-black: #ffffff;
@@ -60,4 +60,8 @@
 
 :root:not([data-theme='light']) #starlight__search {
   --pagefind-ui-tag: #27272a;
+}
+
+.sl-markdown-content :not(pre) > code {
+  overflow-wrap: anywhere;
 }

@@ -89,15 +89,26 @@ const description = 'Page not found.';
       </div>
 
       <nav aria-label="Direct reference destinations" class="mt-10 grid gap-4 md:grid-cols-2">
-        {recoveryLinks.map((item) => (
-          <a
-            href={item.href}
-            class="rounded-2xl border border-edge bg-surface/60 p-5 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
-          >
-            <h2 class="text-base font-semibold text-heading">{item.label}</h2>
-            <p class="mt-1 text-sm text-dim">{item.desc}</p>
-          </a>
-        ))}
+        {recoveryLinks.map((item) => {
+          const isExternal = item.href.startsWith('http');
+          return (
+            <a
+              href={item.href}
+              target={isExternal ? '_blank' : undefined}
+              rel={isExternal ? 'noreferrer' : undefined}
+              class="group rounded-2xl border border-edge bg-surface/60 p-5 transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            >
+              <h2 class="flex items-center justify-between gap-2 text-base font-semibold text-heading">
+                <span>{item.label}</span>
+                {isExternal && (
+                  <span class="text-sm font-normal text-dim transition-colors group-hover:text-heading" aria-hidden="true">↗</span>
+                )}
+              </h2>
+              <p class="mt-1 text-sm text-dim">{item.desc}</p>
+              {isExternal && <span class="sr-only"> (opens in a new tab)</span>}
+            </a>
+          );
+        })}
       </nav>
     </div>
   </section>

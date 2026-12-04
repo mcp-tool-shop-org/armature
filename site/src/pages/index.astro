@@ -20,6 +20,7 @@ const nav = [
 const repo = config.repoUrl;
 const links = [
   { href: withBase('handbook/'), label: 'Handbook', desc: 'The thesis, the method, the license gate, the roadmap.' },
+  { href: withBase('handbook/reading-a-halt/'), label: 'Reading a halt', desc: 'Exit codes, the six-key halt JSON record, registered clauses, and CLI flags.' },
   { href: 'https://pypi.org/project/armature-studio/', label: 'PyPI · armature-studio', desc: 'Install the core Python package and CLI (pip install armature-studio).' },
   { href: 'https://www.npmjs.com/package/@mcptoolshop/armature-studio', label: 'npm · @mcptoolshop/armature-studio', desc: 'Launcher package forwarding to the Python CLI (npm install -g @mcptoolshop/armature-studio).' },
   { href: repo, label: 'GitHub', desc: 'The repo. The record is specs, reports and provenance.' },
@@ -53,16 +54,27 @@ const links = [
   ))}
 
   <Section id="links" title="Links">
-    <div class="mt-8 grid gap-6 md:grid-cols-3">
-      {links.map((l) => (
-        <a
-          href={l.href}
-          class="rounded-2xl border border-edge-subtle bg-surface p-6 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
-        >
-          <h3 class="text-lg font-semibold">{l.label}</h3>
-          <p class="mt-2 text-sm text-dim">{l.desc}</p>
-        </a>
-      ))}
+    <div class="mt-8 grid gap-6 md:grid-cols-2">
+      {links.map((l) => {
+        const isExternal = l.href.startsWith('http');
+        return (
+          <a
+            href={l.href}
+            target={isExternal ? '_blank' : undefined}
+            rel={isExternal ? 'noreferrer' : undefined}
+            class="group rounded-2xl border border-edge bg-surface/60 p-6 transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
+            <h3 class="flex items-center justify-between gap-2 text-lg font-semibold text-heading">
+              <span>{l.label}</span>
+              {isExternal && (
+                <span class="text-sm font-normal text-dim transition-colors group-hover:text-heading" aria-hidden="true">↗</span>
+              )}
+            </h3>
+            <p class="mt-2 text-sm text-dim">{l.desc}</p>
+            {isExternal && <span class="sr-only"> (opens in a new tab)</span>}
+          </a>
+        );
+      })}
     </div>
   </Section>
 </BaseLayout>

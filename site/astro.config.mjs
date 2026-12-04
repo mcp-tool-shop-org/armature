@@ -15,6 +15,10 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'armature',
+      logo: {
+        src: './public/favicon.svg',
+        alt: '',
+      },
       description: 'You block the shot. The model shoots it. — the handbook.',
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/mcp-tool-shop-org/armature' },
@@ -55,9 +59,25 @@ export default defineConfig({
       // downscaled to 32px; it turns to mush, measured).
       favicon: '/favicon.svg',
       head: [
-        { tag: 'meta', attrs: { property: 'og:image', content: `${siteRoot}logo-wide.png` } },
+        { tag: 'meta', attrs: { property: 'og:image', content: `${siteRoot}og-card.png` } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        {
+          tag: 'meta',
+          attrs: {
+            property: 'og:image:alt',
+            content: 'armature — Image-to-video, with a GLB instead of an image. The model shoots it.',
+          },
+        },
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
-        { tag: 'meta', attrs: { name: 'twitter:image', content: `${siteRoot}logo-wide.png` } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: `${siteRoot}og-card.png` } },
+        {
+          tag: 'meta',
+          attrs: {
+            name: 'twitter:image:alt',
+            content: 'armature — Image-to-video, with a GLB instead of an image. The model shoots it.',
+          },
+        },
         { tag: 'link', attrs: { rel: 'sitemap', href: `${basePrefix}sitemap-index.xml` } },
         { tag: 'link', attrs: { rel: 'icon', href: `${basePrefix}favicon.ico`, sizes: '16x16 32x32 48x48 64x64' } },
         { tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '32x32', href: `${basePrefix}favicon-32.png` } },

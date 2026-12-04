@@ -27,7 +27,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.5.0+ · fourteen experiments closed · identity holds on a hosted tier · Stage D + feature pass · 8,440+ tests',
+    badge: 'v0.5.0+ · 14 experiments closed · 8,500+ tests',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
@@ -122,7 +122,7 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'Health & feature passes',
-          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag), followed by post-v0.5.0 shot diagnostics (shotdiag, measure_shot, measure_weights), structured CONDITIONAL rulings, upload and route dispatchers (build_uploads_payload.py, build_routes_payload.py), and licence-gate hardening — growing the live suite to 8,440+ passing tests (8,440 passed, 8,523 collected), identical under -O',
+          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag), followed by post-v0.5.0 shot diagnostics (shotdiag, measure_shot, measure_weights), structured CONDITIONAL rulings, upload and route dispatchers (build_uploads_payload.py, build_routes_payload.py), and licence-gate hardening — growing the live suite to 8,500+ passing tests, identical under -O',
         ],
       ],
     },
