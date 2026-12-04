@@ -149,6 +149,6 @@ establish, which is itself an argument for the open-weights route being the defa
 
 ## No test exemption
 
-"Just for a test" is a named drift tripwire in the [roadmap](/armature/handbook/roadmap/). The
+"Just for a test" is a named drift tripwire in the [roadmap](../roadmap/). The
 gate has no test exemption, because the output of a test is a conclusion, and a conclusion drawn
 on a banned model is one that has to be discarded.

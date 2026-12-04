@@ -41,7 +41,7 @@ a ten-family cross-model panel re-rated every finding, a local jury corroborated
 832 findings were fixed with a test seen red first: one halt contract for every CPython instrument,
 a refusal that names what it measured and what to change, a progress line for every tool that
 waits, `--help` on every instrument, a suite that grew from 1,359 tests to 7,538. What an
-operator now reads on screen is on its own page — [Reading a halt](/armature/handbook/reading-a-halt/).
+operator now reads on screen is on its own page — [Reading a halt](./reading-a-halt/).
 
 **v0.5.0 is Stage D plus the feature pass.** A sanctioned in-repo submitter sits on the spend
 (`tools/build_submit_payload.py`, dry-run / ceiling-gated, no live credits in the suite). The
@@ -139,7 +139,7 @@ into its tree — and the two repos share one record engine
 ([record-index](https://github.com/mcp-tool-shop-org/record-index)), so each side's evidence
 trail is queryable by the other.
 
-It inherits facet's discipline too, described on the [method](/armature/handbook/method/) page
+It inherits facet's discipline too, described on the [method](./method/) page
 and paid for the hard way.
 
 ## What armature is not
@@ -159,15 +159,15 @@ Named because each is a plausible-sounding drift that would eat the project:
 
 ## The rest of this handbook
 
-- [The thesis](/armature/handbook/the-thesis/) — why control sequences rendered from geometry,
+- [The thesis](./the-thesis/) — why control sequences rendered from geometry,
   and what the measured evidence actually says.
-- [Method](/armature/handbook/method/) — three roles, spec → report → ruling, and why the
+- [Method](./method/) — three roles, spec → report → ruling, and why the
   discipline exists.
-- [Reading a halt](/armature/handbook/reading-a-halt/) — exit codes, the six-key halt line,
+- [Reading a halt](./reading-a-halt/) — exit codes, the six-key halt line,
   the three refusal families, `--help`, and how to run the suite.
-- [The license gate](/armature/handbook/license-gate/) — no non-commercial models anywhere,
+- [The license gate](./license-gate/) — no non-commercial models anywhere,
   the verified map, and the traps it caught.
-- [Roadmap](/armature/handbook/roadmap/) — the arc as planned, the arc as run, and what
+- [Roadmap](./roadmap/) — the arc as planned, the arc as run, and what
   governs now.
 
 The canonical copies of everything summarized here live in the repo:

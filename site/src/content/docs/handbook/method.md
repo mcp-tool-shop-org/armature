@@ -130,7 +130,7 @@ the first submission, itemized per arm, and an arm whose cost exceeds its inform
 skipped rather than discounted.
 
 **Licences.** Nothing enters the pipeline without a retrieved licence document, including in
-experiments. That has its own page: [the license gate](/armature/handbook/license-gate/).
+experiments. That has its own page: [the license gate](../license-gate/).
 
 **Judgement.** Metrics are diagnostics; the maintainer's eye is the judge. Every generating
 experiment produces a **control | output | reference | provenance** sheet *before* any metric is

@@ -5,7 +5,8 @@ import Hero from '@mcptoolshop/site-theme/components/Hero.astro';
 import Section from '@mcptoolshop/site-theme/components/Section.astro';
 import FeatureGrid from '@mcptoolshop/site-theme/components/FeatureGrid.astro';
 import DataTable from '@mcptoolshop/site-theme/components/DataTable.astro';
-import { config } from '../site-config';
+import PageHead from '../components/PageHead.astro';
+import { config, withBase } from '../site-config';
 
 // Hand-written rather than mapped from config.sections: the section titles are
 // sentences, not nav labels, and the handbook is not a section.
@@ -13,12 +14,12 @@ const nav = [
   { href: '#how-it-works', label: 'How it works' },
   { href: '#where-this-is', label: 'Where this is' },
   { href: '#established', label: 'Evidence' },
-  { href: '/armature/handbook/', label: 'Handbook' },
+  { href: withBase('handbook/'), label: 'Handbook' },
 ];
 
 const repo = config.repoUrl;
 const links = [
-  { href: '/armature/handbook/', label: 'Handbook', desc: 'The thesis, the method, the license gate, the roadmap.' },
+  { href: withBase('handbook/'), label: 'Handbook', desc: 'The thesis, the method, the license gate, the roadmap.' },
   { href: 'https://pypi.org/project/armature-studio/', label: 'PyPI · armature-studio', desc: 'Install the core Python package and CLI (pip install armature-studio).' },
   { href: 'https://www.npmjs.com/package/@mcptoolshop/armature-studio', label: 'npm · @mcptoolshop/armature-studio', desc: 'Launcher package forwarding to the Python CLI (npm install -g @mcptoolshop/armature-studio).' },
   { href: repo, label: 'GitHub', desc: 'The repo. The record is specs, reports and provenance.' },
@@ -40,14 +41,7 @@ const links = [
   nav={nav}
 >
   <Fragment slot="head">
-    <meta property="og:image" content="https://mcp-tool-shop-org.github.io/armature/logo-wide.png" />
-    <meta property="og:url" content="https://mcp-tool-shop-org.github.io/armature/" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={config.title} />
-    <meta name="twitter:description" content={config.description} />
-    <meta name="twitter:image" content="https://mcp-tool-shop-org.github.io/armature/logo-wide.png" />
-    <link rel="icon" href="/armature/favicon.ico" sizes="16x16 32x32 48x48 64x64" />
-    <link rel="apple-touch-icon" href="/armature/apple-touch-icon.png" />
+    <PageHead title={config.title} description={config.description} />
   </Fragment>
   <Hero {...config.hero} />
 

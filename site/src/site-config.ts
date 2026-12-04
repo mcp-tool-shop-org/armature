@@ -1,5 +1,14 @@
 import type { DefaultSiteConfig } from '@mcptoolshop/site-theme';
 
+export const basePath = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+
+/** Prefix an internal site path with Astro's configured base path. */
+export function withBase(path = ''): string {
+  return `${basePath}${path.replace(/^\/+/, '')}`;
+}
+
 // Every claim on this page traces to docs/research-grounding.md, docs/license-map.md,
 // docs/ROADMAP.md or README.md in this repo — or it says plainly that it has not been
 // measured.
@@ -24,7 +33,7 @@ export const config: DefaultSiteConfig = {
     description:
       'Image-to-video with a GLB instead of an image. Spatial previz, control sequences, and gates for video diffusion across film, cutscenes, character performance, and any shot at all. A game is one consumer, never the boundary.',
     primaryCta: { href: '#where-this-is', label: 'Where this actually is' },
-    secondaryCta: { href: '/armature/handbook/', label: 'Read the handbook' },
+    secondaryCta: { href: withBase('handbook/'), label: 'Read the handbook' },
     previews: [
       { label: 'PyPI · armature-studio', code: 'pip install armature-studio' },
       { label: 'npm launcher', code: 'npm install -g @mcptoolshop/armature-studio' },

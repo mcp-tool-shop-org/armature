@@ -1,0 +1,66 @@
+---
+import '../styles/global.css';
+import BaseLayout from '@mcptoolshop/site-theme/components/BaseLayout.astro';
+import PageHead from '../components/PageHead.astro';
+import { config, withBase } from '../site-config';
+
+const homeUrl = withBase();
+const handbookUrl = withBase('handbook/');
+
+const nav = [
+  { href: homeUrl, label: 'Overview' },
+  { href: handbookUrl, label: 'Handbook' },
+];
+
+const title = `404 — ${config.brandName}`;
+const description = 'Page not found.';
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  logoBadge={config.logoBadge}
+  brandName={config.brandName}
+  repoUrl={config.repoUrl}
+  packageUrl={config.packageUrl}
+  packageLabel={config.packageLabel}
+  footerText={config.footerText}
+  nav={nav}
+>
+  <Fragment slot="head">
+    <PageHead title={title} description={description} noindex={true} />
+  </Fragment>
+
+  <section class="relative overflow-hidden rounded-3xl border border-edge bg-gradient-to-b from-surface-raised/60 to-surface px-6 py-16 md:px-12">
+    <div class="relative">
+      <div class="inline-flex items-center gap-2 rounded-full border border-edge bg-surface/60 px-3 py-1 text-xs text-muted">
+        <span class="h-2 w-2 rounded-full bg-accent"></span>
+        <span>404 · Not found</span>
+      </div>
+
+      <h1 class="mt-6 text-4xl font-semibold tracking-tight md:text-6xl">
+        Page not found.
+        <span class="text-muted"> This route is not in the shot list.</span>
+      </h1>
+
+      <p class="mt-4 max-w-2xl text-lg text-muted">
+        The URL you requested does not match a page on this site. Return to the overview or open the handbook.
+      </p>
+
+      <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+        <a
+          href={homeUrl}
+          class="inline-flex items-center justify-center rounded-xl bg-action px-5 py-3 text-sm font-medium text-action-text hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        >
+          Back to overview
+        </a>
+        <a
+          href={handbookUrl}
+          class="inline-flex items-center justify-center rounded-xl border border-edge px-5 py-3 text-sm text-body hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        >
+          Read the handbook
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

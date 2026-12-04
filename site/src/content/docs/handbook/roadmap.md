@@ -105,7 +105,7 @@ Named in advance so they can be caught **by name**. Any session may call one; th
 3. **A metric quietly becoming the judge.** The first time a number is cited to accept an artifact
    the maintainer has not seen, this one has fired.
 4. **Scope leaking toward an editor.** Assembly is not the job.
-5. **"Just for a test" non-commercial models.** The [licence gate](/armature/handbook/license-gate/)
+5. **"Just for a test" non-commercial models.** The [licence gate](../license-gate/)
    has no test exemption.
 6. **Unbounded credits.** A submission without a stated ceiling is a defect, not a shortcut.
 7. **Feature creep in the exporter** because a channel is easy to add. It ships what the

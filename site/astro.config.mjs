@@ -3,10 +3,15 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import tailwindcss from '@tailwindcss/vite';
 
+const site = 'https://mcp-tool-shop-org.github.io';
+const base = '/armature';
+const basePrefix = base.endsWith('/') ? base : `${base}/`;
+const siteRoot = new URL(basePrefix, site).href;
+
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://mcp-tool-shop-org.github.io',
-  base: '/armature',
+  site,
+  base,
   integrations: [
     starlight({
       title: 'armature',
@@ -32,11 +37,15 @@ export default defineConfig({
       // downscaled to 32px; it turns to mush, measured).
       favicon: '/favicon.svg',
       head: [
-        { tag: 'meta', attrs: { property: 'og:image', content: 'https://mcp-tool-shop-org.github.io/armature/logo-wide.png' } },
+        { tag: 'meta', attrs: { property: 'og:image', content: `${siteRoot}logo-wide.png` } },
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
-        { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://mcp-tool-shop-org.github.io/armature/logo-wide.png' } },
-        { tag: 'link', attrs: { rel: 'icon', href: '/armature/favicon.ico', sizes: '16x16 32x32 48x48 64x64' } },
-        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/armature/apple-touch-icon.png' } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: `${siteRoot}logo-wide.png` } },
+        { tag: 'link', attrs: { rel: 'sitemap', href: `${basePrefix}sitemap-index.xml` } },
+        { tag: 'link', attrs: { rel: 'icon', href: `${basePrefix}favicon.ico`, sizes: '16x16 32x32 48x48 64x64' } },
+        { tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '32x32', href: `${basePrefix}favicon-32.png` } },
+        { tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '64x64', href: `${basePrefix}favicon-64.png` } },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: `${basePrefix}apple-touch-icon.png` } },
+        { tag: 'link', attrs: { rel: 'manifest', href: `${basePrefix}site.webmanifest` } },
       ],
       customCss: ['./src/styles/starlight-custom.css'],
       disable404Route: true,
