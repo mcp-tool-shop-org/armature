@@ -46,24 +46,56 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
-      "changed": 41,
+      "added": 2,
+      "assigned": 0,
+      "changed": 100,
       "moved": 0,
-      "parts": 4,
-      "removed": 0
+      "parts": 5,
+      "removed": 0,
+      "unassigned": 0
     },
     "items": [
       {
+        "kind": "landing",
+        "sentence": "tools/measure_lift.py is now read by tests/test_ci_workflows.py and tests/test_w_instruments_stage_a.py.",
+        "subjects": [
+          "tools/measure_lift.py",
+          "tests/test_ci_workflows.py",
+          "tests/test_w_instruments_stage_a.py"
+        ]
+      },
+      {
+        "kind": "sequence",
+        "sentence": "npm/bin/armature.mjs now starts at `pinnedPython`; it started at `candidates`.",
+        "subjects": [
+          "npm/bin/armature.mjs"
+        ]
+      },
+      {
+        "kind": "sequence",
+        "sentence": "In tools/armature_core/cli.py, `main` gained a step, `RouteGate`, before `RouteGate`.",
+        "subjects": [
+          "tools/armature_core/cli.py"
+        ]
+      },
+      {
+        "kind": "sequence",
+        "sentence": "In tools/armature_core/cli.py, `main` gained a step, `RouteGate`, before `verify`.",
+        "subjects": [
+          "tools/armature_core/cli.py"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-11-26; 41 files changed content.",
+        "sentence": "2 files added and 100 changed content, across 5 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "3a3fd4bd94fb62ba521d2a59686445c94a951f15",
-      "generatedAt": "2026-11-26T03:57:47.750Z"
+      "commit": "9a802d39eebeca670cc76e0a50b95cbd8a1c1ae4",
+      "generatedAt": "2026-11-26T06:23:41.331Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
@@ -99,7 +131,7 @@
     {
       "a": "tools/build_camera_i2v_payload.py",
       "b": "tools/build_i2v_payload.py",
-      "either": 28,
+      "either": 29,
       "partLabels": [
         "tools",
         "tools"
@@ -109,12 +141,12 @@
         "tools"
       ],
       "relation": "inside",
-      "shared": 22
+      "shared": 23
     },
     {
       "a": "tools/preview_walk.py",
       "b": "tools/render_performer.py",
-      "either": 22,
+      "either": 23,
       "partLabels": [
         "tools",
         "tools"
@@ -143,12 +175,12 @@
     }
   ],
   "changesTogetherNote": [
-    "Window: 180 days; a pair counts from 10 shared commits, since 102 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
+    "Window: 180 days; a pair counts from 10 shared commits, since 106 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "9a802d39eebeca670cc76e0a50b95cbd8a1c1ae4",
+  "commit": "f585eaa5de99f02848191c4d0d0048cf61e4df7f",
   "defaultBranch": "main",
-  "derived": "8 parts, mostly Python (327 files), CSS (2), JavaScript (2), TypeScript (2), Astro (1) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "8 parts, mostly Python (329 files), CSS (2), JavaScript (2), TypeScript (2), Astro (1) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -175,7 +207,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 207
+          "files": 209
         },
         {
           "boundary": "tools",
@@ -215,7 +247,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 207
+          "files": 209
         },
         {
           "boundary": "tools",
@@ -332,13 +364,13 @@
       "to": "tools"
     }
   ],
-  "engine": "1.26.0",
+  "engine": "1.27.0",
   "generated": [],
-  "generatedAt": "2026-11-26T06:23:41.331Z",
+  "generatedAt": "2026-12-04T07:27:35.513Z",
   "limits": [
     "43 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 40 more.",
-    "118 writes and 75 reads use paths built at run time and are not named here.",
-    "80 writes and 162 reads go to a path their caller passes, not to this repository.",
+    "117 writes and 60 reads use paths built at run time and are not named here.",
+    "80 writes and 164 reads go to a path their caller passes, not to this repository.",
     "3 writes go to the directory the command is run in, not to this repository.",
     "3 commands are built at run time and not followed."
   ],
@@ -533,6 +565,19 @@
       ]
     },
     {
+      "alternatives": [
+        {
+          "steps": [
+            {
+              "name": "RouteGate",
+              "part": "tools",
+              "partLabel": "tools",
+              "phrase": "`RouteGate`"
+            }
+          ],
+          "when": "parsed is None"
+        }
+      ],
       "entry": "main",
       "file": "tools/armature_core/cli.py",
       "inner": [],
@@ -560,16 +605,11 @@
           "phrase": "`parts.py`"
         },
         {
-          "name": "load_graph",
+          "count": 3,
+          "name": null,
           "part": "tools",
           "partLabel": "tools",
-          "phrase": "`load_graph`"
-        },
-        {
-          "name": "verify",
-          "part": "tools",
-          "partLabel": "tools",
-          "phrase": "`verify`"
+          "phrase": "`__init__.py`"
         }
       ]
     }
@@ -593,16 +633,16 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 227,
+  "testFiles": 229,
   "testedBy": {
     "npm": 1,
-    "tools": 195
+    "tools": 197
   },
   "testedByScript": [
     "npm"
   ],
   "testedCodeParts": 2,
-  "unnamedWrites": 118,
+  "unnamedWrites": 117,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],

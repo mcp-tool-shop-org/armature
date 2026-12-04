@@ -383,6 +383,8 @@ POPULATION_MEASURED_2026_09_04 = {
     "preview_walk", "probe_glb", "probe_subject", "rig_bake", "rig_repair", "rig_retopo",
     # WAVE 26, F-12aacdc4 — the one-hop write half; see the note at the top of this table.
     "encode_control",
+    # Stage A: `sheet_compose` validates spec/row inputs before writing its output sheet.
+    "sheet_compose",
 }
 
 #: The write IS the thing the later gate measures. Named, dated 2026-09-04, and each
@@ -490,7 +492,8 @@ REFUSALS_BELOW_THE_FIRST_WRITE = {
                     "pick_subject"],
     # WAVE 37: submit merges spend onto --record after append_ledger; compare_runs'
     # --sheet helper both refuses and writes. Named exemptions (per-refusal ratchet).
-    "build_submit_payload": ["merge_spend_into_record"],
+    # Stage A: poll_history reads back cloud completion after append_ledger records spend.
+    "build_submit_payload": ["merge_spend_into_record", "poll_history"],
     "compare_runs": ["write_diff_sheet"],
     "extract_clip_frames": ["probe", "raise ClipReadError"],
     "fetch_run": ["download", "verify_downloads"],
@@ -595,6 +598,11 @@ READBACK_REASONS = {
                           "Gate R re-decodes, with `read_pack(dst)`, the pack this tool wrote"),
     "order_evidence": ("order_evidence",
                        "reads back the downloaded manifest (fetch_t2v_run)"),
+    "poll_history": (
+        "poll_history",
+        "polls back cloud completion after post_prompt and append_ledger have recorded the "
+        "irreversible spend (Stage A); moving it above append_ledger drops spent credits "
+        "from the ceiling ledger on a poll timeout"),
     "raise OverlaySheetError": ("imwrite", "the refusal IS the `cv2.imwrite` return"),
     "raise SheetInputError": ("imwrite",
                               "the refusal IS the `cv2.imwrite` return \u2014 it verifies the "
@@ -960,8 +968,9 @@ def test_the_exemption_is_a_per_refusal_ratchet_and_not_a_module_wide_skip():
     # `gate_objects_registered` / `gate_space_is_identity` below the new retarget
     # motion_out write; render_start_frame loses `require_render_target_moved` (-1).
     # WAVE 37: 58 -> 60. merge_spend_into_record + write_diff_sheet join.
-    assert names == 60, (
-        f"{names} distinct stranded refusal NAMES; this pin asserts 60 (one unit = one "
+    # Stage A: 60 -> 61. poll_history read-back joins below append_ledger.
+    assert names == 61, (
+        f"{names} distinct stranded refusal NAMES; this pin asserts 61 (one unit = one "
         f"refusal spelling under a tool, collapsed per tool). Re-derive with the suite "
         f"interpreter named in tests/conftest.py via the command in the comment block above. "
         f"Record the wave that moved it BRANCH-LOCAL, never summed. Dump: {sorted(derived.items())}")
@@ -996,9 +1005,10 @@ def test_the_exemption_is_a_per_refusal_ratchet_and_not_a_module_wide_skip():
     # WAVE 37: 72 -> 75. submit merge_spend + compare_runs write_diff_sheet sites join;
     # pack_pose_pack's from_motion stick-drift raise MOVED above makedirs (sites fall
     # relative to an unmoved strand). Measured 29/60/75.
-    assert sites == 75, (
-        f"{sites} refusal SITES below a first write; this pin asserts 75, re-derived on the "
-        f"merged tree after wave 37 submit/compare/pack landings "
+    # Stage A: 75 -> 76. poll_history read-back site below append_ledger.
+    assert sites == 76, (
+        f"{sites} refusal SITES below a first write; this pin asserts 76, re-derived on the "
+        f"merged tree after Stage A poll_history ledger ordering "
         f"(see the comments above for the measurements it overturned), and the number "
         f"falls as the moves land")
 
@@ -1138,7 +1148,8 @@ def test_the_read_back_table_is_read_and_says_what_it_means():
     # WAVE-22 MERGE (coordinator, 2026-09-05): 12 MEASURED — builders deleted one reason (11) and instruments added one (13) on
     # different branches; the merged table holds what the merged tree holds.
     # WAVE 25 (instruments, F-19d4e0f7): 12 -> 13, `require_import_status`.
-    assert len(READBACK_REASONS) == 13, sorted(READBACK_REASONS)
+    # Stage A: 13 -> 14, `poll_history`.
+    assert len(READBACK_REASONS) == 14, sorted(READBACK_REASONS)
     # WAVE 16, F-9b4d01ef: the message named 35, which the wave-14 merge overturned when it
     # re-derived 12 / 29 on the merged tree. Same correction as the sites message above.
     # WAVE 34: 29 -> 32 (`author`, `gate_objects_registered`, `gate_space_is_identity`).

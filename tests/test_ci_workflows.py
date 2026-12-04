@@ -3006,6 +3006,7 @@ GUARDED_TODAY = [
     # WAVE 16 (core-solvers, SEAM 11 §5) — see the note above `aapose.py`.
     "tools/measure_cascade_clip.py",
     "tools/measure_floor.py",
+    "tools/measure_lift.py",
     # WAVE 22 (instruments, F-7cd1b3b7 / F-f7d1f64f) added `tools/pack_pose_pack.py` here:
     # the amend module and `tests/conftest.py`'s SEAM-1 bridge opened it by path to read the
     # `single_path_segment` copy SEAM 1 homes in `armature_core.parts`. WAVE-22 MERGE
