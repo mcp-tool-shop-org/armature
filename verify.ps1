@@ -104,6 +104,16 @@
   summary prints exercised vs not so a green run without this flag cannot be read as
   having cleared the CI pip-audit gate.
 
+.PARAMETER Filter
+  Optional pytest `-k` expression passed to Leg 1 (`tests`) and Leg 2 (`tests under -O`).
+  When non-empty, `overall` in the verification receipt is always `PASS_PARTIAL` (never
+  `PASS`), with a console notice so a filtered run cannot be read as full-suite clearance.
+
+.PARAMETER Json
+  Emit the verification receipt JSON object to stdout after writing
+  `outputs/verify/<stamp>.json`. Normal console output is routed to stderr so stdout
+  stays cleanly parseable JSON.
+
 .EXAMPLE
   pwsh -NoProfile -File .\verify.ps1
 
@@ -112,18 +122,28 @@
 
 .EXAMPLE
   pwsh -NoProfile -File .\verify.ps1 -PipAudit
+
+.EXAMPLE
+  pwsh -NoProfile -File .\verify.ps1 -Filter test_launcher -NoSite -NoPackage
+
+.EXAMPLE
+  pwsh -NoProfile -File .\verify.ps1 -Filter test_launcher -NoSite -NoPackage -Json
 #>
 [CmdletBinding()]
 param(
     [switch]$NoSite,
     [switch]$NoPackage,
-    [switch]$PipAudit
+    [switch]$PipAudit,
+    [string]$Filter = '',
+    [switch]$Json
 )
 
 $ErrorActionPreference = 'Continue'
 $repo = $PSScriptRoot
 $python = Join-Path $repo '.venv\Scripts\python.exe'
 $verifyStartedUtc = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+$hasFilter = -not [string]::IsNullOrWhiteSpace($Filter)
+if (-not $hasFilter) { $Filter = '' }
 
 $results = [System.Collections.Generic.List[object]]::new()
 
@@ -132,8 +152,13 @@ function Invoke-Leg {
         [string]$Name,
         [scriptblock]$Body
     )
-    Write-Host ''
-    Write-Host "──────── $Name" -ForegroundColor Cyan
+    if ($script:Json) {
+        [Console]::Error.WriteLine('')
+        [Console]::Error.WriteLine("──────── $Name")
+    } else {
+        Write-Host ''
+        Write-Host "──────── $Name" -ForegroundColor Cyan
+    }
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
 
     # A leg's outcome is RECORDED, never inherited. PowerShell does not clear $LASTEXITCODE
@@ -204,7 +229,11 @@ function Invoke-Leg {
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $true
     try {
-        & $Body
+        if ($script:Json) {
+            & $Body 6>&1 | ForEach-Object { [Console]::Error.WriteLine($_) }
+        } else {
+            & $Body
+        }
         $code = $global:LASTEXITCODE
         if (($null -ne $code) -and ($code -ne 0) -and (-not $failureMessage)) {
             $failureMessage = if ($script:lastLegFailure) {
@@ -227,7 +256,11 @@ function Invoke-Leg {
         } else {
             $_.Exception.Message
         }
-        Write-Host "  command exited $code : $($_.Exception.Message)" -ForegroundColor Red
+        if ($script:Json) {
+            [Console]::Error.WriteLine("  command exited $code : $($_.Exception.Message)")
+        } else {
+            Write-Host "  command exited $code : $($_.Exception.Message)" -ForegroundColor Red
+        }
     } catch {
         $failureMessage = ($_.Exception.Message -split '\r?\n')[0].Trim()
         $msgLine = ($failureMessage -creplace '\s*At (?:line|(?:[A-Za-z]:)?[^\r\n:]+):\d+ char:\d+', '').Trim()
@@ -235,13 +268,15 @@ function Invoke-Leg {
         foreach ($word in ($msgLine -split '\s+')) {
             if (-not $word) { continue }
             if (($line.Length + 1 + $word.Length) -gt 90 -and $line.Trim().Length -gt 0) {
-                Write-Host $line -ForegroundColor Red
+                if ($script:Json) { [Console]::Error.WriteLine($line) } else { Write-Host $line -ForegroundColor Red }
                 $line = '    ' + $word
             } else {
                 $line = if ($line -eq '    ') { '    ' + $word } else { $line + ' ' + $word }
             }
         }
-        if ($line.Trim()) { Write-Host $line -ForegroundColor Red }
+        if ($line.Trim()) {
+            if ($script:Json) { [Console]::Error.WriteLine($line) } else { Write-Host $line -ForegroundColor Red }
+        }
         $raised = $true
     }
     $established = (-not $raised) -and ($null -ne $code)
@@ -259,11 +294,25 @@ function Invoke-Leg {
     })
 }
 
+function Write-VerifyLine {
+    param(
+        [string]$Message = '',
+        [string]$ForegroundColor = ''
+    )
+    if ($Json) {
+        [Console]::Error.WriteLine($Message)
+    } elseif ($ForegroundColor) {
+        Write-Host $Message -ForegroundColor $ForegroundColor
+    } else {
+        Write-Host $Message
+    }
+}
+
 if (-not (Test-Path $python)) {
-    Write-Host "ANDON: no interpreter at $python" -ForegroundColor Red
-    Write-Host 'The suite runs on the repo venv (.venv\Scripts\python.exe). Create and populate it first:'
-    Write-Host ('  py -3 -m {0} .venv' -f 'venv')
-    Write-Host '  .\.venv\Scripts\python.exe -m pip install -e ".[dev,media]"'
+    Write-VerifyLine "ANDON: no interpreter at $python" -ForegroundColor Red
+    Write-VerifyLine 'The suite runs on the repo venv (.venv\Scripts\python.exe). Create and populate it first:'
+    Write-VerifyLine ('  py -3 -m {0} .venv' -f 'venv')
+    Write-VerifyLine '  .\.venv\Scripts\python.exe -m pip install -e ".[dev,media]"'
     exit 2
 }
 
@@ -289,10 +338,10 @@ $absent = @($needed | Sort-Object -Unique | Where-Object {
     -not (Get-Command $_ -ErrorAction SilentlyContinue)
 })
 if ($absent.Count -gt 0) {
-    Write-Host "ANDON: not on PATH: $($absent -join ', ')" -ForegroundColor Red
-    Write-Host "The launcher self-test and the site build shell out to these. Install them, or"
-    Write-Host "skip those legs deliberately with -NoPackage / -NoSite — a run that could not"
-    Write-Host "start a leg is not a run that passed it."
+    Write-VerifyLine "ANDON: not on PATH: $($absent -join ', ')" -ForegroundColor Red
+    Write-VerifyLine "The launcher self-test and the site build shell out to these. Install them, or"
+    Write-VerifyLine "skip those legs deliberately with -NoPackage / -NoSite — a run that could not"
+    Write-VerifyLine "start a leg is not a run that passed it."
     exit 2
 }
 
@@ -308,19 +357,24 @@ Invoke-Leg -Name 'tests' -Body {
         & $python -m pip_audit --progress-spinner off
         if ($LASTEXITCODE -ne 0) { return }
     }
-    & $python -m pytest $(Join-Path $repo 'tests') -q
+    $pytestArgs = @((Join-Path $repo 'tests'), '-q')
+    if ($hasFilter) { $pytestArgs += @('-k', $Filter) }
+    & $python -m pytest @pytestArgs
 }
 
 Invoke-Leg -Name 'tests under -O (gates must still raise)' -Body {
     $prior = $env:PYTHONOPTIMIZE
     $env:PYTHONOPTIMIZE = '1'
-    try { & $python -O -m pytest $(Join-Path $repo 'tests') -q }
-    finally { $env:PYTHONOPTIMIZE = $prior }
+    try {
+        $pytestArgs = @((Join-Path $repo 'tests'), '-q')
+        if ($hasFilter) { $pytestArgs += @('-k', $Filter) }
+        & $python -O -m pytest @pytestArgs
+    } finally { $env:PYTHONOPTIMIZE = $prior }
 }
 
 if ($NoPackage) {
-    Write-Host ''
-    Write-Host '──────── package build — SKIPPED (-NoPackage)' -ForegroundColor Yellow
+    Write-VerifyLine ''
+    Write-VerifyLine '──────── package build — SKIPPED (-NoPackage)' -ForegroundColor Yellow
 } else {
     Invoke-Leg -Name 'package build (wheel+sdist+twine+clean installs)' -Body {
         Push-Location $repo
@@ -674,8 +728,8 @@ if ($NoPackage) {
 }
 
 if ($NoSite) {
-    Write-Host ''
-    Write-Host '──────── site build — SKIPPED (-NoSite)' -ForegroundColor Yellow
+    Write-VerifyLine ''
+    Write-VerifyLine '──────── site build — SKIPPED (-NoSite)' -ForegroundColor Yellow
 } else {
     Invoke-Leg -Name 'site build (audit + npm ci + build)' -Body {
         Push-Location (Join-Path $repo 'site')
@@ -697,8 +751,8 @@ if ($NoSite) {
     }
 }
 
-Write-Host ''
-Write-Host '════════ verify' -ForegroundColor Cyan
+Write-VerifyLine ''
+Write-VerifyLine '════════ verify' -ForegroundColor Cyan
 
 # WHICH INTERPRETER THE CLAIM WAS MADE ON. The DESCRIPTION equates a green run here with a
 # green CI run; that holds for the legs and their order and NOT for the interpreter. Every
@@ -718,7 +772,7 @@ try {
     $reported = (& $python --version 2>&1 | Out-String).Trim()
     if ($reported -match '^Python\s+\S+') { $interpreter = "$python -- $reported" }
 } catch { }
-Write-Host ("  interpreter: {0}" -f $interpreter)
+Write-VerifyLine ("  interpreter: {0}" -f $interpreter)
 
 # WHICH NODE THE CLAIM WAS MADE ON -- the SECOND runtime axis, and the one that moved without
 # this block. Leg 3 runs `node bin\armature.mjs --node-selftest`, `npm pack --silent`,
@@ -748,8 +802,8 @@ if (-not ($NoPackage -and $NoSite)) {
         if ($said -match '^\d+\.\d+\.\d+') { $npmReport = $Matches[0] }
     } catch { }
 }
-Write-Host ("  node:        {0}" -f $nodeReport)
-Write-Host ("  npm:         {0}" -f $npmReport)
+Write-VerifyLine ("  node:        {0}" -f $nodeReport)
+Write-VerifyLine ("  npm:         {0}" -f $npmReport)
 
 # WHICH BUILD OF THE PINNED SUITE DEPENDENCIES THE CLAIM WAS MADE ON -- the THIRD runtime
 # axis, and the one the summary named nothing about. The two lines above report the
@@ -837,9 +891,8 @@ except Exception as exc:
         $pinReport = $pinOut
     }
 } catch { }
-Write-Host '  pinned dependencies (ci.yml + leg-3 toolchain, bounded specifiers,'
-Write-Host '    resolved on this venv):'
-foreach ($line in @($pinReport)) { Write-Host ("    {0}" -f $line) }
+if ($Json) { [Console]::Error.WriteLine('  pinned dependencies (ci.yml + leg-3 toolchain, bounded specifiers,'); [Console]::Error.WriteLine('    resolved on this venv):') } else { Write-Host '  pinned dependencies (ci.yml + leg-3 toolchain, bounded specifiers,'; Write-Host '    resolved on this venv):' }
+foreach ($line in @($pinReport)) { if ($Json) { [Console]::Error.WriteLine(("    {0}" -f $line)) } else { Write-Host ("    {0}" -f $line) } }
 
 # WHICH FONT FACE THE CLAIM WAS MADE ON — the FOURTH runtime axis. CI installs Liberation
 # via `.github/actions/sheet-fonts`; this rig resolves Arial from Windows Fonts first.
@@ -881,22 +934,25 @@ for requested, aliases in FONT_ALIASES.items():
         $fontReport = $fontOut
     }
 } catch { }
-Write-Host '  fonts (rig vs CI):'
-foreach ($line in @($fontReport)) { Write-Host ("    {0}" -f $line) }
-Write-Host '  (the legs and their order are ci.yml''s; the runtimes are this rig''s venv and PATH)'
+if ($Json) { [Console]::Error.WriteLine('  fonts (rig vs CI):') } else { Write-Host '  fonts (rig vs CI):' }
+foreach ($line in @($fontReport)) { if ($Json) { [Console]::Error.WriteLine(("    {0}" -f $line)) } else { Write-Host ("    {0}" -f $line) } }
+Write-VerifyLine '  (the legs and their order are ci.yml''s; the runtimes are this rig''s venv and PATH)'
 # RELEASE GATES — named here so a green summary cannot be read as "ready to tag". The three
 # pure-shell gates in release.yml's verify job (tag/ref, visibility, pre-release) never run
 # in this script; only a release event or `workflow_dispatch` with rehearse reaches them.
-Write-Host '  release gates: NOT exercised here (tag/ref, visibility, pre-release — release.yml only)'
-Write-Host '    rehearse: gh workflow run release.yml --ref <tag-carrying-actions> -f rehearse=true'
+Write-VerifyLine '  release gates: NOT exercised here (tag/ref, visibility, pre-release — release.yml only)'
+Write-VerifyLine '    rehearse: gh workflow run release.yml --ref <tag-carrying-actions> -f rehearse=true'
 if ($PipAudit) {
-    Write-Host '  python dep audit (pip-audit): exercised in tests leg'
-    Write-Host '    (-PipAudit; same pin as ci.yml / release.yml)'
+    Write-VerifyLine '  python dep audit (pip-audit): exercised in tests leg'
+    Write-VerifyLine '    (-PipAudit; same pin as ci.yml / release.yml)'
 } else {
-    Write-Host '  python dep audit (pip-audit): NOT exercised here'
-    Write-Host '    (pass -PipAudit; ci.yml / release.yml always run it)'
+    Write-VerifyLine '  python dep audit (pip-audit): NOT exercised here'
+    Write-VerifyLine '    (pass -PipAudit; ci.yml / release.yml always run it)'
 }
-Write-Host ''
+if ($hasFilter) {
+    Write-VerifyLine "  pytest filter: -Filter $Filter (PASS_PARTIAL — not full suite)"
+}
+Write-VerifyLine ''
 
 $legRows = @()
 foreach ($r in $results) {
@@ -929,7 +985,7 @@ foreach ($r in $results) {
         if ($r.Failure) { $r.Failure } else { "command exited $($r.ExitCode)" }
     }
     $colour = if ($r.Outcome -eq 'PASS') { 'Green' } else { 'Red' }
-    Write-Host ("  {0,-52} {1,7:F1}s  {2}" -f $r.Leg, $r.Seconds, $verdict) -ForegroundColor $colour
+    Write-VerifyLine ("  {0,-52} {1,7:F1}s  {2}" -f $r.Leg, $r.Seconds, $verdict) -ForegroundColor $colour
     if ($detail) {
         $displayDetail = ($detail -creplace '\s*At (?:line|(?:[A-Za-z]:)?[^\r\n:]+):\d+ char:\d+', '').Trim()
         $line = '   '
@@ -940,12 +996,12 @@ foreach ($r in $results) {
             } elseif (($line.Length + 1 + $word.Length) -le 90) {
                 $line = $line + ' ' + $word
             } else {
-                Write-Host $line -ForegroundColor $colour
+                Write-VerifyLine $line -ForegroundColor $colour
                 $line = '    ' + $word
             }
         }
         if ($line -ne '   ') {
-            Write-Host $line -ForegroundColor $colour
+            Write-VerifyLine $line -ForegroundColor $colour
         }
     }
     $legRows += [pscustomobject]@{
@@ -963,7 +1019,7 @@ foreach ($r in $results) {
 $failed = @($results | Where-Object { $_.Outcome -ne 'PASS' })
 $overall = if ($failed.Count -gt 0) {
     'REFUSED'
-} elseif ($NoSite -or $NoPackage) {
+} elseif ($NoSite -or $NoPackage -or $hasFilter) {
     'PASS_PARTIAL'
 } else {
     'PASS'
@@ -975,43 +1031,59 @@ $overall = if ($failed.Count -gt 0) {
 $stamp = [datetime]::UtcNow.ToString('yyyyMMddTHHmmssZ')
 $receiptDir = Join-Path $repo 'outputs/verify'
 $receiptPath = Join-Path $receiptDir "$stamp.json"
+$receipt = [ordered]@{
+    started_utc   = $verifyStartedUtc
+    finished_utc  = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    flags         = @{
+        NoSite    = [bool]$NoSite
+        NoPackage = [bool]$NoPackage
+        PipAudit  = [bool]$PipAudit
+        Filter    = $Filter
+        Json      = [bool]$Json
+    }
+    interpreter   = $interpreter
+    node          = $nodeReport
+    npm           = $npmReport
+    pinned        = @($pinReport)
+    fonts         = @($fontReport)
+    legs          = @($legRows)
+    overall       = $overall
+}
+$receiptJson = $receipt | ConvertTo-Json -Depth 6
 try {
     New-Item -ItemType Directory -Force -Path $receiptDir | Out-Null
-    $receipt = [ordered]@{
-        started_utc   = $verifyStartedUtc
-        finished_utc  = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-        flags         = @{ NoSite = [bool]$NoSite; NoPackage = [bool]$NoPackage; PipAudit = [bool]$PipAudit }
-        interpreter   = $interpreter
-        node          = $nodeReport
-        npm           = $npmReport
-        pinned        = @($pinReport)
-        fonts         = @($fontReport)
-        legs          = @($legRows)
-        overall       = $overall
-    }
-    ($receipt | ConvertTo-Json -Depth 6) | Set-Content -Path $receiptPath -Encoding utf8
+    $receiptJson | Set-Content -Path $receiptPath -Encoding utf8
 } catch {
     $receiptPath = "(unwritable: $($_.Exception.Message))"
 }
 
+if ($Json) {
+    Write-Output $receiptJson
+}
+
 if ($failed.Count -gt 0) {
-    Write-Host ''
-    Write-Host "REFUSED — $($failed.Count) leg(s) failed." -ForegroundColor Red
-    Write-Host "receipt: $receiptPath"
+    Write-VerifyLine ''
+    Write-VerifyLine "REFUSED — $($failed.Count) leg(s) failed." -ForegroundColor Red
+    Write-VerifyLine "receipt: $receiptPath"
     exit 1
 }
 
-if ($NoSite -or $NoPackage) {
+if ($hasFilter -or $NoSite -or $NoPackage) {
     $skipped = @()
     if ($NoPackage) { $skipped += 'the package build' }
     if ($NoSite) { $skipped += 'the site build' }
-    Write-Host ''
-    Write-Host "All run legs passed. NOT a full verify — $($skipped -join ' and ') was skipped." -ForegroundColor Yellow
-    Write-Host "receipt: $receiptPath"
+    Write-VerifyLine ''
+    if ($hasFilter) {
+        $skipSuffix = if ($skipped.Count -gt 0) { " ($($skipped -join ' and ') skipped)" } else { '' }
+        Write-VerifyLine "PASS_PARTIAL (-Filter $Filter) — filtered pytest run$skipSuffix. NOT a full verify." -ForegroundColor Yellow
+    } else {
+        Write-VerifyLine "All run legs passed. NOT a full verify — $($skipped -join ' and ') was skipped." -ForegroundColor Yellow
+    }
+    Write-VerifyLine "receipt: $receiptPath"
     exit 0
 }
 
-Write-Host ''
-Write-Host 'All legs passed.' -ForegroundColor Green
-Write-Host "receipt: $receiptPath"
+Write-VerifyLine ''
+Write-VerifyLine 'All legs passed.' -ForegroundColor Green
+Write-VerifyLine "receipt: $receiptPath"
 exit 0

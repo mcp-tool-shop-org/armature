@@ -740,8 +740,21 @@ def test_subcommand_help_and_launcher_help_anywhere_before_double_dash(tmp_path)
         assert "Node >=18" in out and "Python >=3.11,<3.15" in out, out
         assert "export ARMATURE_PYTHON=" in out and "$env:ARMATURE_PYTHON" in out, out
         assert "set ARMATURE_PYTHON=<python>" not in out, out
-        for sub in ("check", "modules", "where", "canon", "gates", "verify", "spec", "donor"):
+        for sub in (
+            "check",
+            "modules",
+            "where",
+            "canon",
+            "gates",
+            "verify",
+            "spec",
+            "donor",
+            "weights",
+            "shot",
+            "routes",
+        ):
             assert sub in out, (sub, out)
+        assert "--launcher-json" in out, out
         assert "needs the Python toolkit installed" in out, out
 
     # With a working Python toolkit, `armature check --launcher-help` still intercepts in Node,
@@ -848,4 +861,132 @@ def test_fail_layout_aligns_footer_splits_candidates_and_wraps_prose(tmp_path):
             for ln in lines:
                 if not ln.startswith("  pin: "):
                     assert len(ln) <= 80, (label, len(ln), ln)
+
+
+@requires_node
+def test_launcher_json_reports_resolved_and_refused_paths_and_respects_double_dash(tmp_path):
+    """F-b1b4c68c: --launcher-json emits deterministic probe/pin JSON before `--` and exits 0/127."""
+    pkg_version = json.loads(
+        open(os.path.join(REPO, "npm", "package.json"), encoding="utf-8").read()
+    )["version"]
+    expected_ver = "%d.%d.%d" % sys.version_info[:3]
+    expected_keys = {
+        "launcher_version",
+        "node_version",
+        "platform",
+        "python_bounds",
+        "node_bounds",
+        "armature_python",
+        "resolved",
+        "selected",
+        "reason",
+        "attempts",
+    }
+
+    # 1. Resolved path (both standalone and preceded by a subcommand before `--`).
+    for flag_argv in (["--launcher-json"], ["check", "--launcher-json"]):
+        got_ok = _launch(flag_argv, **_real_success_shape_env(tmp_path))
+        assert got_ok.returncode == 0, (flag_argv, got_ok.stdout, got_ok.stderr)
+        assert got_ok.stderr == "", got_ok.stderr
+        payload = json.loads(got_ok.stdout)
+        assert set(payload) == expected_keys, payload
+        assert payload["launcher_version"] == pkg_version, payload
+        assert payload["node_version"].startswith("v"), payload
+        assert payload["platform"], payload
+        assert payload["python_bounds"] == ">=3.11,<3.15", payload
+        assert payload["node_bounds"] == ">=18", payload
+        assert payload["armature_python"] == {
+            "raw_set": True,
+            "pinned": sys.executable,
+            "path_state": "file",
+        }, payload
+        assert payload["resolved"] is True, payload
+        assert payload["selected"] == {
+            "exe": sys.executable,
+            "pre": [],
+            "version": expected_ver,
+        }, payload
+        assert payload["reason"] is None, payload
+        assert len(payload["attempts"]) == 1, payload
+        assert payload["attempts"][0]["status"] == f"Python {expected_ver} [ok]", payload
+
+    # 2. Refused pin: missing path, directory path, non-Python executable, and not-importable.
+    missing_pin = str(tmp_path / "missing-python-exe")
+    got_miss = _launch(["--launcher-json"], ARMATURE_PYTHON=missing_pin)
+    assert got_miss.returncode == 127, got_miss.stdout + got_miss.stderr
+    miss_doc = json.loads(got_miss.stdout)
+    assert miss_doc["resolved"] is False and miss_doc["selected"] is None, miss_doc
+    assert miss_doc["reason"] == "not-found", miss_doc
+    assert miss_doc["armature_python"] == {
+        "raw_set": True,
+        "pinned": missing_pin,
+        "path_state": "missing",
+    }, miss_doc
+    assert len(miss_doc["attempts"]) == 1 and miss_doc["attempts"][0]["status"] == "not-found", miss_doc
+
+    dir_pin = tmp_path / "venv_scripts"
+    dir_pin.mkdir()
+    got_dir = _launch(["--launcher-json"], ARMATURE_PYTHON=str(dir_pin))
+    assert got_dir.returncode == 127
+    dir_doc = json.loads(got_dir.stdout)
+    assert dir_doc["resolved"] is False and dir_doc["selected"] is None, dir_doc
+    assert dir_doc["armature_python"]["path_state"] == "directory", dir_doc
+
+    got_non_py = _launch(["--launcher-json"], ARMATURE_PYTHON=NODE)
+    assert got_non_py.returncode == 127
+    non_py_doc = json.loads(got_non_py.stdout)
+    assert non_py_doc["resolved"] is False and non_py_doc["selected"] is None, non_py_doc
+    assert non_py_doc["armature_python"]["path_state"] == "file", non_py_doc
+    assert non_py_doc["reason"] in ("not-a-python", "no-sentinel"), non_py_doc
+
+    blocked_site = tmp_path / "blocked_json_site"
+    blocked_site.mkdir()
+    (blocked_site / "sitecustomize.py").write_text(
+        'import sys\nsys.modules["armature_core"] = None\n',
+        encoding="utf-8",
+    )
+    got_blocked = _launch(
+        ["--launcher-json"],
+        ARMATURE_PYTHON=sys.executable,
+        PYTHONPATH=str(blocked_site),
+    )
+    assert got_blocked.returncode == 127
+    blocked_doc = json.loads(got_blocked.stdout)
+    assert blocked_doc["resolved"] is False and blocked_doc["selected"] is None, blocked_doc
+    assert blocked_doc["reason"] == "not-importable", blocked_doc
+    assert blocked_doc["attempts"][0]["version"] == expected_ver, blocked_doc
+
+    # 3. Unpinned and whitespace-pinned on empty PATH walk candidates instead of failing early.
+    empty_bin = tmp_path / "empty_json_bin"
+    empty_bin.mkdir()
+    base_env = {k: v for k, v in os.environ.items() if k.upper() != "PATH" and k != "ARMATURE_PYTHON"}
+    base_env["PATH"] = str(empty_bin)
+
+    got_unset = subprocess.run(
+        [NODE, LAUNCHER, "--launcher-json"],
+        cwd=REPO, capture_output=True, text=True, env=base_env, timeout=30,
+    )
+    assert got_unset.returncode == 127
+    unset_doc = json.loads(got_unset.stdout)
+    assert unset_doc["armature_python"] == {"raw_set": False, "pinned": None, "path_state": None}, unset_doc
+    assert unset_doc["resolved"] is False and len(unset_doc["attempts"]) >= 2, unset_doc
+
+    ws_env = {**base_env, "ARMATURE_PYTHON": "   "}
+    got_ws = subprocess.run(
+        [NODE, LAUNCHER, "--launcher-json"],
+        cwd=REPO, capture_output=True, text=True, env=ws_env, timeout=30,
+    )
+    assert got_ws.returncode == 127
+    ws_doc = json.loads(got_ws.stdout)
+    assert ws_doc["armature_python"] == {"raw_set": True, "pinned": None, "path_state": None}, ws_doc
+    assert ws_doc["resolved"] is False and len(ws_doc["attempts"]) >= 2, ws_doc
+
+    # 4. --launcher-json after `--` must NOT be intercepted by Node.
+    got_after = subprocess.run(
+        [NODE, LAUNCHER, "verify", "graph.json", "--", "--launcher-json"],
+        cwd=REPO, capture_output=True, text=True, env=base_env, timeout=30,
+    )
+    assert got_after.returncode == 127
+    assert got_after.stdout == "", got_after.stdout
+    assert "No Python interpreter was found on PATH" in got_after.stderr, got_after.stderr
 

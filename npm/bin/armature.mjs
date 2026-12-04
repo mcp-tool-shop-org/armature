@@ -19,6 +19,7 @@ import fs from "node:fs";
 import { constants } from "node:os";
 import path from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 const PYPI = "armature-studio";
 const DOCS = "https://mcp-tool-shop-org.github.io/armature/";
@@ -34,6 +35,9 @@ const CLI_SUBCOMMANDS = [
   ["verify", "Gate ROUTE/PAIR: load a graph and admit it before spend"],
   ["spec", "shot-spec preflight: schema check and optional Gate G1"],
   ["donor", "Gate DONOR: grade a clip for baseline fitness before lift"],
+  ["weights", "Gate MEASURE_WEIGHT: check local weights or list rulings"],
+  ["shot", "Tier A shot diagnostics: camera error and masked identity"],
+  ["routes", "inspect route_gates rulings, profiles, and attribution"],
 ];
 
 /**
@@ -118,9 +122,24 @@ function hasLauncherHelpFlag(args) {
   return argvBeforeDoubleDash(args).includes("--launcher-help");
 }
 
+function hasLauncherJsonFlag(args) {
+  return argvBeforeDoubleDash(args).includes("--launcher-json");
+}
+
 function hasHelpFlag(args) {
   const pre = argvBeforeDoubleDash(args);
   return pre.includes("--help") || pre.includes("-h");
+}
+
+function launcherVersion() {
+  try {
+    const selfPath = fs.realpathSync(fileURLToPath(import.meta.url));
+    const pkgPath = path.resolve(path.dirname(selfPath), "..", "package.json");
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+    return typeof pkg.version === "string" ? pkg.version : null;
+  } catch {
+    return null;
+  }
 }
 
 function candidates() {
@@ -601,7 +620,8 @@ function printLauncherHelp(opts = {}) {
     : "";
   process.stdout.write(
     `armature — Node launcher for the ${PYPI} Python toolkit.\n\n` +
-      `usage: armature [--help] [--version] [--launcher-help] [--node-selftest] <command> [args...]\n\n` +
+      `usage: armature [--help] [--version] [--launcher-help]\n` +
+      `                [--launcher-json] [--node-selftest] <command> [args...]\n\n` +
       `  This package forwards argv to \`python -m armature_core.cli\`.\n` +
       `  It does not install Python or the toolkit.\n` +
       `  Requires: Node ${NODE_BOUNDS}, Python ${PYTHON_BOUNDS} (3.11-3.14).\n\n` +
@@ -614,12 +634,43 @@ function printLauncherHelp(opts = {}) {
       `    PowerShell:          $env:ARMATURE_PYTHON = '.venv\\Scripts\\python.exe'\n` +
       `    Windows cmd.exe:     set "ARMATURE_PYTHON=.venv\\Scripts\\python.exe"\n` +
       `  Launcher self-test:    armature --node-selftest\n` +
+      `  Launcher JSON status:  armature --launcher-json\n` +
       `  Launcher-only help:    armature --launcher-help\n` +
       `  Docs:                  ${DOCS}\n` +
       subcommandNote +
       `\n  With the toolkit installed, \`armature --help\` and \`armature <command> --help\`\n` +
       `  print full Python CLI and subcommand options.\n`
   );
+}
+
+function buildLauncherJson(opts = {}) {
+  const raw = process.env.ARMATURE_PYTHON;
+  const pinned = pinnedPython();
+  const pinInfo = pinned ? inspectPinnedPath(pinned) : null;
+  const found = locate(opts);
+  const resolved = Boolean(found.exe);
+  return {
+    launcher_version: launcherVersion(),
+    node_version: process.version,
+    platform: process.platform,
+    python_bounds: PYTHON_BOUNDS,
+    node_bounds: NODE_BOUNDS,
+    armature_python: {
+      raw_set: raw !== undefined,
+      pinned,
+      path_state: pinInfo ? pinInfo.state : null,
+    },
+    resolved,
+    selected: resolved
+      ? {
+          exe: found.exe,
+          pre: found.pre,
+          version: found.version,
+        }
+      : null,
+    reason: resolved ? null : (found.reason ?? null),
+    attempts: found.attempts,
+  };
 }
 
 const argv = process.argv.slice(2);
@@ -881,6 +932,8 @@ if (argv[0] === "--node-selftest") {
       !body.includes(`Node ${NODE_BOUNDS}`) ||
       !body.includes(`Python ${PYTHON_BOUNDS}`) ||
       !body.includes("--node-selftest") ||
+      !body.includes("--launcher-help") ||
+      !body.includes("--launcher-json") ||
       !body.includes(`pip install ${PYPI}`) ||
       !body.includes("export ARMATURE_PYTHON=") ||
       !body.includes("$env:ARMATURE_PYTHON") ||
@@ -888,6 +941,72 @@ if (argv[0] === "--node-selftest") {
     ) {
       process.stderr.write(`selftest: printLauncherHelp blurb incomplete:\n${body}\n`);
       process.exit(1);
+    }
+  }
+  {
+    if (
+      !hasLauncherJsonFlag(["--launcher-json"]) ||
+      !hasLauncherJsonFlag(["check", "--launcher-json"]) ||
+      hasLauncherJsonFlag(["verify", "graph.json", "--", "--launcher-json"])
+    ) {
+      process.stderr.write("selftest: hasLauncherJsonFlag pre-`--` interception drifted\n");
+      process.exit(1);
+    }
+    const jsonPinSaved = process.env.ARMATURE_PYTHON;
+    try {
+      process.env.ARMATURE_PYTHON = "/armature/selftest/missing-python";
+      const missPayload = buildLauncherJson();
+      if (
+        typeof missPayload.launcher_version !== "string" ||
+        missPayload.launcher_version.length === 0 ||
+        missPayload.node_version !== process.version ||
+        missPayload.platform !== process.platform ||
+        missPayload.python_bounds !== PYTHON_BOUNDS ||
+        missPayload.node_bounds !== NODE_BOUNDS ||
+        missPayload.armature_python?.raw_set !== true ||
+        missPayload.armature_python?.pinned !== "/armature/selftest/missing-python" ||
+        missPayload.armature_python?.path_state !== "missing" ||
+        missPayload.resolved !== false ||
+        missPayload.selected !== null ||
+        missPayload.reason !== "not-found" ||
+        !Array.isArray(missPayload.attempts) ||
+        missPayload.attempts.length !== 1
+      ) {
+        process.stderr.write(
+          `selftest: buildLauncherJson missing-pin shape drifted: ${JSON.stringify(missPayload)}\n`
+        );
+        process.exit(1);
+      }
+
+      process.env.ARMATURE_PYTHON = process.execPath;
+      const nonPyPayload = buildLauncherJson();
+      if (
+        nonPyPayload.armature_python?.path_state !== "file" ||
+        nonPyPayload.resolved !== false ||
+        nonPyPayload.selected !== null ||
+        (nonPyPayload.reason !== "not-a-python" && nonPyPayload.reason !== "no-sentinel")
+      ) {
+        process.stderr.write(
+          `selftest: buildLauncherJson non-Python shape drifted: ${JSON.stringify(nonPyPayload)}\n`
+        );
+        process.exit(1);
+      }
+
+      process.env.ARMATURE_PYTHON = path.dirname(process.execPath);
+      const dirPayload = buildLauncherJson();
+      if (
+        dirPayload.armature_python?.path_state !== "directory" ||
+        dirPayload.resolved !== false ||
+        dirPayload.selected !== null
+      ) {
+        process.stderr.write(
+          `selftest: buildLauncherJson directory-pin shape drifted: ${JSON.stringify(dirPayload)}\n`
+        );
+        process.exit(1);
+      }
+    } finally {
+      if (jsonPinSaved === undefined) delete process.env.ARMATURE_PYTHON;
+      else process.env.ARMATURE_PYTHON = jsonPinSaved;
     }
   }
   const liveCandidates = list.map((exe) => {
@@ -914,6 +1033,13 @@ if (argv[0] === "--node-selftest") {
 if (hasLauncherHelpFlag(argv)) {
   printLauncherHelp();
   process.exit(0);
+}
+
+// --launcher-json (anywhere before `--`) emits deterministic probe and pin diagnostics without forwarding.
+if (hasLauncherJsonFlag(argv)) {
+  const payload = buildLauncherJson();
+  process.stdout.write(JSON.stringify(payload, null, 2) + "\n");
+  process.exit(payload.resolved ? 0 : 127);
 }
 
 const found = locate();

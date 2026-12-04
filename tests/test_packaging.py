@@ -2397,9 +2397,22 @@ def test_npm_readme_documents_runtime_bounds_cross_shell_pin_and_all_cli_command
     assert "$env:ARMATURE_PYTHON" in install_sec, install_sec
 
     commands_sec = readme.split("## Commands", 1)[1].split("## ", 1)[0]
-    for cmd in ("check", "modules", "where", "canon", "gates", "verify", "spec", "donor"):
+    for cmd in (
+        "check",
+        "modules",
+        "where",
+        "canon",
+        "gates",
+        "verify",
+        "spec",
+        "donor",
+        "weights",
+        "shot",
+        "routes",
+    ):
         assert re.search(rf"\barmature\s+{cmd}\b", commands_sec), (cmd, commands_sec)
     assert "--launcher-help" in commands_sec, commands_sec
+    assert "--launcher-json" in commands_sec, commands_sec
     assert "--node-selftest" in commands_sec, commands_sec
 
 

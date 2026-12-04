@@ -81,12 +81,16 @@ happens to have it.
 | `armature verify <graph> [--family wan]` | Gate ROUTE/PAIR: admit a saved or API graph before spend |
 | `armature spec check <spec> [--g1]` | Shot-spec schema preflight (+ optional Gate G1) |
 | `armature donor check --frames <dir> --detection <json>` | Gate DONOR: grade a clip for baseline fitness before lift |
+| `armature weights {check,list}` | Gate MEASURE_WEIGHT: verify measurement weights or list licence rulings |
+| `armature shot measure --frames <dir>` | Tier A shot diagnostics: camera error and masked identity |
+| `armature routes {check-weight,profiles,rulings,attribution}` | Inspect route_gates rulings, G1/hosted profiles, and attribution |
 
 Launcher-only flags (run directly in Node without forwarding to Python):
 
 | Flag | Purpose |
 |---|---|
 | `armature --launcher-help` | Print launcher usage, runtime bounds, and forwarded command overview |
+| `armature --launcher-json` | Emit machine-readable JSON diagnostics for interpreter probe and pin state |
 | `armature --node-selftest` | Verify candidate resolution, pin handling, and signal exit mapping |
 
 `armature --node-selftest` needs no Python at all: it proves this file parses, probes the interpreter candidate list,
