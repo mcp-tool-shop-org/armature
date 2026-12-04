@@ -691,8 +691,8 @@ def _probe(name):
 def _print_module_row(name, purpose, width=80, col_w=None):
     """Name column dynamically sized; purpose wraps under its own column, never past width."""
     if col_w is None:
-        col_w = max((len(m) for m, _ in SURFACE), default=15) + 2
-    col_w = max(col_w, len(name) + 2)
+        col_w = max(17, max((len(m) for m, _ in SURFACE), default=15) + 2)
+    col_w = max(17, col_w, len(name) + 2)
     prefix = f"  {name:<{col_w}}"
     body_width = max(16, width - len(prefix))
     lines = textwrap.wrap(
@@ -943,7 +943,7 @@ def main(argv=None):
             print(json.dumps([{"module": m, "purpose": d, "gates": _gates_carried(m)}
                               for m, d in SURFACE], indent=2, allow_nan=False))
         else:
-            col_w = max((len(m) for m, _ in SURFACE), default=15) + 2
+            col_w = max(17, max((len(m) for m, _ in SURFACE), default=15) + 2)
             print(f"armature_core — {len(SURFACE)} modules\n")
             for m, d in SURFACE:
                 _print_module_row(m, d, col_w=col_w)

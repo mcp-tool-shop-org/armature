@@ -227,7 +227,7 @@ HALT_EPILOG = (
 )
 
 
-class _ParagraphWrappingFormatter(argparse.HelpFormatter):
+class _ParagraphWrappingFormatter(argparse.RawDescriptionHelpFormatter):
     """Wrap prose paragraphs to <=78 cols while preserving blank-line breaks."""
 
     def _fill_text(self, text, width, indent):
