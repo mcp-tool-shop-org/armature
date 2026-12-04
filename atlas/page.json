@@ -60,8 +60,8 @@
       }
     ],
     "since": {
-      "commit": "493ce5489d834ab94a2849bb39413b6517dc85b3",
-      "generatedAt": "2026-12-04T19:49:52.182Z"
+      "commit": "e19d58ed075b77761018ad59dc34af3bb5390899",
+      "generatedAt": "2026-12-04T21:13:29.077Z"
     },
     "unchanged": true
   },
@@ -146,7 +146,7 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 125 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "e19d58ed075b77761018ad59dc34af3bb5390899",
+  "commit": "0b8eb578152ad2f5cacaa47bad9c4358b9ff418a",
   "defaultBranch": "main",
   "derived": "8 parts, mostly Python (338 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
@@ -334,7 +334,7 @@
   ],
   "engine": "1.26.0",
   "generated": [],
-  "generatedAt": "2026-12-04T21:13:29.077Z",
+  "generatedAt": "2026-12-04T21:47:48.943Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
     "113 writes and 59 reads use paths built at run time and are not named here.",

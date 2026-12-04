@@ -28049,7 +28049,7 @@
             "test_verify_runs_the_package_from_a_clean_install_the_way_ci_does",
             "test_verify_selects_its_artifacts_by_a_derived_name_not_a_glob"
           ],
-          "hash": "5d3d6bf58c1a2465d7daf7122828560c1c3932c58c4ed631102a9c6f57d697d2",
+          "hash": "c929a3c416f8281813d757690d2e0b178b79dddd9441ebf688783461fc8b3afa",
           "importsFiles": [
             "tests/conftest.py",
             "tests/test_ci_workflows.py"
@@ -50414,7 +50414,7 @@
   ],
   "engine": "1.26.0",
   "generatedFrom": {
-    "commit": "e19d58ed075b77761018ad59dc34af3bb5390899",
+    "commit": "0b8eb578152ad2f5cacaa47bad9c4358b9ff418a",
     "tracked": 537
   },
   "landings": [
