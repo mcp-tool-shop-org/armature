@@ -1,12 +1,12 @@
 # armature: how it works
 
-Mapped at 2026-12-04 from commit 0b8eb57 by Atlas 1.26.0.
+Mapped at 2026-12-05 from commit a8edf05 by Atlas 1.28.0.
 
 ## What this is
 
 8 parts, mostly Python (338 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-04 (e19d58e)
+## What changed since 2026-12-04 (0b8eb57)
 
 Nothing structural changed since 2026-12-04; 1 file changed content.
 
@@ -54,13 +54,13 @@ ci writes nothing this map can see.
 
 ## What tends to change together
 
+- **tools/author_walk.py** and **tools/lift_solve.py** changed together in 16 of 20 commits, inside the tools part.
 - **tools/make_binding_sheet.py** and **tools/make_parts_sheet.py** changed together in 16 of 20 commits, inside the tools part.
-- **tools/build_camera_i2v_payload.py** and **tools/build_i2v_payload.py** changed together in 23 of 29 commits, inside the tools part.
-- **tools/author_walk.py** and **tools/lift_solve.py** changed together in 16 of 21 commits, inside the tools part.
+- **tools/build_camera_i2v_payload.py** and **tools/build_i2v_payload.py** changed together in 22 of 28 commits, inside the tools part.
+- **tools/preview_walk.py** and **tools/render_performer.py** changed together in 16 of 22 commits, inside the tools part.
 - **tools/rig_bake.py** and **tools/rig_repair.py** changed together in 13 of 19 commits, inside the tools part.
-- **tools/preview_walk.py** and **tools/render_performer.py** changed together in 16 of 24 commits, inside the tools part.
 
-Window: 180 days; a pair counts from 10 shared commits, since 125 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do.
+Window: 180 days; a pair counts from 10 shared commits, since 102 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do.
 
 ## What no test touches
 
@@ -82,7 +82,7 @@ Nothing in this repository writes to a tracked place this map can see.
 
 ## Hand-authored
 
-People write .github/, docs/, the repository root, site/ and specs/; 113 writes with paths built at run time may land here.
+People write .github/, docs/, the repository root and site/. The data in specs/ is written by no code this map names; 113 writes with paths built at run time may land here.
 
 ## Where to start
 
