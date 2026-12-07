@@ -1163,7 +1163,7 @@ def _all_run_scripts():
             rest = _run_header(line)
             if rest is None:
                 continue
-            # WAVE 14 (ci-packaging seed, test_ci_workflows.py:1005): the block scalars were
+            # WAVE 14 (ci-packaging seed, test_ci_workflows.py::_run_header): the block scalars were
             # `("run: |", "run: |-")` only. YAML has SIX headers here — `|`, `|-`, `|+`, `>`,
             # `>-`, `>+` — and a `run: >` step fell to the `else` branch, which took
             # `line.strip()[len("run: "):]` and yielded the string `">"`. Every rule in this
