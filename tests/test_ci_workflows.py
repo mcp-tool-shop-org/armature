@@ -352,6 +352,7 @@ CHECKOUT_JOBS = {
     "ci.yml": ["launcher", "python-tests", "site-build"],
     "pages.yml": ["build"],
     "release.yml": ["npm", "verify"],
+    "scorecard.yml": ["analysis"],
 }
 
 
@@ -1162,7 +1163,7 @@ def _all_run_scripts():
             rest = _run_header(line)
             if rest is None:
                 continue
-            # WAVE 14 (ci-packaging seed, test_ci_workflows.py:1005): the block scalars were
+            # WAVE 14 (ci-packaging seed, test_ci_workflows.py::_run_header): the block scalars were
             # `("run: |", "run: |-")` only. YAML has SIX headers here — `|`, `|-`, `|+`, `>`,
             # `>-`, `>+` — and a `run: >` step fell to the `else` branch, which took
             # `line.strip()[len("run: "):]` and yielded the string `">"`. Every rule in this
@@ -2049,15 +2050,22 @@ def test_the_ordering_check_goes_red_on_a_body_that_scans_after_installing():
 #: Re-derive rather than extend blindly: each entry is a step that consumes the scope.
 SCOPE_MARKERS = {
     "pages": ("actions/deploy-pages",),
-    "id-token": ("actions/deploy-pages", "gh-action-pypi-publish", "--provenance"),
+    "id-token": (
+        "actions/deploy-pages",
+        "gh-action-pypi-publish",
+        "--provenance",
+        "ossf/scorecard-action",
+    ),
+    "actions": ("ossf/scorecard-action",),
+    "security-events": ("github/codeql-action/upload-sarif",),
 }
 BASELINE_SCOPE = "contents"
 
 
 def _scopes_in(block):
-    """{scope: level} for a `permissions:` block's own lines."""
+    """{scope: level} for a `permissions:` block's own lines (ignoring trailing `#` comments)."""
     return {m.group(1): m.group(2)
-            for m in re.finditer(r"(?m)^\s+([a-z-]+):\s*(read|write|none)\s*$", block or "")}
+            for m in re.finditer(r"(?m)^\s+([a-z-]+):\s*(read|write|none)\s*(?:#.*)?$", block or "")}
 
 
 def granted_scopes():
@@ -2166,6 +2174,10 @@ EVERY_USE_TODAY = sorted({
     ("release.yml", "actions/setup-python"),
     ("release.yml", "actions/upload-artifact"),
     ("release.yml", "pypa/gh-action-pypi-publish"),
+    ("scorecard.yml", "actions/checkout"),
+    ("scorecard.yml", "actions/upload-artifact"),
+    ("scorecard.yml", "github/codeql-action/upload-sarif"),
+    ("scorecard.yml", "ossf/scorecard-action"),
 })
 
 
@@ -2199,9 +2211,15 @@ def test_the_pinning_census_is_every_external_action_in_the_tree():
     #: 18 as of the delta-audit gate (2026-09-18): ci.yml gained one external row,
     #: `mcp-tool-shop-org/.github/.github/actions/delta-audit`, on pull_request only.
     #: Measured on this tree the same way the 17 was, not estimated.
-    assert len(ALL_USES) == 18, [(r[0], r[1]) for r in ALL_USES]
-    assert len(THIRD_PARTY) == 1, [(r[0], r[1]) for r in THIRD_PARTY]
-    assert THIRD_PARTY[0][1] == "pypa/gh-action-pypi-publish", THIRD_PARTY
+    #: 22 as of the OpenSSF Scorecard workflow (2026-12-07): scorecard.yml gained four
+    #: SHA-pinned external rows (`actions/checkout`, `ossf/scorecard-action`,
+    #: `actions/upload-artifact`, `github/codeql-action/upload-sarif`).
+    assert len(ALL_USES) == 22, [(r[0], r[1]) for r in ALL_USES]
+    assert sorted(r[1] for r in THIRD_PARTY) == [
+        "github/codeql-action/upload-sarif",
+        "ossf/scorecard-action",
+        "pypa/gh-action-pypi-publish",
+    ], [(r[0], r[1]) for r in THIRD_PARTY]
 
 
 @pytest.mark.parametrize("source,action,ref,line", uses_refs())
@@ -4485,6 +4503,7 @@ RECORDED_IRREVERSIBLE_WORKFLOWS = {
     "ci.yml": [],
     "pages.yml": ["actions/deploy-pages"],
     "release.yml": ["gh-action-pypi-publish", "npm publish"],
+    "scorecard.yml": [],
 }
 
 
