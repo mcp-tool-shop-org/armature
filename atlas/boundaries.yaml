@@ -8,6 +8,10 @@ boundaries:
     globs:
       - docs/**
     role: docs
+  - name: fuzz
+    globs:
+      - fuzz/**
+    role: test
   - name: npm
     globs:
       - npm/**

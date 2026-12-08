@@ -168,11 +168,11 @@
           "path": ".github/actions/sheet-fonts/action.yml"
         },
         {
-          "hash": "07d48783a6172eab63e2e8e9317446e54751be6395bed9c797e6ac82e698a2d6",
+          "hash": "4105fb99e7be52cfc58f03d6dede7423d30b87388f8e187014d55319d8565769",
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "0b6fe8c4d69ef65561a4de743e55e23bdb87e9929c3934e2c47bb7b1262898ae",
+          "hash": "eb421316b9b5f6a2aa28eff99b05d7a36eb3747b60e041943f144674ee658825",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -182,6 +182,10 @@
         {
           "hash": "c880d91a6c8cff0ed721a7e42a7caed0d27d9dd766d260e0e91d642c7e74a69c",
           "path": ".github/workflows/release.yml"
+        },
+        {
+          "hash": "aa7d433c5b9e71a3067e769e199ed952d79fa9c27ae9cc2a83a150e63b6aa038",
+          "path": ".github/workflows/scorecard.yml"
         }
       ],
       "globs": [
@@ -617,6 +621,196 @@
       "unresolvedSites": 0
     },
     {
+      "dynamicReads": 0,
+      "dynamicSpawns": 0,
+      "dynamicSpawnsInTests": 0,
+      "dynamicWrites": 0,
+      "entryPoints": [],
+      "externals": 0,
+      "files": [
+        {
+          "exports": [
+            "TestOneInput",
+            "main"
+          ],
+          "hash": "f96c5b985540e4d373cdb1c3f87cac433ffd5e344ee85376280b551202fdc9a9",
+          "importsFiles": [
+            "fuzz/targets.py"
+          ],
+          "path": "fuzz/fuzz_armature.py"
+        },
+        {
+          "exports": [
+            "build_valid_glb",
+            "build_valid_png",
+            "dispatch_fuzz_input",
+            "fuzz_canon",
+            "fuzz_cli",
+            "fuzz_framing_and_resample",
+            "fuzz_glb",
+            "fuzz_openpose_and_channels",
+            "fuzz_png",
+            "fuzz_route_gates",
+            "fuzz_shotspec"
+          ],
+          "failurePaths": [
+            {
+              "in": "_safe_json_loads",
+              "kind": "except",
+              "line": 81
+            },
+            {
+              "in": "fuzz_glb",
+              "kind": "except",
+              "line": 93
+            },
+            {
+              "in": "fuzz_png",
+              "kind": "except",
+              "line": 104
+            },
+            {
+              "in": "fuzz_png",
+              "kind": "except",
+              "line": 120
+            },
+            {
+              "in": "fuzz_shotspec",
+              "kind": "except",
+              "line": 132
+            },
+            {
+              "in": "fuzz_shotspec",
+              "kind": "except",
+              "line": 140
+            },
+            {
+              "in": "fuzz_canon",
+              "kind": "except",
+              "line": 153
+            },
+            {
+              "in": "fuzz_route_gates",
+              "kind": "except",
+              "line": 164
+            },
+            {
+              "in": "fuzz_route_gates",
+              "kind": "except",
+              "line": 172
+            },
+            {
+              "in": "fuzz_route_gates",
+              "kind": "except",
+              "line": 177
+            },
+            {
+              "in": "fuzz_framing_and_resample",
+              "kind": "except",
+              "line": 188
+            },
+            {
+              "in": "fuzz_framing_and_resample",
+              "kind": "except",
+              "line": 192
+            },
+            {
+              "in": "fuzz_framing_and_resample",
+              "kind": "except",
+              "line": 206
+            },
+            {
+              "in": "fuzz_framing_and_resample",
+              "kind": "except",
+              "line": 215
+            },
+            {
+              "in": "fuzz_framing_and_resample",
+              "kind": "except",
+              "line": 223
+            },
+            {
+              "in": "fuzz_framing_and_resample",
+              "kind": "except",
+              "line": 227
+            },
+            {
+              "in": "fuzz_openpose_and_channels",
+              "kind": "except",
+              "line": 241
+            },
+            {
+              "in": "fuzz_openpose_and_channels",
+              "kind": "except",
+              "line": 250
+            },
+            {
+              "in": "fuzz_cli",
+              "kind": "except",
+              "line": 258
+            },
+            {
+              "in": "fuzz_cli",
+              "kind": "except",
+              "line": 263
+            }
+          ],
+          "hash": "1cd4ce33115c508bb7cf8332ec328a11700574a633fedf82b663a6bf9ac6a4a7",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/canon.py",
+            "tools/armature_core/channels.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/framing.py",
+            "tools/armature_core/glb.py",
+            "tools/armature_core/openpose.py",
+            "tools/armature_core/pngio.py",
+            "tools/armature_core/resample.py",
+            "tools/armature_core/route_gates.py",
+            "tools/armature_core/shotspec.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/canon.py",
+            "tools/armature_core/channels.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/framing.py",
+            "tools/armature_core/glb.py",
+            "tools/armature_core/openpose.py",
+            "tools/armature_core/pngio.py",
+            "tools/armature_core/resample.py",
+            "tools/armature_core/route_gates.py",
+            "tools/armature_core/shotspec.py"
+          ],
+          "path": "fuzz/targets.py"
+        }
+      ],
+      "globs": [
+        "fuzz/**"
+      ],
+      "importConfidence": "full",
+      "name": "fuzz",
+      "origin": "authored",
+      "outsidePlaces": [
+        {
+          "reads": 0,
+          "where": [
+            "caller"
+          ],
+          "writes": 5
+        }
+      ],
+      "outsideWrites": 5,
+      "role": "test",
+      "testRunners": [
+        "pytest"
+      ],
+      "testedBy": 2,
+      "unresolvedSites": 0
+    },
+    {
       "dynamicReads": 1,
       "dynamicSpawns": 4,
       "dynamicSpawnsInTests": 0,
@@ -729,11 +923,15 @@
           "path": "CHANGELOG.md"
         },
         {
+          "hash": "792d3d4f35652c60bf9a421e049bf364c989597252a32e8c9896d0339baad04d",
+          "path": "CONTRIBUTING.md"
+        },
+        {
           "hash": "367e5141e4f5884e5791c4021f33a9faa958840a5decf44e1b273a87aad1c459",
           "path": "LICENSE"
         },
         {
-          "hash": "6b99901af7d74f1f5c4f1e7cabdd3ea2a94a1d7faedc1b90cb4fa4d8cafeb63b",
+          "hash": "3eb1a63960fce55548cc6bb957010249c0d5a8a088036ee404338f51f66f0b0e",
           "path": "MANIFEST.in"
         },
         {
@@ -757,7 +955,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "927a00a4db0a58667679167fb8143ef89861aa87b6ec3f900a25a41e096e9db3",
+          "hash": "bd8ea58f5e0ba4b21ee8055698f346849c725f6f30a6ddfd70c5c80bbfd44df5",
           "path": "README.md"
         },
         {
@@ -785,7 +983,7 @@
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "047c35e1b720733a69eb0e145fcfa9de798e338da1e89d5886904184c8740142",
+          "hash": "52dfc3fb6cb76af2195dea4ab6bcdb5e8b7ef299bfe4d9852a1b4519b33b98c9",
           "path": "pyproject.toml"
         },
         {
@@ -1488,7 +1686,7 @@
             "upload_record_branch",
             "upload_record_paths"
           ],
-          "hash": "319438e432b1ebddef1457c3df2eb077d3f71225383e0acb1e4200db0340ea47",
+          "hash": "c0145a0de34a595c16603994ba5625cd243ab11aba570ec99c6d220359e6a0db",
           "importOrder": [
             "tools/sheet_compose.py",
             "tools/render_turnaround.py",
@@ -1722,7 +1920,7 @@
             {
               "calls": [
                 {
-                  "line": 878,
+                  "line": 879,
                   "name": "getoption",
                   "target": null
                 }
@@ -10413,7 +10611,7 @@
             "uses_refs",
             "workflow_files"
           ],
-          "hash": "44106fd3a783b18938b7ef3bffcb1c33b3f54f75a0f5ee67cec668a3789d9eb5",
+          "hash": "45ef149b9dad0dc0826d4971d877f2c543fab2f973cab1eb00689b9bf711aba9",
           "importsFiles": [
             "tests/conftest.py",
             "tests/test_packaging.py"
@@ -10884,7 +11082,7 @@
             {
               "calls": [
                 {
-                  "line": 488,
+                  "line": 489,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -10900,7 +11098,7 @@
             {
               "calls": [
                 {
-                  "line": 3706,
+                  "line": 3724,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -10917,7 +11115,7 @@
             {
               "calls": [
                 {
-                  "line": 3706,
+                  "line": 3724,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -10948,7 +11146,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 3706,
+                  "line": 3724,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -10965,7 +11163,7 @@
             {
               "calls": [
                 {
-                  "line": 894,
+                  "line": 895,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11025,7 +11223,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11054,7 +11252,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11075,14 +11273,14 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 1013,
+                  "line": 1014,
                   "name": "lazy_import_call_sites",
                   "target": {
                     "file": "tests/test_packaging.py"
                   }
                 },
                 {
-                  "line": 1014,
+                  "line": 1015,
                   "name": "lazy_third_party_roots",
                   "target": {
                     "file": "tests/test_packaging.py"
@@ -11097,14 +11295,14 @@
             {
               "calls": [
                 {
-                  "line": 1041,
+                  "line": 1042,
                   "name": "lazy_import_call_sites",
                   "target": {
                     "file": "tests/test_packaging.py"
                   }
                 },
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11125,7 +11323,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 1063,
+                  "line": 1064,
                   "name": "lazy_third_party_roots",
                   "target": {
                     "file": "tests/test_packaging.py"
@@ -11140,7 +11338,7 @@
             {
               "calls": [
                 {
-                  "line": 1094,
+                  "line": 1095,
                   "name": "splitlines",
                   "target": null
                 },
@@ -11159,7 +11357,7 @@
             {
               "calls": [
                 {
-                  "line": 1094,
+                  "line": 1095,
                   "name": "splitlines",
                   "target": null,
                   "via": "_workflow_level_permissions"
@@ -11185,7 +11383,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11207,19 +11405,6 @@
             {
               "calls": [
                 {
-                  "line": 1205,
-                  "name": "setattr",
-                  "target": null
-                },
-                {
-                  "line": 1205,
-                  "name": "SELF",
-                  "passed": true,
-                  "target": {
-                    "file": "tests/test_ci_workflows.py"
-                  }
-                },
-                {
                   "line": 1206,
                   "name": "setattr",
                   "target": null
@@ -11233,7 +11418,20 @@
                   }
                 },
                 {
-                  "line": 1158,
+                  "line": 1207,
+                  "name": "setattr",
+                  "target": null
+                },
+                {
+                  "line": 1207,
+                  "name": "SELF",
+                  "passed": true,
+                  "target": {
+                    "file": "tests/test_ci_workflows.py"
+                  }
+                },
+                {
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11248,7 +11446,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1215,
+                  "line": 1216,
                   "name": "splitlines",
                   "target": null,
                   "via": "pre_wave_14"
@@ -11262,7 +11460,7 @@
             {
               "calls": [
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null
                 },
@@ -11310,7 +11508,7 @@
             {
               "calls": [
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -11378,7 +11576,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -11406,7 +11604,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -11420,7 +11618,7 @@
             {
               "calls": [
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -11488,7 +11686,7 @@
             {
               "calls": [
                 {
-                  "line": 1515,
+                  "line": 1516,
                   "name": "setattr",
                   "target": null
                 },
@@ -11507,7 +11705,7 @@
             {
               "calls": [
                 {
-                  "line": 1529,
+                  "line": 1530,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11545,7 +11743,7 @@
             {
               "calls": [
                 {
-                  "line": 1600,
+                  "line": 1601,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11561,7 +11759,7 @@
             {
               "calls": [
                 {
-                  "line": 1600,
+                  "line": 1601,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11578,7 +11776,7 @@
             {
               "calls": [
                 {
-                  "line": 1636,
+                  "line": 1637,
                   "name": "index",
                   "target": null
                 }
@@ -11591,7 +11789,7 @@
             {
               "calls": [
                 {
-                  "line": 1654,
+                  "line": 1655,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11607,7 +11805,7 @@
             {
               "calls": [
                 {
-                  "line": 1757,
+                  "line": 1758,
                   "name": "splitlines",
                   "target": null
                 },
@@ -11626,7 +11824,7 @@
             {
               "calls": [
                 {
-                  "line": 1821,
+                  "line": 1822,
                   "name": "partition",
                   "target": null
                 }
@@ -11829,7 +12027,7 @@
             {
               "calls": [
                 {
-                  "line": 1094,
+                  "line": 1095,
                   "name": "splitlines",
                   "target": null,
                   "via": "_workflow_level_permissions"
@@ -11855,7 +12053,7 @@
             {
               "calls": [
                 {
-                  "line": 1094,
+                  "line": 1095,
                   "name": "splitlines",
                   "target": null,
                   "via": "_workflow_level_permissions"
@@ -11903,7 +12101,7 @@
             {
               "calls": [
                 {
-                  "line": 1654,
+                  "line": 1655,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11920,7 +12118,7 @@
             {
               "calls": [
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null
                 },
@@ -11939,7 +12137,7 @@
             {
               "calls": [
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11947,7 +12145,7 @@
                   }
                 },
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -11981,13 +12179,13 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12004,7 +12202,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12047,7 +12245,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12084,7 +12282,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12115,13 +12313,13 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12200,7 +12398,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12237,7 +12435,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12274,7 +12472,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12305,12 +12503,12 @@
             {
               "calls": [
                 {
-                  "line": 3092,
+                  "line": 3110,
                   "name": "setattr",
                   "target": null
                 },
                 {
-                  "line": 3092,
+                  "line": 3110,
                   "name": "SELF",
                   "passed": true,
                   "target": {
@@ -12318,12 +12516,12 @@
                   }
                 },
                 {
-                  "line": 3093,
+                  "line": 3111,
                   "name": "setattr",
                   "target": null
                 },
                 {
-                  "line": 3093,
+                  "line": 3111,
                   "name": "SELF",
                   "passed": true,
                   "target": {
@@ -12339,7 +12537,7 @@
             {
               "calls": [
                 {
-                  "line": 3146,
+                  "line": 3164,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12369,7 +12567,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 3146,
+                  "line": 3164,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12400,7 +12598,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 3146,
+                  "line": 3164,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12417,7 +12615,7 @@
             {
               "calls": [
                 {
-                  "line": 3259,
+                  "line": 3277,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12447,7 +12645,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 3146,
+                  "line": 3164,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12506,7 +12704,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12571,7 +12769,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12588,7 +12786,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12631,7 +12829,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12680,7 +12878,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12725,7 +12923,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -12795,7 +12993,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12838,7 +13036,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -12852,7 +13050,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12915,7 +13113,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12952,7 +13150,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12969,7 +13167,7 @@
             {
               "calls": [
                 {
-                  "line": 3706,
+                  "line": 3724,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12985,7 +13183,7 @@
             {
               "calls": [
                 {
-                  "line": 3706,
+                  "line": 3724,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13002,7 +13200,7 @@
             {
               "calls": [
                 {
-                  "line": 3706,
+                  "line": 3724,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13385,7 +13583,7 @@
             {
               "calls": [
                 {
-                  "line": 4125,
+                  "line": 4143,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13541,7 +13739,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13592,7 +13790,7 @@
             {
               "calls": [
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -13618,7 +13816,7 @@
             {
               "calls": [
                 {
-                  "line": 4470,
+                  "line": 4488,
                   "name": "splitlines",
                   "target": null
                 },
@@ -13637,7 +13835,7 @@
             {
               "calls": [
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -13663,7 +13861,7 @@
             {
               "calls": [
                 {
-                  "line": 4470,
+                  "line": 4488,
                   "name": "splitlines",
                   "target": null,
                   "via": "cancel_in_progress"
@@ -13683,7 +13881,7 @@
             {
               "calls": [
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -13709,7 +13907,7 @@
             {
               "calls": [
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -13769,7 +13967,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13806,7 +14004,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13837,7 +14035,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13866,7 +14064,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13895,7 +14093,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13924,7 +14122,7 @@
             {
               "calls": [
                 {
-                  "line": 4728,
+                  "line": 4747,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13940,7 +14138,7 @@
             {
               "calls": [
                 {
-                  "line": 4728,
+                  "line": 4747,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13957,7 +14155,7 @@
             {
               "calls": [
                 {
-                  "line": 4728,
+                  "line": 4747,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13974,7 +14172,7 @@
             {
               "calls": [
                 {
-                  "line": 4832,
+                  "line": 4851,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13990,7 +14188,7 @@
             {
               "calls": [
                 {
-                  "line": 4832,
+                  "line": 4851,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14007,7 +14205,7 @@
             {
               "calls": [
                 {
-                  "line": 4832,
+                  "line": 4851,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14024,7 +14222,7 @@
             {
               "calls": [
                 {
-                  "line": 4832,
+                  "line": 4851,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14041,7 +14239,7 @@
             {
               "calls": [
                 {
-                  "line": 4832,
+                  "line": 4851,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14058,7 +14256,7 @@
             {
               "calls": [
                 {
-                  "line": 4914,
+                  "line": 4933,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14086,7 +14284,7 @@
             {
               "calls": [
                 {
-                  "line": 4933,
+                  "line": 4952,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14102,7 +14300,7 @@
             {
               "calls": [
                 {
-                  "line": 4938,
+                  "line": 4957,
                   "name": "splitlines",
                   "target": null
                 }
@@ -14115,7 +14313,7 @@
             {
               "calls": [
                 {
-                  "line": 4933,
+                  "line": 4952,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14132,7 +14330,7 @@
             {
               "calls": [
                 {
-                  "line": 4933,
+                  "line": 4952,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14141,7 +14339,7 @@
                   "via": "_run_gate"
                 },
                 {
-                  "line": 4938,
+                  "line": 4957,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14155,7 +14353,7 @@
             {
               "calls": [
                 {
-                  "line": 4933,
+                  "line": 4952,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14164,7 +14362,7 @@
                   "via": "_run_gate"
                 },
                 {
-                  "line": 4938,
+                  "line": 4957,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14178,7 +14376,7 @@
             {
               "calls": [
                 {
-                  "line": 4933,
+                  "line": 4952,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14187,7 +14385,7 @@
                   "via": "_run_gate"
                 },
                 {
-                  "line": 4938,
+                  "line": 4957,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14201,7 +14399,7 @@
             {
               "calls": [
                 {
-                  "line": 5030,
+                  "line": 5049,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14209,7 +14407,7 @@
                   }
                 },
                 {
-                  "line": 4938,
+                  "line": 4957,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14223,7 +14421,7 @@
             {
               "calls": [
                 {
-                  "line": 5063,
+                  "line": 5082,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14239,7 +14437,7 @@
             {
               "calls": [
                 {
-                  "line": 5063,
+                  "line": 5082,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14256,7 +14454,7 @@
             {
               "calls": [
                 {
-                  "line": 5164,
+                  "line": 5183,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14272,7 +14470,7 @@
             {
               "calls": [
                 {
-                  "line": 5169,
+                  "line": 5188,
                   "name": "splitlines",
                   "target": null
                 }
@@ -14285,7 +14483,7 @@
             {
               "calls": [
                 {
-                  "line": 5184,
+                  "line": 5203,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14293,7 +14491,7 @@
                   }
                 },
                 {
-                  "line": 5169,
+                  "line": 5188,
                   "name": "splitlines",
                   "target": null,
                   "via": "_probe_halt_record"
@@ -14307,7 +14505,7 @@
             {
               "calls": [
                 {
-                  "line": 5205,
+                  "line": 5224,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14315,7 +14513,7 @@
                   }
                 },
                 {
-                  "line": 5169,
+                  "line": 5188,
                   "name": "splitlines",
                   "target": null,
                   "via": "_probe_halt_record"
@@ -14329,7 +14527,7 @@
             {
               "calls": [
                 {
-                  "line": 5274,
+                  "line": 5293,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14345,7 +14543,7 @@
             {
               "calls": [
                 {
-                  "line": 5300,
+                  "line": 5319,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14361,7 +14559,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14384,7 +14582,7 @@
             {
               "calls": [
                 {
-                  "line": 5342,
+                  "line": 5361,
                   "name": "splitlines",
                   "target": null
                 }
@@ -14397,7 +14595,7 @@
             {
               "calls": [
                 {
-                  "line": 1158,
+                  "line": 1159,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14412,7 +14610,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 5342,
+                  "line": 5361,
                   "name": "splitlines",
                   "target": null,
                   "via": "_action_names_its_artifacts"
@@ -14426,7 +14624,7 @@
             {
               "calls": [
                 {
-                  "line": 5342,
+                  "line": 5361,
                   "name": "splitlines",
                   "target": null,
                   "via": "_action_names_its_artifacts"
@@ -14593,7 +14791,7 @@
             {
               "calls": [
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14647,7 +14845,7 @@
             {
               "calls": [
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14715,7 +14913,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14743,7 +14941,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14771,7 +14969,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14799,7 +14997,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14819,7 +15017,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14847,7 +15045,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1291,
+                  "line": 1292,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14861,12 +15059,12 @@
             {
               "calls": [
                 {
-                  "line": 5886,
+                  "line": 5905,
                   "name": "setattr",
                   "target": null
                 },
                 {
-                  "line": 5886,
+                  "line": 5905,
                   "name": "SELF",
                   "passed": true,
                   "target": {
@@ -14888,13 +15086,13 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 2261,
+                  "line": 2279,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
                 },
                 {
-                  "line": 2277,
+                  "line": 2295,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -16349,6 +16547,38 @@
             "tools/armature_core/blender_scene.py"
           ],
           "path": "tests/test_framing.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "test_atheris_harness_parses_and_uses_pure_cpu_targets",
+            "test_deterministic_prng_fuzz_sweep",
+            "test_glb_fuzz_corpus",
+            "test_png_fuzz_corpus",
+            "test_shotspec_and_canon_regression_and_corpus"
+          ],
+          "hash": "1153ff67ac68efe8196f5991a157a4eb34f43de6cb6c2dc2ebe973bdb952f1de",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/canon.py",
+            "tools/armature_core/shotspec.py",
+            "tools/armature_core/errors.py",
+            "tests/conftest.py",
+            "fuzz/targets.py"
+          ],
+          "importsFiles": [
+            "fuzz/targets.py",
+            "tests/conftest.py",
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/canon.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/shotspec.py"
+          ],
+          "names": [
+            "fuzz/fuzz_armature.py"
+          ],
+          "path": "tests/test_fuzz_corpus.py",
           "pytestStyle": true,
           "testFramework": "pytest"
         },
@@ -25236,6 +25466,7 @@
             "tests/test_floor_material.py",
             "tests/test_font_resolution.py",
             "tests/test_framing.py",
+            "tests/test_fuzz_corpus.py",
             "tests/test_gate_b.py",
             "tests/test_gate_b_frames.py",
             "tests/test_gate_g4.py",
@@ -30316,32 +30547,27 @@
               "line": 175
             },
             {
-              "in": "load",
+              "in": "_gate_out_dir",
               "kind": "except",
-              "line": 191
+              "line": 859
             },
             {
               "in": "_gate_out_dir",
               "kind": "except",
-              "line": 854
-            },
-            {
-              "in": "_gate_out_dir",
-              "kind": "except",
-              "line": 879
+              "line": 884
             },
             {
               "in": "texts_from_api_graph",
               "kind": "except",
-              "line": 1071
+              "line": 1076
             },
             {
               "in": "texts_from_api_graph",
               "kind": "except",
-              "line": 1128
+              "line": 1133
             }
           ],
-          "hash": "a75d60db78aa54316715a6b89e9cb243b809a16f66e140c64338926903c2f37f",
+          "hash": "59c507529efc0f00a6a7edf3bac882bece73730b4682a80f1319b583184d2459",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/canon_census.py",
@@ -36849,7 +37075,7 @@
               "line": 914
             }
           ],
-          "hash": "6eb735ddfe1a43651e8e2b4be4eac7e103ca4059d67cb70e03c589ae7830c459",
+          "hash": "5ac2c60b97162809a5514e3bb3a538f96343fa48ddff282f6ba526e7cc53c90c",
           "importOrder": [
             "tools/armature_core/errors.py",
             "tools/armature_core/parts.py",
@@ -49600,7 +49826,7 @@
       "testRunners": [
         "pytest"
       ],
-      "testedBy": 206,
+      "testedBy": 207,
       "unresolvedNamed": [
         {
           "path": "tools/armature_core/cli.py",
@@ -49908,12 +50134,21 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 218
+          "files": 219
         },
         {
           "boundary": "tools",
           "depth": 0,
           "files": 117
+        },
+        {
+          "boundary": "fuzz",
+          "depth": 1,
+          "enters": {
+            "file": "fuzz/targets.py",
+            "from": "tests/test_fuzz_corpus.py"
+          },
+          "files": 1
         }
       ],
       "readers": [],
@@ -50068,7 +50303,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 218,
+          "files": 219,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests"
@@ -50076,7 +50311,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 218,
+          "files": 219,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests with coverage"
@@ -50106,6 +50341,7 @@
             ".github/workflows/**",
             ".gitignore",
             "CHANGELOG.md",
+            "CONTRIBUTING.md",
             "LICENSE",
             "MANIFEST.in",
             "README.es.md",
@@ -50140,6 +50376,7 @@
             "docs/wan-video-prompt-guide-notes.md",
             "docs/wan21-prompt-guide-notes.md",
             "docs/wan26-image-guide-notes.md",
+            "fuzz/**",
             "npm/**",
             "pyproject.toml",
             "site/**",
@@ -50157,6 +50394,7 @@
             ".github/workflows/**",
             ".gitignore",
             "CHANGELOG.md",
+            "CONTRIBUTING.md",
             "LICENSE",
             "MANIFEST.in",
             "README.es.md",
@@ -50191,6 +50429,7 @@
             "docs/wan-video-prompt-guide-notes.md",
             "docs/wan21-prompt-guide-notes.md",
             "docs/wan26-image-guide-notes.md",
+            "fuzz/**",
             "npm/**",
             "pyproject.toml",
             "site/**",
@@ -50647,12 +50886,21 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 218
+          "files": 219
         },
         {
           "boundary": "tools",
           "depth": 0,
           "files": 117
+        },
+        {
+          "boundary": "fuzz",
+          "depth": 1,
+          "enters": {
+            "file": "fuzz/targets.py",
+            "from": "tests/test_fuzz_corpus.py"
+          },
+          "files": 1
         }
       ],
       "readers": [],
@@ -50694,14 +50942,14 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 218,
+          "files": 219,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite"
         },
         {
           "config": "pyproject.toml",
-          "files": 218,
+          "files": 219,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite under -O"
@@ -50725,6 +50973,75 @@
         "actions/setup-python",
         "actions/upload-artifact",
         "pypa/gh-action-pypi-publish"
+      ],
+      "usesWorkflowToken": false
+    },
+    {
+      "checksCount": 0,
+      "commands": [],
+      "elsewhere": [],
+      "file": ".github/workflows/scorecard.yml",
+      "jobs": [
+        {
+          "basis": "declared",
+          "name": "analysis",
+          "runsOn": [
+            {
+              "labels": [
+                "ubuntu-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "libc": "glibc",
+                "os": "linux"
+              }
+            }
+          ]
+        }
+      ],
+      "landings": [],
+      "mentions": [],
+      "name": "OpenSSF Scorecard",
+      "permissions": [
+        "actions:read",
+        "contents:read",
+        "id-token:write",
+        "security-events:write"
+      ],
+      "pushes": false,
+      "reach": [],
+      "readers": [],
+      "runs": [],
+      "runsCount": 0,
+      "secrets": [],
+      "sends": {
+        "deploysPages": false,
+        "dispatchesTo": [],
+        "opensIssues": false,
+        "opensIssuesOnFailure": false,
+        "opensPullRequests": false,
+        "publishes": false,
+        "publishesTo": [],
+        "releases": false
+      },
+      "stages": [],
+      "triggers": [
+        {
+          "event": "branch_protection_rule"
+        },
+        {
+          "cron": "37 21 * * 1",
+          "event": "schedule"
+        },
+        {
+          "event": "workflow_dispatch"
+        }
+      ],
+      "uses": [
+        "actions/checkout",
+        "actions/upload-artifact",
+        "github/codeql-action/upload-sarif",
+        "ossf/scorecard-action"
       ],
       "usesWorkflowToken": false
     },
@@ -50820,6 +51137,17 @@
       "to": "tools"
     },
     {
+      "from": "fuzz",
+      "kind": "file",
+      "to": "tools"
+    },
+    {
+      "from": "tests",
+      "fromTests": true,
+      "kind": "file",
+      "to": "fuzz"
+    },
+    {
       "from": "tests",
       "fromTests": true,
       "kind": "file",
@@ -50828,8 +51156,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "a8edf058da123ce29f3efe93222777582a621288",
-    "tracked": 537
+    "commit": "bc9b848986bc02ac3e6668864b37f15056b7c14c",
+    "tracked": 542
   },
   "landings": [
     {
@@ -55107,6 +55435,6 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 238,
+  "testFiles": 239,
   "unassigned": []
 }

@@ -186,10 +186,11 @@ def load(path):
     if not isinstance(doc, dict):
         _raise(f"{path}: canon must be an object, got {type(doc).__name__}",
                {"path": path, "clause": "not_object"})
-    try:
-        ver = int(doc.get("schema", -1))
-    except (TypeError, ValueError):
+    raw_schema = doc.get("schema", -1)
+    if isinstance(raw_schema, bool) or not isinstance(raw_schema, int):
         ver = -1
+    else:
+        ver = raw_schema
     if ver < SCHEMA_MIN:
         _raise(f"{path}: canon schema {doc.get('schema')!r} is not >= {SCHEMA_MIN}",
                {"path": path, "schema": doc.get("schema"), "clause": "schema"})
@@ -207,7 +208,7 @@ def load(path):
         )
     ids = []
     for i, s in enumerate(doc["surfaces"]):
-        if not isinstance(s, dict) or "id" not in s:
+        if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not s["id"].strip():
             _raise(f"{path}: surface {i} needs id",
                    {"path": path, "index": i, "clause": "surface_needs_id"})
         if s["id"] in ids:
@@ -255,7 +256,8 @@ def load(path):
                  "known": list(ids), "clause": "joint_names_unknown_surface"})
     cids = []
     for i, c in enumerate(doc["legal_clauses"]):
-        if not isinstance(c, dict) or "id" not in c or "phrase" not in c:
+        if (not isinstance(c, dict) or not isinstance(c.get("id"), str)
+                or not c["id"].strip() or "phrase" not in c):
             _raise(f"{path}: legal_clause {i} needs id and phrase",
                    {"path": path, "index": i,
                     "clause": "legal_clause_needs_id_and_phrase"})
@@ -702,7 +704,10 @@ def cover(doc, prompt):
     if prompt is None:
         _raise("no prompt: the router has nothing to cover",
                {"clause": "missing_prompt", **coverage(doc)})
-    if not str(prompt).strip():
+    if not isinstance(prompt, str):
+        _raise(f"prompt must be a string, got {type(prompt).__name__}",
+               {"clause": "missing_prompt", "got": type(prompt).__name__, **coverage(doc)})
+    if not prompt.strip():
         # An empty prompt is no prompt — the argument the None clause above already
         # makes. Both directions pass vacuously on one: the forward loop finds every
         # phrase absent only if a phrase exists to look for, and `residue('')` is []

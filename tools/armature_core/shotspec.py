@@ -384,7 +384,7 @@ def normalise_spec(raw, spec_path=None):
     spec = _merge(DEFAULTS, raw)
 
     version = spec.get("spec_version")
-    if version != SPEC_VERSION:
+    if isinstance(version, bool) or version != SPEC_VERSION:
         _refuse(f"spec_version {version!r} is not supported (want {SPEC_VERSION})",
                 {'clause': 'spec_version_unsupported', 'version': repr(version),
                  'supported': SPEC_VERSION})

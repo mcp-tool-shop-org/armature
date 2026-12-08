@@ -1,22 +1,29 @@
 # armature: how it works
 
-Mapped at 2026-12-05 from commit a8edf05 by Atlas 1.28.0.
+Mapped at 2026-12-08 from commit bc9b848 by Atlas 1.28.0.
 
 ## What this is
 
-8 parts, mostly Python (338 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 5 doors; the busiest is ci, which reaches 4 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
+9 parts, mostly Python (341 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 5 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-04 (0b8eb57)
+## What changed since 2026-12-05 (a8edf05)
 
-Nothing structural changed since 2026-12-04; 1 file changed content.
+- fuzz now imports tools.
+- tests now imports fuzz.
+- ci's pull request trigger now also names `CONTRIBUTING.md` and `fuzz/**`.
+- ci's push trigger now also names `CONTRIBUTING.md` and `fuzz/**`.
+- OpenSSF Scorecard (.github/workflows/scorecard.yml) is a new door. It starts on a `branch_protection_rule` event; on a schedule (`37 21 * * 1`), Monday at 21:37 UTC; or by hand. It runs no file this map can see.
+- fuzz is a new part, drawn from `fuzz/**`.
+- 5 files added and 9 changed content, across 5 parts.
 
 ## What comes in
 
-1. **ci.** On a pull request touching 46 paths; on a push touching 46 paths; or by hand. Runs npm/bin/armature.mjs, tests/, tools/armature_core/cli.py and 3 more; checks tools/.
+1. **ci.** On a pull request touching 48 paths; on a push touching 48 paths; or by hand. Runs npm/bin/armature.mjs, tests/, tools/armature_core/cli.py and 3 more; checks tools/.
 2. **release.** When a release is published; or by hand. Runs tools/armature_core/cli.py and tests/; checks tools/.
 3. **pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
-4. **armature** (a command people run, from npm/package.json). Runs npm/bin/armature.mjs.
-5. **armature** (a command people run, from pyproject.toml). Runs tools/armature_core/cli.py.
+4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`37 21 * * 1`), Monday at 21:37 UTC; or by hand. Runs no file this map can see.
+5. **armature** (a command people run, from npm/package.json). Runs npm/bin/armature.mjs.
+6. **armature** (a command people run, from pyproject.toml). Runs tools/armature_core/cli.py.
 
 ## What happens through ci
 
@@ -30,6 +37,7 @@ Nothing structural changed since 2026-12-04; 1 file changed content.
    7. Inside tests/test_instruments_amend_w18_optics.py, `test_every_float_flag_in_both_parsers_is_bounded_by_name` does, in order: `_fn` and `read_source`.
    8. Inside tools/armature_core/cli.py, `main` does, in order: `add_spend_flags`, `known_hosted_tiers` and `items`.
    9. Or, when `a.cmd == "canon"`, `main` does `emit_halt` instead.
+2. That reaches fuzz (1 file).
 
 ## Who reads the results
 
@@ -37,9 +45,11 @@ ci writes nothing this map can see.
 
 ## The other doors
 
-**release** runs tools/armature_core/cli.py and tests/, checks tools/, and publishes to PyPI and @mcptoolshop/armature-studio to npm (on a run by hand, only with rehearse false).
+**release** runs tools/armature_core/cli.py and tests/, checks tools/, reaches fuzz, and publishes to PyPI and @mcptoolshop/armature-studio to npm (on a run by hand, only with rehearse false).
 
 **pages** runs site/astro.config.mjs and site/src/, and deploys the site on main.
+
+**OpenSSF Scorecard** runs no file this map can see and uploads a SARIF report to code scanning.
 
 **armature** (a command people run, from npm/package.json) runs npm/bin/armature.mjs.
 
@@ -47,7 +57,8 @@ ci writes nothing this map can see.
 
 ## What breaks what
 
-- **tools** is imported by 1 part (.github), and by 1 more only from tests; it sits on the path of 3 doors.
+- **tools** is imported by 2 parts (.github, fuzz), and by 1 more only from tests; it sits on the path of 3 doors.
+- **fuzz** is imported only from tests, by 1 part (tests), and sits on the path of 2 doors.
 - **npm** is imported by no other part and sits on the path of 2 doors.
 - **the site** is imported by no other part and sits on the path of 2 doors.
 - **tests** is imported by no other part and sits on the path of 2 doors.
@@ -96,7 +107,7 @@ Beside the path, tools/armature_core/cli.py also calls tools/armature_core/parts
 
 - 44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.
 - 113 writes and 59 reads use paths built at run time and are not named here.
-- 81 writes and 174 reads go to a path their caller passes, not to this repository.
+- 86 writes and 174 reads go to a path their caller passes, not to this repository.
 - 4 writes go to the directory the command is run in, not to this repository.
 - 4 commands are built at run time and not followed.
 

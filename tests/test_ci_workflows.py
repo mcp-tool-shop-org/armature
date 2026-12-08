@@ -2890,6 +2890,9 @@ GUARDED_TODAY = [
     # filter; the trigger half is ci-packaging's (F-5d2c6d28) and it is named in
     # `UNFILTERED_PENDING` below until that lands.
     "docs/research-grounding.md",
+    # PythonAtheris fuzz harness + pure-CPU target dispatcher covered by `fuzz/**` in ci.yml.
+    "fuzz/fuzz_armature.py",
+    "fuzz/targets.py",
     # WAVE 23 (ci-packaging, F-9f395455): the `Publish` step's script reads
     # `./package.json`, so the harness that drives it with a stubbed registry runs from
     # `npm/`. Covered by ci.yml's existing `npm/**` filter on both triggers.

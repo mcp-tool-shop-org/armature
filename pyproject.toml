@@ -228,7 +228,7 @@ armature = "armature_core.cli:main"
 # Unpacked and run against its own `testpaths`: 509 collected, 84 collection errors. A suite
 # that reads as self-verifying and cannot collect is a false record.
 #
-# THE DECISION, and where it lives. `MANIFEST.in` in this tree prunes `tests`, `specs`,
+# THE DECISION, and where it lives. `MANIFEST.in` in this tree prunes `tests`, `fuzz`, `specs`,
 # `docs`, `site`, `npm`, `outputs`, `scratch`, and `atlas`, excludes any stale checked-out
 # `tools/armature_studio.egg-info` directory (`recursive-exclude`), and globally excludes
 # `*.py[cod]` and `__pycache__`; meanwhile `[tool.setuptools.package-data]` includes
