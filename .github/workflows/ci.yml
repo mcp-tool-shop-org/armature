@@ -30,6 +30,7 @@ on:
       - "site/**"
       - "tools/**"
       - "tests/**"
+      - "fuzz/**"
       # `.github/actions/**` beside `.github/workflows/**`. Wave 6 moved the font install
       # OUT of the two workflows and INTO `.github/actions/sheet-fonts/action.yml`, which
       # ci.yml and release.yml both now depend on — and it moved out from under the only filter that
@@ -98,6 +99,7 @@ on:
       - "docs/assets/**"
       - ".github/dependabot.yml"
       - "CHANGELOG.md"
+      - "CONTRIBUTING.md"
       - "README.es.md"
       - "README.fr.md"
       - "README.hi.md"
@@ -126,6 +128,7 @@ on:
       - "site/**"
       - "tools/**"
       - "tests/**"
+      - "fuzz/**"
       # `.github/actions/**` beside `.github/workflows/**`. Wave 6 moved the font install
       # OUT of the two workflows and INTO `.github/actions/sheet-fonts/action.yml`, which
       # ci.yml and release.yml both now depend on — and it moved out from under the only filter that
@@ -194,6 +197,7 @@ on:
       - "docs/assets/**"
       - ".github/dependabot.yml"
       - "CHANGELOG.md"
+      - "CONTRIBUTING.md"
       - "README.es.md"
       - "README.fr.md"
       - "README.hi.md"

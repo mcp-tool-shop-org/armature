@@ -862,7 +862,8 @@ def _module_marker_names(path):
     # even when its name does not say so.
     if os.path.isfile(path):
         try:
-            text = open(path, encoding="utf-8").read(8000)
+            with open(path, encoding="utf-8") as _fh:
+                text = _fh.read(8000)
         except OSError:
             text = ""
         if "ARMATURE_BLENDER" in text or "blender_stub" in text:

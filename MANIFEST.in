@@ -10,6 +10,7 @@
 # Decision: the sdist ships NO tests and NO experiment records. The test that pins this
 # choice unpacks the built sdist and asserts it (tests/test_packaging.py).
 prune tests
+prune fuzz
 prune specs
 prune docs
 prune site
