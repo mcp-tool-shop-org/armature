@@ -13,6 +13,13 @@ installs.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-08
+
+### Security & CI
+- **OpenSSF Scorecard & Best Practices hardening:** Added `.github/workflows/scorecard.yml` with SHA-pinned actions and least-privilege permissions, expanded `CONTRIBUTING.md`, `SECURITY.md`, and `SCORECARD.md` documentation/badges (`#38`, `#39`, `#40`), and tightened supply-chain pinning (`@dogfood-lab/atlas@1.28.0` in `.github/workflows/ci.yml`, `#37`).
+- **Fuzzing & input-validation hardening:** Added Python/Atheris fuzz targets (`fuzz/fuzz_armature.py`, `fuzz/targets.py`) and regression corpus tests (`tests/test_fuzz_corpus.py`), plus bounded/validated canon and shotspec inputs (`tools/armature_core/canon.py`, `tools/armature_core/shotspec.py`) (`#39`).
+- **CI & packaging hygiene:** Added `fuzz/**` and `CONTRIBUTING.md` to `.github/workflows/ci.yml` path filters, excluded `fuzz` from sdist packaging in `MANIFEST.in`, refreshed the `atlas/` repository map, and enabled pip Dependabot updates in `.github/dependabot.yml` (`#37`, `#39`).
+
 ## [0.6.0] — 2026-12-04
 
 **Campaign #6 dogfood-swarm health pass (Stages A–D: 207 findings fixed) + Law 8 feature pass (15 capabilities), folding post-v0.5.0 shot diagnostics, gated weights, and route dispatch.** Not 1.0.0: `filled` remains open (`SHIP_GATE.md` keeps the `v0.x` target). Suite on the rig: **8,602 passed**, identical under `-O`.
