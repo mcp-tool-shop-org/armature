@@ -13,6 +13,20 @@ installs.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-19
+
+**Cross-platform portability, OpenSSF governance evidence, coverage ratchet, and front-door parity.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target). Suite on the rig: **8,631 passed, 78 skipped** (`83.01%` line coverage across `tools/`, `--fail-under=80` in CI).
+
+### Added
+- **Cross-platform verifier (`verify.py`):** Stdlib-only Python mirror of `verify.ps1` supporting Linux, macOS, and Windows with `--no-site`, `--no-package`, `--pip-audit`, `--filter`, `--json`, and `--python`. Writes structured receipts under `outputs/verify/`.
+- **Governance & OpenSSF evidence:** Added `CODE_OF_CONDUCT.md` (Contributor Covenant v2.1) and `GOVERNANCE.md` with maintainer governance, access continuity notes, and the OpenSSF Best Practices (`projects/17830`) Silver / OSPS Baseline L1-L3 evidence map (`implementation_languages: Python, JavaScript`).
+- **Front-door parity tests:** Added `tests/test_front_door_parity.py` enforcing version agreement across `pyproject.toml`, `npm/package.json`, `CHANGELOG.md`, `README.md`, `SECURITY.md`, `SHIP_GATE.md`, and `site/src/site-config.ts`, plus presence of `CODE_OF_CONDUCT.md`, `GOVERNANCE.md`, and `verify.py`. Added `tests/test_verify_py.py` covering `verify.py` preflight, receipt output, `-O` parity refusal, and `PASS_PARTIAL`.
+
+### Changed
+- **Cross-platform `curl` resolution:** Added `armature_core.parts.resolve_curl_executable()` (`curl.exe` -> `curl` fallback with zero Python networking imports) and adopted it across `tools/build_submit_payload.py`, `tools/build_uploads_payload.py`, and `tools/fetch_run.py` (via `ARMATURE_CURL_BIN` with platform fallback inside the shared `pwsh` command).
+- **CI coverage ratchet & Atlas bump:** Raised the Python `3.13` coverage floor in `.github/workflows/ci.yml` from `--fail-under=75` to `--fail-under=80` (latest measured CI coverage `83.01%`), bumped `@dogfood-lab/atlas` from `1.28.0` to `1.29.0`, and added `verify.py`, `CODE_OF_CONDUCT.md`, and `GOVERNANCE.md` to CI path filters.
+- **Front-door reconciliation:** Updated `README.md`, `SECURITY.md`, `SHIP_GATE.md`, `CONTRIBUTING.md`, `site/src/site-config.ts`, `site/src/content/docs/handbook/roadmap.md`, and `site/src/content/docs/handbook/reading-a-halt.md` to `v0.6.2`, cross-platform `curl` egress wording (noting `build_routes_payload.py` delegates to those four tools without separate egress), `verify.py`, `fuzz/`, and OpenSSF Scorecard / `#17830`.
+
 ## [0.6.1] - 2026-12-08
 
 ### Security & CI

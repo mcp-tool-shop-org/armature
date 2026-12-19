@@ -113,8 +113,9 @@ from the docstrings.
 ## Running the suite
 
 ```bash
-python -m pytest -q          # from the repo root, on the repo venv — never a system Python
-pwsh -NoProfile -File .\verify.ps1   # PowerShell 7.4+: tests, -O leg, package clean rooms, site build
+python -m pytest -q                  # from the repo root, on the repo venv — never a system Python
+python verify.py --pip-audit         # cross-platform (Linux/macOS/Windows): tests, -O leg, clean rooms, site build
+pwsh -NoProfile -File .\verify.ps1   # Windows PowerShell 7.4+ equivalent
 ```
 
 Six environment levers, all optional:
@@ -134,10 +135,11 @@ Six environment levers, all optional:
 - `ARMATURE_E09_PROVENANCE` — path to the E09 previz `render_provenance.json` fixture (defaults to
   `outputs/E09/b2-a3-render-lifted/render_provenance.json`).
 
-CI's exact recipe is the `python-tests` job in `.github/workflows/ci.yml`, on Python 3.11 and 3.13.
-`verify.ps1` (requires PowerShell 7.4+ on the rig) runs the suite twice (once under `-O`, because a gate that an optimiser flag can delete is
-not a gate), builds and clean-room installs the Python and npm packages, and audits and builds the
-site:
+CI's exact recipe is the `python-tests` job in `.github/workflows/ci.yml`, on Python 3.11 and 3.13
+(with `--fail-under=80` line coverage on Python `3.13`). Both `verify.py` (cross-platform stdlib Python)
+and `verify.ps1` (Windows PowerShell 7.4+) run the suite twice (once under `-O`, because a gate that
+an optimiser flag can delete is not a gate), build and clean-room install the Python and npm packages,
+and audit and build the site:
 
 - `-Filter <expr>` passes `-k <expr>` to `pytest` in both the normal and `-O` legs and records
   `overall: "PASS_PARTIAL"` rather than `"PASS"`.
@@ -147,8 +149,9 @@ site:
 - `-NoSite` / `-NoPackage` skip the site leg or packaging clean-room leg when iterating locally
   (not a full verify).
 
-The live suite runs **8,602 passing tests** (up from
-7,538 passed / 64 skipped at v0.4.0, 7,811 / 66 after Stage D, and 8,051 / 59 at v0.5.0), identical
+The live suite runs **8,631 passing tests** (`78` skipped, `83.01%` line coverage; 8,602 at v0.6.0, up from
+7,538 passed / 64 skipped at v0.4.0, 7,811 / 66 after Stage D, and 8,051 / 59 at v0.5.0; extended
+with `fuzz/` corpus tests at v0.6.1 and `verify.py` / parity / `curl` tests at v0.6.2), identical
 under `-O`.
 
 Two things the suite holds that are easy to break from outside: every `<TOOL>_HALT` line must be

@@ -33,6 +33,16 @@
     {
       "doors": 2,
       "importedBy": [],
+      "importedByTests": [
+        "tests"
+      ],
+      "kind": "part",
+      "name": "root",
+      "partLabel": "the repository root"
+    },
+    {
+      "doors": 2,
+      "importedBy": [],
       "importedByTests": [],
       "kind": "part",
       "name": "npm",
@@ -57,68 +67,75 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 5,
+      "added": 6,
       "assigned": 0,
-      "changed": 9,
+      "changed": 19,
       "moved": 0,
-      "parts": 5,
+      "parts": 6,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "import-added",
-        "sentence": "fuzz now imports tools.",
-        "subjects": [
-          "fuzz",
-          "tools"
-        ]
-      },
-      {
-        "kind": "import-added",
-        "sentence": "tests now imports fuzz.",
+        "sentence": "tests now imports the repository root.",
         "subjects": [
           "tests",
-          "fuzz"
+          "root"
         ]
       },
       {
         "kind": "door",
-        "sentence": "ci's pull request trigger now also names `CONTRIBUTING.md` and `fuzz/**`.",
+        "sentence": "ci's pull request trigger now also names `CODE_OF_CONDUCT.md`, `GOVERNANCE.md` and `verify.py`.",
         "subjects": [
           ".github/workflows/ci.yml"
         ]
       },
       {
         "kind": "door",
-        "sentence": "ci's push trigger now also names `CONTRIBUTING.md` and `fuzz/**`.",
+        "sentence": "ci's push trigger now also names `CODE_OF_CONDUCT.md`, `GOVERNANCE.md` and `verify.py`.",
         "subjects": [
           ".github/workflows/ci.yml"
         ]
       },
       {
-        "kind": "door",
-        "sentence": "OpenSSF Scorecard (.github/workflows/scorecard.yml) is a new door. It starts on a `branch_protection_rule` event; on a schedule (`37 21 * * 1`), Monday at 21:37 UTC; or by hand. It runs no file this map can see.",
+        "kind": "landing",
+        "sentence": "outputs/verify is now written by verify.py.",
         "subjects": [
-          ".github/workflows/scorecard.yml"
+          "outputs/verify",
+          "verify.py"
         ]
       },
       {
-        "kind": "part",
-        "sentence": "fuzz is a new part, drawn from `fuzz/**`.",
+        "kind": "landing",
+        "sentence": ".github/actions/clean-room/classifier_gate.py is now also read by verify.py.",
         "subjects": [
-          "fuzz"
+          ".github/actions/clean-room/classifier_gate.py",
+          "verify.py"
         ]
+      },
+      {
+        "kind": "landing",
+        "sentence": ".github/actions/clean-room/lazy_import_probe.py is now also read by verify.py.",
+        "subjects": [
+          ".github/actions/clean-room/lazy_import_probe.py",
+          "verify.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 12 more new writers and readers of places.",
+        "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "5 files added and 9 changed content, across 5 parts.",
+        "sentence": "6 files added and 19 changed content, across 6 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "a8edf058da123ce29f3efe93222777582a621288",
-      "generatedAt": "2026-12-05T18:48:42.565Z"
+      "commit": "bc9b848986bc02ac3e6668864b37f15056b7c14c",
+      "generatedAt": "2026-12-08T20:24:29.062Z"
     },
     "unchanged": false
   },
@@ -203,9 +220,9 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 102 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "bc9b848986bc02ac3e6668864b37f15056b7c14c",
+  "commit": "ccf97c372428a71105d438783be34d1a9a762859",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (341 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 5 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "9 parts, mostly Python (345 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -232,7 +249,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 219
+          "files": 222
         },
         {
           "boundary": "tools",
@@ -241,6 +258,11 @@
         },
         {
           "boundary": "fuzz",
+          "depth": 1,
+          "files": 1
+        },
+        {
+          "boundary": "root",
           "depth": 1,
           "files": 1
         }
@@ -257,8 +279,8 @@
       "sends": [],
       "stages": [],
       "triggers": [
-        "on a pull request touching 48 paths",
-        "on a push touching 48 paths",
+        "on a pull request touching 51 paths",
+        "on a push touching 51 paths",
         "or by hand"
       ]
     },
@@ -277,7 +299,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 219
+          "files": 222
         },
         {
           "boundary": "tools",
@@ -286,6 +308,11 @@
         },
         {
           "boundary": "fuzz",
+          "depth": 1,
+          "files": 1
+        },
+        {
+          "boundary": "root",
           "depth": 1,
           "files": 1
         }
@@ -429,15 +456,21 @@
     {
       "from": "tests",
       "fromTests": true,
+      "to": "root"
+    },
+    {
+      "from": "tests",
+      "fromTests": true,
       "to": "tools"
     }
   ],
-  "engine": "1.28.0",
+  "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-08T20:24:29.062Z",
+  "generatedAt": "2026-12-19T16:35:27.220Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
-    "113 writes and 59 reads use paths built at run time and are not named here.",
+    "113 writes and 60 reads use paths built at run time and are not named here.",
+    "1 write goes to places this repository does not track, so it is not listed as generated.",
     "86 writes and 174 reads go to a path their caller passes, not to this repository.",
     "4 writes go to the directory the command is run in, not to this repository.",
     "4 commands are built at run time and not followed."
@@ -694,10 +727,10 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 239,
+  "testFiles": 242,
   "testedBy": {
     "npm": 1,
-    "tools": 207
+    "tools": 208
   },
   "testedByScript": [
     "npm"
@@ -709,7 +742,8 @@
   "unreadNote": [],
   "untested": [],
   "untestedNote": [
-    "npm is tested only by its package's own test script, which a workflow runs."
+    "npm is tested only by its package's own test script, which a workflow runs.",
+    "verify.py runs in no workflow."
   ],
   "written": 0
 }

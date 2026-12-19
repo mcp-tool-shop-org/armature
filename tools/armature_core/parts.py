@@ -29,6 +29,7 @@ separately, so the two can never be confused in the record.
 import json
 import math
 import os
+import shutil
 import sys
 
 import numpy as np
@@ -1243,3 +1244,12 @@ def gate_out_writable(path, *, exc, flag="--out", what="the artifact", extra=Non
                     f"{flag} {target!r} cannot be written ({unwritable})",
                     target)
     return {"path": target, "flag": flag, "exists": os.path.exists(target), "is_dir": False}
+
+
+def resolve_curl_executable():
+    """Resolve the native curl binary across Windows (curl.exe) and POSIX (curl)."""
+    return (
+        shutil.which("curl.exe")
+        or shutil.which("curl")
+        or ("curl.exe" if os.name == "nt" else "curl")
+    )

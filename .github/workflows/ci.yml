@@ -65,6 +65,7 @@ on:
       # needs — instead of being guarded by a job that never runs on it. verify.ps1 and
       # .gitignore each have a test file of their own and matched nothing at all.
       - "verify.ps1"
+      - "verify.py"
       - ".gitignore"
       # Named by tests/test_record_index_binding.py / the record index: the record index
       # binds these documents, so a rename or edit is a change the suite has an opinion about
@@ -99,7 +100,9 @@ on:
       - "docs/assets/**"
       - ".github/dependabot.yml"
       - "CHANGELOG.md"
+      - "CODE_OF_CONDUCT.md"
       - "CONTRIBUTING.md"
+      - "GOVERNANCE.md"
       - "README.es.md"
       - "README.fr.md"
       - "README.hi.md"
@@ -163,6 +166,7 @@ on:
       # needs — instead of being guarded by a job that never runs on it. verify.ps1 and
       # .gitignore each have a test file of their own and matched nothing at all.
       - "verify.ps1"
+      - "verify.py"
       - ".gitignore"
       # Named by tests/test_record_index_binding.py's fixtures: the record index binds
       # these two documents, so a rename or a move is a change the suite has an opinion
@@ -197,7 +201,9 @@ on:
       - "docs/assets/**"
       - ".github/dependabot.yml"
       - "CHANGELOG.md"
+      - "CODE_OF_CONDUCT.md"
       - "CONTRIBUTING.md"
+      - "GOVERNANCE.md"
       - "README.es.md"
       - "README.fr.md"
       - "README.hi.md"
@@ -431,7 +437,7 @@ jobs:
           COVERAGE_FILE: ${{ runner.temp }}/.coverage
         run: |
           python -m coverage run --source=tools -m pytest tests -q
-          python -m coverage report --precision=2 --fail-under=75
+          python -m coverage report --precision=2 --fail-under=80
 
       # The ANDON tests assert that G1 still raises under `python -O` and
       # PYTHONOPTIMIZE=1. Running the suite a second time under -O is what
@@ -523,7 +529,7 @@ jobs:
       # it runs on the 22 cell only rather than twice.
       - name: Atlas check
         if: matrix.node-version == 22
-        run: npx --yes @dogfood-lab/atlas@1.28.0 check
+        run: npx --yes @dogfood-lab/atlas@1.29.0 check
 
       # `npm test` is `node bin/armature.mjs --node-selftest`: it proves the launcher parses
       # and reports honestly, which is the half of it that must work before Python is even
