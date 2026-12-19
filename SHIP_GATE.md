@@ -12,14 +12,14 @@
 > console script, no MCP server, no installer — it is a repository you clone and run, and
 > the names reserved in [docs/publishing.md](docs/publishing.md) are unused.~~ **Corrected
 > 2026-09-06:** that premise expired on 2026-08-15. `pyproject.toml` and `npm/package.json`
-> exist, `armature` is a console script, and **v0.6.2 targets PyPI and npm** (`0.2.1`–`0.6.1`
+> exist, `armature` is a console script, and **v0.7.0 targets PyPI and npm** (`0.2.1`–`0.6.2`
 > published on the registries). The `[npm]` / `[pypi]` / `[cli]` lines below that re-opened on their own
 > merits stay checked; each remaining skip still states its reason on the merits rather
 > than on the tag — so that the day a new surface lands, the reason expires visibly
 > instead of the tag quietly hiding it. That is the failure mode the sibling repo hit when
 > four tag families switched on at once.
 >
-> The version target is **v0.x** (first marked state v0.1.0, current **v0.6.2**), which
+> The version target is **v0.x** (first marked state v0.1.0, current **v0.7.0**), which
 > overrides the studio's v1.0.0 floor for this repo (`filled` and `shotdiag.py` visual calibration remain open). A version here still marks a state of
 > the record; since 2026-08-15 it also installs.
 
@@ -62,7 +62,7 @@
 ## D. Shipping Hygiene
 
 - [x] `[all]` `verify` script exists (test + build + smoke in one command) (2026-08-13) — [`verify.ps1`](verify.ps1) (Windows PowerShell 7.4+) and [`verify.py`](verify.py) (cross-platform stdlib Python added at `v0.6.2`), four legs each (tests · tests under `-O` · wheel + sdist + `twine check` + two clean-room installs + launcher self-test · site), refusing on any failure and emitting JSON receipts under `outputs/verify/`. CI enforces `--fail-under=80` line coverage on Python `3.13` (`83.01%` measured locally and in run `49921674229`). ⚑ **Re-measured 2026-12-19 at v0.6.2:** **8631 passed, 78 skipped** (`83.01%` coverage), 4-leg `verify.py` PASS
-- [x] `[all]` Version in manifest matches git tag (2026-08-15) — ⚑ **this SKIP re-opened exactly as its own text said it would, the moment a manifest existed.** `pyproject.toml` and `npm/package.json` now both declare **0.6.2**, verified in-suite by `tests/test_version_agreement.py` and `tests/test_front_door_parity.py`, and mechanically at release time by `.github/workflows/release.yml`'s `verify` job before either registry is reached
+- [x] `[all]` Version in manifest matches git tag (2026-08-15) — ⚑ **this SKIP re-opened exactly as its own text said it would, the moment a manifest existed.** `pyproject.toml` and `npm/package.json` now both declare **0.7.0**, verified in-suite by `tests/test_version_agreement.py` and `tests/test_front_door_parity.py`, and mechanically at release time by `.github/workflows/release.yml`'s `verify` job before either registry is reached
 - [x] `[all]` Dependency scanning runs in CI (ecosystem-appropriate) (2026-08-13) — `npm audit --audit-level=high` in the `site-build` job of `.github/workflows/ci.yml`, **executed locally before it was written**: 0 vulnerabilities, exit 0. ⚑ **Corrected 2026-09-06:** `pyproject.toml` exists (since 2026-08-15); `site/` is no longer the only manifest. The Python graph is declared there; CI still pins its install list inline, and the three deliberate differences between the `dev` extra and the two CI install lines are named in the `pyproject.toml` preamble
 - [x] `[all]` automated dependency update mechanism (2026-09-07) — `.github/dependabot.yml` landed with the confirming feature-execute: `github-actions` weekly, `pip` monthly. The prior SKIP stood on "do not add unless requested"; the maintainer approved the finding that requested it. `pip-audit` is a separate gate on python-tests and the release verify job (setuptools `>=83.0.0,<84`)
 - [x] `[npm]` Publishes to npm (2026-08-15) — `armature-studio`, the Node launcher, at `npm/package.json`. The tarball surface is deliberately four files (`bin/armature.mjs`, `README.md`, `LICENSE`, `package.json`, 3.9 kB packed, measured by `npm pack --dry-run`): the package lives in its own directory precisely so npm ships and renders its own README rather than the repo's, whose relative links and language nav are meaningless on a registry page. `site/package.json` remains `private` build tooling and is still not published

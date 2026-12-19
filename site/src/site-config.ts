@@ -27,7 +27,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.6.2 · 14 experiments closed · 8,600+ tests',
+    badge: 'v0.7.0 · 14 experiments closed · 8,660+ tests',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
@@ -90,7 +90,7 @@ export const config: DefaultSiteConfig = {
       title: 'Where this is',
       subtitle:
         'armature was founded on 2026-08-10. The thesis it exists to test — does a CG-rendered control sequence hold a character through a video model — is now measured at product level across fourteen closed experiments (E01–E14, with E05 withdrawn un-run on a falsified premise), judged by the maintainer’s eye, and a negative result remains a full success here. The counters below are dated; README.md in the repo carries the live ones.',
-      columns: ['Counter', 'As of v0.6.2'],
+      columns: ['Counter', 'As of v0.7.0'],
       rows: [
         [
           'Experiments',
@@ -118,11 +118,11 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'What exists today',
-          'v0.6.2 — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a zero-dependency launcher forwarding to Python with --launcher-json), the 11-subcommand installed CLI (check, modules, where, gates, canon, verify, spec, donor, weights, shot, routes), the three measured routes, the 80-tool tools/ shelf (58 plain-CPython tools — 58/58 on run_tool_main — plus 22 Blender-reaching tools: 21 top-level bpy scripts and stage_render.py, with all 80 serving --help/-h), shotdiag / measure_shot / measure_weights diagnostics (Gate MEASURE_WEIGHT), structured CONDITIONAL rulings, the spend and routing gates (Gate CANON via canon_spend, Gate SUBMIT via build_submit_payload.py, Gate UPLOAD via build_uploads_payload.py, and Gate ROUTES via build_routes_payload.py), cross-platform verify.py and curl resolution, Python/Atheris fuzz/ corpus, OpenSSF Scorecard and Best Practices (#17830) / OSPS evidence map, the licence map, the experiment record E01–E14, and this page',
+          'v0.7.0 — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a zero-dependency launcher forwarding to Python with --launcher-json), the 11-subcommand installed CLI (check, modules, where, gates, canon, verify, spec, donor, weights, shot, routes), external multi-limb GLB rig ingestion (external_rig) and C1 creature motion arcs (creature_arc), the three measured routes, the 80-tool tools/ shelf (58 plain-CPython tools — 58/58 on run_tool_main — plus 22 Blender-reaching tools: 21 top-level bpy scripts and stage_render.py, with all 80 serving --help/-h), shotdiag / measure_shot / measure_weights diagnostics (Gate MEASURE_WEIGHT), structured CONDITIONAL rulings, the spend and routing gates (Gate CANON via canon_spend, Gate SUBMIT via build_submit_payload.py, Gate UPLOAD via build_uploads_payload.py, and Gate ROUTES via build_routes_payload.py), cross-platform verify.py and curl resolution, Python/Atheris fuzz/ corpus, OpenSSF Scorecard and Best Practices (#17830) / OSPS evidence map, the licence map, the experiment record E01–E14, and this page',
         ],
         [
           'Health & feature passes',
-          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag); v0.6.0 (2026-12-04) folds post-v0.5.0 shot diagnostics, structured CONDITIONAL rulings, upload/route dispatchers, a 16-wave Stages A–D health pass (207 findings fixed), and 15 Law-8 features (8,602 passing tests, identical under -O); v0.6.1 (2026-12-08) added Python/Atheris fuzz/ harnesses and OpenSSF Scorecard (#17830); v0.6.2 (2026-12-19) adds cross-platform curl resolution, stdlib verify.py, GOVERNANCE.md / CODE_OF_CONDUCT.md, 80% CI coverage ratchet, and front-door parity tests (8,631 passed, 78 skipped, 83.01% line coverage)',
+          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag); v0.6.0 (2026-12-04) folds post-v0.5.0 shot diagnostics, structured CONDITIONAL rulings, upload/route dispatchers, a 16-wave Stages A–D health pass (207 findings fixed), and 15 Law-8 features (8,602 passing tests, identical under -O); v0.6.1 (2026-12-08) added Python/Atheris fuzz/ harnesses and OpenSSF Scorecard (#17830); v0.6.2 (2026-12-19) adds cross-platform curl resolution, stdlib verify.py, GOVERNANCE.md / CODE_OF_CONDUCT.md, 80% CI coverage ratchet, and front-door parity tests (8,631 passed, 78 skipped, 83.01% line coverage); v0.7.0 (2026-12-19) adds external multi-limb GLB rig ingestion (external_rig) and C1 creature motion arcs (creature_arc) (8,591 passed / 132 skipped in Linux CI, 83.15% line coverage)',
         ],
       ],
     },

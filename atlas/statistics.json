@@ -327,7 +327,7 @@
       },
       {
         "commits": 11,
-        "lines": 420,
+        "lines": 416,
         "path": "atlas/README.md"
       },
       {
@@ -337,17 +337,17 @@
       },
       {
         "commits": 11,
-        "lines": 1924,
+        "lines": 1935,
         "path": "atlas/page.json"
       },
       {
         "commits": 11,
-        "lines": 7587,
+        "lines": 7607,
         "path": "atlas/statistics.json"
       },
       {
         "commits": 11,
-        "lines": 134201,
+        "lines": 134234,
         "path": "atlas/structure.json"
       },
       {
@@ -1897,7 +1897,7 @@
       },
       {
         "commits": 1,
-        "lines": 108,
+        "lines": 118,
         "path": "tests/test_creature_arc.py"
       },
       {
@@ -1927,7 +1927,7 @@
       },
       {
         "commits": 1,
-        "lines": 225,
+        "lines": 353,
         "path": "tests/test_external_rig.py"
       },
       {
@@ -2021,8 +2021,8 @@
         "path": "tests/test_gate_survives_optimize.py"
       },
       {
-        "commits": 87,
-        "lines": 5978,
+        "commits": 88,
+        "lines": 5994,
         "path": "tests/test_gates.py"
       },
       {
@@ -2421,8 +2421,8 @@
         "path": "tests/test_record_index_binding.py"
       },
       {
-        "commits": 115,
-        "lines": 8354,
+        "commits": 116,
+        "lines": 8382,
         "path": "tests/test_refusal_clauses.py"
       },
       {
@@ -2671,8 +2671,8 @@
         "path": "tools/armature_core/channels.py"
       },
       {
-        "commits": 20,
-        "lines": 2882,
+        "commits": 21,
+        "lines": 2884,
         "path": "tools/armature_core/cli.py"
       },
       {
@@ -2687,7 +2687,7 @@
       },
       {
         "commits": 1,
-        "lines": 239,
+        "lines": 254,
         "path": "tools/armature_core/creature_arc.py"
       },
       {
@@ -2702,7 +2702,7 @@
       },
       {
         "commits": 1,
-        "lines": 509,
+        "lines": 585,
         "path": "tools/armature_core/external_rig.py"
       },
       {
@@ -3271,9 +3271,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-19T22:17:59.936Z",
+  "generatedAt": "2026-12-19T23:02:33.571Z",
   "generatedFrom": {
-    "commit": "4b3543523760ab25a36e9f3252f5844b54efe43a"
+    "commit": "08b86f635d634bf22685ec85b96fd1d5edc35724"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3708,7 +3708,7 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-19T16:46:37-05:00",
+    "headDate": "2026-12-19T17:54:19-05:00",
     "inScopeFiles": 557,
     "pinnedStart": null,
     "priorFloor": "strong",
@@ -3717,7 +3717,7 @@
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-22T21:46:37.000Z",
+    "since": "2026-06-22T22:54:19.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",
