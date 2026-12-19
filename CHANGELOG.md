@@ -13,6 +13,17 @@ installs.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-19
+
+**External multi-limb GLB rig ingestion and C1 creature motion arcs.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target). Latest CI on Python `3.13` (`#44` `08b86f6`): **8,591 passed, 132 skipped** (`83.15%` line coverage across `tools/`, `--fail-under=80`).
+
+### Added
+- **External GLB rig ingestion (`tools/armature_core/external_rig.py`, `tests/test_external_rig.py`):** Validates and classifies external glTF 2.0 rigged GLBs across `biped`, `quadruped`, `winged_beast`, and `multi_limb` archetypes, checks skin/weight health (joint bounds, zero-weight vertices, row normalization), and enforces typed `ExternalRigError` refusals carrying inline evidence clauses ([#44](https://github.com/mcp-tool-shop-org/armature/pull/44)).
+- **C1 creature motion arcs (`tools/armature_core/creature_arc.py`, `tests/test_creature_arc.py`):** Adds C1 smoothstep procedural gait, bilateral wing-flap, and tail-curl motion spec builders registered in `armature_core.cli.SURFACE` with typed `CreatureArcError` refusals ([#44](https://github.com/mcp-tool-shop-org/armature/pull/44)).
+
+### Changed
+- **Refusal and gate census reconciliation:** Updated `tests/test_gates.py` and `tests/test_refusal_clauses.py` for the new `ExternalRigError` and `CreatureArcError` clauses and regenerated `atlas/` ([#44](https://github.com/mcp-tool-shop-org/armature/pull/44)).
+
 ## [0.6.2] - 2026-12-19
 
 **Cross-platform portability, OpenSSF governance evidence, coverage ratchet, and front-door parity.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target). Suite on the rig: **8,631 passed, 78 skipped** (`83.01%` line coverage across `tools/`, `--fail-under=80` in CI).

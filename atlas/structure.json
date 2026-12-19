@@ -881,7 +881,7 @@
           "sequences": []
         },
         {
-          "hash": "06f3e5d84aa740564e1429637767bda0f9141324f957bdcc48045de8474b028b",
+          "hash": "914199b26f8051bedc5cc6e7eae8338f9c64940ec45972c56ffd25d61f3f3e83",
           "path": "npm/package.json"
         }
       ],
@@ -919,7 +919,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "454f8e17334c7f6244d551b9ecd62fddd782fd4f90b539145371aa2337673e33",
+          "hash": "6b4d512c63b0899ca4fba52bdb0233ee57cd3a99e8ebb8986af7b32616ec8a1b",
           "path": "CHANGELOG.md"
         },
         {
@@ -963,7 +963,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "550d91064c7bcd9d06a60be7698eba635b5a764b820c4b442190f537c1511ad2",
+          "hash": "fcebef357f1221c1df662490588eb368e766dca95beaa3faa6b39893350f6cb4",
           "path": "README.md"
         },
         {
@@ -983,15 +983,15 @@
           "path": "SCORECARD.md"
         },
         {
-          "hash": "24e56000de6d2d5ce712d221a609eaf08423d53fa8cddd7f7ad9784d4d981b4e",
+          "hash": "5d050b88b2a6120254deeae06ca760ef47eeb52fd16adf3eeaf1f8e93d74b4c7",
           "path": "SECURITY.md"
         },
         {
-          "hash": "cdfba52368ecc609da6a9e2928d2d71ae094bef995f95199c198284c28670f21",
+          "hash": "6b7cec21e809f468dde5f4ee98dd23554cbb0b51e45425489c35cb17d9dfd8af",
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "578a9d628b693f604b7c9438fcf02f19fa5a906dbe7b8692110d6bd35af3ddbf",
+          "hash": "adde509b1a975a87a80debe43ed297acdc808d2d76fd33e393488fb0c78a0e0a",
           "path": "pyproject.toml"
         },
         {
@@ -1367,7 +1367,7 @@
           "exports": [
             "withBase"
           ],
-          "hash": "5d0efc07a3e2ee191d7dc46a4e7ce428a4d250f1c6db0d966c12aa0933369e38",
+          "hash": "f50cfcd1128bb255876b5b99502b4a9cff537eeb5010cd14249a3808eaa13d41",
           "importNames": [
             {
               "form": "import",
@@ -51498,7 +51498,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "4b3543523760ab25a36e9f3252f5844b54efe43a",
+    "commit": "08b86f635d634bf22685ec85b96fd1d5edc35724",
     "tracked": 552
   },
   "landings": [
@@ -55889,7 +55889,7 @@
       "path": "npm/package.json",
       "role": "other",
       "roleFrom": "no workspace lists it and no install step Atlas reads runs in its directory",
-      "version": "0.6.2"
+      "version": "0.7.0"
     },
     {
       "name": "site",
@@ -55964,7 +55964,7 @@
       "name": "@mcptoolshop/armature-studio",
       "purl": "pkg:npm/%40mcptoolshop/armature-studio",
       "repository": "https://github.com/mcp-tool-shop-org/armature",
-      "version": "0.6.2"
+      "version": "0.7.0"
     }
   ],
   "submodules": [],
