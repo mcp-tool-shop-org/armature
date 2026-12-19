@@ -223,3 +223,131 @@ def test_corrupt_and_skinless_glb_refused(tmp_path: Path) -> None:
     with pytest.raises(ExternalRigError) as exc2:
         inspect_rigged_glb(skinless)
     assert exc2.value.clause == "missing_skin"
+
+
+def test_all_remaining_external_rig_refusal_clauses(tmp_path: Path) -> None:
+    from armature_core.external_rig import _decode_weights, _read_accessor
+
+    # io_error
+    with pytest.raises(ExternalRigError) as e_io:
+        inspect_rigged_glb(tmp_path / "does_not_exist.glb")
+    assert e_io.value.clause == "io_error"
+
+    # unsupported_gltf_version
+    bad_ver = tmp_path / "v1.glb"
+    bad_ver.write_bytes(struct.pack("<III", 0x46546C67, 1, 12))
+    with pytest.raises(ExternalRigError) as e_ver:
+        inspect_rigged_glb(bad_ver)
+    assert e_ver.value.clause == "unsupported_gltf_version"
+
+    # corrupt_json
+    bad_json_payload = b"{not-json!!!"
+    bad_json = tmp_path / "bad_json.glb"
+    bad_json.write_bytes(
+        struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(bad_json_payload))
+        + struct.pack("<II", len(bad_json_payload), 0x4E4F534A)
+        + bad_json_payload
+    )
+    with pytest.raises(ExternalRigError) as e_cj:
+        inspect_rigged_glb(bad_json)
+    assert e_cj.value.clause == "corrupt_json"
+
+    # missing_json_chunk
+    only_bin = tmp_path / "only_bin.glb"
+    only_bin.write_bytes(
+        struct.pack("<III", 0x46546C67, 2, 12 + 8 + 4)
+        + struct.pack("<II", 4, 0x004E4942)
+        + b"\x00\x00\x00\x00"
+    )
+    with pytest.raises(ExternalRigError) as e_mjc:
+        inspect_rigged_glb(only_bin)
+    assert e_mjc.value.clause == "missing_json_chunk"
+
+    # Direct accessor & weight decoder clauses
+    with pytest.raises(ExternalRigError) as e_ia:
+        _read_accessor({"accessors": [], "bufferViews": []}, b"1234", 0)
+    assert e_ia.value.clause == "invalid_accessor"
+
+    with pytest.raises(ExternalRigError) as e_ibv:
+        _read_accessor({"accessors": [{"bufferView": 9}], "bufferViews": []}, b"1234", 0)
+    assert e_ibv.value.clause == "invalid_buffer_view"
+
+    with pytest.raises(ExternalRigError) as e_mbc:
+        _read_accessor({"accessors": [{"bufferView": 0}], "bufferViews": [{}]}, None, 0)
+    assert e_mbc.value.clause == "missing_bin_chunk"
+
+    with pytest.raises(ExternalRigError) as e_uaf:
+        _read_accessor(
+            {"accessors": [{"bufferView": 0, "componentType": 9999, "type": "VEC4"}], "bufferViews": [{}]},
+            b"1234",
+            0,
+        )
+    assert e_uaf.value.clause == "unsupported_accessor_format"
+
+    with pytest.raises(ExternalRigError) as e_cbb:
+        _read_accessor(
+            {
+                "accessors": [{"bufferView": 0, "componentType": 5126, "type": "VEC4", "count": 4}],
+                "bufferViews": [{"byteOffset": 0, "byteLength": 64}],
+            },
+            b"short",
+            0,
+        )
+    assert e_cbb.value.clause == "corrupt_bin_bounds"
+
+    with pytest.raises(ExternalRigError) as e_uwt:
+        _decode_weights(np.zeros((2, 4), dtype=np.uint32), 5125)
+    assert e_uwt.value.clause == "unsupported_weight_type"
+
+    # Helper to write custom JSON-only GLB
+    def _write_json_glb(p: Path, obj: dict) -> Path:
+        jr = json.dumps(obj, separators=(",", ":")).encode("utf-8")
+        jr += b" " * ((4 - (len(jr) % 4)) % 4)
+        p.write_bytes(
+            struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(jr))
+            + struct.pack("<II", len(jr), 0x4E4F534A)
+            + jr
+        )
+        return p
+
+    # invalid_joint_index
+    p_iji = _write_json_glb(
+        tmp_path / "iji.glb",
+        {"asset": {"version": "2.0"}, "nodes": [{"name": "root"}], "skins": [{"joints": [5]}]},
+    )
+    with pytest.raises(ExternalRigError) as e_iji:
+        inspect_rigged_glb(p_iji)
+    assert e_iji.value.clause == "invalid_joint_index"
+
+    # empty_skin
+    p_es = _write_json_glb(
+        tmp_path / "es.glb",
+        {"asset": {"version": "2.0"}, "nodes": [{"name": "root"}], "skins": [{"joints": []}]},
+    )
+    with pytest.raises(ExternalRigError) as e_es:
+        inspect_rigged_glb(p_es)
+    assert e_es.value.clause == "empty_skin"
+
+    # missing_skin_attributes
+    p_msa = _write_json_glb(
+        tmp_path / "msa.glb",
+        {
+            "asset": {"version": "2.0"},
+            "nodes": [{"name": "hips"}],
+            "skins": [{"joints": [0]}],
+            "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+        },
+    )
+    with pytest.raises(ExternalRigError) as e_msa:
+        inspect_rigged_glb(p_msa)
+    assert e_msa.value.clause == "missing_skin_attributes"
+
+    # unknown_convention
+    w = np.tile(np.array([[1.0, 0.0, 0.0, 0.0]], dtype=np.float32), (2, 1))
+    ok_bytes, _b = _make_glb(["hips"], w)
+    ok_p = tmp_path / "ok.glb"
+    ok_p.write_bytes(ok_bytes)
+    with pytest.raises(ExternalRigError) as e_uc:
+        adapt_rigged_glb(ok_p, tmp_path / "out.glb", target_convention="unreal")
+    assert e_uc.value.clause == "unknown_convention"
+

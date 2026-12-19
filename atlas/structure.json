@@ -15461,7 +15461,7 @@
             "test_refusals_under_normal_and_python_O",
             "test_tail_phase_propagation_in_roar_preset"
           ],
-          "hash": "8f18d41339c72745267729b644cc4c8dc95a74648dddadbb0d019f1962bdc60d",
+          "hash": "9f05e0b92a994bd8fdbd767f9af138899f5f2f3901f6c6773ffef4c4192c568e",
           "importsFiles": [
             "tools/armature_core/creature_arc.py",
             "tools/armature_core/errors.py"
@@ -16331,6 +16331,7 @@
         },
         {
           "exports": [
+            "test_all_remaining_external_rig_refusal_clauses",
             "test_armature_sitelist_glb",
             "test_corrupt_and_skinless_glb_refused",
             "test_dead_zero_weight_binding_refused",
@@ -16338,7 +16339,7 @@
             "test_mixamo_humanoid_mapping_and_bin_identity",
             "test_unsigned_byte_normalized_weights"
           ],
-          "hash": "a19b358556b10f328f6fb4a52985a233b60617792a4508c2f6fa709e51a36544",
+          "hash": "70ec2ba6fc0c0062e3a8af3f9235763abd2a5be11793577ff6ae704563f7f8af",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/sitelist.py",
@@ -17358,7 +17359,7 @@
             "test_wan_fun_control_profile_exists_and_binds_the_same_constraints",
             "test_wan_fun_control_rejects_the_same_near_misses_as_vace"
           ],
-          "hash": "3bc38140b23d19a67fb717fb2491b002c2d2b5229d5ef2b72b7a3cfb38cb3143",
+          "hash": "e2859a636e360f3dbca3caa594aaeae1cab07b9d0aeade9c103158570f14dcbd",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -26367,7 +26368,7 @@
             "test_the_policed_population_is_large_enough_for_the_census_to_mean_something",
             "test_two_policed_classes_do_not_descend_from_the_repo_root_error"
           ],
-          "hash": "d06217776da014b7f7adcfde68aecada633a1d14079939ccce7af857ef7bc140",
+          "hash": "118f641787a513a77c71caa5dfa11f3e85fee227579d3b09d2b8c7845907230e",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/make_ab_clip.py",
@@ -30988,35 +30989,35 @@
             {
               "in": "_version",
               "kind": "except",
-              "line": 965
+              "line": 967
             },
             {
               "in": "_gates_carried",
               "kind": "except",
-              "line": 985
+              "line": 987
             },
             {
               "in": "_gates_carried",
               "kind": "except",
-              "line": 994
+              "line": 996
             },
             {
               "in": "_function_local_dependencies",
               "kind": "except",
-              "line": 1095
+              "line": 1097
             },
             {
               "in": "_resolvable",
               "kind": "except",
-              "line": 1113
+              "line": 1115
             },
             {
               "in": "_probe",
               "kind": "except",
-              "line": 1158
+              "line": 1160
             }
           ],
-          "hash": "8fd876b006b0a22d461f98e308603e86bdf2e5b6ea39e7907974967a3a87975c",
+          "hash": "21a8f74ddb441754ad23b97cb3e538800280f66af97944e7c93c7f46cc9d0717",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/canon.py",
@@ -31264,7 +31265,7 @@
             {
               "calls": [
                 {
-                  "line": 1003,
+                  "line": 1005,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31281,7 +31282,7 @@
             {
               "calls": [
                 {
-                  "line": 1003,
+                  "line": 1005,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31623,7 +31624,7 @@
             {
               "calls": [
                 {
-                  "line": 1003,
+                  "line": 1005,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31639,21 +31640,21 @@
             {
               "calls": [
                 {
-                  "line": 1279,
+                  "line": 1281,
                   "name": "add_spend_flags",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 1315,
+                  "line": 1317,
                   "name": "known_hosted_tiers",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
                   }
                 },
                 {
-                  "line": 1318,
+                  "line": 1320,
                   "name": "items",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
@@ -31661,7 +31662,7 @@
                 },
                 {
                   "branch": "a.cmd == \"modules\"",
-                  "line": 1003,
+                  "line": 1005,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31940,30 +31941,30 @@
             {
               "in": "evaluate_creature_arc",
               "kind": "raise",
-              "line": 75
+              "line": 69
             },
             {
               "in": "evaluate_creature_arc",
               "kind": "raise",
-              "line": 81
+              "line": 80
             },
             {
               "in": "evaluate_creature_arc",
               "kind": "raise",
-              "line": 87
+              "line": 90
             },
             {
               "in": "evaluate_creature_arc",
               "kind": "raise",
-              "line": 93
+              "line": 100
             },
             {
               "in": "evaluate_creature_arc",
               "kind": "raise",
-              "line": 104
+              "line": 115
             }
           ],
-          "hash": "4f4ba10593e2cd7923da143ccda3e0beca487f6f57cd86dd2f23bb4d90ec96df",
+          "hash": "7d1e4aef4b1b5f3ce8a7c897ed80acc976a812197979321aaad64f4404e2b77e",
           "importsFiles": [
             "tools/armature_core/errors.py",
             "tools/armature_core/shotspec.py"
@@ -32157,7 +32158,12 @@
             {
               "in": "_read_glb",
               "kind": "except",
-              "line": 138
+              "line": 132
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 133
             },
             {
               "in": "_read_glb",
@@ -32167,110 +32173,105 @@
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 146
+              "line": 151
             },
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 153
+              "line": 162
             },
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 159
+              "line": 173
             },
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 165
+              "line": 191
             },
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 177
-            },
-            {
-              "in": "_read_glb",
-              "kind": "raise",
-              "line": 185
+              "line": 204
             },
             {
               "in": "_read_glb",
               "kind": "except",
-              "line": 195
+              "line": 220
             },
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 196
+              "line": 221
             },
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 205
+              "line": 234
             },
             {
               "in": "_read_accessor",
               "kind": "raise",
-              "line": 233
+              "line": 266
             },
             {
               "in": "_read_accessor",
               "kind": "raise",
-              "line": 241
+              "line": 278
             },
             {
               "in": "_read_accessor",
               "kind": "raise",
-              "line": 247
+              "line": 289
             },
             {
               "in": "_read_accessor",
               "kind": "raise",
-              "line": 257
+              "line": 303
             },
             {
               "in": "_read_accessor",
               "kind": "raise",
-              "line": 271
+              "line": 323
             },
             {
               "in": "_decode_weights",
               "kind": "raise",
-              "line": 297
+              "line": 355
             },
             {
               "in": "inspect_rigged_glb",
               "kind": "raise",
-              "line": 354
+              "line": 416
             },
             {
               "in": "inspect_rigged_glb",
               "kind": "raise",
-              "line": 366
+              "line": 427
             },
             {
               "in": "inspect_rigged_glb",
               "kind": "raise",
-              "line": 374
+              "line": 441
             },
             {
               "in": "inspect_rigged_glb",
               "kind": "raise",
-              "line": 412
+              "line": 478
             },
             {
               "in": "adapt_rigged_glb",
               "kind": "raise",
-              "line": 459
+              "line": 529
             },
             {
               "in": "adapt_rigged_glb",
               "kind": "raise",
-              "line": 466
+              "line": 540
             }
           ],
-          "hash": "a50212ac35fddb046d64386ff74f93becc548098f16f39fafaa7669accd4571f",
+          "hash": "9ad3ae731c0c245e1521c563dccb701109e0828622fce698f1760e79b84f1634",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/sitelist.py",
@@ -51497,7 +51498,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "e71ec8eb5f6659544fec2e0e89e152bc3a6197d4",
+    "commit": "4b3543523760ab25a36e9f3252f5844b54efe43a",
     "tracked": 552
   },
   "landings": [

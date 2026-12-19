@@ -133,7 +133,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tests",
-      "qualifyingSourceCommits": 515,
+      "qualifyingSourceCommits": 516,
       "rebaseline": null
     },
     {
@@ -153,7 +153,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tools",
-      "qualifyingSourceCommits": 374,
+      "qualifyingSourceCommits": 375,
       "rebaseline": null
     }
   ],
@@ -326,8 +326,8 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 10,
-        "lines": 397,
+        "commits": 11,
+        "lines": 420,
         "path": "atlas/README.md"
       },
       {
@@ -336,18 +336,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 10,
-        "lines": 1848,
+        "commits": 11,
+        "lines": 1924,
         "path": "atlas/page.json"
       },
       {
-        "commits": 10,
-        "lines": 7447,
+        "commits": 11,
+        "lines": 7587,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 10,
-        "lines": 133630,
+        "commits": 11,
+        "lines": 134201,
         "path": "atlas/structure.json"
       },
       {
@@ -1897,6 +1897,11 @@
       },
       {
         "commits": 1,
+        "lines": 108,
+        "path": "tests/test_creature_arc.py"
+      },
+      {
+        "commits": 1,
         "lines": 84,
         "path": "tests/test_curl_resolution.py"
       },
@@ -1919,6 +1924,11 @@
         "commits": 3,
         "lines": 653,
         "path": "tests/test_extended_sheet_argv_smoke.py"
+      },
+      {
+        "commits": 1,
+        "lines": 225,
+        "path": "tests/test_external_rig.py"
       },
       {
         "commits": 4,
@@ -2676,6 +2686,11 @@
         "path": "tools/armature_core/clipstats.py"
       },
       {
+        "commits": 1,
+        "lines": 239,
+        "path": "tools/armature_core/creature_arc.py"
+      },
+      {
         "commits": 24,
         "lines": 1441,
         "path": "tools/armature_core/donor_gate.py"
@@ -2684,6 +2699,11 @@
         "commits": 22,
         "lines": 811,
         "path": "tools/armature_core/errors.py"
+      },
+      {
+        "commits": 1,
+        "lines": 509,
+        "path": "tools/armature_core/external_rig.py"
       },
       {
         "commits": 30,
@@ -3251,9 +3271,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-19T21:46:31.706Z",
+  "generatedAt": "2026-12-19T22:17:59.936Z",
   "generatedFrom": {
-    "commit": "e71ec8eb5f6659544fec2e0e89e152bc3a6197d4"
+    "commit": "4b3543523760ab25a36e9f3252f5844b54efe43a"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3688,16 +3708,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-19T12:39:22-05:00",
+    "headDate": "2026-12-19T16:46:37-05:00",
     "inScopeFiles": 557,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 781,
+    "qualifyingCommits": 782,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-22T17:39:22.000Z",
+    "since": "2026-06-22T21:46:37.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

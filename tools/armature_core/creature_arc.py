@@ -29,15 +29,9 @@ CHAIN_KEYS = ("spine", "neck", "tail", "front_legs", "wings")
 class CreatureArcError(ArmatureError):
     """Refusal raised when creature arc parameters or shot spec inputs are invalid."""
 
-    clause = "creature_arc_invalid"
-
-    def __init__(self, message: str, clause: str | None = None, evidence: dict | None = None):
-        self.clause = clause or type(self).clause
-        ev = dict(evidence) if isinstance(evidence, dict) else {}
-        ev.setdefault("gate", None)
-        ev.setdefault("andon", "CreatureArcError")
-        ev.setdefault("clause", self.clause)
-        super().__init__(message, ev)
+    @property
+    def clause(self) -> str | None:
+        return self.evidence.get("clause") if isinstance(self.evidence, dict) else None
 
 
 def _axis_angle_quat(axis: np.ndarray, angle_rad: float) -> list[float]:
@@ -74,26 +68,43 @@ def evaluate_creature_arc(
     if preset not in PRESETS:
         raise CreatureArcError(
             f"unknown preset {preset!r}; expected one of {list(PRESETS)}",
-            clause="unknown_preset",
-            evidence={"preset": preset, "known_presets": list(PRESETS)},
+            {
+                "gate": None,
+                "andon": "CreatureArcError",
+                "clause": "unknown_preset",
+                "preset": preset,
+                "known_presets": list(PRESETS),
+            },
         )
     if not isinstance(chains, dict):
         raise CreatureArcError(
             f"chains must be a dict mapping chain names to joint lists, got {type(chains).__name__}",
-            clause="invalid_chains",
-            evidence={"got": type(chains).__name__},
+            {
+                "gate": None,
+                "andon": "CreatureArcError",
+                "clause": "invalid_chains",
+                "got": type(chains).__name__,
+            },
         )
     if isinstance(frame_count, bool) or not isinstance(frame_count, int) or frame_count < 2:
         raise CreatureArcError(
             f"frame_count must be an int >= 2, got {frame_count!r}",
-            clause="invalid_frame_count",
-            evidence={"frame_count": frame_count},
+            {
+                "gate": None,
+                "andon": "CreatureArcError",
+                "clause": "invalid_frame_count",
+                "frame_count": frame_count,
+            },
         )
     if isinstance(fps, bool) or not isinstance(fps, int) or fps <= 0:
         raise CreatureArcError(
             f"fps must be a positive int, got {fps!r}",
-            clause="invalid_fps",
-            evidence={"fps": fps},
+            {
+                "gate": None,
+                "andon": "CreatureArcError",
+                "clause": "invalid_fps",
+                "fps": fps,
+            },
         )
     if (
         isinstance(amplitude, bool)
@@ -103,8 +114,12 @@ def evaluate_creature_arc(
     ):
         raise CreatureArcError(
             f"amplitude must be a finite number >= 0, got {amplitude!r}",
-            clause="invalid_amplitude",
-            evidence={"amplitude": repr(amplitude)},
+            {
+                "gate": None,
+                "andon": "CreatureArcError",
+                "clause": "invalid_amplitude",
+                "amplitude": repr(amplitude),
+            },
         )
 
     amp = float(amplitude)

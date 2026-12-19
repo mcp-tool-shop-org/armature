@@ -67,55 +67,26 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 4,
+      "added": 0,
       "assigned": 0,
       "changed": 7,
       "moved": 0,
-      "parts": 4,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "landing",
-        "sentence": "CHANGELOG.md is now also read by tests/test_ci_workflows.py.",
-        "subjects": [
-          "CHANGELOG.md",
-          "tests/test_ci_workflows.py"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "GOVERNANCE.md is now also read by tests/test_ci_workflows.py.",
-        "subjects": [
-          "GOVERNANCE.md",
-          "tests/test_ci_workflows.py"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "README.md is now also read by tests/test_ci_workflows.py.",
-        "subjects": [
-          "README.md",
-          "tests/test_ci_workflows.py"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 3 more new writers and readers of places.",
-        "subjects": []
-      },
-      {
         "kind": "counts",
-        "sentence": "4 files added and 7 changed content, across 4 parts.",
+        "sentence": "Nothing structural changed since 2026-12-19; 7 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "ccf97c372428a71105d438783be34d1a9a762859",
-      "generatedAt": "2026-12-19T16:35:27.220Z"
+      "commit": "e71ec8eb5f6659544fec2e0e89e152bc3a6197d4",
+      "generatedAt": "2026-12-19T21:46:31.706Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -198,7 +169,7 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 102 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "e71ec8eb5f6659544fec2e0e89e152bc3a6197d4",
+  "commit": "4b3543523760ab25a36e9f3252f5844b54efe43a",
   "defaultBranch": "main",
   "derived": "9 parts, mostly Python (349 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
@@ -444,7 +415,7 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-19T21:46:31.706Z",
+  "generatedAt": "2026-12-19T22:17:59.936Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
     "113 writes and 60 reads use paths built at run time and are not named here.",

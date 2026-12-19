@@ -1287,8 +1287,9 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # 2026-12-04 Stage C merged (Wave 12): 793 -> 803, MEASURED on merged tree.
     # 2026-12-04 Wave 18 merged (v0.6.0): 803 -> 829, MEASURED on merged tree
     # (+16 core-gates-cli in shotdiag/measure_weights/route_gates/cli, +10 core-solvers in framing).
-    assert total == 829, (
-        f"{total} family raises in armature_core; this pin asserts 829, MEASURED on Wave 18 merged tree. "
+    # 2026-12-19 Charter Worlds readiness: 829 -> 855, MEASURED (+21 ExternalRigError, +5 CreatureArcError).
+    assert total == 855, (
+        f"{total} family raises in armature_core; this pin asserts 855, MEASURED on merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 
@@ -2183,15 +2184,16 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
     # WAVE-35 MERGE pin-fix: MEASURED on merged main @ d932ebc with the helpers above.
     # +1 name / +1 definition / +1 module outside core; core-only counts unchanged.
     # Stage C merged (Wave 12): +1 ClipMeasureError in measure_clip.py -> 155 / 162 / 92.
+    # 2026-12-19 Charter Worlds readiness: +2 in armature_core (ExternalRigError, CreatureArcError) -> 157 / 164 / 94.
     assert measured == {
-        "names": 155,
-        "definitions": 162,
-        "modules": 92,
+        "names": 157,
+        "definitions": 164,
+        "modules": 94,
         "defined_more_than_once": {
             "ConventionError": 2, "DetectionGate": 2, "PayloadError": 5, "RenderGate": 2,
         },
-        "core_only_definitions": 63,
-        "core_only_modules": 23,
+        "core_only_definitions": 65,
+        "core_only_modules": 25,
     }, measured
     # WAVE-35 MERGE pin-fix: MEASURED on the merged tree (definitions minus core-only).
     assert measured["definitions"] - measured["core_only_definitions"] == 99

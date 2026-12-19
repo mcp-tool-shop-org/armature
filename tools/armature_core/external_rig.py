@@ -120,15 +120,9 @@ BIPED_ALIAS_TO_SITELIST = {
 class ExternalRigError(ArmatureError):
     """Refusal raised when an external rigged GLB fails structure or weight checks."""
 
-    clause = "external_rig_invalid"
-
-    def __init__(self, message, clause=None, evidence=None):
-        self.clause = clause or type(self).clause
-        ev = dict(evidence) if isinstance(evidence, dict) else {}
-        ev.setdefault("gate", None)
-        ev.setdefault("andon", "ExternalRigError")
-        ev.setdefault("clause", self.clause)
-        super().__init__(message, ev)
+    @property
+    def clause(self) -> str | None:
+        return self.evidence.get("clause") if isinstance(self.evidence, dict) else None
 
 
 def _read_glb(path: str | Path) -> tuple[dict, bytes | None]:
@@ -138,34 +132,54 @@ def _read_glb(path: str | Path) -> tuple[dict, bytes | None]:
     except OSError as exc:
         raise ExternalRigError(
             f"cannot read GLB {p}: {exc}",
-            clause="io_error",
-            evidence={"path": str(p)},
+            {"gate": None, "andon": "ExternalRigError", "clause": "io_error", "path": str(p)},
         ) from exc
 
     if len(raw) < 12:
         raise ExternalRigError(
             f"GLB {p} is truncated ({len(raw)} bytes < 12)",
-            clause="corrupt_glb",
-            evidence={"path": str(p), "size_bytes": len(raw)},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "corrupt_glb",
+                "path": str(p),
+                "size_bytes": len(raw),
+            },
         )
     magic, version, length = struct.unpack_from("<III", raw, 0)
     if magic != GLB_MAGIC:
         raise ExternalRigError(
             f"{p} is not a GLB (magic {magic:#x})",
-            clause="corrupt_glb",
-            evidence={"path": str(p), "magic": hex(magic)},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "corrupt_glb",
+                "path": str(p),
+                "magic": hex(magic),
+            },
         )
     if version != 2:
         raise ExternalRigError(
             f"{p} is glTF version {version}, expected 2",
-            clause="unsupported_gltf_version",
-            evidence={"path": str(p), "version": version},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "unsupported_gltf_version",
+                "path": str(p),
+                "version": version,
+            },
         )
     if length > len(raw):
         raise ExternalRigError(
             f"{p} header length {length} exceeds file size {len(raw)}",
-            clause="corrupt_glb",
-            evidence={"path": str(p), "header_length": length, "size_bytes": len(raw)},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "corrupt_glb",
+                "path": str(p),
+                "header_length": length,
+                "size_bytes": len(raw),
+            },
         )
 
     offset = 12
@@ -176,16 +190,27 @@ def _read_glb(path: str | Path) -> tuple[dict, bytes | None]:
         if offset + 8 > end:
             raise ExternalRigError(
                 f"{p} has truncated chunk header at offset {offset}",
-                clause="corrupt_glb",
-                evidence={"path": str(p), "offset": offset},
+                {
+                    "gate": None,
+                    "andon": "ExternalRigError",
+                    "clause": "corrupt_glb",
+                    "path": str(p),
+                    "offset": offset,
+                },
             )
         clen, ctype = struct.unpack_from("<II", raw, offset)
         offset += 8
         if offset + clen > end:
             raise ExternalRigError(
                 f"{p} has truncated chunk body at offset {offset}",
-                clause="corrupt_glb",
-                evidence={"path": str(p), "offset": offset, "chunk_length": clen},
+                {
+                    "gate": None,
+                    "andon": "ExternalRigError",
+                    "clause": "corrupt_glb",
+                    "path": str(p),
+                    "offset": offset,
+                    "chunk_length": clen,
+                },
             )
         payload = raw[offset : offset + clen]
         offset += clen
@@ -195,8 +220,12 @@ def _read_glb(path: str | Path) -> tuple[dict, bytes | None]:
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise ExternalRigError(
                     f"{p} has invalid JSON chunk: {exc}",
-                    clause="corrupt_json",
-                    evidence={"path": str(p)},
+                    {
+                        "gate": None,
+                        "andon": "ExternalRigError",
+                        "clause": "corrupt_json",
+                        "path": str(p),
+                    },
                 ) from exc
         elif ctype == CHUNK_BIN:
             bin_bytes = payload
@@ -204,8 +233,12 @@ def _read_glb(path: str | Path) -> tuple[dict, bytes | None]:
     if not isinstance(gltf_obj, dict):
         raise ExternalRigError(
             f"{p} has no valid JSON chunk",
-            clause="missing_json_chunk",
-            evidence={"path": str(p)},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "missing_json_chunk",
+                "path": str(p),
+            },
         )
     return gltf_obj, bin_bytes
 
@@ -232,22 +265,35 @@ def _read_accessor(gltf_obj: dict, bin_bytes: bytes | None, acc_idx: int) -> np.
     if acc_idx < 0 or acc_idx >= len(accessors):
         raise ExternalRigError(
             f"accessor index {acc_idx} out of range",
-            clause="invalid_accessor",
-            evidence={"accessor_index": acc_idx},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "invalid_accessor",
+                "accessor_index": acc_idx,
+            },
         )
     acc = accessors[acc_idx]
     bv_idx = acc.get("bufferView")
     if bv_idx is None or bv_idx < 0 or bv_idx >= len(bviews):
         raise ExternalRigError(
             f"accessor {acc_idx} references invalid bufferView {bv_idx}",
-            clause="invalid_buffer_view",
-            evidence={"accessor_index": acc_idx, "buffer_view": bv_idx},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "invalid_buffer_view",
+                "accessor_index": acc_idx,
+                "buffer_view": bv_idx,
+            },
         )
     if bin_bytes is None:
         raise ExternalRigError(
             "GLB has no BIN chunk for skinning accessor",
-            clause="missing_bin_chunk",
-            evidence={"accessor_index": acc_idx},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "missing_bin_chunk",
+                "accessor_index": acc_idx,
+            },
         )
 
     ct = acc.get("componentType")
@@ -256,8 +302,14 @@ def _read_accessor(gltf_obj: dict, bin_bytes: bytes | None, acc_idx: int) -> np.
     if ct not in _CT_DTYPE or atype not in _TYPE_WIDTH:
         raise ExternalRigError(
             f"unsupported accessor format componentType={ct} type={atype}",
-            clause="unsupported_accessor_format",
-            evidence={"accessor_index": acc_idx, "component_type": ct, "type": atype},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "unsupported_accessor_format",
+                "accessor_index": acc_idx,
+                "component_type": ct,
+                "type": atype,
+            },
         )
     dtype, item_bytes = _CT_DTYPE[ct]
     width = _TYPE_WIDTH[atype]
@@ -270,8 +322,14 @@ def _read_accessor(gltf_obj: dict, bin_bytes: bytes | None, acc_idx: int) -> np.
     if needed > len(bin_bytes):
         raise ExternalRigError(
             f"accessor {acc_idx} reads past BIN chunk ({needed} > {len(bin_bytes)})",
-            clause="corrupt_bin_bounds",
-            evidence={"accessor_index": acc_idx, "needed_bytes": needed, "bin_bytes": len(bin_bytes)},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "corrupt_bin_bounds",
+                "accessor_index": acc_idx,
+                "needed_bytes": needed,
+                "bin_bytes": len(bin_bytes),
+            },
         )
 
     if count == 0:
@@ -296,8 +354,12 @@ def _decode_weights(arr: np.ndarray, component_type: int) -> np.ndarray:
         return arr.astype(np.float64) / 65535.0
     raise ExternalRigError(
         f"unsupported WEIGHTS_0 componentType={component_type}",
-        clause="unsupported_weight_type",
-        evidence={"component_type": component_type},
+        {
+            "gate": None,
+            "andon": "ExternalRigError",
+            "clause": "unsupported_weight_type",
+            "component_type": component_type,
+        },
     )
 
 
@@ -353,8 +415,7 @@ def inspect_rigged_glb(path: str | Path, *, norm_tol: float = 0.02) -> dict:
     if not skins:
         raise ExternalRigError(
             f"{path} contains no glTF skins",
-            clause="missing_skin",
-            evidence={"path": str(path), "skins": 0},
+            {"gate": None, "andon": "ExternalRigError", "clause": "missing_skin", "path": str(path), "skins": 0},
         )
     nodes = gltf_obj.get("nodes", [])
     joint_indices: list[int] = []
@@ -365,16 +426,21 @@ def inspect_rigged_glb(path: str | Path, *, norm_tol: float = 0.02) -> dict:
                 if j < 0 or j >= len(nodes):
                     raise ExternalRigError(
                         f"skin references out-of-range node index {j}",
-                        clause="invalid_joint_index",
-                        evidence={"path": str(path), "joint_index": j, "node_count": len(nodes)},
+                        {
+                            "gate": None,
+                            "andon": "ExternalRigError",
+                            "clause": "invalid_joint_index",
+                            "path": str(path),
+                            "joint_index": j,
+                            "node_count": len(nodes),
+                        },
                     )
                 seen.add(j)
                 joint_indices.append(j)
     if not joint_indices:
         raise ExternalRigError(
             f"{path} skin contains zero joints",
-            clause="empty_skin",
-            evidence={"path": str(path)},
+            {"gate": None, "andon": "ExternalRigError", "clause": "empty_skin", "path": str(path)},
         )
 
     joint_names = [str(nodes[j].get("name") or "") for j in joint_indices]
@@ -411,8 +477,12 @@ def inspect_rigged_glb(path: str | Path, *, norm_tol: float = 0.02) -> dict:
     if not has_skin_attrs:
         raise ExternalRigError(
             f"{path} has no primitive with both JOINTS_0 and WEIGHTS_0",
-            clause="missing_skin_attributes",
-            evidence={"path": str(path)},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "missing_skin_attributes",
+                "path": str(path),
+            },
         )
 
     dead_binding = total_vertices == 0 or zero_weight_vertices == total_vertices
@@ -458,15 +528,21 @@ def adapt_rigged_glb(
     if target_convention not in ("armature", "mixamo"):
         raise ExternalRigError(
             f"unsupported target_convention={target_convention!r}",
-            clause="unknown_convention",
-            evidence={"target_convention": target_convention},
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "unknown_convention",
+                "target_convention": target_convention,
+            },
         )
     report = inspect_rigged_glb(in_path)
     if report["weights"]["all_weights_zero"]:
         raise ExternalRigError(
             f"{in_path} has dead zero-weight skin binding (0 live vertices)",
-            clause="dead_zero_weight_binding",
-            evidence={
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "dead_zero_weight_binding",
                 "path": str(in_path),
                 "total_vertices": report["weights"]["total_vertices"],
                 "zero_weight_vertices": report["weights"]["zero_weight_vertices"],

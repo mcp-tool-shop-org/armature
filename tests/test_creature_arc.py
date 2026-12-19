@@ -90,7 +90,15 @@ def test_refusals_under_normal_and_python_O() -> None:
         evaluate_creature_arc(DRAGON_CHAINS, preset="idle_breathe", frame_count=17, amplitude=-0.5)
     assert exc3.value.clause == "invalid_amplitude"
 
-    with pytest.raises(SpecError):
+    with pytest.raises(CreatureArcError) as exc_ch:
+        evaluate_creature_arc(["not", "a", "dict"], preset="idle_breathe", frame_count=17)  # type: ignore[arg-type]
+    assert exc_ch.value.clause == "invalid_chains"
+
+    with pytest.raises(CreatureArcError) as exc_fps:
+        evaluate_creature_arc(DRAGON_CHAINS, preset="idle_breathe", frame_count=17, fps=0)
+    assert exc_fps.value.clause == "invalid_fps"
+
+    with pytest.raises(SpecError) as exc4:
         build_creature_shot_spec(
             name="bad_res",
             asset_path="assets/dragon.glb",
@@ -98,11 +106,13 @@ def test_refusals_under_normal_and_python_O() -> None:
             width=0,
             height=480,
         )
+    assert exc4.value.evidence["clause"]
 
-    with pytest.raises(SpecError):
+    with pytest.raises(SpecError) as exc5:
         build_creature_shot_spec(
             name="bad_frames",
             asset_path="assets/dragon.glb",
             asset_sha256="c" * 64,
             frame_count=-5,
         )
+    assert exc5.value.evidence["clause"]
