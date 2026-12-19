@@ -484,6 +484,8 @@ RECORDED_POPULATION = frozenset({
     # name. MEASURED branch-local with this file's own derivation (126 -> 127); the
     # coordinator re-measures at the merge and never sums.
     "_UnreadablePath",
+    # Joined 2026-12-19 (Charter Worlds readiness): external_rig + creature_arc.
+    "CreatureArcError", "ExternalRigError",
 })
 
 #: Re-derived 2026-09-04 and EMPTY. There is no class this census excuses: a class raised
@@ -677,7 +679,7 @@ def test_the_policed_population_is_derived_from_the_tree_and_has_not_grown_silen
     # WAVE 35 pin-fix: 131 -> 133 — MakeSheetError + RoutesGate (measured).
     # WAVE 37 pin-fix: 133 -> 134 — ReliftSelfComparison (measured).
     # Shot diagnostics (2026-11-11): 134 -> 136 — MeasureWeightGate + ShotDiagError.
-    assert len(POLICED) == 137, sorted(POLICED)
+    assert len(POLICED) == 139, sorted(POLICED)
     assert POLICED == set(RECORDED_POPULATION), {
         "appeared": sorted(POLICED - RECORDED_POPULATION),
         "vanished": sorted(RECORDED_POPULATION - POLICED),
@@ -1084,7 +1086,7 @@ def test_every_family_class_under_tools_is_policed_one_site_or_named_as_raised_b
     # SubmitGate, UploadGate); SiteListError was already defined.
     # WAVE 35 pin-fix: 151 -> 152 — RoutesGate joins the family under tools/.
     # Shot diagnostics (2026-11-11): 152 -> 154 — MeasureWeightGate + ShotDiagError.
-    assert len(defined) == 155, len(defined)
+    assert len(defined) == 157, len(defined)
 
     zero = {n for n in defined if not RAISE_SITES.get(n)}
     one = {n for n in defined if len(RAISE_SITES.get(n, ())) == 1}
@@ -1954,6 +1956,9 @@ RECORDED_CLAUSES = [
     'converted_widget_shifts_recorded_indices',
     'corner_classified_as_subject',
     'correspondence_length_mismatch',
+    'corrupt_bin_bounds',
+    'corrupt_glb',
+    'corrupt_json',
     'cover',
     'cover_crop_produced_the_wrong_size',
     'cover_dimension_not_an_integer',
@@ -1978,6 +1983,7 @@ RECORDED_CLAUSES = [
     'dailies_manifest_not_object',
     'dailies_manifest_not_toml',
     'dailies_toml_unavailable',
+    'dead_zero_weight_binding',
     'decimate_budget_below_two',
     'decimate_budget_not_positive',
     'decimate_requires_budget',
@@ -2042,6 +2048,7 @@ RECORDED_CLAUSES = [
     'empty_reference',
     'empty_results',
     'empty_set',
+    'empty_skin',
     'encode_rate_not_positive',
     'engine',
     'escape',
@@ -2258,14 +2265,22 @@ RECORDED_CLAUSES = [
     'inserted_node_id_already_exists',
     'insertions_are_not_the_named_ones',
     'interior_sample_past_the_span',
+    'invalid_accessor',
     'invalid_allow_argument',
+    'invalid_amplitude',
     'invalid_as_of_date',
+    'invalid_buffer_view',
     'invalid_camera_intrinsics',
     'invalid_camera_matrix',
+    'invalid_chains',
     'invalid_conditional_ruling',
     'invalid_crop_size',
     'invalid_dilation_fraction',
     'invalid_downsample_step',
+    'invalid_fps',
+    'invalid_frame_count',
+    'invalid_joint_index',
+    'io_error',
     'joint_is_not_an_object',
     'joint_names_unknown_surface',
     'joints_missing_pose_arc',
@@ -2335,12 +2350,16 @@ RECORDED_CLAUSES = [
     'meta_path_equals_graph_path',
     'min_frac_may_only_tighten',
     'missing_arm_input',
+    'missing_bin_chunk',
     'missing_decoy_reference',
     'missing_file',
     'missing_frames_dir',
+    'missing_json_chunk',
     'missing_or_empty',
     'missing_prompt',
     'missing_required',
+    'missing_skin',
+    'missing_skin_attributes',
     'missing_spec_key',
     'missing_subject',
     'missing_subject_mask',
@@ -2865,6 +2884,7 @@ RECORDED_CLAUSES = [
     'unknown_character_class',
     'unknown_codec',
     'unknown_conditioning_class',
+    'unknown_convention',
     'unknown_envelope_radii',
     'unknown_experiment',
     'unknown_face_mode',
@@ -2886,6 +2906,7 @@ RECORDED_CLAUSES = [
     'unknown_pose_arc',
     'unknown_pose_arc_axis',
     'unknown_pose_library',
+    'unknown_preset',
     'unknown_render_engine_choice',
     'unknown_route',
     'unknown_site',
@@ -2911,9 +2932,12 @@ RECORDED_CLAUSES = [
     'unreadable_shape',
     'unreadable_spec',
     'unrecorded_seed_source',
+    'unsupported_accessor_format',
     'unsupported_bit_depth',
+    'unsupported_gltf_version',
     'unsupported_shape',
     'unsupported_version',
+    'unsupported_weight_type',
     'upload_count_is_not_the_shot_length',
     'uploads_carry_no_start_frame',
     'uploads_not_a_nonempty_mapping',

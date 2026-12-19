@@ -919,7 +919,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "dc7f8dc66c76c5af71093c94e56d1749cbc3a4a1b58c741097ebad2bed7c1a03",
+          "hash": "454f8e17334c7f6244d551b9ecd62fddd782fd4f90b539145371aa2337673e33",
           "path": "CHANGELOG.md"
         },
         {
@@ -963,7 +963,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "e2f8d7ba4d76ff5c95ff6f3dd61fadc997dfa4f59f10ef2a3fb03eb18ca780a4",
+          "hash": "550d91064c7bcd9d06a60be7698eba635b5a764b820c4b442190f537c1511ad2",
           "path": "README.md"
         },
         {
@@ -987,7 +987,7 @@
           "path": "SECURITY.md"
         },
         {
-          "hash": "9e821daaeb977f9b9f837e45636df189369ff28a3625f2b25507cf2566df422a",
+          "hash": "cdfba52368ecc609da6a9e2928d2d71ae094bef995f95199c198284c28670f21",
           "path": "SHIP_GATE.md"
         },
         {
@@ -1232,11 +1232,11 @@
           "path": "site/src/content/docs/handbook/method.md"
         },
         {
-          "hash": "8a6092792ac7d1a77e8d7f64175e9d88699272b6bd24cdf62ea24b55efe84a0d",
+          "hash": "31f9cc5622e8359cdca82f1561a3fee1c8f67144ee28160e8a4753107b599a25",
           "path": "site/src/content/docs/handbook/reading-a-halt.md"
         },
         {
-          "hash": "718fde372fc8f33c056ce511bd132540ce58f80fc6499b826e3a2167e03e09d7",
+          "hash": "81e9a0aef3ce664171a3fcd2b414d036f572d0d99d279e9e95f1ee7e43c82b68",
           "path": "site/src/content/docs/handbook/roadmap.md"
         },
         {
@@ -1367,7 +1367,7 @@
           "exports": [
             "withBase"
           ],
-          "hash": "b64bdf589cf3808346657a25c53d982b165e568e0badc9cc92d11794b5f5e778",
+          "hash": "5d0efc07a3e2ee191d7dc46a4e7ce428a4d250f1c6db0d966c12aa0933369e38",
           "importNames": [
             {
               "form": "import",
@@ -10655,7 +10655,7 @@
             "uses_refs",
             "workflow_files"
           ],
-          "hash": "b8ab4e6a30fbfcdc7b6895954def00ddb43a5b01b41e35c5a72c29e5395f0322",
+          "hash": "15e5ad0b343d309a5871c9b97f46c65ed584a8ed45cf7774b2075b232b1e5f8f",
           "importsFiles": [
             "tests/conftest.py",
             "tests/test_packaging.py"
@@ -10698,7 +10698,8 @@
             "tools/render_start_frame.py",
             "tools/render_turnaround.py",
             "tools/rig_sheet_compose.py",
-            "tools/sheet_compose.py"
+            "tools/sheet_compose.py",
+            "verify.py"
           ],
           "path": "tests/test_ci_workflows.py",
           "pytestStyle": true,
@@ -11144,7 +11145,7 @@
             {
               "calls": [
                 {
-                  "line": 3727,
+                  "line": 3728,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11161,7 +11162,7 @@
             {
               "calls": [
                 {
-                  "line": 3727,
+                  "line": 3728,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11192,7 +11193,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 3727,
+                  "line": 3728,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11209,7 +11210,7 @@
             {
               "calls": [
                 {
-                  "line": 895,
+                  "line": 896,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11269,7 +11270,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11298,7 +11299,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11319,14 +11320,14 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 1014,
+                  "line": 1015,
                   "name": "lazy_import_call_sites",
                   "target": {
                     "file": "tests/test_packaging.py"
                   }
                 },
                 {
-                  "line": 1015,
+                  "line": 1016,
                   "name": "lazy_third_party_roots",
                   "target": {
                     "file": "tests/test_packaging.py"
@@ -11341,14 +11342,14 @@
             {
               "calls": [
                 {
-                  "line": 1042,
+                  "line": 1043,
                   "name": "lazy_import_call_sites",
                   "target": {
                     "file": "tests/test_packaging.py"
                   }
                 },
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11369,7 +11370,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 1064,
+                  "line": 1065,
                   "name": "lazy_third_party_roots",
                   "target": {
                     "file": "tests/test_packaging.py"
@@ -11384,7 +11385,7 @@
             {
               "calls": [
                 {
-                  "line": 1095,
+                  "line": 1096,
                   "name": "splitlines",
                   "target": null
                 },
@@ -11403,7 +11404,7 @@
             {
               "calls": [
                 {
-                  "line": 1095,
+                  "line": 1096,
                   "name": "splitlines",
                   "target": null,
                   "via": "_workflow_level_permissions"
@@ -11429,7 +11430,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11451,19 +11452,6 @@
             {
               "calls": [
                 {
-                  "line": 1206,
-                  "name": "setattr",
-                  "target": null
-                },
-                {
-                  "line": 1206,
-                  "name": "SELF",
-                  "passed": true,
-                  "target": {
-                    "file": "tests/test_ci_workflows.py"
-                  }
-                },
-                {
                   "line": 1207,
                   "name": "setattr",
                   "target": null
@@ -11477,7 +11465,20 @@
                   }
                 },
                 {
-                  "line": 1159,
+                  "line": 1208,
+                  "name": "setattr",
+                  "target": null
+                },
+                {
+                  "line": 1208,
+                  "name": "SELF",
+                  "passed": true,
+                  "target": {
+                    "file": "tests/test_ci_workflows.py"
+                  }
+                },
+                {
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11492,7 +11493,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1216,
+                  "line": 1217,
                   "name": "splitlines",
                   "target": null,
                   "via": "pre_wave_14"
@@ -11506,7 +11507,7 @@
             {
               "calls": [
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null
                 },
@@ -11554,7 +11555,7 @@
             {
               "calls": [
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -11622,7 +11623,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -11650,7 +11651,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -11664,7 +11665,7 @@
             {
               "calls": [
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -11732,7 +11733,7 @@
             {
               "calls": [
                 {
-                  "line": 1516,
+                  "line": 1517,
                   "name": "setattr",
                   "target": null
                 },
@@ -11751,7 +11752,7 @@
             {
               "calls": [
                 {
-                  "line": 1530,
+                  "line": 1531,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11789,7 +11790,7 @@
             {
               "calls": [
                 {
-                  "line": 1601,
+                  "line": 1602,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11805,7 +11806,7 @@
             {
               "calls": [
                 {
-                  "line": 1601,
+                  "line": 1602,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11822,7 +11823,7 @@
             {
               "calls": [
                 {
-                  "line": 1637,
+                  "line": 1638,
                   "name": "index",
                   "target": null
                 }
@@ -11835,7 +11836,7 @@
             {
               "calls": [
                 {
-                  "line": 1655,
+                  "line": 1656,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -11851,7 +11852,7 @@
             {
               "calls": [
                 {
-                  "line": 1758,
+                  "line": 1759,
                   "name": "splitlines",
                   "target": null
                 },
@@ -11870,7 +11871,7 @@
             {
               "calls": [
                 {
-                  "line": 1822,
+                  "line": 1823,
                   "name": "partition",
                   "target": null
                 }
@@ -12073,7 +12074,7 @@
             {
               "calls": [
                 {
-                  "line": 1095,
+                  "line": 1096,
                   "name": "splitlines",
                   "target": null,
                   "via": "_workflow_level_permissions"
@@ -12099,7 +12100,7 @@
             {
               "calls": [
                 {
-                  "line": 1095,
+                  "line": 1096,
                   "name": "splitlines",
                   "target": null,
                   "via": "_workflow_level_permissions"
@@ -12147,7 +12148,7 @@
             {
               "calls": [
                 {
-                  "line": 1655,
+                  "line": 1656,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12164,7 +12165,7 @@
             {
               "calls": [
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null
                 },
@@ -12183,7 +12184,7 @@
             {
               "calls": [
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12191,7 +12192,7 @@
                   }
                 },
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -12225,13 +12226,13 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12248,7 +12249,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12291,7 +12292,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12328,7 +12329,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12359,13 +12360,13 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12444,7 +12445,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12481,7 +12482,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12518,7 +12519,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12549,12 +12550,12 @@
             {
               "calls": [
                 {
-                  "line": 3113,
+                  "line": 3114,
                   "name": "setattr",
                   "target": null
                 },
                 {
-                  "line": 3113,
+                  "line": 3114,
                   "name": "SELF",
                   "passed": true,
                   "target": {
@@ -12562,12 +12563,12 @@
                   }
                 },
                 {
-                  "line": 3114,
+                  "line": 3115,
                   "name": "setattr",
                   "target": null
                 },
                 {
-                  "line": 3114,
+                  "line": 3115,
                   "name": "SELF",
                   "passed": true,
                   "target": {
@@ -12583,7 +12584,7 @@
             {
               "calls": [
                 {
-                  "line": 3167,
+                  "line": 3168,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12613,7 +12614,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 3167,
+                  "line": 3168,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12644,7 +12645,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 3167,
+                  "line": 3168,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12661,7 +12662,7 @@
             {
               "calls": [
                 {
-                  "line": 3280,
+                  "line": 3281,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12691,7 +12692,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 3167,
+                  "line": 3168,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12750,7 +12751,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12815,7 +12816,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12832,7 +12833,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12875,7 +12876,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12924,7 +12925,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -12969,7 +12970,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -13039,7 +13040,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13082,7 +13083,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -13096,7 +13097,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13159,7 +13160,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13196,7 +13197,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13213,7 +13214,7 @@
             {
               "calls": [
                 {
-                  "line": 3727,
+                  "line": 3728,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13229,7 +13230,7 @@
             {
               "calls": [
                 {
-                  "line": 3727,
+                  "line": 3728,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13246,7 +13247,7 @@
             {
               "calls": [
                 {
-                  "line": 3727,
+                  "line": 3728,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13629,7 +13630,7 @@
             {
               "calls": [
                 {
-                  "line": 4146,
+                  "line": 4147,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13785,7 +13786,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -13836,7 +13837,7 @@
             {
               "calls": [
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -13862,7 +13863,7 @@
             {
               "calls": [
                 {
-                  "line": 4491,
+                  "line": 4492,
                   "name": "splitlines",
                   "target": null
                 },
@@ -13881,7 +13882,7 @@
             {
               "calls": [
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -13907,7 +13908,7 @@
             {
               "calls": [
                 {
-                  "line": 4491,
+                  "line": 4492,
                   "name": "splitlines",
                   "target": null,
                   "via": "cancel_in_progress"
@@ -13927,7 +13928,7 @@
             {
               "calls": [
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -13953,7 +13954,7 @@
             {
               "calls": [
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
@@ -14013,7 +14014,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14050,7 +14051,7 @@
                   "via": "_code_only"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14081,7 +14082,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14110,7 +14111,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14139,7 +14140,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14168,7 +14169,7 @@
             {
               "calls": [
                 {
-                  "line": 4750,
+                  "line": 4751,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14184,7 +14185,7 @@
             {
               "calls": [
                 {
-                  "line": 4750,
+                  "line": 4751,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14201,7 +14202,7 @@
             {
               "calls": [
                 {
-                  "line": 4750,
+                  "line": 4751,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14218,7 +14219,7 @@
             {
               "calls": [
                 {
-                  "line": 4854,
+                  "line": 4855,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14234,7 +14235,7 @@
             {
               "calls": [
                 {
-                  "line": 4854,
+                  "line": 4855,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14251,7 +14252,7 @@
             {
               "calls": [
                 {
-                  "line": 4854,
+                  "line": 4855,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14268,7 +14269,7 @@
             {
               "calls": [
                 {
-                  "line": 4854,
+                  "line": 4855,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14285,7 +14286,7 @@
             {
               "calls": [
                 {
-                  "line": 4854,
+                  "line": 4855,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14302,7 +14303,7 @@
             {
               "calls": [
                 {
-                  "line": 4936,
+                  "line": 4937,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14330,7 +14331,7 @@
             {
               "calls": [
                 {
-                  "line": 4955,
+                  "line": 4956,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14346,7 +14347,7 @@
             {
               "calls": [
                 {
-                  "line": 4960,
+                  "line": 4961,
                   "name": "splitlines",
                   "target": null
                 }
@@ -14359,7 +14360,7 @@
             {
               "calls": [
                 {
-                  "line": 4955,
+                  "line": 4956,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14376,7 +14377,7 @@
             {
               "calls": [
                 {
-                  "line": 4955,
+                  "line": 4956,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14385,7 +14386,7 @@
                   "via": "_run_gate"
                 },
                 {
-                  "line": 4960,
+                  "line": 4961,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14399,7 +14400,7 @@
             {
               "calls": [
                 {
-                  "line": 4955,
+                  "line": 4956,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14408,7 +14409,7 @@
                   "via": "_run_gate"
                 },
                 {
-                  "line": 4960,
+                  "line": 4961,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14422,7 +14423,7 @@
             {
               "calls": [
                 {
-                  "line": 4955,
+                  "line": 4956,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14431,7 +14432,7 @@
                   "via": "_run_gate"
                 },
                 {
-                  "line": 4960,
+                  "line": 4961,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14445,7 +14446,7 @@
             {
               "calls": [
                 {
-                  "line": 5052,
+                  "line": 5053,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14453,7 +14454,7 @@
                   }
                 },
                 {
-                  "line": 4960,
+                  "line": 4961,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14467,7 +14468,7 @@
             {
               "calls": [
                 {
-                  "line": 5085,
+                  "line": 5086,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14483,7 +14484,7 @@
             {
               "calls": [
                 {
-                  "line": 5085,
+                  "line": 5086,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14500,7 +14501,7 @@
             {
               "calls": [
                 {
-                  "line": 5186,
+                  "line": 5187,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14516,7 +14517,7 @@
             {
               "calls": [
                 {
-                  "line": 5191,
+                  "line": 5192,
                   "name": "splitlines",
                   "target": null
                 }
@@ -14529,7 +14530,7 @@
             {
               "calls": [
                 {
-                  "line": 5206,
+                  "line": 5207,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14537,7 +14538,7 @@
                   }
                 },
                 {
-                  "line": 5191,
+                  "line": 5192,
                   "name": "splitlines",
                   "target": null,
                   "via": "_probe_halt_record"
@@ -14551,7 +14552,7 @@
             {
               "calls": [
                 {
-                  "line": 5227,
+                  "line": 5228,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14559,7 +14560,7 @@
                   }
                 },
                 {
-                  "line": 5191,
+                  "line": 5192,
                   "name": "splitlines",
                   "target": null,
                   "via": "_probe_halt_record"
@@ -14573,7 +14574,7 @@
             {
               "calls": [
                 {
-                  "line": 5296,
+                  "line": 5297,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14589,7 +14590,7 @@
             {
               "calls": [
                 {
-                  "line": 5322,
+                  "line": 5323,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14605,7 +14606,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14628,7 +14629,7 @@
             {
               "calls": [
                 {
-                  "line": 5364,
+                  "line": 5365,
                   "name": "splitlines",
                   "target": null
                 }
@@ -14641,7 +14642,7 @@
             {
               "calls": [
                 {
-                  "line": 1159,
+                  "line": 1160,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14656,7 +14657,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 5364,
+                  "line": 5365,
                   "name": "splitlines",
                   "target": null,
                   "via": "_action_names_its_artifacts"
@@ -14670,7 +14671,7 @@
             {
               "calls": [
                 {
-                  "line": 5364,
+                  "line": 5365,
                   "name": "splitlines",
                   "target": null,
                   "via": "_action_names_its_artifacts"
@@ -14837,7 +14838,7 @@
             {
               "calls": [
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14891,7 +14892,7 @@
             {
               "calls": [
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14959,7 +14960,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -14987,7 +14988,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -15015,7 +15016,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -15043,7 +15044,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -15063,7 +15064,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -15091,7 +15092,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 1292,
+                  "line": 1293,
                   "name": "splitlines",
                   "target": null,
                   "via": "_step_blocks"
@@ -15105,12 +15106,12 @@
             {
               "calls": [
                 {
-                  "line": 5908,
+                  "line": 5909,
                   "name": "setattr",
                   "target": null
                 },
                 {
-                  "line": 5908,
+                  "line": 5909,
                   "name": "SELF",
                   "passed": true,
                   "target": {
@@ -15132,13 +15133,13 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 2279,
+                  "line": 2280,
                   "name": "splitlines",
                   "target": null,
                   "via": "_run_scripts_in"
                 },
                 {
-                  "line": 2295,
+                  "line": 2296,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -15450,6 +15451,22 @@
             "tools/armature_core/turnaround.py"
           ],
           "path": "tests/test_core_solvers_graduated_w35.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "test_all_presets_identity_frame0_and_unit_norms",
+            "test_build_creature_shot_spec_normalises_and_validates",
+            "test_refusals_under_normal_and_python_O",
+            "test_tail_phase_propagation_in_roar_preset"
+          ],
+          "hash": "9f05e0b92a994bd8fdbd767f9af138899f5f2f3901f6c6773ffef4c4192c568e",
+          "importsFiles": [
+            "tools/armature_core/creature_arc.py",
+            "tools/armature_core/errors.py"
+          ],
+          "path": "tests/test_creature_arc.py",
           "pytestStyle": true,
           "testFramework": "pytest"
         },
@@ -16309,6 +16326,33 @@
             "tools/sheet_compose.py"
           ],
           "path": "tests/test_extended_sheet_argv_smoke.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "test_all_remaining_external_rig_refusal_clauses",
+            "test_armature_sitelist_glb",
+            "test_corrupt_and_skinless_glb_refused",
+            "test_dead_zero_weight_binding_refused",
+            "test_dragon_27_bone_creature_not_refused",
+            "test_mixamo_humanoid_mapping_and_bin_identity",
+            "test_unsigned_byte_normalized_weights"
+          ],
+          "hash": "70ec2ba6fc0c0062e3a8af3f9235763abd2a5be11793577ff6ae704563f7f8af",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/sitelist.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/external_rig.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/external_rig.py",
+            "tools/armature_core/sitelist.py"
+          ],
+          "path": "tests/test_external_rig.py",
           "pytestStyle": true,
           "testFramework": "pytest"
         },
@@ -17315,7 +17359,7 @@
             "test_wan_fun_control_profile_exists_and_binds_the_same_constraints",
             "test_wan_fun_control_rejects_the_same_near_misses_as_vace"
           ],
-          "hash": "3bc38140b23d19a67fb717fb2491b002c2d2b5229d5ef2b72b7a3cfb38cb3143",
+          "hash": "e2859a636e360f3dbca3caa594aaeae1cab07b9d0aeade9c103158570f14dcbd",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -25530,11 +25574,13 @@
             "tests/test_composite_reference.py",
             "tests/test_core_solver_evidence.py",
             "tests/test_core_solvers_graduated_w35.py",
+            "tests/test_creature_arc.py",
             "tests/test_curl_resolution.py",
             "tests/test_donor_gate.py",
             "tests/test_e13_sheet.py",
             "tests/test_encode_control.py",
             "tests/test_extended_sheet_argv_smoke.py",
+            "tests/test_external_rig.py",
             "tests/test_extract_clip_frames.py",
             "tests/test_fake_comfy.py",
             "tests/test_fetch_run.py",
@@ -25684,8 +25730,10 @@
             "tools/armature_core/cli.py",
             "tools/armature_core/clipcompare.py",
             "tools/armature_core/clipstats.py",
+            "tools/armature_core/creature_arc.py",
             "tools/armature_core/donor_gate.py",
             "tools/armature_core/errors.py",
+            "tools/armature_core/external_rig.py",
             "tools/armature_core/framing.py",
             "tools/armature_core/gates.py",
             "tools/armature_core/glb.py",
@@ -26320,7 +26368,7 @@
             "test_the_policed_population_is_large_enough_for_the_census_to_mean_something",
             "test_two_policed_classes_do_not_descend_from_the_repo_root_error"
           ],
-          "hash": "d06217776da014b7f7adcfde68aecada633a1d14079939ccce7af857ef7bc140",
+          "hash": "118f641787a513a77c71caa5dfa11f3e85fee227579d3b09d2b8c7845907230e",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/make_ab_clip.py",
@@ -30941,35 +30989,35 @@
             {
               "in": "_version",
               "kind": "except",
-              "line": 965
+              "line": 967
             },
             {
               "in": "_gates_carried",
               "kind": "except",
-              "line": 985
+              "line": 987
             },
             {
               "in": "_gates_carried",
               "kind": "except",
-              "line": 994
+              "line": 996
             },
             {
               "in": "_function_local_dependencies",
               "kind": "except",
-              "line": 1095
+              "line": 1097
             },
             {
               "in": "_resolvable",
               "kind": "except",
-              "line": 1113
+              "line": 1115
             },
             {
               "in": "_probe",
               "kind": "except",
-              "line": 1158
+              "line": 1160
             }
           ],
-          "hash": "8fd876b006b0a22d461f98e308603e86bdf2e5b6ea39e7907974967a3a87975c",
+          "hash": "21a8f74ddb441754ad23b97cb3e538800280f66af97944e7c93c7f46cc9d0717",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/canon.py",
@@ -31217,7 +31265,7 @@
             {
               "calls": [
                 {
-                  "line": 1003,
+                  "line": 1005,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31234,7 +31282,7 @@
             {
               "calls": [
                 {
-                  "line": 1003,
+                  "line": 1005,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31576,7 +31624,7 @@
             {
               "calls": [
                 {
-                  "line": 1003,
+                  "line": 1005,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31592,21 +31640,21 @@
             {
               "calls": [
                 {
-                  "line": 1279,
+                  "line": 1281,
                   "name": "add_spend_flags",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 1315,
+                  "line": 1317,
                   "name": "known_hosted_tiers",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
                   }
                 },
                 {
-                  "line": 1318,
+                  "line": 1320,
                   "name": "items",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
@@ -31614,7 +31662,7 @@
                 },
                 {
                   "branch": "a.cmd == \"modules\"",
-                  "line": 1003,
+                  "line": 1005,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31886,6 +31934,45 @@
         },
         {
           "exports": [
+            "build_creature_shot_spec",
+            "evaluate_creature_arc"
+          ],
+          "failurePaths": [
+            {
+              "in": "evaluate_creature_arc",
+              "kind": "raise",
+              "line": 69
+            },
+            {
+              "in": "evaluate_creature_arc",
+              "kind": "raise",
+              "line": 80
+            },
+            {
+              "in": "evaluate_creature_arc",
+              "kind": "raise",
+              "line": 90
+            },
+            {
+              "in": "evaluate_creature_arc",
+              "kind": "raise",
+              "line": 100
+            },
+            {
+              "in": "evaluate_creature_arc",
+              "kind": "raise",
+              "line": 115
+            }
+          ],
+          "hash": "7d1e4aef4b1b5f3ce8a7c897ed80acc976a812197979321aaad64f4404e2b77e",
+          "importsFiles": [
+            "tools/armature_core/errors.py",
+            "tools/armature_core/shotspec.py"
+          ],
+          "path": "tools/armature_core/creature_arc.py"
+        },
+        {
+          "exports": [
             "ankle_framing",
             "check_donor_clip",
             "frame_paths",
@@ -32061,6 +32148,141 @@
           "hash": "91b7952c0e36205ec0e16328bed05cd6fd5e5a41f0f746e6ddb4d6df3f2c88ec",
           "path": "tools/armature_core/errors.py",
           "sequences": []
+        },
+        {
+          "exports": [
+            "adapt_rigged_glb",
+            "inspect_rigged_glb"
+          ],
+          "failurePaths": [
+            {
+              "in": "_read_glb",
+              "kind": "except",
+              "line": 132
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 133
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 139
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 151
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 162
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 173
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 191
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 204
+            },
+            {
+              "in": "_read_glb",
+              "kind": "except",
+              "line": 220
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 221
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 234
+            },
+            {
+              "in": "_read_accessor",
+              "kind": "raise",
+              "line": 266
+            },
+            {
+              "in": "_read_accessor",
+              "kind": "raise",
+              "line": 278
+            },
+            {
+              "in": "_read_accessor",
+              "kind": "raise",
+              "line": 289
+            },
+            {
+              "in": "_read_accessor",
+              "kind": "raise",
+              "line": 303
+            },
+            {
+              "in": "_read_accessor",
+              "kind": "raise",
+              "line": 323
+            },
+            {
+              "in": "_decode_weights",
+              "kind": "raise",
+              "line": 355
+            },
+            {
+              "in": "inspect_rigged_glb",
+              "kind": "raise",
+              "line": 416
+            },
+            {
+              "in": "inspect_rigged_glb",
+              "kind": "raise",
+              "line": 427
+            },
+            {
+              "in": "inspect_rigged_glb",
+              "kind": "raise",
+              "line": 441
+            },
+            {
+              "in": "inspect_rigged_glb",
+              "kind": "raise",
+              "line": 478
+            },
+            {
+              "in": "adapt_rigged_glb",
+              "kind": "raise",
+              "line": 529
+            },
+            {
+              "in": "adapt_rigged_glb",
+              "kind": "raise",
+              "line": 540
+            }
+          ],
+          "hash": "9ad3ae731c0c245e1521c563dccb701109e0828622fce698f1760e79b84f1634",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/sitelist.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/sitelist.py"
+          ],
+          "path": "tools/armature_core/external_rig.py"
         },
         {
           "entry": "load_pinned_camera",
@@ -49896,27 +50118,27 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 170,
+          "reads": 171,
           "where": [
             "caller"
           ],
-          "writes": 80
+          "writes": 81
         },
         {
-          "reads": 0,
+          "reads": 2,
           "where": [
             "cwd"
           ],
           "writes": 4
         }
       ],
-      "outsideReads": 170,
-      "outsideWrites": 84,
+      "outsideReads": 173,
+      "outsideWrites": 85,
       "role": "code",
       "testRunners": [
         "pytest"
       ],
-      "testedBy": 208,
+      "testedBy": 210,
       "unresolvedNamed": [
         {
           "path": "tools/armature_core/cli.py",
@@ -50224,12 +50446,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 222
+          "files": 224
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 117
+          "files": 119
         },
         {
           "boundary": "fuzz",
@@ -50402,7 +50624,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 222,
+          "files": 224,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests"
@@ -50410,7 +50632,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 222,
+          "files": 224,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests with coverage"
@@ -50991,12 +51213,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 222
+          "files": 224
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 117
+          "files": 119
         },
         {
           "boundary": "fuzz",
@@ -51056,14 +51278,14 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 222,
+          "files": 224,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite"
         },
         {
           "config": "pyproject.toml",
-          "files": 222,
+          "files": 224,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite under -O"
@@ -51276,8 +51498,8 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "ccf97c372428a71105d438783be34d1a9a762859",
-    "tracked": 548
+    "commit": "4b3543523760ab25a36e9f3252f5844b54efe43a",
+    "tracked": 552
   },
   "landings": [
     {
@@ -51517,6 +51739,12 @@
     {
       "readers": [
         {
+          "by": "tests/test_ci_workflows.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "tests/test_front_door_parity.py",
           "call": "read_text",
           "confidence": "ast",
@@ -51546,6 +51774,12 @@
     },
     {
       "readers": [
+        {
+          "by": "tests/test_ci_workflows.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
         {
           "by": "tests/test_front_door_parity.py",
           "call": "literal",
@@ -51672,6 +51906,12 @@
           "confidence": "text"
         },
         {
+          "by": "tests/test_ci_workflows.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "tests/test_front_door_parity.py",
           "call": "read_text",
           "confidence": "ast",
@@ -51726,6 +51966,12 @@
     {
       "readers": [
         {
+          "by": "tests/test_ci_workflows.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "tests/test_front_door_parity.py",
           "call": "read_text",
           "confidence": "ast",
@@ -51737,6 +51983,12 @@
     },
     {
       "readers": [
+        {
+          "by": "tests/test_ci_workflows.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
         {
           "by": "tests/test_front_door_parity.py",
           "call": "read_text",
@@ -55609,6 +55861,12 @@
     {
       "readers": [
         {
+          "by": "tests/test_ci_workflows.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "tests/test_front_door_parity.py",
           "call": "literal",
           "confidence": "ast",
@@ -55711,6 +55969,6 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 242,
+  "testFiles": 244,
   "unassigned": []
 }
