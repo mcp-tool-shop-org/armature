@@ -1,0 +1,239 @@
+"""Pure-Python creature motion arc generator and validated shot-spec builder (no bpy).
+
+Provides smooth C1-continuous cosine/phase-shifted quaternion trajectories for
+semantic creature chains (spine, neck, tail, front_legs, wings) and integrates
+with ``armature_core.shotspec.normalise_spec`` so invalid dimensions/frame counts
+fail closed immediately via ``CreatureArcError(ArmatureError)`` (never bare ``assert``).
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import numpy as np
+
+from .errors import ArmatureError
+from .shotspec import normalise_spec
+
+PRESETS = (
+    "idle_breathe",
+    "head_look_greet",
+    "creature_roar_tail_sweep",
+    "wing_flare_hover",
+)
+
+CHAIN_KEYS = ("spine", "neck", "tail", "front_legs", "wings")
+
+
+class CreatureArcError(ArmatureError):
+    """Refusal raised when creature arc parameters or shot spec inputs are invalid."""
+
+    clause = "creature_arc_invalid"
+
+    def __init__(self, message: str, clause: str | None = None, evidence: dict | None = None):
+        self.clause = clause or type(self).clause
+        ev = dict(evidence) if isinstance(evidence, dict) else {}
+        ev.setdefault("gate", None)
+        ev.setdefault("andon", "CreatureArcError")
+        ev.setdefault("clause", self.clause)
+        super().__init__(message, ev)
+
+
+def _axis_angle_quat(axis: np.ndarray, angle_rad: float) -> list[float]:
+    """Return unit quaternion [x, y, z, w] for a rotation around axis by angle_rad."""
+    half = 0.5 * float(angle_rad)
+    s = math.sin(half)
+    c = math.cos(half)
+    norm_a = float(np.linalg.norm(axis))
+    if norm_a < 1e-12 or abs(s) < 1e-15:
+        return [0.0, 0.0, 0.0, 1.0]
+    u = axis / norm_a
+    q = np.array([u[0] * s, u[1] * s, u[2] * s, c], dtype=np.float64)
+    q /= float(np.linalg.norm(q))
+    return [float(q[0]), float(q[1]), float(q[2]), float(q[3])]
+
+
+def _envelope_c1(t: float) -> float:
+    """Smooth C1 envelope starting at 0.0 with zero slope at t=0 and t=1."""
+    return 0.5 * (1.0 - math.cos(2.0 * math.pi * t))
+
+
+def evaluate_creature_arc(
+    chains: dict[str, list[str]],
+    preset: str,
+    frame_count: int,
+    fps: int = 16,
+    amplitude: float = 1.0,
+) -> dict[str, Any]:
+    """Generate smooth C1-continuous quaternion trajectories [x, y, z, w] per joint.
+
+    Guarantees exact rest identity ``[0.0, 0.0, 0.0, 1.0]`` at frame 0 and unit norm
+    across every joint and frame.
+    """
+    if preset not in PRESETS:
+        raise CreatureArcError(
+            f"unknown preset {preset!r}; expected one of {list(PRESETS)}",
+            clause="unknown_preset",
+            evidence={"preset": preset, "known_presets": list(PRESETS)},
+        )
+    if not isinstance(chains, dict):
+        raise CreatureArcError(
+            f"chains must be a dict mapping chain names to joint lists, got {type(chains).__name__}",
+            clause="invalid_chains",
+            evidence={"got": type(chains).__name__},
+        )
+    if isinstance(frame_count, bool) or not isinstance(frame_count, int) or frame_count < 2:
+        raise CreatureArcError(
+            f"frame_count must be an int >= 2, got {frame_count!r}",
+            clause="invalid_frame_count",
+            evidence={"frame_count": frame_count},
+        )
+    if isinstance(fps, bool) or not isinstance(fps, int) or fps <= 0:
+        raise CreatureArcError(
+            f"fps must be a positive int, got {fps!r}",
+            clause="invalid_fps",
+            evidence={"fps": fps},
+        )
+    if (
+        isinstance(amplitude, bool)
+        or not isinstance(amplitude, (int, float))
+        or not math.isfinite(float(amplitude))
+        or float(amplitude) < 0.0
+    ):
+        raise CreatureArcError(
+            f"amplitude must be a finite number >= 0, got {amplitude!r}",
+            clause="invalid_amplitude",
+            evidence={"amplitude": repr(amplitude)},
+        )
+
+    amp = float(amplitude)
+    axis_x = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+    axis_y = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+    axis_z = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+
+    trajectories: dict[str, list[list[float]]] = {}
+
+    for chain_name in CHAIN_KEYS:
+        joints = list(chains.get(chain_name) or [])
+        n_seg = len(joints)
+        for idx, joint_name in enumerate(joints):
+            # Phase offset increases down multi-segment chains for travelling wave feel
+            phase = idx * 0.65
+            seg_weight = 1.0 + 0.15 * (idx / max(1, n_seg))
+            side_sign = -1.0 if ("_r" in joint_name.lower() or joint_name.lower().endswith(".r")) else 1.0
+            frames: list[list[float]] = []
+
+            for f in range(frame_count):
+                if f == 0:
+                    frames.append([0.0, 0.0, 0.0, 1.0])
+                    continue
+                t = f / float(frame_count - 1)
+                env = _envelope_c1(t)
+
+                if preset == "idle_breathe":
+                    if chain_name == "spine":
+                        axis, ang = axis_x, math.radians(3.5) * amp * env * seg_weight
+                    elif chain_name == "neck":
+                        axis, ang = axis_x, math.radians(-2.0) * amp * env
+                    elif chain_name == "tail":
+                        axis, ang = axis_y, math.radians(4.0) * amp * env * math.sin(2.0 * math.pi * t - phase)
+                    elif chain_name == "wings":
+                        axis, ang = axis_z, math.radians(2.5) * amp * env * side_sign
+                    else:
+                        axis, ang = axis_x, 0.0
+
+                elif preset == "head_look_greet":
+                    if chain_name == "neck":
+                        axis, ang = axis_y, math.radians(18.0) * amp * env * seg_weight
+                    elif chain_name == "spine":
+                        axis, ang = axis_y, math.radians(6.0) * amp * env
+                    elif chain_name == "tail":
+                        axis, ang = axis_y, math.radians(10.0) * amp * env * math.sin(2.0 * math.pi * t - phase)
+                    elif chain_name == "front_legs":
+                        axis, ang = axis_x, math.radians(4.0) * amp * env * side_sign
+                    else:
+                        axis, ang = axis_z, math.radians(3.0) * amp * env * side_sign
+
+                elif preset == "creature_roar_tail_sweep":
+                    if chain_name == "spine":
+                        axis, ang = axis_x, math.radians(-12.0) * amp * env * seg_weight
+                    elif chain_name == "neck":
+                        axis, ang = axis_x, math.radians(-16.0) * amp * env * seg_weight
+                    elif chain_name == "tail":
+                        # Travelling wave across tail segments
+                        wave = math.sin(2.0 * math.pi * t - phase)
+                        axis, ang = axis_y, math.radians(24.0) * amp * env * wave * seg_weight
+                    elif chain_name == "wings":
+                        axis, ang = axis_z, math.radians(18.0) * amp * env * side_sign
+                    else:
+                        axis, ang = axis_x, math.radians(8.0) * amp * env * side_sign
+
+                else:  # wing_flare_hover
+                    if chain_name == "wings":
+                        flap = math.sin(4.0 * math.pi * t - 0.35 * idx)
+                        axis, ang = axis_z, math.radians(32.0) * amp * env * flap * side_sign
+                    elif chain_name == "spine":
+                        axis, ang = axis_x, math.radians(5.0) * amp * env * math.sin(4.0 * math.pi * t)
+                    elif chain_name == "tail":
+                        axis, ang = axis_x, math.radians(12.0) * amp * env * math.sin(4.0 * math.pi * t - phase)
+                    elif chain_name == "neck":
+                        axis, ang = axis_x, math.radians(-6.0) * amp * env
+                    else:
+                        axis, ang = axis_x, math.radians(10.0) * amp * env
+
+                frames.append(_axis_angle_quat(axis, ang))
+
+            trajectories[joint_name] = frames
+
+    return {
+        "preset": preset,
+        "frame_count": frame_count,
+        "fps": fps,
+        "amplitude": amp,
+        "joint_count": len(trajectories),
+        "trajectories": trajectories,
+    }
+
+
+def build_creature_shot_spec(
+    name: str,
+    asset_path: str,
+    asset_sha256: str,
+    frame_count: int = 17,
+    fps: int = 16,
+    width: int = 640,
+    height: int = 480,
+    azimuth_start_deg: float = 225.0,
+    azimuth_sweep_deg: float = 45.0,
+    channels: tuple[str, ...] = ("depth", "normal", "mask", "edge"),
+    generator: str = "wan-vace",
+) -> dict[str, Any]:
+    """Build and validate a per-frame creature shot spec through shotspec.normalise_spec."""
+    raw_spec = {
+        "spec_version": 1,
+        "name": name,
+        "generator": generator,
+        "asset": {
+            "path": asset_path,
+            "sha256": asset_sha256,
+        },
+        "resolution": {
+            "width": width,
+            "height": height,
+        },
+        "frames": {
+            "count": frame_count,
+            "fps": fps,
+        },
+        "channels": list(channels),
+        "subject": {
+            "animation": "per_frame",
+        },
+        "camera": {
+            "type": "orbit",
+            "azimuth_start_deg": azimuth_start_deg,
+            "azimuth_sweep_deg": azimuth_sweep_deg,
+        },
+    }
+    return normalise_spec(raw_spec)

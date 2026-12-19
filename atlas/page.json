@@ -67,75 +67,53 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 6,
+      "added": 4,
       "assigned": 0,
-      "changed": 19,
+      "changed": 7,
       "moved": 0,
-      "parts": 6,
+      "parts": 4,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "import-added",
-        "sentence": "tests now imports the repository root.",
+        "kind": "landing",
+        "sentence": "CHANGELOG.md is now also read by tests/test_ci_workflows.py.",
         "subjects": [
-          "tests",
-          "root"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "ci's pull request trigger now also names `CODE_OF_CONDUCT.md`, `GOVERNANCE.md` and `verify.py`.",
-        "subjects": [
-          ".github/workflows/ci.yml"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "ci's push trigger now also names `CODE_OF_CONDUCT.md`, `GOVERNANCE.md` and `verify.py`.",
-        "subjects": [
-          ".github/workflows/ci.yml"
+          "CHANGELOG.md",
+          "tests/test_ci_workflows.py"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "outputs/verify is now written by verify.py.",
+        "sentence": "GOVERNANCE.md is now also read by tests/test_ci_workflows.py.",
         "subjects": [
-          "outputs/verify",
-          "verify.py"
+          "GOVERNANCE.md",
+          "tests/test_ci_workflows.py"
         ]
       },
       {
         "kind": "landing",
-        "sentence": ".github/actions/clean-room/classifier_gate.py is now also read by verify.py.",
+        "sentence": "README.md is now also read by tests/test_ci_workflows.py.",
         "subjects": [
-          ".github/actions/clean-room/classifier_gate.py",
-          "verify.py"
+          "README.md",
+          "tests/test_ci_workflows.py"
         ]
       },
       {
         "kind": "landing",
-        "sentence": ".github/actions/clean-room/lazy_import_probe.py is now also read by verify.py.",
-        "subjects": [
-          ".github/actions/clean-room/lazy_import_probe.py",
-          "verify.py"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 12 more new writers and readers of places.",
+        "sentence": "And 3 more new writers and readers of places.",
         "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "6 files added and 19 changed content, across 6 parts.",
+        "sentence": "4 files added and 7 changed content, across 4 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "bc9b848986bc02ac3e6668864b37f15056b7c14c",
-      "generatedAt": "2026-12-08T20:24:29.062Z"
+      "commit": "ccf97c372428a71105d438783be34d1a9a762859",
+      "generatedAt": "2026-12-19T16:35:27.220Z"
     },
     "unchanged": false
   },
@@ -220,9 +198,9 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 102 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "ccf97c372428a71105d438783be34d1a9a762859",
+  "commit": "e71ec8eb5f6659544fec2e0e89e152bc3a6197d4",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (345 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "9 parts, mostly Python (349 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -249,12 +227,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 222
+          "files": 224
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 117
+          "files": 119
         },
         {
           "boundary": "fuzz",
@@ -299,12 +277,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 222
+          "files": 224
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 117
+          "files": 119
         },
         {
           "boundary": "fuzz",
@@ -466,13 +444,13 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-19T16:35:27.220Z",
+  "generatedAt": "2026-12-19T21:46:31.706Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
     "113 writes and 60 reads use paths built at run time and are not named here.",
     "1 write goes to places this repository does not track, so it is not listed as generated.",
-    "86 writes and 174 reads go to a path their caller passes, not to this repository.",
-    "4 writes go to the directory the command is run in, not to this repository.",
+    "87 writes and 175 reads go to a path their caller passes, not to this repository.",
+    "4 writes and 2 reads go to the directory the command is run in, not to this repository.",
     "4 commands are built at run time and not followed."
   ],
   "mainDoor": ".github/workflows/ci.yml",
@@ -727,10 +705,10 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 242,
+  "testFiles": 244,
   "testedBy": {
     "npm": 1,
-    "tools": 208
+    "tools": 210
   },
   "testedByScript": [
     "npm"

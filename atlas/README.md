@@ -1,21 +1,18 @@
 # armature: how it works
 
-Mapped at 2026-12-19 from commit ccf97c3 by Atlas 1.29.0.
+Mapped at 2026-12-19 from commit e71ec8e by Atlas 1.29.0.
 
 ## What this is
 
-9 parts, mostly Python (345 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
+9 parts, mostly Python (349 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-08 (bc9b848)
+## What changed since 2026-12-19 (ccf97c3)
 
-- tests now imports the repository root.
-- ci's pull request trigger now also names `CODE_OF_CONDUCT.md`, `GOVERNANCE.md` and `verify.py`.
-- ci's push trigger now also names `CODE_OF_CONDUCT.md`, `GOVERNANCE.md` and `verify.py`.
-- outputs/verify is now written by verify.py.
-- .github/actions/clean-room/classifier_gate.py is now also read by verify.py.
-- .github/actions/clean-room/lazy_import_probe.py is now also read by verify.py.
-- And 12 more new writers and readers of places.
-- 6 files added and 19 changed content, across 6 parts.
+- CHANGELOG.md is now also read by tests/test_ci_workflows.py.
+- GOVERNANCE.md is now also read by tests/test_ci_workflows.py.
+- README.md is now also read by tests/test_ci_workflows.py.
+- And 3 more new writers and readers of places.
+- 4 files added and 7 changed content, across 4 parts.
 
 ## What comes in
 
@@ -112,8 +109,8 @@ Beside the path, tools/armature_core/cli.py also calls tools/armature_core/parts
 - 44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.
 - 113 writes and 60 reads use paths built at run time and are not named here.
 - 1 write goes to places this repository does not track, so it is not listed as generated.
-- 86 writes and 174 reads go to a path their caller passes, not to this repository.
-- 4 writes go to the directory the command is run in, not to this repository.
+- 87 writes and 175 reads go to a path their caller passes, not to this repository.
+- 4 writes and 2 reads go to the directory the command is run in, not to this repository.
 - 4 commands are built at run time and not followed.
 
 Regenerate with `npx --yes @dogfood-lab/atlas map`.
