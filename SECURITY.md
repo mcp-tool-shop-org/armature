@@ -8,7 +8,7 @@ and measure what comes back from a video model. The experiment record is a repos
 clone and run — not a service, not a daemon. Every instrument is invoked as
 `python tools/<name>.py` (or `blender -b -P tools/<name>.py -- …`) against paths the
 operator types. The measured pieces also install: `armature_core` ships as
-`armature-studio` on PyPI and `@mcptoolshop/armature-studio` on npm (latest **0.6.0**).
+`armature-studio` on PyPI and `@mcptoolshop/armature-studio` on npm (latest **0.6.2**).
 *The prior sentence read "not a published package"; that expired on 2026-08-15.*
 
 Generation itself runs on Comfy Cloud and is submitted only when the operator invokes it
@@ -26,7 +26,7 @@ exactly what they do.
 | `main` | Yes — the record is the product; `main` is the only supported state |
 
 `main` carries the current state of every instrument and the evidence behind it. There is
-no backport policy and no SLA; tagged releases exist (`v0.6.0` is current — see
+no backport policy and no SLA; tagged releases exist (`v0.6.2` is current — see
 [CHANGELOG.md](CHANGELOG.md)) and `main` remains the only supported state.
 
 **Published packages.** `armature-studio` (PyPI) and `@mcptoolshop/armature-studio` (npm)
@@ -34,7 +34,7 @@ are built and published by GitHub Actions from a tagged release, authenticated b
 Trusted Publishing**: no long-lived registry token exists in this repository, in its secrets,
 or on any developer machine. npm provenance is attested only when the repository is public
 (`release.yml` branches on `github.event.repository.private`; this repository is public, so
-v0.6.0 carries provenance). A release is gated on the suite passing — including under `-O`,
+v0.6.2 carries provenance). A release is gated on the suite passing — including under `-O`,
 where a check written as `assert` would vanish — on the classifier gate (the Trove rows the
 artifact actually carries), and on the git tag, `pyproject.toml` and `npm/package.json`
 agreeing on the version.
@@ -85,7 +85,7 @@ commands are given where a reader would want to re-run them.
   patterns are git-ignored besides. Only when the operator explicitly invokes live cloud
   upload/submission (`tools/build_uploads_payload.py` or `tools/build_submit_payload.py --live`)
   do those two tools read `COMFY_CLOUD_API_KEY` (or `--api-key-env`) from the environment and
-  feed it to `curl.exe -K -` over stdin for that single HTTPS request.
+  feed it to `curl -K -` (`curl.exe` on Windows, `curl` on POSIX) over stdin for that single HTTPS request.
 - **No telemetry, analytics, crash reporting or usage counting.** None is collected and
   none is sent. There is no opt-out because there is nothing to opt out of.
 
@@ -100,12 +100,13 @@ it away:
 
 | tool | what it does |
 |---|---|
-| `tools/fetch_run.py` | shells out to `pwsh` → `curl.exe` (`--proto =https`) to download the files listed in an operator-supplied `get_output` dump |
-| `tools/fetch_t2v_run.py` | the same, via `powershell` → `curl.exe` (`--proto =https`) |
-| `tools/build_uploads_payload.py` | when invoked to upload, shells out to `curl.exe` (`--proto =https -K -`) to upload planned input assets to the operator's validated HTTPS Comfy Cloud endpoint |
-| `tools/build_submit_payload.py` | dry-run by default; only with `--live` shells out to `curl.exe` (`--proto =https -K -`) to submit a re-armed graph (and optionally `--wait` poll `/api/history/<prompt_id>`) against the operator's spend ceiling |
+| `tools/fetch_run.py` | shells out to `pwsh` → native `curl` (`curl.exe` on Windows, `curl` on POSIX, resolved via `ARMATURE_CURL_BIN`, `--proto =https`) to download the files listed in an operator-supplied `get_output` dump |
+| `tools/fetch_t2v_run.py` | delegates to `fetch_run.download` (one shared downloader; no second command builder) |
+| `tools/build_uploads_payload.py` | when invoked to upload, shells out to native `curl` (`curl.exe` on Windows, `curl` on POSIX, `--proto =https -K -`) to upload planned input assets to the operator's validated HTTPS Comfy Cloud endpoint |
+| `tools/build_submit_payload.py` | dry-run by default; only with `--live` shells out to native `curl` (`curl.exe` on Windows, `curl` on POSIX, `--proto =https -K -`) to submit a re-armed graph (and optionally `--wait` poll `/api/history/<prompt_id>`) against the operator's spend ceiling |
 
-All four contact **only HTTPS endpoints or URLs the operator explicitly supplied**, with bounded
+`tools/build_routes_payload.py` dispatches to the builders and tools above and adds no separate
+network egress path. All four egress tools contact **only HTTPS endpoints or URLs the operator explicitly supplied**, with bounded
 connect and request timeouts (`--connect-timeout`, `--max-time`). Nothing in `armature_core` or
 the test suite makes a network call.
 

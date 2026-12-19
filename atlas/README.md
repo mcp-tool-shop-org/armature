@@ -1,24 +1,25 @@
 # armature: how it works
 
-Mapped at 2026-12-08 from commit bc9b848 by Atlas 1.28.0.
+Mapped at 2026-12-19 from commit ccf97c3 by Atlas 1.29.0.
 
 ## What this is
 
-9 parts, mostly Python (341 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 5 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
+9 parts, mostly Python (345 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-05 (a8edf05)
+## What changed since 2026-12-08 (bc9b848)
 
-- fuzz now imports tools.
-- tests now imports fuzz.
-- ci's pull request trigger now also names `CONTRIBUTING.md` and `fuzz/**`.
-- ci's push trigger now also names `CONTRIBUTING.md` and `fuzz/**`.
-- OpenSSF Scorecard (.github/workflows/scorecard.yml) is a new door. It starts on a `branch_protection_rule` event; on a schedule (`37 21 * * 1`), Monday at 21:37 UTC; or by hand. It runs no file this map can see.
-- fuzz is a new part, drawn from `fuzz/**`.
-- 5 files added and 9 changed content, across 5 parts.
+- tests now imports the repository root.
+- ci's pull request trigger now also names `CODE_OF_CONDUCT.md`, `GOVERNANCE.md` and `verify.py`.
+- ci's push trigger now also names `CODE_OF_CONDUCT.md`, `GOVERNANCE.md` and `verify.py`.
+- outputs/verify is now written by verify.py.
+- .github/actions/clean-room/classifier_gate.py is now also read by verify.py.
+- .github/actions/clean-room/lazy_import_probe.py is now also read by verify.py.
+- And 12 more new writers and readers of places.
+- 6 files added and 19 changed content, across 6 parts.
 
 ## What comes in
 
-1. **ci.** On a pull request touching 48 paths; on a push touching 48 paths; or by hand. Runs npm/bin/armature.mjs, tests/, tools/armature_core/cli.py and 3 more; checks tools/.
+1. **ci.** On a pull request touching 51 paths; on a push touching 51 paths; or by hand. Runs npm/bin/armature.mjs, tests/, tools/armature_core/cli.py and 3 more; checks tools/.
 2. **release.** When a release is published; or by hand. Runs tools/armature_core/cli.py and tests/; checks tools/.
 3. **pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`37 21 * * 1`), Monday at 21:37 UTC; or by hand. Runs no file this map can see.
@@ -37,7 +38,7 @@ Mapped at 2026-12-08 from commit bc9b848 by Atlas 1.28.0.
    7. Inside tests/test_instruments_amend_w18_optics.py, `test_every_float_flag_in_both_parsers_is_bounded_by_name` does, in order: `_fn` and `read_source`.
    8. Inside tools/armature_core/cli.py, `main` does, in order: `add_spend_flags`, `known_hosted_tiers` and `items`.
    9. Or, when `a.cmd == "canon"`, `main` does `emit_halt` instead.
-2. That reaches fuzz (1 file).
+2. That reaches fuzz (1 file) and the repository root (1 file).
 
 ## Who reads the results
 
@@ -45,7 +46,7 @@ ci writes nothing this map can see.
 
 ## The other doors
 
-**release** runs tools/armature_core/cli.py and tests/, checks tools/, reaches fuzz, and publishes to PyPI and @mcptoolshop/armature-studio to npm (on a run by hand, only with rehearse false).
+**release** runs tools/armature_core/cli.py and tests/, checks tools/, reaches fuzz and the repository root, and publishes to PyPI and @mcptoolshop/armature-studio to npm (on a run by hand, only with rehearse false).
 
 **pages** runs site/astro.config.mjs and site/src/, and deploys the site on main.
 
@@ -59,6 +60,7 @@ ci writes nothing this map can see.
 
 - **tools** is imported by 2 parts (.github, fuzz), and by 1 more only from tests; it sits on the path of 3 doors.
 - **fuzz** is imported only from tests, by 1 part (tests), and sits on the path of 2 doors.
+- **the repository root** is imported only from tests, by 1 part (tests), and sits on the path of 2 doors.
 - **npm** is imported by no other part and sits on the path of 2 doors.
 - **the site** is imported by no other part and sits on the path of 2 doors.
 - **tests** is imported by no other part and sits on the path of 2 doors.
@@ -78,6 +80,8 @@ Window: 180 days; a pair counts from 10 shared commits, since 102 source files r
 Every code part is touched by at least one test.
 
 npm is tested only by its package's own test script, which a workflow runs.
+
+verify.py runs in no workflow.
 
 ## Written but never read
 
@@ -106,7 +110,8 @@ Beside the path, tools/armature_core/cli.py also calls tools/armature_core/parts
 ## What this map cannot see
 
 - 44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.
-- 113 writes and 59 reads use paths built at run time and are not named here.
+- 113 writes and 60 reads use paths built at run time and are not named here.
+- 1 write goes to places this repository does not track, so it is not listed as generated.
 - 86 writes and 174 reads go to a path their caller passes, not to this repository.
 - 4 writes go to the directory the command is run in, not to this repository.
 - 4 commands are built at run time and not followed.

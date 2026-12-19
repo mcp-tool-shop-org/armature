@@ -36,6 +36,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from armature_core import route_gates as RG  # noqa: E402
+from armature_core.parts import resolve_curl_executable  # noqa: E402
 from armature_core.route_gates import RouteGate  # noqa: E402
 from build_assembly_payload import (  # noqa: E402
     canonical_payload_digest, format_curl_header_config, read_seed_registration,
@@ -429,10 +430,10 @@ def post_prompt(api_graph, *, base_url, api_key, body_path,
         json.dump(payload, fh, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
     url = clean_base + "/api/prompt"
     req_timeout = max(1, int(timeout_s))
-    # curl.exe egress — same shape as fetch_run. Key rides stdin config (-K -) for this
+    # curl egress — same shape as fetch_run. Key rides stdin config (-K -) for this
     # process only; never argv. SECURITY.md: no Python networking library here.
     cmd = [
-        "curl.exe", "-sS", "-L", "--fail-with-body",
+        resolve_curl_executable(), "-sS", "-L", "--fail-with-body",
         "--proto", "=https", "--proto-redir", "=https",
         "--connect-timeout", str(DEFAULT_CONNECT_TIMEOUT_S),
         "--max-time", str(req_timeout),
@@ -479,12 +480,12 @@ def post_prompt(api_graph, *, base_url, api_key, body_path,
 
 
 def _curl_get_json(url, *, api_key, timeout_s=DEFAULT_REQUEST_TIMEOUT_S):
-    """GET JSON via curl.exe — same egress style as POST; no Python networking."""
+    """GET JSON via curl — same egress style as POST; no Python networking."""
     clean_url = _require_https_base_url(url)
     curl_cfg = _curl_auth_config(api_key)
     req_timeout = max(1, int(timeout_s))
     cmd = [
-        "curl.exe", "-sS", "-L", "--fail-with-body",
+        resolve_curl_executable(), "-sS", "-L", "--fail-with-body",
         "--proto", "=https", "--proto-redir", "=https",
         "--connect-timeout", str(DEFAULT_CONNECT_TIMEOUT_S),
         "--max-time", str(req_timeout),

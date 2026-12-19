@@ -83,7 +83,7 @@ from armature_core.errors import GateFailure  # noqa: E402
 # was written on the import fell back to the `resample_motion` copy; wave-22 merge (coordinator, 2026-09-05)
 # deleted that fallback, because on the merged tree it named a function that no longer
 # exists and would have turned a missing home into a second, unrelated ImportError.
-from armature_core.parts import single_path_segment       # noqa: E402
+from armature_core.parts import resolve_curl_executable, single_path_segment  # noqa: E402
 
 NODE_DIR = {"301": "batchprobe", "302": "lossless"}
 
@@ -621,13 +621,18 @@ def timeout_for_jobs(n_jobs):
     return DOWNLOAD_STARTUP_S + CURL_MAX_TIME_S * waves
 
 
+#: Environment variable carrying the resolved native curl executable path into pwsh.
+CURL_BIN_ENV = "ARMATURE_CURL_BIN"
+
 #: The downloader command, as a CONSTANT (see `download`). Each runspace records its own
 #: `$LASTEXITCODE` because a native non-zero exit inside `ForEach-Object -Parallel` does not
 #: reach the pwsh process code — measured on this rig, 2026-09-04.
 DOWNLOAD_PS = (
     f"$j = Get-Content -LiteralPath $env:{MANIFEST_ENV} -Raw | ConvertFrom-Json; "
     "$r = $j | ForEach-Object -Parallel "
-    f"{{ $o = & curl.exe -sS -L --fail-with-body "
+    f"{{ $curl = if ($env:{CURL_BIN_ENV}) {{ $env:{CURL_BIN_ENV} }} "
+    "elseif ($IsWindows -or $env:OS -eq 'Windows_NT') { 'curl.exe' } else { 'curl' }; "
+    "$o = & $curl -sS -L --fail-with-body "
     f"--proto '=https,http' --proto-redir '=https' "
     f"--connect-timeout {CURL_CONNECT_TIMEOUT_S} --max-time {CURL_MAX_TIME_S} "
     "-o $_.out -- $_.url 2>&1; "
@@ -644,7 +649,9 @@ DOWNLOAD_PS = (
 DOWNLOAD_PS_NO_URLS = (
     f"$j = Get-Content -LiteralPath $env:{MANIFEST_ENV} -Raw | ConvertFrom-Json; "
     "$r = $j | ForEach-Object -Parallel "
-    f"{{ $o = & curl.exe -sS -L --fail-with-body "
+    f"{{ $curl = if ($env:{CURL_BIN_ENV}) {{ $env:{CURL_BIN_ENV} }} "
+    "elseif ($IsWindows -or $env:OS -eq 'Windows_NT') { 'curl.exe' } else { 'curl' }; "
+    "$o = & $curl -sS -L --fail-with-body "
     f"--proto '=https,http' --proto-redir '=https' "
     f"--connect-timeout {CURL_CONNECT_TIMEOUT_S} --max-time {CURL_MAX_TIME_S} "
     "-o $_.out -- $_.url 2>&1; "
@@ -834,6 +841,7 @@ def download(manifest_path, exits_path=None, record_urls=True):
     env = dict(os.environ)
     env[MANIFEST_ENV] = manifest_abs
     env[EXITS_ENV] = exits_abs
+    env[CURL_BIN_ENV] = resolve_curl_executable()
     with open(manifest_abs, encoding="utf-8") as fh:
         planned = json.load(fh)
     # ---- the wait says it is alive (wave 28, F-a4aac9c2). Lowercase-led, on STDERR, and not

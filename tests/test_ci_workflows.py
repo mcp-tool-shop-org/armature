@@ -635,8 +635,9 @@ RECORDED_TRIGGER_POPULATION = [
     # (they entered through a fake record's payload strings, not a path-consuming call).
     ".github/actions/clean-room/action.yml", ".github/actions/npm-clean-room/action.yml",
     ".github/actions/sheet-fonts/action.yml",
-    ".gitignore", "LICENSE", "MANIFEST.in", "README.pypi.md",
-    "pyproject.toml", "verify.ps1",
+    ".gitignore", "CHANGELOG.md", "GOVERNANCE.md", "LICENSE", "MANIFEST.in",
+    "README.md", "README.pypi.md", "SECURITY.md", "SHIP_GATE.md",
+    "pyproject.toml", "verify.ps1", "verify.py",
 ]
 
 
@@ -5884,7 +5885,7 @@ def test_python_tests_measures_coverage_with_ratchet_floor_on_one_matrix_leg() -
     script = _code_only(_run_script_of(cov_step))
     assert "coverage run --source=tools -m pytest tests -q" in script
     match = re.search(r"coverage report\b[^\n]*--fail-under=(\d+)", script)
-    assert match is not None and int(match.group(1)) == 75
+    assert match is not None and int(match.group(1)) == 80
     assert "--fail-under" in script
 
 

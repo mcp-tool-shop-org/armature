@@ -23,11 +23,22 @@ python -m pytest tests -q
 python -O -m pytest tests/test_ci_workflows.py tests/test_packaging.py tests/test_gates.py tests/test_fuzz_corpus.py -q
 ```
 
-On Windows PowerShell 7.4+, `verify.ps1` runs the full suite, `-O` pass, clean-room wheel/sdist/npm checks, and `site/` build:
+Cross-platform verification (Linux, macOS, Windows Python `>=3.11,<3.15`):
+
+```bash
+python verify.py --pip-audit
+```
+
+On Windows PowerShell 7.4+, `verify.ps1` runs the same four legs:
 
 ```powershell
 pwsh -NoProfile -File .\verify.ps1 -PipAudit
 ```
+
+## Community & Governance
+
+- Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- Maintainer authority, review rules, and OpenSSF `#17830` / OSPS Baseline evidence live in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Fuzzing
 

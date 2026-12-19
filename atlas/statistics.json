@@ -51,7 +51,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "fuzz",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 1,
       "rebaseline": null
     },
     {
@@ -76,7 +76,9 @@
         "collapsed": false,
         "confidence": "full",
         "importsAndCoChanges": [],
-        "importsOnly": []
+        "importsOnly": [
+          "tests"
+        ]
       },
       "cohesion": null,
       "cohesionDropped": false,
@@ -131,7 +133,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tests",
-      "qualifyingSourceCommits": 513,
+      "qualifyingSourceCommits": 514,
       "rebaseline": null
     },
     {
@@ -151,7 +153,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tools",
-      "qualifyingSourceCommits": 372,
+      "qualifyingSourceCommits": 373,
       "rebaseline": null
     }
   ],
@@ -189,13 +191,13 @@
         "path": ".github/actions/sheet-fonts/action.yml"
       },
       {
-        "commits": 6,
-        "lines": 61,
+        "commits": 7,
+        "lines": 63,
         "path": ".github/dependabot.yml"
       },
       {
-        "commits": 56,
-        "lines": 1365,
+        "commits": 57,
+        "lines": 1369,
         "path": ".github/workflows/ci.yml"
       },
       {
@@ -224,14 +226,19 @@
         "path": ".gitignore"
       },
       {
-        "commits": 19,
-        "lines": 674,
+        "commits": 20,
+        "lines": 681,
         "path": "CHANGELOG.md"
       },
       {
         "commits": 18,
         "lines": 665,
         "path": "CLAUDE.md"
+      },
+      {
+        "commits": 1,
+        "lines": 44,
+        "path": "CONTRIBUTING.md"
       },
       {
         "commits": 40,
@@ -244,8 +251,8 @@
         "path": "LICENSE"
       },
       {
-        "commits": 3,
-        "lines": 28,
+        "commits": 4,
+        "lines": 29,
         "path": "MANIFEST.in"
       },
       {
@@ -274,8 +281,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 37,
-        "lines": 728,
+        "commits": 39,
+        "lines": 730,
         "path": "README.md"
       },
       {
@@ -309,28 +316,28 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 8,
-        "lines": 333,
+        "commits": 9,
+        "lines": 364,
         "path": "atlas/README.md"
       },
       {
-        "commits": 1,
-        "lines": 34,
+        "commits": 2,
+        "lines": 38,
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 8,
-        "lines": 1607,
+        "commits": 9,
+        "lines": 1744,
         "path": "atlas/page.json"
       },
       {
-        "commits": 8,
-        "lines": 7271,
+        "commits": 9,
+        "lines": 7333,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 8,
-        "lines": 132216,
+        "commits": 9,
+        "lines": 132868,
         "path": "atlas/structure.json"
       },
       {
@@ -1074,6 +1081,16 @@
         "path": "docs/wan26-image-guide-notes.md"
       },
       {
+        "commits": 1,
+        "lines": 50,
+        "path": "fuzz/fuzz_armature.py"
+      },
+      {
+        "commits": 1,
+        "lines": 316,
+        "path": "fuzz/targets.py"
+      },
+      {
         "commits": 4,
         "lines": 22,
         "path": "nope_out/halt.json"
@@ -1094,13 +1111,13 @@
         "path": "npm/bin/armature.mjs"
       },
       {
-        "commits": 8,
-        "lines": 63,
+        "commits": 9,
+        "lines": 65,
         "path": "npm/package.json"
       },
       {
-        "commits": 32,
-        "lines": 649,
+        "commits": 34,
+        "lines": 653,
         "path": "pyproject.toml"
       },
       {
@@ -1114,13 +1131,13 @@
         "path": "site/astro.config.mjs"
       },
       {
-        "commits": 9,
-        "lines": 12536,
+        "commits": 10,
+        "lines": 12554,
         "path": "site/package-lock.json"
       },
       {
-        "commits": 4,
-        "lines": 28,
+        "commits": 5,
+        "lines": 29,
         "path": "site/package.json"
       },
       {
@@ -1414,8 +1431,8 @@
         "path": "tests/blender_stub.py"
       },
       {
-        "commits": 35,
-        "lines": 2065,
+        "commits": 36,
+        "lines": 2068,
         "path": "tests/conftest.py"
       },
       {
@@ -1829,8 +1846,8 @@
         "path": "tests/test_check_relift.py"
       },
       {
-        "commits": 97,
-        "lines": 12727,
+        "commits": 98,
+        "lines": 12730,
         "path": "tests/test_ci_workflows.py"
       },
       {
@@ -1927,6 +1944,11 @@
         "commits": 13,
         "lines": 915,
         "path": "tests/test_framing.py"
+      },
+      {
+        "commits": 1,
+        "lines": 196,
+        "path": "tests/test_fuzz_corpus.py"
       },
       {
         "commits": 6,
@@ -2594,8 +2616,8 @@
         "path": "tools/armature_core/blender_scene.py"
       },
       {
-        "commits": 27,
-        "lines": 2349,
+        "commits": 28,
+        "lines": 2366,
         "path": "tools/armature_core/canon.py"
       },
       {
@@ -2714,8 +2736,8 @@
         "path": "tools/armature_core/shotdiag.py"
       },
       {
-        "commits": 25,
-        "lines": 1995,
+        "commits": 26,
+        "lines": 1997,
         "path": "tools/armature_core/shotspec.py"
       },
       {
@@ -3199,9 +3221,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-08T20:24:29.062Z",
+  "generatedAt": "2026-12-19T16:35:27.220Z",
   "generatedFrom": {
-    "commit": "bc9b848986bc02ac3e6668864b37f15056b7c14c"
+    "commit": "ccf97c372428a71105d438783be34d1a9a762859"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3636,16 +3658,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-07T12:23:09-05:00",
-    "inScopeFiles": 547,
+    "headDate": "2026-12-16T17:31:51-05:00",
+    "inScopeFiles": 553,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 776,
+    "qualifyingCommits": 780,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-10T17:23:09.000Z",
+    "since": "2026-06-19T22:31:51.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

@@ -107,8 +107,8 @@ monorepo — experiments prove paths, no route is canon by momentum ([docs/engin
 | Spend | 22 probes in the founding arc at 4 credits each; the E08–E12 arc metered **0 credits** (GPU-hour billing) under per-experiment ceilings; **E13's four generations are the repo's first partner-credit spend, inside their pre-stated 424–844 bracket**; E14's two generations metered **0 partner credits** at a two-generation ceiling, reached exactly |
 | Licence map | every adopted dependency carries a **retrieved licence document**; UNVERIFIED is treated as NO; routes through third-party tiers additionally carry **per-route disclosure** (maintainer's decision, 2026-08-12); the gate's stated purpose is publishing the studio's art |
 | Spend gates | **Gate CANON** refuses a paid submission whose subject cannot be named against a machine-readable canon — surface is the row, a null occupant is a **hole rather than an absence**, and both directions are checked (the prompt covers the canon; everything in the prompt *is* canon). It fires **before** the output directory is created, inside each of the seven payload builders, because the irreversible step this repo owns is writing a payload. The escape is census-backed: `--no-canon` on a subject that *has* canon is refused, not honoured — and since the first health pass it is **loud on every spend**: each builder prints `[canon] ARMED: <subject>`, and on the census escape `[canon] UNGATED: <subject> — <the census row's reason>`, so a build log distinguishes a ratified hole from a subject whose canon was never written; and records the verdict under `gates.CANON`, so no record can leave the question of whether canon was armed or escaped unanswered |
-| Tests | **8602 passing on the rig** (measured 2026-12-04 after the Campaign #6 Stages A–D health pass and `v0.6.0` feature pass — 7538 at v0.4.0, 8051 at v0.5.0), identical under `-O`; CI exercises what a runner honestly can — rig-local assets **skip visibly** |
-| Status | **v0.6.0** — 16-wave Stages A–D health pass (207 findings fixed) and 15-feature `v0.6.0` pass on top of post-v0.5.0 shot diagnostics (`shotdiag`, `measure_weights`) and route/upload dispatchers (`build_uploads_payload.py`, `build_routes_payload.py`, `build_submit_payload.py`). Installed CLI exposes 11 subcommands (`check` / `modules` / `where` / `gates` / `canon` / `verify` / `spec` / `donor` / `weights` / `shot` / `routes`), 8602 tests. Not 1.0.0: filled is still open. |
+| Tests | **8631 passing on the rig** (`78` skipped, `83.01%` line coverage across `tools/`; up from `8602` at `v0.6.0` after adding `v0.6.1` `fuzz/` corpus tests and `v0.6.2` `verify.py`, cross-platform `curl`, and front-door parity tests), identical under `-O`; CI enforces `>=80%` line coverage on Python `3.13` and skips rig-local assets visibly |
+| Status | **v0.6.2** — cross-platform `curl` resolution, stdlib `verify.py`, `CODE_OF_CONDUCT.md` / `GOVERNANCE.md` (OpenSSF `#17830` Silver & OSPS evidence map), `80%` CI coverage ratchet, `fuzz/` Atheris corpus (`v0.6.1`), and 11-subcommand CLI (`check` / `modules` / `where` / `gates` / `canon` / `verify` / `spec` / `donor` / `weights` / `shot` / `routes`). Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open. |
 
 ### What is measured (the current arc)
 
@@ -189,7 +189,8 @@ python tools/<name>.py --help                       # the 58 CPython instruments
 blender -b -P tools/<name>.py -- <args>             # the 22 Blender-reaching instruments (stage_render, the rig_* tools, the
                                                     # 3D renderers): headless only; `python tools/<name>.py` on the 21 `bpy`
                                                     # scripts fails with `No module named 'bpy'`
-pwsh -NoProfile -File .\verify.ps1                  # tests, tests under -O, package build + two clean installs (wheel + sdist), site build
+python verify.py                                    # cross-platform (Linux/macOS/Windows): tests, -O leg, package clean rooms, site build
+pwsh -NoProfile -File .\verify.ps1                  # Windows PowerShell 7.4+ equivalent
 ```
 
 Every tool, by how it runs, with its own one-line description: [docs/tools.md](docs/tools.md)
@@ -289,12 +290,13 @@ The short form:
   tracked files, and a sweep of every tracked file for provider-prefixed keys, tokens,
   private-key blocks and inline secret assignments returns zero matches. When you explicitly
   invoke live upload/submission (`build_uploads_payload.py` / `build_submit_payload.py --live`),
-  your `COMFY_CLOUD_API_KEY` is read from the environment and passed to `curl.exe -K -` over
-  stdin only (never argv, never written to disk). **No telemetry, analytics or usage counting**
+  your `COMFY_CLOUD_API_KEY` is read from the environment and passed to `curl -K -` (`curl.exe`
+  on Windows, `curl` on POSIX) over stdin only (never argv, never written to disk). **No telemetry, analytics or usage counting**
   is collected or sent; there is no opt-out because there is nothing to opt out of.
 - **Network egress** — no Python networking library is imported anywhere in `tools/` or
-  `tests/`. Four tools shell out to `curl.exe` over HTTPS only when invoked (`fetch_run.py`,
+  `tests/`. Four tools shell out to native `curl` (`curl.exe` on Windows, `curl` on POSIX) over HTTPS only when invoked (`fetch_run.py`,
   `fetch_t2v_run.py`, `build_uploads_payload.py`, and `build_submit_payload.py --live`).
+  `build_routes_payload.py` delegates to those tools and adds no separate network path.
   Nothing else here makes a network call.
 - **Permissions** — ordinary user permissions. No elevation, no service installation, no
   registry or system-settings writes.
@@ -303,12 +305,16 @@ The short form:
   Deliberate refusals do not: every gate raises a typed error carrying the measurement that
   fired it, and **none of them is an `assert`** — the suite runs a second time under `-O` in CI
   to prove they still raise.
-- **Support status** — `main` is the only supported state. Tagged releases exist (`v0.6.0`
+- **Support status** — `main` is the only supported state. Tagged releases exist (`v0.6.2`
   is current); there is no backport policy and no SLA.
+
+**Governance & community.** [GOVERNANCE.md](GOVERNANCE.md) documents maintainer authority,
+release signing, and the OpenSSF Best Practices (`projects/17830`) / OSPS Baseline evidence map.
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) adopts Contributor Covenant v2.1.
 
 **Ship gate.** [SHIP_GATE.md](SHIP_GATE.md) carries the hard gates A–D as they actually stand,
 with every line either checked with its evidence or skipped with the reason on its merits. The
-soft-gate identity items are listed honestly, including the one still open.
+soft-gate identity items are all checked.
 
 ## License
 

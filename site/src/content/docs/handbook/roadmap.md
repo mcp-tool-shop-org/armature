@@ -119,7 +119,7 @@ Named in advance so they can be caught **by name**. Any session may call one; th
 
 The founding day-one questions (initial exporter control channels, first probe route, shot-as-unit,
 and reference stack vs adapter) were answered across E01–E14. What remains open in `README.md` at
-v0.6.0 is concrete and evidence-gated:
+v0.6.2 is concrete and evidence-gated:
 
 - **`filled` (the second bar of done)** — an accepted armature-produced shot used in a real film,
   cutscene, or game project.
@@ -154,7 +154,12 @@ DINOv2 shot diagnostics (`shotdiag`, `tools/measure_shot.py`, `measure_weights`)
 **v0.6.0 (2026-12-04)** — 16 health waves (207 findings fixed) plus 15 Law-8 capabilities across the
 11-subcommand CLI (`weights`, `shot`, `routes`, `spec schema`), `--launcher-json`, vectorized
 `framing.project_points`, glTF 2.0 `CUBICSPLINE` animation evaluation, and multi-route dailies,
-growing the live suite to **8,602 passing tests** (identical under `-O`). *(This section read
+growing the live suite to **8,602 passing tests** (identical under `-O`); **v0.6.1 (2026-12-08)**
+added OpenSSF Scorecard, Best Practices (`#17830`), and Python/Atheris `fuzz/` regression harnesses;
+and **v0.6.2 (2026-12-19)** adds cross-platform `curl` resolution, stdlib `verify.py`,
+`CODE_OF_CONDUCT.md` / `GOVERNANCE.md` (OSPS Baseline L1–L3 evidence map), the `80%` Python `3.13`
+coverage ratchet (`83.01%` measured across `tools/`), and automated front-door version parity
+(`8,631 passed, 78 skipped`). *(This section read
 "nothing ships to a package registry" until v0.2.1; re-measured against the registries and release
 list.)* The details, including a
 load-bearing constraint about which workflow filename the release path authenticates, are in

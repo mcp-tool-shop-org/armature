@@ -34,6 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from armature_core.parts import resolve_curl_executable  # noqa: E402
 from armature_core.route_gates import RouteGate  # noqa: E402
 from build_assembly_payload import (  # noqa: E402
     FRAME_KEY, format_curl_header_config, frame_order,
@@ -105,18 +106,18 @@ def _require_https_base_url(base_url):
 
 
 def curl_upload(path, *, base_url, api_key, timeout_s=DEFAULT_UPLOAD_TIMEOUT_S):
-    """Multipart upload via curl.exe. Returns the server-side name."""
+    """Multipart upload via curl. Returns the server-side name."""
     clean_base = _require_https_base_url(base_url)
     curl_cfg, reason = format_curl_header_config([("X-API-Key", api_key)])
     if reason is not None:
         raise UploadGate(
-            f"Comfy Cloud API key cannot be passed to curl.exe safely ({reason})",
+            f"Comfy Cloud API key cannot be passed to curl safely ({reason})",
             {"gate": "UPLOAD", "andon": "UploadGate",
              "clause": "api_key_invalid", "reason": reason})
     url = clean_base + "/api/upload/image"
     req_timeout = max(1, int(timeout_s))
     cmd = [
-        "curl.exe", "-sS", "-L", "--fail-with-body",
+        resolve_curl_executable(), "-sS", "-L", "--fail-with-body",
         "--proto", "=https", "--proto-redir", "=https",
         "--connect-timeout", str(DEFAULT_CONNECT_TIMEOUT_S),
         "--max-time", str(req_timeout),

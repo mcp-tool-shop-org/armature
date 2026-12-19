@@ -24,4 +24,7 @@ prune atlas
 # wave 13: the built tarball carries `tools/armature_studio.egg-info/SOURCES.txt`). That file is sdist
 # metadata, not a shipped source, and is expected there.
 recursive-exclude tools/armature_studio.egg-info *
+exclude verify.py
+exclude CODE_OF_CONDUCT.md
+exclude GOVERNANCE.md
 global-exclude *.py[cod] __pycache__
