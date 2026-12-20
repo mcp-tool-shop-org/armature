@@ -15,7 +15,7 @@ Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) c
 
 ### 1. `armature check [--json]`
 
-Imports every module listed in `armature_core.cli.SURFACE` (32 modules; `cli` itself is the 33rd module in `armature_core`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`) without executing render bodies.
+Imports every module listed in `armature_core.cli.SURFACE` (34 modules; `cli` itself is the 35th module in `armature_core`, adding `external_rig` and `creature_arc`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`) without executing render bodies.
 
 - `blender_scene` is reported as `needs-blender` outside Blender (expected).
 - Any missing module or unresolved function-local dependency prints `UNRESOLVED: ...` and exits `1`. This is a non-gate probe (it does not emit `CHECK_OK` or `CHECK_HALT`).
@@ -23,7 +23,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (32 modules; `cli` it
 
 ```json
 {
-  "version": "0.6.0",
+  "version": "0.8.0",
   "modules": {"gates": "ok", "blender_scene": "needs-blender"},
   "module_rows": [
     {"module": "gates", "status": "ok", "error": null, "message": null, "missing_root": null}
@@ -34,7 +34,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (32 modules; `cli` it
 
 ### 2. `armature modules [--json]`
 
-Lists all 32 `SURFACE` modules in `armature_core` and what each one owns.
+Lists all 34 `SURFACE` modules in `armature_core` and what each one owns.
 
 - `--json` returns an array of `{"module": "<name>", "purpose": "<summary>", "gates": ["<GATE_ID>", ...]}` objects derived from the `GateFailure` subclasses each module exposes.
 
@@ -200,3 +200,16 @@ Both `armature shot measure` and `tools/measure_shot.py` run `armature_core.shot
 - **`t_unobservable` on rotation-only pairs:** Pure rotation pairs or stationary baselines carry zero translation baseline, so pairwise unit directions cannot observe translation direction; `shotdiag` marks those pairs `t_unobservable` instead of inventing a direction error.
 - **Masked identity (`Gate MEASURE_WEIGHT` & `embedder=`):** When `--reference` and `--decoy-reference` are supplied alongside character masks and `--dinov2-weights` (`facebook/dinov2-base`), `load_dinov2_vitb14_embedder` enforces `weights_not_present` (never auto-downloading), runs `Gate MEASURE_WEIGHT` (`--weight-ruling` accepts the 4-key structured ruling JSON if needed), and refuses with `dinov2_runtime_unavailable` if `torch`/`safetensors`/`transformers` are absent. Non-separable or sub-patch frames report `score: null`. Masked identity gates nothing.
 - **`identity_without_camera_block` refusal:** In `tools/sheet_compose.py`, `_shot_diagnostic_lines` places camera diagnostics first and refuses with `clause: "identity_without_camera_block"` if a shot diagnostics record carries an `identity` block without a `camera` block. Camera stability is always read before identity numbers — and the maintainer's eye on the full-resolution sheet remains the sole judge.
+
+---
+
+## External GLB handoff & C1 motion arcs (v0.7.0–v0.8.0)
+
+Two pure-CPython `SURFACE` modules consume `facet` rigs and socket assets with zero `bpy` dependency:
+
+- **`armature_core.external_rig`:**
+  - `inspect_rigged_glb(path)` detects `armature_sitelist` (including `30`-phalange hands, `jaw`, `socket_eye_{l,r}`, and morph-target counts) and `creature_multi_limb` (`arachnid`, `serpentine`, `multi_arm`, `tentacled`).
+  - `inspect_socket_asset_glb(path)` reads `socket_*` attachment nodes and `charter_socket` flags on ships and rigid wearables.
+  - `adapt_rigged_glb(in_glb, out_glb)` re-targets joint metadata while enforcing 4-byte `0x20` JSON chunk padding and byte-identical `BIN` payloads (`ExternalRigError` with clause `bin_sha256_mismatch` on any payload drift).
+- **`armature_core.creature_arc`:**
+  - `evaluate_creature_arc(chains, preset=..., frame_count=25, fps=16)` and `build_creature_shot_spec(...)` emit C1-continuous quaternion trajectories across **8 presets**: `idle_breathe`, `head_look_greet`, `creature_roar_tail_sweep`, `wing_flare_hover`, `serpentine_slither`, `arachnid_skitter`, `multi_arm_guard`, and `ship_gentle_roll`.

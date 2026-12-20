@@ -56,6 +56,16 @@ and `routes` (`check-weight`, `profiles`, `rulings`, `attribution`) — document
 measurement), structured `CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), and
 licence-gate hardening, growing the live suite to **8,602 passing tests** (up from 8,051 passed / 59
 skipped at the 2026-09-07 v0.5.0 tag; identical under `-O`).
+**v0.6.1–v0.8.0 open the external GLB handoff.** `v0.6.1` (2026-12-08) added OpenSSF Scorecard
+and Python/Atheris `fuzz/` harnesses. `v0.6.2` (2026-12-19) added cross-platform `curl`
+resolution, stdlib `verify.py`, `GOVERNANCE.md` / `CODE_OF_CONDUCT.md`, the `80%` Python `3.13`
+coverage ratchet, and automated front-door version parity. `v0.7.0` (2026-12-19) introduced
+`armature_core.external_rig` and `armature_core.creature_arc` for zero-`bpy` external rig
+ingestion and C1-continuous motion arcs. **`v0.8.0` (2026-12-20)** extends both across exotic
+multi-limb subtypes (`arachnid`, `serpentine`, `multi_arm`, `tentacled`), `30`-phalange / `jaw` /
+`socket_eye_{l,r}` / morph-target inspection, `socket_asset` ships and wearables, `bin_sha256`
+immutability + `0x20` JSON padding guards, and four exotic/ship C1 presets — **8,615 passed /
+132 skipped** in Python `3.13` Linux CI (`83.23%` line coverage; `1,117 passed / 8 skipped` under `-O`).
 Not 1.0.0: `filled` is still open.
 
 ## Install
@@ -103,8 +113,9 @@ where a script on your Python could not import `bpy` at all, and shipping one wo
 promise the package cannot keep. The npm package is a launcher, not a port — a second copy of
 a threshold in a second language is how a threshold drifts.
 
-| Counter | Measured, as of v0.6.0 |
+| Counter | Measured, as of v0.8.0 |
 |---|---|
+| External rigs & arcs (v0.7.0–v0.8.0) | **Gate C3 PASS** on real `facet v0.11.0` GLBs in Blender `5.2.6 LTS`: `lane9` ship (`6/6` `socket_*` flags, `ship_gentle_roll` symmetric `±0.0305385z` C1 wave), `lane10` `39j` arachnid (`arachnid_skitter`, `38` bones matched, `0` NaN, `max_mid_angle_deg: 15.9912`), `lane11` `52j` hero (`30/30` phalanges, `6` morph targets, `idle_breathe`, `0` NaN, `max_mid_angle_deg: 3.85`), `lane12b` `socket_asset`; `BIN` SHA-256 identical and `0x20`-padded |
 | Experiments closed | **14** (one more withdrawn un-run on a falsified premise) — the control arc · rig repair and skeleton approval · **the first painted shot** · the clean-chain baseline · densified driving · the no-control route's instructive hard fail · **the free route's first held world** · **the composed route's identity verdict** (E13, its whole dispatch–halt–repair–run arc inside one date) · **the LoRA scene-lever priced live** (E14 — the character holds on `technically_color`, fails on the photo-real pair; zero partner credits) |
 | Routes | the **driven route** (rig-rendered pose → Animate; proven at shot level, parked — licence-clear for its unpark) · the **free route** (authored start frame → camera tier at the 6.0 / uni_pc baseline; LoRA scene-lever measured live — E14) · the **composed route**, graduated by E13: identity-locked, model-decided cinematography from authored references, worlds steered by what the references carry |
 | What a control sequence governs | **where** the figure is, at what scale, **when** it moves, and **authored subject motion** — 85.0° against 0.062° |
@@ -165,8 +176,10 @@ subject, which is a different and answerable question.
 
 armature is downstream of [facet](https://github.com/mcp-tool-shop-org/facet), a sibling repo
 that turns a styled 2D concept into a textured 3D asset. **facet cuts and paints the figure;
-armature stages and performs it.** armature consumes facet's canonical assets and never writes
-into its tree — and the two repos share one record engine
+armature stages and performs it.** In `v0.7.0–v0.8.0`, `armature_core.external_rig` and
+`armature_core.creature_arc` consume `facet v0.11.0` multi-limb, hero face/hand, ship, and
+wearable GLBs directly without touching their `BIN` bytes. armature never writes
+into facet's tree — and the two repos share one record engine
 ([record-index](https://github.com/mcp-tool-shop-org/record-index)), so each side's evidence
 trail is queryable by the other.
 

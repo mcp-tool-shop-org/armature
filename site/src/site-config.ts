@@ -27,7 +27,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.8.0 · 14 experiments closed · 8,660+ tests',
+    badge: 'v0.8.0 · 14 experiments closed · 8,615+ tests',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
@@ -85,6 +85,28 @@ export const config: DefaultSiteConfig = {
     },
 
     {
+      kind: 'features',
+      id: 'external-handoff',
+      title: 'External GLB rigs & C1 creature arcs (v0.7.0–v0.8.0)',
+      subtitle:
+        'Zero-bpy inspection, safe container adaptation, and C1-continuous motion trajectories connecting facet v0.11.0 assets straight into Blender 5.2.6 LTS staging.',
+      features: [
+        {
+          title: 'Multi-limb, hero & socket inspection',
+          desc: 'armature_core.external_rig inspects and adapts creature_multi_limb (arachnid, serpentine, multi_arm, tentacled), armature_sitelist (30 phalanges, jaw, eye sockets, 6 morph targets), and socket_asset GLBs (ships and rigid wearables) without modifying geometry.',
+        },
+        {
+          title: 'Byte-identical BIN & padding guards',
+          desc: 'adapt_rigged_glb enforces BIN SHA-256 immutability (ExternalRigError bin_sha256_mismatch) and 4-byte 0x20 JSON chunk padding, measured live in Gate C3 on 39-joint arachnid and 52-joint hero captain assets.',
+        },
+        {
+          title: 'Eight C1-continuous arc presets',
+          desc: 'armature_core.creature_arc provides idle_breathe, head_look_greet, creature_roar_tail_sweep, wing_flare_hover, serpentine_slither, arachnid_skitter, multi_arm_guard, and ship_gentle_roll — returning smoothly to origin with zero NaN matrices in Blender 5.2.6 LTS.',
+        },
+      ],
+    },
+
+    {
       kind: 'data-table',
       id: 'where-this-is',
       title: 'Where this is',
@@ -122,7 +144,7 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'Health & feature passes',
-          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag); v0.6.0 (2026-12-04) folds post-v0.5.0 shot diagnostics, structured CONDITIONAL rulings, upload/route dispatchers, a 16-wave Stages A–D health pass (207 findings fixed), and 15 Law-8 features (8,602 passing tests, identical under -O); v0.6.1 (2026-12-08) added Python/Atheris fuzz/ harnesses and OpenSSF Scorecard (#17830); v0.6.2 (2026-12-19) adds cross-platform curl resolution, stdlib verify.py, GOVERNANCE.md / CODE_OF_CONDUCT.md, 80% CI coverage ratchet, and front-door parity tests (8,631 passed, 78 skipped, 83.01% line coverage); v0.7.0 (2026-12-19) adds external multi-limb GLB rig ingestion (external_rig) and C1 creature motion arcs (creature_arc) (8,591 passed / 132 skipped in Linux CI, 83.15% line coverage); v0.8.0 (2026-12-20) adds exotic subtypes, 30-phalange/face/morph inspection, socket-asset support, BIN SHA-256 guards, and four C1 exotic/ship presets (8,614 passed / 132 skipped in Linux CI)',
+          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag); v0.6.0 (2026-12-04) folds post-v0.5.0 shot diagnostics, structured CONDITIONAL rulings, upload/route dispatchers, a 16-wave Stages A–D health pass (207 findings fixed), and 15 Law-8 features (8,602 passing tests, identical under -O); v0.6.1 (2026-12-08) added Python/Atheris fuzz/ harnesses and OpenSSF Scorecard (#17830); v0.6.2 (2026-12-19) adds cross-platform curl resolution, stdlib verify.py, GOVERNANCE.md / CODE_OF_CONDUCT.md, 80% CI coverage ratchet, and front-door parity tests (8,631 passed, 78 skipped, 83.01% line coverage); v0.7.0 (2026-12-19) adds external multi-limb GLB rig ingestion (external_rig) and C1 creature motion arcs (creature_arc) (8,591 passed / 132 skipped in Linux CI, 83.15% line coverage); v0.8.0 (2026-12-20) adds exotic subtypes, 30-phalange/face/morph inspection, socket-asset support, BIN SHA-256 guards, and four C1 exotic/ship presets (8,615 passed / 132 skipped in Linux CI, 83.23% line coverage; 1,117 passed / 8 skipped under -O)',
         ],
       ],
     },
