@@ -27,9 +27,9 @@ A test count is not the second bar. A demo reel is not the second bar. Until a s
 and used in a real project, armature is `built`, and the roadmap says so out loud. The studio has
 a name for the failure this prevents: tools that get built and never filled.
 
-At **v0.6.0**, armature is **built** by the first bar's own terms — public, hard gates green
+At **v0.8.0**, armature is **built** by the first bar's own terms — public, hard gates green
 (`shipcheck audit` exit 0), published to PyPI and npm from v0.2.1 onward, 14 experiments closed,
-and 8,602 passing tests. **`filled` remains open**, and this page keeps saying so out loud.
+and **8,615 passed / 132 skipped** in Python `3.13` Linux CI (`83.23%` line coverage). **`filled` remains open**, and this page keeps saying so out loud.
 
 ## The arc as run — recorded 2026-08-11, after the audit
 
@@ -46,7 +46,7 @@ advances toward the full GLB→video scope — with the same force as its licenc
 current line: the first performer built fresh through facet's route (F01/E33) → the named-bone
 rig (E07) → **the first authored performance of a real character (E08)**.
 
-## The arc as it stands — v0.6.0 (14 experiments closed)
+## The arc as it stands — v0.8.0 (14 experiments closed)
 
 **Fourteen experiments have closed** (E01–E14, with E05 withdrawn un-run on a falsified premise),
 and the toolkit has progressed from **v0.1.0** (2026-08-13, the first marked state of the record,
@@ -119,7 +119,7 @@ Named in advance so they can be caught **by name**. Any session may call one; th
 
 The founding day-one questions (initial exporter control channels, first probe route, shot-as-unit,
 and reference stack vs adapter) were answered across E01–E14. What remains open in `README.md` at
-v0.6.2 is concrete and evidence-gated:
+v0.8.0 is concrete and evidence-gated:
 
 - **`filled` (the second bar of done)** — an accepted armature-produced shot used in a real film,
   cutscene, or game project.
@@ -159,7 +159,12 @@ added OpenSSF Scorecard, Best Practices (`#17830`), and Python/Atheris `fuzz/` r
 and **v0.6.2 (2026-12-19)** adds cross-platform `curl` resolution, stdlib `verify.py`,
 `CODE_OF_CONDUCT.md` / `GOVERNANCE.md` (OSPS Baseline L1–L3 evidence map), the `80%` Python `3.13`
 coverage ratchet (`83.01%` measured across `tools/`), and automated front-door version parity
-(`8,631 passed, 78 skipped`). *(This section read
+(`8,631 passed, 78 skipped`); **v0.7.0 (2026-12-19)** adds external multi-limb GLB rig ingestion
+(`armature_core.external_rig`) and C1 creature motion arcs (`armature_core.creature_arc`); and
+**v0.8.0 (2026-12-20)** extends both across exotic subtypes (`arachnid`, `serpentine`, `multi_arm`,
+`tentacled`), `30`-phalange / face / morph inspection, `socket_asset` ships and wearables,
+`bin_sha256_mismatch` + `0x20` JSON padding guards, and four exotic/ship C1 presets
+(`8,615 passed / 132 skipped` in Python `3.13` Linux CI, `83.23%` line coverage; `1,117 passed / 8 skipped` under `-O`). *(This section read
 "nothing ships to a package registry" until v0.2.1; re-measured against the registries and release
 list.)* The details, including a
 load-bearing constraint about which workflow filename the release path authenticates, are in

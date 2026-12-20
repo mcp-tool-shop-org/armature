@@ -41,8 +41,8 @@ keys:
 - `message` is the refusal's own prose, written for a person: what was measured (the value, the path,
   the frame, the file), which clause fired, and what to change (a flag, a file, a value).
 - `evidence.clause` is the machine-readable word a caller branches on. The clause vocabulary —
-  **1,283** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
-  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, and v0.6.0) — is pinned by equality; an unregistered
+  **1,306** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
+  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, v0.6.0, and v0.7.0–v0.8.0 `external_rig`/`creature_arc`) — is pinned by equality; an unregistered
   clause fails the suite.
 - The record is strict JSON with the tool's prose left as prose; where the terminal's encoding cannot
   carry a character, that character falls back to a `\uXXXX` escape rather than the line failing to
@@ -149,10 +149,9 @@ and audit and build the site:
 - `-NoSite` / `-NoPackage` skip the site leg or packaging clean-room leg when iterating locally
   (not a full verify).
 
-The live suite runs **8,631 passing tests** (`78` skipped, `83.01%` line coverage; 8,602 at v0.6.0, up from
-7,538 passed / 64 skipped at v0.4.0, 7,811 / 66 after Stage D, and 8,051 / 59 at v0.5.0; extended
-with `fuzz/` corpus tests at v0.6.1 and `verify.py` / parity / `curl` tests at v0.6.2), identical
-under `-O`.
+The live suite runs **8,615 passing tests** (`132` skipped, `83.23%` line coverage in Python `3.13` Linux CI;
+`1,117 passed, 8 skipped` under `-O`; previously 8,631 / 78 at v0.6.2, 8,602 at v0.6.0, 8,051 / 59 at v0.5.0,
+7,811 / 66 after Stage D, and 7,538 / 64 at v0.4.0).
 
 Two things the suite holds that are easy to break from outside: every `<TOOL>_HALT` line must be
 strict JSON, and a tool's success token must be the one its halt token pairs with — a second all-caps
