@@ -13,6 +13,17 @@ installs.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
+**Exotic multi-limb rig inspection, hero face/hand/morph detection, socket-asset support, and new C1 motion presets.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target). Latest CI on Python `3.11`/`3.13` (`#46` `841b68c`): **8,614 passed, 132 skipped** (all 14/14 checks + CodeQL green).
+
+### Added
+- **Exotic, hero, and socket-asset GLB inspection (`tools/armature_core/external_rig.py`, `tests/test_external_rig_v08.py`):** Detects `serpentine`/`arachnid`/`multi_arm`/`floating` subtypes, 30-phalange hand conventions (`standard` and `facet`), `jaw`/`socket_eye_{l,r}` face nodes, glTF morph targets (`targetNames`), and `socket_*` nodes; adds `allow_unskinned` / `inspect_socket_asset_glb()`, strict `0x20` JSON / `0x00` BIN chunk padding verification, and `BIN` SHA-256 identity guard (`bin_sha256_mismatch`) ([#46](https://github.com/mcp-tool-shop-org/armature/pull/46)).
+- **Exotic and vessel C1 motion presets (`tools/armature_core/creature_arc.py`, `tests/test_creature_arc_v08.py`):** Adds `serpentine_slither`, `arachnid_skitter`, `multi_arm_guard`, and `ship_gentle_roll` presets across `legs`, `arms`, `tentacles`, and `hull` chains with unit-norm, finite, identity-endpoint guarantees ([#46](https://github.com/mcp-tool-shop-org/armature/pull/46)).
+
+### Changed
+- **Refusal and gate census reconciliation:** Pinned `bin_sha256_mismatch` in `tests/test_refusal_clauses.py`, updated `armature_core` `family_raise_count` pin `855 -> 856` in `tests/test_gates.py`, and refreshed `atlas/` ([#46](https://github.com/mcp-tool-shop-org/armature/pull/46)).
+
 ## [0.7.0] - 2026-12-19
 
 **External multi-limb GLB rig ingestion and C1 creature motion arcs.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target). Latest CI on Python `3.13` (`#44` `08b86f6`): **8,591 passed, 132 skipped** (`83.15%` line coverage across `tools/`, `--fail-under=80`).

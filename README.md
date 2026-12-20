@@ -108,7 +108,7 @@ monorepo — experiments prove paths, no route is canon by momentum ([docs/engin
 | Licence map | every adopted dependency carries a **retrieved licence document**; UNVERIFIED is treated as NO; routes through third-party tiers additionally carry **per-route disclosure** (maintainer's decision, 2026-08-12); the gate's stated purpose is publishing the studio's art |
 | Spend gates | **Gate CANON** refuses a paid submission whose subject cannot be named against a machine-readable canon — surface is the row, a null occupant is a **hole rather than an absence**, and both directions are checked (the prompt covers the canon; everything in the prompt *is* canon). It fires **before** the output directory is created, inside each of the seven payload builders, because the irreversible step this repo owns is writing a payload. The escape is census-backed: `--no-canon` on a subject that *has* canon is refused, not honoured — and since the first health pass it is **loud on every spend**: each builder prints `[canon] ARMED: <subject>`, and on the census escape `[canon] UNGATED: <subject> — <the census row's reason>`, so a build log distinguishes a ratified hole from a subject whose canon was never written; and records the verdict under `gates.CANON`, so no record can leave the question of whether canon was armed or escaped unanswered |
 | Tests | **8631 passing on the rig** (`78` skipped, `83.01%` line coverage across `tools/`; up from `8602` at `v0.6.0` after adding `v0.6.1` `fuzz/` corpus tests and `v0.6.2` `verify.py`, cross-platform `curl`, and front-door parity tests), identical under `-O`; CI enforces `>=80%` line coverage on Python `3.13` and skips rig-local assets visibly |
-| Status | **v0.7.0** — external multi-limb GLB rig ingestion (`external_rig`), C1 creature motion arcs (`creature_arc`), cross-platform `curl` resolution, stdlib `verify.py`, `CODE_OF_CONDUCT.md` / `GOVERNANCE.md` (OpenSSF `#17830` Silver & OSPS evidence map), `80%` CI coverage ratchet, `fuzz/` Atheris corpus (`v0.6.1`), and 11-subcommand CLI (`check` / `modules` / `where` / `gates` / `canon` / `verify` / `spec` / `donor` / `weights` / `shot` / `routes`). Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open. |
+| Status | **v0.8.0** — external multi-limb/exotic/hero/socket GLB rig ingestion (`external_rig`), C1 creature and ship motion arcs (`creature_arc`: `serpentine_slither`, `arachnid_skitter`, `multi_arm_guard`, `ship_gentle_roll`), cross-platform `curl` resolution, stdlib `verify.py`, `CODE_OF_CONDUCT.md` / `GOVERNANCE.md` (OpenSSF `#17830` Silver & OSPS evidence map), `80%` CI coverage ratchet, `fuzz/` Atheris corpus (`v0.6.1`), and 11-subcommand CLI (`check` / `modules` / `where` / `gates` / `canon` / `verify` / `spec` / `donor` / `weights` / `shot` / `routes`). Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open. |
 
 ### What is measured (the current arc)
 
@@ -305,7 +305,7 @@ The short form:
   Deliberate refusals do not: every gate raises a typed error carrying the measurement that
   fired it, and **none of them is an `assert`** — the suite runs a second time under `-O` in CI
   to prove they still raise.
-- **Support status** — `main` is the only supported state. Tagged releases exist (`v0.7.0`
+- **Support status** — `main` is the only supported state. Tagged releases exist (`v0.8.0`
   is current); there is no backport policy and no SLA.
 
 **Governance & community.** [GOVERNANCE.md](GOVERNANCE.md) documents maintainer authority,

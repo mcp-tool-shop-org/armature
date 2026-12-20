@@ -1,6 +1,6 @@
 {
   "name": "@mcptoolshop/armature-studio",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "You block the shot; the model shoots it — GLB-authored previz, control sequences and gates for video-diffusion generation. Node launcher for the armature-studio Python toolkit.",
   "keywords": [
     "previz",
