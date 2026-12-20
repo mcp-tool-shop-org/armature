@@ -18,6 +18,7 @@ All refusals raise ``ExternalRigError(ArmatureError)`` with ``clause`` and struc
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import struct
@@ -56,6 +57,23 @@ _CT_DTYPE = {
 }
 
 _GENERIC_INDEXED_RE = re.compile(r"^(?:bone|joint|jnt|mixamorig)?[_\-.]?\d+$", re.IGNORECASE)
+_FINGER_NAMES = ("thumb", "index", "middle", "ring", "pinky")
+_PHALANGES_STD = tuple(
+    f"{finger}_{seg}_{side}"
+    for side in ("l", "r")
+    for finger in _FINGER_NAMES
+    for seg in (1, 2, 3)
+)
+_PHALANGES_FACET = tuple(
+    f"finger_{side}_{finger}_{seg}"
+    for side in ("l", "r")
+    for finger in _FINGER_NAMES
+    for seg in (0, 1, 2)
+)
+_FACE_NODE_NAMES = ("jaw", "socket_eye_l", "socket_eye_r")
+_LEG_CHAIN_RE = re.compile(r"^(leg_(?:[lr]|\d+_[lr]))(?:_\d+)?$", re.IGNORECASE)
+_ARM_CHAIN_RE = re.compile(r"^(arm_(?:upper_[lr]|lower_[lr]|\d+_[lr]))(?:_\d+)?$", re.IGNORECASE)
+_TENTACLE_RE = re.compile(r"^tentacle_\d+(?:_\d+)?$", re.IGNORECASE)
 
 #: Mixamo / common biped aliases mapped to canonical armature_core.sitelist bone names.
 MIXAMO_TO_SITELIST = {
@@ -250,6 +268,9 @@ def _write_glb(path: str | Path, gltf_obj: dict, bin_bytes: bytes | None) -> Non
         json_raw = json_raw + (b" " * pad)
     chunks = [(CHUNK_JSON, json_raw)]
     if bin_bytes is not None:
+        bin_pad = (4 - (len(bin_bytes) % 4)) % 4
+        if bin_pad:
+            bin_bytes = bin_bytes + (b"\x00" * bin_pad)
         chunks.append((CHUNK_BIN, bin_bytes))
     total_len = 12 + sum(8 + len(payload) for _ct, payload in chunks)
     out = [struct.pack("<III", GLB_MAGIC, 2, total_len)]
@@ -364,15 +385,116 @@ def _decode_weights(arr: np.ndarray, component_type: int) -> np.ndarray:
 
 
 def _detect_creature_chains(joint_names: list[str]) -> dict[str, list[str]]:
+    spine = [n for n in joint_names if "spine" in n.lower()]
+    neck = [n for n in joint_names if "neck" in n.lower()]
     tails = [n for n in joint_names if "tail" in n.lower()]
     wings = [n for n in joint_names if "wing" in n.lower()]
     front_legs = [n for n in joint_names if "front_leg" in n.lower() or "foreleg" in n.lower()]
     hind_legs = [n for n in joint_names if "hind_leg" in n.lower() or "back_leg" in n.lower()]
+    legs = [
+        n for n in joint_names
+        if _LEG_CHAIN_RE.match(n) and "front_leg" not in n.lower() and "hind_leg" not in n.lower()
+    ]
+    arms = [n for n in joint_names if _ARM_CHAIN_RE.match(n)]
+    tentacles = [n for n in joint_names if _TENTACLE_RE.match(n)]
     return {
+        "spine": spine,
+        "neck": neck,
         "tail": tails,
         "wings": wings,
         "front_legs": front_legs,
         "hind_legs": hind_legs,
+        "legs": legs,
+        "arms": arms,
+        "tentacles": tentacles,
+    }
+
+
+def _count_distinct_chains(names: list[str], pattern: re.Pattern[str]) -> int:
+    roots = set()
+    for name in names:
+        m = pattern.match(name)
+        if m:
+            roots.add(m.group(1).lower())
+    return len(roots)
+
+
+def _detect_exotic_subtype(creature_chains: dict[str, list[str]]) -> str | None:
+    leg_chain_count = _count_distinct_chains(creature_chains["legs"], _LEG_CHAIN_RE)
+    arm_chain_count = _count_distinct_chains(creature_chains["arms"], _ARM_CHAIN_RE)
+    has_any_leg = bool(
+        creature_chains["legs"] or creature_chains["front_legs"] or creature_chains["hind_legs"]
+    )
+    if leg_chain_count >= 6:
+        return "arachnid"
+    if arm_chain_count >= 4:
+        return "multi_arm"
+    if not has_any_leg and (len(creature_chains["spine"]) + len(creature_chains["tail"])) >= 8:
+        return "serpentine"
+    if creature_chains["tentacles"] and not has_any_leg:
+        return "floating"
+    return None
+
+
+def _inspect_sockets(gltf_obj: dict) -> list[dict]:
+    sockets: list[dict] = []
+    for idx, node in enumerate(gltf_obj.get("nodes", [])):
+        name = str(node.get("name") or "")
+        extras = node.get("extras") or {}
+        has_flag = isinstance(extras, dict) and extras.get("charter_socket") is True
+        if name.startswith("socket_") or has_flag:
+            sockets.append({
+                "name": name,
+                "node_index": idx,
+                "has_charter_socket_flag": has_flag,
+            })
+    return sockets
+
+
+def _inspect_morph_targets(gltf_obj: dict) -> dict:
+    total = 0
+    target_names: list[str] = []
+    prim_counts: list[int] = []
+    for mesh in gltf_obj.get("meshes", []):
+        extras = mesh.get("extras") or {}
+        names = extras.get("targetNames")
+        if isinstance(names, list) and not target_names:
+            target_names = [str(n) for n in names]
+        for prim in mesh.get("primitives", []):
+            cnt = len(prim.get("targets") or [])
+            prim_counts.append(cnt)
+            total += cnt
+    return {
+        "count": total,
+        "target_names": target_names,
+        "primitive_target_counts": prim_counts,
+    }
+
+
+def _inspect_hero_face_hands(gltf_obj: dict, joint_names: list[str]) -> dict:
+    node_names = {str(n.get("name") or "") for n in gltf_obj.get("nodes", [])}
+    joint_set = set(joint_names) | node_names
+    std_hits = [n for n in _PHALANGES_STD if n in joint_set]
+    facet_hits = [n for n in _PHALANGES_FACET if n in joint_set]
+    if len(std_hits) >= len(facet_hits) and std_hits:
+        conv = "standard"
+        found = std_hits
+    elif facet_hits:
+        conv = "facet"
+        found = facet_hits
+    else:
+        conv = None
+        found = []
+    face_nodes = [n for n in _FACE_NODE_NAMES if n in node_names]
+    morphs = _inspect_morph_targets(gltf_obj)
+    return {
+        "phalange_count": len(found),
+        "phalange_convention": conv,
+        "has_all_30_phalanges": len(found) == 30,
+        "face_nodes": face_nodes,
+        "has_jaw": "jaw" in node_names,
+        "has_eye_sockets": ("socket_eye_l" in node_names and "socket_eye_r" in node_names),
+        "morph_targets": morphs,
     }
 
 
@@ -386,6 +508,10 @@ def _classify_convention(joint_names: list[str], creature_chains: dict[str, list
         or creature_chains["wings"]
         or creature_chains["front_legs"]
         or creature_chains["hind_legs"]
+        or creature_chains["legs"]
+        or creature_chains["arms"]
+        or creature_chains["tentacles"]
+        or _detect_exotic_subtype(creature_chains) is not None
     ):
         return "creature_multi_limb"
     sitelist_names = set(sitelist.ALL_NAMES)
@@ -408,11 +534,36 @@ def _map_to_sitelist(name: str) -> str | None:
     return None
 
 
-def inspect_rigged_glb(path: str | Path, *, norm_tol: float = 0.02) -> dict:
-    """Inspect a rigged GLB's skins, weights, naming convention, and sitelist mapping."""
+def inspect_rigged_glb(
+    path: str | Path,
+    *,
+    norm_tol: float = 0.02,
+    allow_unskinned: bool = False,
+) -> dict:
+    """Inspect a rigged GLB's skins, weights, naming convention, sockets, and sitelist mapping."""
     gltf_obj, bin_bytes = _read_glb(path)
+    sockets = _inspect_sockets(gltf_obj)
+    morph_targets = _inspect_morph_targets(gltf_obj)
     skins = gltf_obj.get("skins", [])
     if not skins:
+        if allow_unskinned:
+            empty_chains = _detect_creature_chains([])
+            return {
+                "path": str(path),
+                "skins": 0,
+                "joint_count": 0,
+                "joint_indices": [],
+                "joint_names": [],
+                "convention": "socket_asset",
+                "sitelist_mapping": {},
+                "creature_chains": empty_chains,
+                "exotic_subtype": None,
+                "sockets": sockets,
+                "morph_targets": morph_targets,
+                "hero_face_hands": _inspect_hero_face_hands(gltf_obj, []),
+                "weights": None,
+                "bin_bytes": 0 if bin_bytes is None else len(bin_bytes),
+            }
         raise ExternalRigError(
             f"{path} contains no glTF skins",
             {"gate": None, "andon": "ExternalRigError", "clause": "missing_skin", "path": str(path), "skins": 0},
@@ -504,6 +655,10 @@ def inspect_rigged_glb(path: str | Path, *, norm_tol: float = 0.02) -> dict:
         "convention": convention,
         "sitelist_mapping": sitelist_mapping,
         "creature_chains": creature_chains,
+        "exotic_subtype": _detect_exotic_subtype(creature_chains),
+        "sockets": sockets,
+        "morph_targets": morph_targets,
+        "hero_face_hands": _inspect_hero_face_hands(gltf_obj, joint_names),
         "weights": {
             "total_vertices": total_vertices,
             "zero_weight_vertices": zero_weight_vertices,
@@ -514,6 +669,11 @@ def inspect_rigged_glb(path: str | Path, *, norm_tol: float = 0.02) -> dict:
         },
         "bin_bytes": 0 if bin_bytes is None else len(bin_bytes),
     }
+
+
+def inspect_socket_asset_glb(path: str | Path, *, norm_tol: float = 0.02) -> dict:
+    """Inspect a GLB allowing unskinned socket assets (vehicles, props, wearables)."""
+    return inspect_rigged_glb(path, norm_tol=norm_tol, allow_unskinned=True)
 
 
 def adapt_rigged_glb(
@@ -573,7 +733,23 @@ def adapt_rigged_glb(
         nodes[j_idx]["name"] = new_name
         renamed[old_name] = new_name
 
+    in_bin_sha = hashlib.sha256(bin_bytes).hexdigest() if bin_bytes is not None else None
     _write_glb(out_path, updated, bin_bytes)
+    _out_obj, out_bin = _read_glb(out_path)
+    out_bin_sha = hashlib.sha256(out_bin).hexdigest() if out_bin is not None else None
+    if in_bin_sha != out_bin_sha:
+        raise ExternalRigError(
+            f"BIN chunk SHA-256 changed while adapting {in_path} -> {out_path}",
+            {
+                "gate": None,
+                "andon": "ExternalRigError",
+                "clause": "bin_sha256_mismatch",
+                "in_path": str(in_path),
+                "out_path": str(out_path),
+                "in_sha256": in_bin_sha,
+                "out_sha256": out_bin_sha,
+            },
+        )
     return {
         "in_path": str(in_path),
         "out_path": str(out_path),
@@ -582,4 +758,5 @@ def adapt_rigged_glb(
         "joint_count": report["joint_count"],
         "renamed": renamed,
         "bin_bytes": 0 if bin_bytes is None else len(bin_bytes),
+        "bin_sha256": in_bin_sha,
     }

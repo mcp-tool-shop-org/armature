@@ -15472,6 +15472,25 @@
         },
         {
           "exports": [
+            "test_arachnid_skitter_metachronal_phase_and_body_motion",
+            "test_multi_arm_guard_staggered_sweep_and_braced_torso",
+            "test_presets_and_chain_keys_extended_preserving_existing",
+            "test_serpentine_slither_travelling_wave_and_neck_sway",
+            "test_ship_gentle_roll_hull_and_spine_fallback",
+            "test_v08_presets_identity_endpoints_unit_norm_and_finite",
+            "test_v08_refusals_raise_creature_arc_error"
+          ],
+          "hash": "0030b4d59d42c6640933bf26f421910d4a6e7d09a7ac54fddbbbabf33994acb7",
+          "importsFiles": [
+            "tools/armature_core/creature_arc.py",
+            "tools/armature_core/errors.py"
+          ],
+          "path": "tests/test_creature_arc_v08.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
             "test_fetch_run_passes_curl_bin_env_and_uses_constant_fallback",
             "test_resolve_curl_executable_prefers_curl_exe_then_curl",
             "test_submit_and_upload_use_resolved_curl"
@@ -16353,6 +16372,24 @@
             "tools/armature_core/sitelist.py"
           ],
           "path": "tests/test_external_rig.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "test_bin_sha256_mismatch_clause_raises",
+            "test_exotic_creature_chains_and_subtypes",
+            "test_hero_face_hands_both_conventions_and_morphs",
+            "test_json_0x20_bin_0x00_padding_and_bin_sha256_identity",
+            "test_source_ascii_and_no_bare_assert",
+            "test_unskinned_socket_assets_ship_and_wearable"
+          ],
+          "hash": "8094d777258aae1dec7130d8e6b211df1583a9431d4723c5b04c7d466e4505b2",
+          "importsFiles": [
+            "tools/armature_core/errors.py",
+            "tools/armature_core/external_rig.py"
+          ],
+          "path": "tests/test_external_rig_v08.py",
           "pytestStyle": true,
           "testFramework": "pytest"
         },
@@ -25575,12 +25612,14 @@
             "tests/test_core_solver_evidence.py",
             "tests/test_core_solvers_graduated_w35.py",
             "tests/test_creature_arc.py",
+            "tests/test_creature_arc_v08.py",
             "tests/test_curl_resolution.py",
             "tests/test_donor_gate.py",
             "tests/test_e13_sheet.py",
             "tests/test_encode_control.py",
             "tests/test_extended_sheet_argv_smoke.py",
             "tests/test_external_rig.py",
+            "tests/test_external_rig_v08.py",
             "tests/test_extract_clip_frames.py",
             "tests/test_fake_comfy.py",
             "tests/test_fetch_run.py",
@@ -26368,7 +26407,7 @@
             "test_the_policed_population_is_large_enough_for_the_census_to_mean_something",
             "test_two_policed_classes_do_not_descend_from_the_repo_root_error"
           ],
-          "hash": "118f641787a513a77c71caa5dfa11f3e85fee227579d3b09d2b8c7845907230e",
+          "hash": "1ed5dbd152817d97675cb927de708cb73815e9a876e87eef321fd6349715fadf",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/make_ab_clip.py",
@@ -31941,30 +31980,30 @@
             {
               "in": "evaluate_creature_arc",
               "kind": "raise",
-              "line": 69
+              "line": 105
             },
             {
               "in": "evaluate_creature_arc",
               "kind": "raise",
-              "line": 80
+              "line": 116
             },
             {
               "in": "evaluate_creature_arc",
               "kind": "raise",
-              "line": 90
+              "line": 126
             },
             {
               "in": "evaluate_creature_arc",
               "kind": "raise",
-              "line": 100
+              "line": 136
             },
             {
               "in": "evaluate_creature_arc",
               "kind": "raise",
-              "line": 115
+              "line": 151
             }
           ],
-          "hash": "7d1e4aef4b1b5f3ce8a7c897ed80acc976a812197979321aaad64f4404e2b77e",
+          "hash": "d88385c988ca9083f9ddec3399169a032a6b9da24d0b959ff6cc2d9f29e7c9ef",
           "importsFiles": [
             "tools/armature_core/errors.py",
             "tools/armature_core/shotspec.py"
@@ -32152,23 +32191,14 @@
         {
           "exports": [
             "adapt_rigged_glb",
-            "inspect_rigged_glb"
+            "inspect_rigged_glb",
+            "inspect_socket_asset_glb"
           ],
           "failurePaths": [
             {
               "in": "_read_glb",
               "kind": "except",
-              "line": 132
-            },
-            {
-              "in": "_read_glb",
-              "kind": "raise",
-              "line": 133
-            },
-            {
-              "in": "_read_glb",
-              "kind": "raise",
-              "line": 139
+              "line": 150
             },
             {
               "in": "_read_glb",
@@ -32178,12 +32208,17 @@
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 162
+              "line": 157
             },
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 173
+              "line": 169
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 180
             },
             {
               "in": "_read_glb",
@@ -32193,85 +32228,95 @@
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 204
+              "line": 209
+            },
+            {
+              "in": "_read_glb",
+              "kind": "raise",
+              "line": 222
             },
             {
               "in": "_read_glb",
               "kind": "except",
-              "line": 220
+              "line": 238
             },
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 221
+              "line": 239
             },
             {
               "in": "_read_glb",
               "kind": "raise",
-              "line": 234
+              "line": 252
             },
             {
               "in": "_read_accessor",
               "kind": "raise",
-              "line": 266
+              "line": 287
             },
             {
               "in": "_read_accessor",
               "kind": "raise",
-              "line": 278
+              "line": 299
             },
             {
               "in": "_read_accessor",
               "kind": "raise",
-              "line": 289
+              "line": 310
             },
             {
               "in": "_read_accessor",
               "kind": "raise",
-              "line": 303
+              "line": 324
             },
             {
               "in": "_read_accessor",
               "kind": "raise",
-              "line": 323
+              "line": 344
             },
             {
               "in": "_decode_weights",
               "kind": "raise",
-              "line": 355
+              "line": 376
             },
             {
               "in": "inspect_rigged_glb",
               "kind": "raise",
-              "line": 416
+              "line": 567
             },
             {
               "in": "inspect_rigged_glb",
               "kind": "raise",
-              "line": 427
+              "line": 578
             },
             {
               "in": "inspect_rigged_glb",
               "kind": "raise",
-              "line": 441
+              "line": 592
             },
             {
               "in": "inspect_rigged_glb",
               "kind": "raise",
-              "line": 478
+              "line": 629
             },
             {
               "in": "adapt_rigged_glb",
               "kind": "raise",
-              "line": 529
+              "line": 689
             },
             {
               "in": "adapt_rigged_glb",
               "kind": "raise",
-              "line": 540
+              "line": 700
+            },
+            {
+              "in": "adapt_rigged_glb",
+              "kind": "raise",
+              "line": 741
             }
           ],
-          "hash": "9ad3ae731c0c245e1521c563dccb701109e0828622fce698f1760e79b84f1634",
+          "hash": "6a9614145c451813f5742985f8a32c8c7ed8553beac7d9def7de51678313de5b",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/sitelist.py",
@@ -50138,7 +50183,7 @@
       "testRunners": [
         "pytest"
       ],
-      "testedBy": 210,
+      "testedBy": 212,
       "unresolvedNamed": [
         {
           "path": "tools/armature_core/cli.py",
@@ -50446,7 +50491,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 224
+          "files": 226
         },
         {
           "boundary": "tools",
@@ -50624,7 +50669,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 224,
+          "files": 226,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests"
@@ -50632,7 +50677,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 224,
+          "files": 226,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests with coverage"
@@ -51213,7 +51258,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 224
+          "files": 226
         },
         {
           "boundary": "tools",
@@ -51278,14 +51323,14 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 224,
+          "files": 226,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite"
         },
         {
           "config": "pyproject.toml",
-          "files": 224,
+          "files": 226,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite under -O"
@@ -51498,8 +51543,8 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "08b86f635d634bf22685ec85b96fd1d5edc35724",
-    "tracked": 552
+    "commit": "92a1279fafb2a9d86b927a0b94bcf41216995b93",
+    "tracked": 554
   },
   "landings": [
     {
@@ -55969,6 +56014,6 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 244,
+  "testFiles": 246,
   "unassigned": []
 }

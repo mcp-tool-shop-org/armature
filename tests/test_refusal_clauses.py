@@ -1792,6 +1792,7 @@ RECORDED_CLAUSES = [
     'bbox_diagonal_is_degenerate',
     'bbox_is_not_four_numbers',
     'bbox_outside_the_frame',
+    'bin_sha256_mismatch',
     'binding_arm_unimplemented',
     'binding_bone_endpoint_not_finite',
     'binding_bone_missing_name',
