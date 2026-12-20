@@ -1,8 +1,9 @@
 """Pure-Python creature motion arc generator and validated shot-spec builder (no bpy).
 
 Provides smooth C1-continuous cosine/phase-shifted quaternion trajectories for
-semantic creature chains (spine, neck, tail, front_legs, wings) and integrates
-with ``armature_core.shotspec.normalise_spec`` so invalid dimensions/frame counts
+semantic creature and vessel chains (spine, neck, tail, front_legs, wings,
+hind_legs, legs, arms, tentacles, hull) and integrates with
+``armature_core.shotspec.normalise_spec`` so invalid dimensions/frame counts
 fail closed immediately via ``CreatureArcError(ArmatureError)`` (never bare ``assert``).
 """
 
@@ -21,9 +22,24 @@ PRESETS = (
     "head_look_greet",
     "creature_roar_tail_sweep",
     "wing_flare_hover",
+    "serpentine_slither",
+    "arachnid_skitter",
+    "multi_arm_guard",
+    "ship_gentle_roll",
 )
 
-CHAIN_KEYS = ("spine", "neck", "tail", "front_legs", "wings")
+CHAIN_KEYS = (
+    "spine",
+    "neck",
+    "tail",
+    "front_legs",
+    "wings",
+    "hind_legs",
+    "legs",
+    "arms",
+    "tentacles",
+    "hull",
+)
 
 
 class CreatureArcError(ArmatureError):
@@ -45,6 +61,26 @@ def _axis_angle_quat(axis: np.ndarray, angle_rad: float) -> list[float]:
     u = axis / norm_a
     q = np.array([u[0] * s, u[1] * s, u[2] * s, c], dtype=np.float64)
     q /= float(np.linalg.norm(q))
+    return [float(q[0]), float(q[1]), float(q[2]), float(q[3])]
+
+
+def _compose_quat(q1: list[float], q2: list[float]) -> list[float]:
+    """Return normalized Hamilton product q1 * q2 in [x, y, z, w] order."""
+    x1, y1, z1, w1 = q1
+    x2, y2, z2, w2 = q2
+    q = np.array(
+        [
+            w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+            w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+            w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
+            w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
+        ],
+        dtype=np.float64,
+    )
+    norm_q = float(np.linalg.norm(q))
+    if norm_q < 1e-12:
+        return [0.0, 0.0, 0.0, 1.0]
+    q /= norm_q
     return [float(q[0]), float(q[1]), float(q[2]), float(q[3])]
 
 
@@ -126,6 +162,7 @@ def evaluate_creature_arc(
     axis_x = np.array([1.0, 0.0, 0.0], dtype=np.float64)
     axis_y = np.array([0.0, 1.0, 0.0], dtype=np.float64)
     axis_z = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+    has_hull = bool(chains.get("hull"))
 
     trajectories: dict[str, list[list[float]]] = {}
 
@@ -140,7 +177,7 @@ def evaluate_creature_arc(
             frames: list[list[float]] = []
 
             for f in range(frame_count):
-                if f == 0:
+                if f == 0 or (preset in ("serpentine_slither", "arachnid_skitter", "multi_arm_guard", "ship_gentle_roll") and f == frame_count - 1):
                     frames.append([0.0, 0.0, 0.0, 1.0])
                     continue
                 t = f / float(frame_count - 1)
@@ -157,6 +194,7 @@ def evaluate_creature_arc(
                         axis, ang = axis_z, math.radians(2.5) * amp * env * side_sign
                     else:
                         axis, ang = axis_x, 0.0
+                    frames.append(_axis_angle_quat(axis, ang))
 
                 elif preset == "head_look_greet":
                     if chain_name == "neck":
@@ -169,6 +207,7 @@ def evaluate_creature_arc(
                         axis, ang = axis_x, math.radians(4.0) * amp * env * side_sign
                     else:
                         axis, ang = axis_z, math.radians(3.0) * amp * env * side_sign
+                    frames.append(_axis_angle_quat(axis, ang))
 
                 elif preset == "creature_roar_tail_sweep":
                     if chain_name == "spine":
@@ -183,8 +222,9 @@ def evaluate_creature_arc(
                         axis, ang = axis_z, math.radians(18.0) * amp * env * side_sign
                     else:
                         axis, ang = axis_x, math.radians(8.0) * amp * env * side_sign
+                    frames.append(_axis_angle_quat(axis, ang))
 
-                else:  # wing_flare_hover
+                elif preset == "wing_flare_hover":
                     if chain_name == "wings":
                         flap = math.sin(4.0 * math.pi * t - 0.35 * idx)
                         axis, ang = axis_z, math.radians(32.0) * amp * env * flap * side_sign
@@ -196,8 +236,58 @@ def evaluate_creature_arc(
                         axis, ang = axis_x, math.radians(-6.0) * amp * env
                     else:
                         axis, ang = axis_x, math.radians(10.0) * amp * env
+                    frames.append(_axis_angle_quat(axis, ang))
 
-                frames.append(_axis_angle_quat(axis, ang))
+                elif preset == "serpentine_slither":
+                    if chain_name in ("spine", "tail"):
+                        wave = math.sin(4.0 * math.pi * t - phase)
+                        axis, ang = axis_y, math.radians(18.0) * amp * env * wave * seg_weight
+                        frames.append(_axis_angle_quat(axis, ang))
+                    elif chain_name == "neck":
+                        sway = math.sin(4.0 * math.pi * t - 0.5 * phase)
+                        q_sway = _axis_angle_quat(axis_y, math.radians(8.0) * amp * env * sway)
+                        q_roll = _axis_angle_quat(axis_z, math.radians(4.0) * amp * env * math.cos(2.0 * math.pi * t))
+                        frames.append(_compose_quat(q_sway, q_roll))
+                    else:
+                        frames.append([0.0, 0.0, 0.0, 1.0])
+
+                elif preset == "arachnid_skitter":
+                    if chain_name in ("legs", "front_legs", "hind_legs"):
+                        parity_phase = (math.pi if (idx % 2 == 1) else 0.0) + (0.5 * math.pi if side_sign < 0 else 0.0)
+                        stride = math.sin(6.0 * math.pi * t + parity_phase + 0.25 * idx)
+                        frames.append(_axis_angle_quat(axis_x, math.radians(16.0) * amp * env * stride))
+                    elif chain_name == "spine":
+                        bob = math.sin(6.0 * math.pi * t)
+                        frames.append(_axis_angle_quat(axis_x, math.radians(3.5) * amp * env * bob))
+                    elif chain_name == "tentacles":
+                        sway = math.sin(4.0 * math.pi * t - phase)
+                        frames.append(_axis_angle_quat(axis_y, math.radians(10.0) * amp * env * sway * side_sign))
+                    else:
+                        frames.append([0.0, 0.0, 0.0, 1.0])
+
+                elif preset == "multi_arm_guard":
+                    if chain_name == "arms":
+                        arm_phase = 0.55 * idx
+                        sweep = math.sin(2.0 * math.pi * t - arm_phase)
+                        q_sweep = _axis_angle_quat(axis_z, math.radians(22.0) * amp * env * sweep * side_sign)
+                        q_guard = _axis_angle_quat(axis_x, math.radians(-12.0) * amp * env * seg_weight)
+                        frames.append(_compose_quat(q_sweep, q_guard))
+                    elif chain_name == "spine":
+                        frames.append(_axis_angle_quat(axis_x, math.radians(5.0) * amp * env * seg_weight))
+                    elif chain_name == "neck":
+                        frames.append(_axis_angle_quat(axis_x, math.radians(-4.0) * amp * env))
+                    else:
+                        frames.append([0.0, 0.0, 0.0, 1.0])
+
+                else:  # ship_gentle_roll
+                    if chain_name == "hull" or (chain_name == "spine" and not has_hull):
+                        roll_ang = math.radians(7.0) * amp * env * math.sin(2.0 * math.pi * t - 0.15 * idx)
+                        pitch_ang = math.radians(2.5) * amp * env * math.sin(4.0 * math.pi * t - 0.15 * idx)
+                        q_roll = _axis_angle_quat(axis_z, roll_ang)
+                        q_pitch = _axis_angle_quat(axis_x, pitch_ang)
+                        frames.append(_compose_quat(q_roll, q_pitch))
+                    else:
+                        frames.append([0.0, 0.0, 0.0, 1.0])
 
             trajectories[joint_name] = frames
 

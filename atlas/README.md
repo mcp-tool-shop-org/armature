@@ -1,14 +1,14 @@
 # armature: how it works
 
-Mapped at 2026-12-19 from commit 08b86f6 by Atlas 1.29.0.
+Mapped at 2026-12-20 from commit 92a1279 by Atlas 1.29.0.
 
 ## What this is
 
-9 parts, mostly Python (349 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
+9 parts, mostly Python (351 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-19 (4b35435)
+## What changed since 2026-12-19 (08b86f6)
 
-Nothing structural changed since 2026-12-19; 7 files changed content.
+Nothing structural changed since 2026-12-19; 2 files added and 3 changed content.
 
 ## What comes in
 

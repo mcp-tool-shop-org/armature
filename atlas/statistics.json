@@ -101,7 +101,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "site",
-      "qualifyingSourceCommits": 12,
+      "qualifyingSourceCommits": 13,
       "rebaseline": null
     },
     {
@@ -226,8 +226,8 @@
         "path": ".gitignore"
       },
       {
-        "commits": 21,
-        "lines": 695,
+        "commits": 22,
+        "lines": 706,
         "path": "CHANGELOG.md"
       },
       {
@@ -291,8 +291,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 40,
-        "lines": 752,
+        "commits": 41,
+        "lines": 756,
         "path": "README.md"
       },
       {
@@ -316,18 +316,18 @@
         "path": "SCORECARD.md"
       },
       {
-        "commits": 11,
-        "lines": 397,
+        "commits": 12,
+        "lines": 403,
         "path": "SECURITY.md"
       },
       {
-        "commits": 13,
-        "lines": 298,
+        "commits": 14,
+        "lines": 304,
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 11,
-        "lines": 416,
+        "commits": 12,
+        "lines": 420,
         "path": "atlas/README.md"
       },
       {
@@ -336,18 +336,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 11,
-        "lines": 1935,
+        "commits": 12,
+        "lines": 1945,
         "path": "atlas/page.json"
       },
       {
-        "commits": 11,
-        "lines": 7607,
+        "commits": 12,
+        "lines": 7643,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 11,
-        "lines": 134234,
+        "commits": 12,
+        "lines": 134254,
         "path": "atlas/structure.json"
       },
       {
@@ -1121,13 +1121,13 @@
         "path": "npm/bin/armature.mjs"
       },
       {
-        "commits": 10,
-        "lines": 67,
+        "commits": 11,
+        "lines": 69,
         "path": "npm/package.json"
       },
       {
-        "commits": 35,
-        "lines": 655,
+        "commits": 36,
+        "lines": 657,
         "path": "pyproject.toml"
       },
       {
@@ -1271,8 +1271,8 @@
         "path": "site/src/pages/index.astro"
       },
       {
-        "commits": 13,
-        "lines": 278,
+        "commits": 14,
+        "lines": 286,
         "path": "site/src/site-config.ts"
       },
       {
@@ -3271,9 +3271,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-19T23:02:33.571Z",
+  "generatedAt": "2026-12-20T01:46:07.094Z",
   "generatedFrom": {
-    "commit": "08b86f635d634bf22685ec85b96fd1d5edc35724"
+    "commit": "92a1279fafb2a9d86b927a0b94bcf41216995b93"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3287,9 +3287,9 @@
     {
       "a": "site/src/content/docs/handbook/index.md",
       "b": "site/src/site-config.ts",
-      "either": 15,
+      "either": 16,
       "shared": 10,
-      "strength": 0.666667
+      "strength": 0.625
     },
     {
       "a": "specs/E08-seeds.json",
@@ -3708,16 +3708,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-19T17:54:19-05:00",
-    "inScopeFiles": 557,
+    "headDate": "2026-12-19T18:35:15-05:00",
+    "inScopeFiles": 559,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 782,
+    "qualifyingCommits": 783,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-22T22:54:19.000Z",
+    "since": "2026-06-22T23:35:15.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

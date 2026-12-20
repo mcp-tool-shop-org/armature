@@ -1288,8 +1288,9 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # 2026-12-04 Wave 18 merged (v0.6.0): 803 -> 829, MEASURED on merged tree
     # (+16 core-gates-cli in shotdiag/measure_weights/route_gates/cli, +10 core-solvers in framing).
     # 2026-12-19 Charter Worlds readiness: 829 -> 855, MEASURED (+21 ExternalRigError, +5 CreatureArcError).
-    assert total == 855, (
-        f"{total} family raises in armature_core; this pin asserts 855, MEASURED on merged tree. "
+    # 2026-12-20 Wave 3 (C1+C2): 855 -> 856, MEASURED (+1 ExternalRigError bin_sha256_mismatch).
+    assert total == 856, (
+        f"{total} family raises in armature_core; this pin asserts 856, MEASURED on merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 
