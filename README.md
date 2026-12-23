@@ -53,6 +53,10 @@ armature verify --help
 armature weights --help
 armature shot measure --help
 armature routes --help
+armature review --help
+armature arachnid --help
+armature mocap-gate --help
+armature wan22 --help
 ```
 
 The installable package is **`armature_core`** — the gates, the framing and turnaround solvers,

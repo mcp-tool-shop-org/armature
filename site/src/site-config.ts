@@ -87,21 +87,21 @@ export const config: DefaultSiteConfig = {
     {
       kind: 'features',
       id: 'external-handoff',
-      title: 'External rigs, closed-form grasp & .pmbank locomotion (v0.7.0–v0.9.0)',
+      title: 'External rigs, grasp, Wan 2.2 local mocap & .pmbank canons (v0.7.0–v0.10.0)',
       subtitle:
-        'Zero-bpy inspection, closed-form five-finger cylindrical sword lock, hybrid UE5 / SOMA77 video-lift retargeting, and 1,584-byte Troje K=8 .pmbank procedural math connecting facet v0.12.0 assets straight into Blender 5.2 LTS and game engines.',
+        'Zero-bpy inspection, closed-form five-finger cylindrical sword lock, humanoid 3-rocker feet & vestibulo-ocular head stabilization, Split-Expert local Wan 2.2 A14B capture, and 1,584 B humanoid / 1,052 B 8-leg arachnid .pmbank procedural math connecting facet v0.12.0 assets straight into Blender 5.2 LTS and game engines.',
       features: [
         {
           title: 'Multi-limb, hero, rig-audit & pose-check',
           desc: 'external_rig, rig_audit, and pose_check inspect and stress-test multi-limb creatures, 30-phalange heroes, and socket assets via live LBS FK with BIN SHA-256 immutability and zero NaN matrices.',
         },
         {
-          title: 'Closed-form 5-finger grasp & 10-finger 2H lock',
-          desc: 'grasp.py and grasp_gltf.py enforce 6 mm double-wall hand skinning, bounded zero-twist two-bone IK, and cylindrical phalanx wrapping (654/654 exact 2H HEMA frames, 0.0005 mm Blender pommel lock).',
+          title: 'Closed-form 5-finger grasp & 3-rocker feet',
+          desc: 'grasp.py enforces 6 mm double-wall hand skinning and cylindrical phalanx wrapping (654/654 exact 2H HEMA frames, 0.0005 mm pommel lock), while foot_head_stabilizer.py compiles 3-rocker boots and damps monocular head jitter.',
         },
         {
-          title: 'Hybrid mocap, video-lift & 1,584 B .pmbank math',
-          desc: 'mocap_glb_retarget.py and so3_flow_and_inertializer.py retarget shared 65-bone UE5 mocap and local SOMA77 video lifts into 60 Hz GLBs and distill cyclic walks into CRC32-verified 1,584 B Troje K=8 FP16 .pmbank math (0.13 deg rot / 2.02 mm ankle RMSE, zero neural network at runtime).',
+          title: 'Wan 2.2 local mocap, Review Desk & .pmbank math',
+          desc: 'wan22_local_driver.py emits Split-Expert Wan 2.2 A14B graphs (4n+1 frames), mocap_quality_gate.py and arachnid_mocap.py distill multi-cycle humanoid (1,584 B) and 8-leg arachnid (1,052 B, 6-gate radial IK) .pmbank files, and review_desk.py serves localhost MP4 review.',
         },
       ],
     },
@@ -144,7 +144,7 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'Health & feature passes',
-          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag); v0.6.0 (2026-12-04) folds post-v0.5.0 shot diagnostics, structured CONDITIONAL rulings, upload/route dispatchers, a 16-wave Stages A–D health pass (207 findings fixed), and 15 Law-8 features (8,602 passing tests, identical under -O); v0.6.1 (2026-12-08) added Python/Atheris fuzz/ harnesses and OpenSSF Scorecard (#17830); v0.6.2 (2026-12-19) adds cross-platform curl resolution, stdlib verify.py, GOVERNANCE.md / CODE_OF_CONDUCT.md, 80% CI coverage ratchet, and front-door parity tests (8,631 passed, 78 skipped, 83.01% line coverage); v0.7.0 (2026-12-19) adds external multi-limb GLB rig ingestion (external_rig) and C1 creature motion arcs (creature_arc) (8,591 passed / 132 skipped in Linux CI, 83.15% line coverage); v0.8.0 (2026-12-20) adds exotic subtypes, 30-phalange/face/morph inspection, socket-asset support, BIN SHA-256 guards, and four C1 exotic/ship presets (8,615 passed / 132 skipped in Linux CI, 83.23% line coverage; 1,117 passed / 8 skipped under -O)',
+          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag); v0.6.0 (2026-12-04) folds post-v0.5.0 shot diagnostics, structured CONDITIONAL rulings, upload/route dispatchers, a 16-wave Stages A–D health pass (207 findings fixed), and 15 Law-8 features (8,602 passing tests, identical under -O); v0.6.1 (2026-12-08) added Python/Atheris fuzz/ harnesses and OpenSSF Scorecard (#17830); v0.6.2 (2026-12-19) adds cross-platform curl resolution, stdlib verify.py, GOVERNANCE.md / CODE_OF_CONDUCT.md, 80% CI coverage ratchet, and front-door parity tests (8,631 passed, 78 skipped, 83.01% line coverage); v0.7.0–v0.8.0 (2026-12-19 → 12-20) added external multi-limb GLB rig ingestion and C1 exotic/ship presets; v0.9.0 (2026-12-22) added rig_audit, pose_check, closed-form five-finger weapon grasp, C2 SO(3) flow / 1,584 B .pmbank math, and UE5/SOMA77 video-lift retargeting (96% patch coverage); v0.10.0 (2026-12-23) adds humanoid 3-rocker feet & vestibulo-ocular head stabilization, Gate MOCAP_QUALITY + multi-cycle ensemble distillation, Split-Expert local Wan 2.2 A14B driver, 8-leg arachnid mocap + ARACHNID_PMBANK_v1 (1,052 B) + 6-gate radial claw IK, and the localhost MP4 Review Desk (97% patch coverage across 5 new modules)',
         ],
       ],
     },

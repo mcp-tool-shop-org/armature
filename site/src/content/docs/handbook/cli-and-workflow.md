@@ -1,6 +1,6 @@
 ---
 title: CLI & workflow
-description: Reference for all 11 installed armature CLI commands, npm launcher flags, the staged GLB-to-footage workflow, and shotdiag interpretation.
+description: Reference for all 15 installed armature CLI commands, npm launcher flags, the staged GLB-to-footage workflow, and shotdiag interpretation.
 sidebar:
   order: 3.5
 ---
@@ -9,13 +9,13 @@ armature's installable surface is `armature_core` (on PyPI as `armature-studio`,
 
 The deliverable across the whole workflow is **shot footage** — film, cutscenes, character performance, or any shot image-to-video can produce from a staged GLB scene. A game is one consumer of that footage, never the boundary.
 
-## Installed CLI commands (11 subcommands)
+## Installed CLI commands (15 subcommands)
 
 Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) contract: exit `0` (`<PREFIX>_OK {json}` or raw JSON under `--json`), exit `2` on a deliberate refusal (`<PREFIX>_HALT {json}` with `evidence.clause`), and exit `1` on an unhandled crash or broken install (`check`).
 
 ### 1. `armature check [--json]`
 
-Imports every module listed in `armature_core.cli.SURFACE` (49 modules; `cli` itself is the 50th module in `armature_core`, adding `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, `mocap_retarget`, and companions in v0.9.0) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
+Imports every module listed in `armature_core.cli.SURFACE` (54 modules; `cli` itself is the 55th module in `armature_core`, adding `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk` in v0.10.0 alongside v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
 
 - `blender_scene` is reported as `needs-blender` outside Blender (expected).
 - Any missing module or unresolved function-local dependency prints `UNRESOLVED: ...` and exits `1`. This is a non-gate probe (it does not emit `CHECK_OK` or `CHECK_HALT`).
@@ -23,7 +23,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (49 modules; `cli` it
 
 ```json
 {
-  "version": "0.9.0",
+  "version": "0.10.0",
   "modules": {"gates": "ok", "blender_scene": "needs-blender"},
   "module_rows": [
     {"module": "gates", "status": "ok", "error": null, "message": null, "missing_root": null}
@@ -34,7 +34,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (49 modules; `cli` it
 
 ### 2. `armature modules [--json]`
 
-Lists all 49 `SURFACE` modules in `armature_core` and what each one owns.
+Lists all 54 `SURFACE` modules in `armature_core` and what each one owns.
 
 - `--json` returns an array of `{"module": "<name>", "purpose": "<summary>", "gates": ["<GATE_ID>", ...]}` objects derived from the `GateFailure` subclasses each module exposes.
 
@@ -133,6 +133,30 @@ Offline inspection of `route_gates` licence rules, generator envelopes, and grap
 | `profiles` | `[--json]` | `gates.GENERATOR_PROFILES` (`dim_divisor`, `frame_form`, `max_frames`), `route_gates.PROFILE_FAMILY` / `GENERATOR_RULES`, and `HOSTED_TIER_RULES` (`resolutions`, `ratios`, `duration_s`). |
 | `rulings` | `[--advisory-only] [--as-of YYYY-MM-DD] [--json]` | `RULED_COMPONENTS` and `GATED_WEIGHT_FAMILIES` with 90-day `LICENCE_ADVISORY_DAYS` aging status. |
 | `attribution <graph>` | `[--json]` | Builds `attribution_entry_for(k)` payloads for `conditional_component_keys(graph)` without auto-crediting `verify`. |
+
+### 12. `armature review [--desk DIR] [--check | --export-md] [options]`
+
+Validates or serves a localhost-only MP4 Review Desk (`armature_core.review_desk`, `REVIEW_OK` / `REVIEW_HALT`):
+
+- `--desk DIR`: directory containing `catalog.json`, clip media files, and `review_ledger.json` / `review_events.jsonl`.
+- `--check`: non-blocking validation of `catalog.json`, media file presence, and verdict counts (`PASS`, `POLISH`, `FAIL`, `REASSIGN`, `UNJUDGED`).
+- `--export-md [--include-unjudged] [--out PATH]`: non-blocking Markdown ledger summary export.
+- `--host HOST` (default `127.0.0.1`) / `--port PORT` (default `8792`) / `--title TITLE`: launches the stdlib HTTP Range-streaming review server with path-traversal confinement and atomic ledger persistence.
+
+### 13. `armature arachnid {inspect,verify} <path> [--json]`
+
+Inspects or verifies an `ARACHNID_PMBANK_v1` (`1,052 B` little-endian CRC32 binary) 8-leg creature locomotion bank (`armature_core.arachnid_mocap`, `ARACHNID_OK` / `ARACHNID_HALT`):
+
+- `inspect <path>`: validates magic, `1,052`-byte size, and IEEE CRC32, then prints `L_span_m`, `stride_period_s`, `cadence_hz`, `stride_length_m`, `speed_mps`, `froude_number`, `per_leg_beta` (`L1..L4`, `R1..R4`), and `per_leg_phi`.
+- `verify <path>`: runs strict CRC32 and schema/range validation under Gate `ARACHNID_MOCAP`.
+
+### 14. `armature mocap-gate check <npz_path> [--json]`
+
+Runs **Gate `MOCAP_QUALITY`** (`armature_core.mocap_quality_gate`, `MOCAP_QUALITY_OK` / `MOCAP_QUALITY_HALT`) over a lifted `SOMA77` `.npz` capture to detect single-frame ankle speed/acceleration teleport spikes, hip-travel drops, and contralateral arm-phase inversions ahead of multi-cycle ensemble `.pmbank` distillation.
+
+### 15. `armature wan22 emit-graph [--mode {t2v,i2v,10s}] [--out PATH] [--json]`
+
+Emits validated Watchdog-safe **Split-Expert `Wan 2.2 A14B FP8 + 4-Step LightX2V`** ComfyUI API workflow JSON bundles (`SaveLatent -> POST /free -> LoadLatent + VAEDecodeTiled`) under pure CPython without touching a GPU (`WAN22_OK` / `WAN22_HALT`). Enforces `16`-pixel spatial alignment and `4n + 1` temporal frame counts (`81` / `129` / `161` at `16 fps`), defaults `ModelSamplingSD3` `shift=8.0` for T2V and `shift=5.0` for I2V, and flags that `CFG=1.0` LightX2V ignores negative prompts.
 
 ### npm launcher flags (`@mcptoolshop/armature-studio`)
 

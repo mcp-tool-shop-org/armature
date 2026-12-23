@@ -27,11 +27,14 @@ A test count is not the second bar. A demo reel is not the second bar. Until a s
 and used in a real project, armature is `built`, and the roadmap says so out loud. The studio has
 a name for the failure this prevents: tools that get built and never filled.
 
-At **v0.9.0**, armature is **built** by the first bar's own terms — public, hard gates green
+At **v0.10.0**, armature is **built** by the first bar's own terms — public, hard gates green
 (`shipcheck audit` exit 0), published to PyPI and npm from v0.2.1 onward, 14 experiments closed,
-and 49 `SURFACE` core modules covering rig grading, LBS pose checking, closed-form five-finger
-cylindrical weapon grasp, C2 `SO(3)` flow / `1,584 B` `.pmbank` procedural math, and hybrid UE5 /
-`SOMA77` video-lift retargeting. **`filled` remains open**, and this page keeps saying so out loud.
+and 54 `SURFACE` core modules covering rig grading, LBS pose checking, closed-form five-finger
+cylindrical weapon grasp, humanoid 3-rocker reverse-foot IK & vestibulo-ocular head stabilization,
+Gate `MOCAP_QUALITY` + multi-cycle ensemble distillation, Split-Expert local `Wan 2.2 A14B` workflow
+building, 8-leg arachnid mocap (`1,052 B` `ARACHNID_PMBANK_v1` + 6-gate radial claw IK), localhost MP4
+Review Desk, C2 `SO(3)` flow / `1,584 B` `.pmbank` procedural math, and hybrid UE5 / `SOMA77`
+video-lift retargeting. **`filled` remains open**, and this page keeps saying so out loud.
 
 ## The arc as run — recorded 2026-08-11, after the audit
 
@@ -48,7 +51,7 @@ advances toward the full GLB→video scope — with the same force as its licenc
 current line: the first performer built fresh through facet's route (F01/E33) → the named-bone
 rig (E07) → **the first authored performance of a real character (E08)**.
 
-## The arc as it stands — v0.9.0 (14 experiments closed)
+## The arc as it stands — v0.10.0 (14 experiments closed)
 
 **Fourteen experiments have closed** (E01–E14, with E05 withdrawn un-run on a falsified premise),
 and the toolkit has progressed from **v0.1.0** (2026-08-13, the first marked state of the record,

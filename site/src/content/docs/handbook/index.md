@@ -66,6 +66,7 @@ multi-limb subtypes (`arachnid`, `serpentine`, `multi_arm`, `tentacled`), `30`-p
 `socket_eye_{l,r}` / morph-target inspection, `socket_asset` ships and wearables, `bin_sha256`
 immutability + `0x20` JSON padding guards, and four exotic/ship C1 presets — **8,615 passed /
 132 skipped** in Python `3.13` Linux CI (`83.23%` line coverage; `1,117 passed / 8 skipped` under `-O`).
+**`v0.9.0`–`v0.10.0` (2026-12-22 → 12-23) add closed-form grasp, `$0` local Wan 2.2 mocap, and humanoid/arachnid `.pmbank` canons.** `v0.9.0` landed `rig_audit`, `pose_check`, closed-form five-finger cylindrical weapon grasp (`grasp`, `grasp_gltf`), C2 `SO(3)` flow / `1,584 B` `.pmbank` procedural math, and UE5 / `SOMA77` video-lift retargeting. **`v0.10.0`** adds humanoid 3-rocker reverse-foot IK and vestibulo-ocular head stabilization (`foot_head_stabilizer`), Gate `MOCAP_QUALITY` + multi-cycle ensemble distillation (`mocap_quality_gate`), a pure-stdlib Split-Expert local `Wan 2.2 A14B` driver (`wan22_local_driver`), 8-leg arachnid mocap + `ARACHNID_PMBANK_v1` (`1,052 B`) + 6-gate radial claw IK (`arachnid_mocap`), and the localhost MP4 Review Desk (`review_desk`), expanding the installed CLI to **15 subcommands** over **54 `SURFACE` modules**.
 Not 1.0.0: `filled` is still open.
 
 ## Install
@@ -100,6 +101,10 @@ armature donor check --help
 armature weights --help
 armature shot measure --help
 armature routes --help
+armature review --help
+armature arachnid --help
+armature mocap-gate --help
+armature wan22 --help
 ```
 
 For complete flag schemas, `--json` contracts, and the five-stage GLB-to-footage pipeline across
@@ -113,7 +118,7 @@ where a script on your Python could not import `bpy` at all, and shipping one wo
 promise the package cannot keep. The npm package is a launcher, not a port — a second copy of
 a threshold in a second language is how a threshold drifts.
 
-| Counter | Measured, as of v0.8.0 |
+| Counter | Measured, as of v0.10.0 |
 |---|---|
 | External rigs & arcs (v0.7.0–v0.8.0) | **Gate C3 PASS** on real `facet v0.11.0` GLBs in Blender `5.2.6 LTS`: `lane9` ship (`6/6` `socket_*` flags, `ship_gentle_roll` symmetric `±0.0305385z` C1 wave), `lane10` `39j` arachnid (`arachnid_skitter`, `38` bones matched, `0` NaN, `max_mid_angle_deg: 15.9912`), `lane11` `52j` hero (`30/30` phalanges, `6` morph targets, `idle_breathe`, `0` NaN, `max_mid_angle_deg: 3.85`), `lane12b` `socket_asset`; `BIN` SHA-256 identical and `0x20`-padded |
 | Experiments closed | **14** (one more withdrawn un-run on a falsified premise) — the control arc · rig repair and skeleton approval · **the first painted shot** · the clean-chain baseline · densified driving · the no-control route's instructive hard fail · **the free route's first held world** · **the composed route's identity verdict** (E13, its whole dispatch–halt–repair–run arc inside one date) · **the LoRA scene-lever priced live** (E14 — the character holds on `technically_color`, fails on the photo-real pair; zero partner credits) |
