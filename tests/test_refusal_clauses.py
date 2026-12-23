@@ -329,6 +329,9 @@ RECORDED_POPULATION = frozenset({
     "ABClipError", "ResampleArgError", "SeedRegistrationError", "SpendCeiling",
     "ArcDidNotSurvive",
     "MeasureWeightGate", "ShotDiagError", "ClipMeasureError",
+    # v0.10.0 Sprint 88+89 canon: five new core family classes, each with >= 2 raise sites.
+    "FootHeadStabilizerError", "GateArachnidMocap", "GateMocapQuality",
+    "ReviewDeskError", "Wan22DriverError",
     # WAVE 22 (instruments-measure) — MEASURED in the w22-instruments-measure worktree,
     # not carried. Two classes cross the two-site threshold as F-e40749e9's fix lands:
     #   `make_pick_sheet.PickSheetError` — recorded as deliberately single-site in wave 16
@@ -685,7 +688,8 @@ def test_the_policed_population_is_derived_from_the_tree_and_has_not_grown_silen
     # Shot diagnostics (2026-11-11): 134 -> 136 — MeasureWeightGate + ShotDiagError.
     # Five-finger grasp: 139 -> 140 (GraspError has solver and writer raise sites).
     # v0.9.0 rig_audit: 140 -> 141 (RigAuditError has two refusal sites in rig_audit.py).
-    assert len(POLICED) == 141, sorted(POLICED)
+    # v0.10.0 Sprint 88+89 canon: 141 -> 146 (+5 new core classes, each with >= 2 raise sites).
+    assert len(POLICED) == 146, sorted(POLICED)
     assert POLICED == set(RECORDED_POPULATION), {
         "appeared": sorted(POLICED - RECORDED_POPULATION),
         "vanished": sorted(RECORDED_POPULATION - POLICED),
@@ -1095,7 +1099,8 @@ def test_every_family_class_under_tools_is_policed_one_site_or_named_as_raised_b
     # Shot diagnostics (2026-11-11): 152 -> 154 — MeasureWeightGate + ShotDiagError.
     # Five-finger grasp: 157 -> 159 (GraspError + GateGrip).
     # v0.9.0 rig_audit: 159 -> 160 (RigAuditError).
-    assert len(defined) == 160, len(defined)
+    # v0.10.0 Sprint 88+89 canon: 160 -> 165 (+5 new core family classes).
+    assert len(defined) == 165, len(defined)
 
     zero = {n for n in defined if not RAISE_SITES.get(n)}
     one = {n for n in defined if len(RAISE_SITES.get(n, ())) == 1}
@@ -3003,17 +3008,24 @@ RECORDED_CLAUSES = [
 
 # Round-2 real-asset certification adds twelve measured production refusal words.
 # v0.9.0 rig_audit + mocap_retarget adds ten measured refusal clause words.
+# v0.10.0 Sprint 88+89 canon adds twenty-three measured refusal clause words.
 RECORDED_CLAUSES = sorted(RECORDED_CLAUSES + [
-    'arachnid_claw_unreachable', 'claw_mesh_contact_missing',
-    'clearance_empty_population', 'empty_paths', 'invalid_max_influences',
-    'mocap_angle_non_finite', 'mocap_degenerate_direction',
-    'mocap_horizon_empty_frames', 'mocap_licence_non_commercial',
-    'mocap_licence_row_empty', 'mocap_mat3_invalid',
-    'mocap_vec3_bad_shape', 'mocap_vec3_non_finite', 'palm_basis_missing',
-    'pmbank85_4_non_finite', 'pmbank85_4_schema',
+    'arachnid_claw_unreachable', 'arachnid_ik_gate_failed', 'arachnid_leg_count',
+    'arachnid_pmbank_crc', 'arachnid_pmbank_magic', 'arachnid_pmbank_non_finite',
+    'arachnid_pmbank_truncated', 'arachnid_video_short', 'claw_mesh_contact_missing',
+    'clearance_empty_population', 'empty_paths', 'foot_joints_missing',
+    'foot_mesh_missing', 'foot_rocker_spec_missing', 'head_stabilization_out_of_range',
+    'invalid_max_influences', 'mocap_angle_non_finite', 'mocap_degenerate_direction',
+    'mocap_horizon_empty_frames', 'mocap_input_unreadable', 'mocap_licence_non_commercial',
+    'mocap_licence_row_empty', 'mocap_mat3_invalid', 'mocap_no_valid_cycles',
+    'mocap_quality_failed', 'mocap_vec3_bad_shape', 'mocap_vec3_non_finite',
+    'palm_basis_missing', 'pmbank85_4_non_finite', 'pmbank85_4_schema',
     'pouch_mask_over_census', 'production_input_missing',
-    'real_asset_certification_failed', 'serialized_clip_missing',
-    'serialized_linear_keys', 'serialized_time_mismatch',
+    'real_asset_certification_failed', 'review_desk_dir_missing',
+    'review_invalid_catalog', 'review_invalid_verdict', 'review_path_traversal',
+    'serialized_clip_missing', 'serialized_linear_keys', 'serialized_time_mismatch',
+    'wan22_comfy_error', 'wan22_ffmpeg_missing', 'wan22_invalid_frame_spec',
+    'wan22_invalid_mode', 'wan22_missing_start_image',
 ])
 
 #: MEASURED 2026-09-05: the clause words no fixture under `tests/` names. A

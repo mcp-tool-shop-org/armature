@@ -839,53 +839,53 @@
             {
               "in": "inspectPinnedPath",
               "kind": "catch",
-              "line": 108
+              "line": 112
             },
             {
               "in": "launcherVersion",
               "kind": "catch",
-              "line": 140
+              "line": 144
             },
             {
               "kind": "throw",
-              "line": 841
+              "line": 845
             },
             {
               "kind": "throw",
-              "line": 847
+              "line": 851
             },
             {
               "kind": "throw",
-              "line": 850
+              "line": 854
             },
             {
               "kind": "throw",
-              "line": 856
+              "line": 860
             },
             {
               "kind": "throw",
-              "line": 861
+              "line": 865
             },
             {
               "kind": "throw",
-              "line": 869
+              "line": 873
             },
             {
               "kind": "catch",
-              "line": 874
+              "line": 878
             },
             {
               "in": "onSig",
               "kind": "catch",
-              "line": 1079
+              "line": 1083
             }
           ],
-          "hash": "5a9d762d8e597116017e31519935d6e0a05f6266bd8c87a4940a63711e23aa34",
+          "hash": "57673935f39089446f1d2ead3bd204f8891697ae543e68ca1fb3557c835f968f",
           "path": "npm/bin/armature.mjs",
           "sequences": []
         },
         {
-          "hash": "b188c239b7856c36c2e5d23595cd67a0406cbf61e1528d4fd36dc46d89719d9c",
+          "hash": "0220d652ca25003369722d86ad949f1ed81c7d51db5c55c9dd4f611eaa301665",
           "path": "npm/package.json"
         }
       ],
@@ -923,7 +923,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "6a991f78eda01818edddaf4c23599ba890fc12eea01b0082583cc3be4513eb02",
+          "hash": "6f5fe7ac59652c2130fded35ce8b8b4a26036cb01041d21f944ba0e3afc75e2c",
           "path": "CHANGELOG.md"
         },
         {
@@ -967,7 +967,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "37cf468f17d75d5a7fd75679e3e5e18a13f334399169efd7074587785a816912",
+          "hash": "dd4b3926cb32a1499cfe37f35c7977ca02e500ea11522ce21ca3e4e9152fcb00",
           "path": "README.md"
         },
         {
@@ -975,7 +975,7 @@
           "path": "README.pt-BR.md"
         },
         {
-          "hash": "32e47f051fa03a4effa379c863e9e0c6fb33af8354ffe94a0f794478e4a47ab8",
+          "hash": "3720c2314d7cb35e1c2254095a2820917b0b242295418e5a512da4175a60d91f",
           "path": "README.pypi.md"
         },
         {
@@ -987,15 +987,15 @@
           "path": "SCORECARD.md"
         },
         {
-          "hash": "df830ed9064ef8e6a07400cd75fab7088e0cb3b56cc8e833c7fb12f68084ba8e",
+          "hash": "43c219424c4c104b8d922e4cd42a2062b62f6c2808cb0ae3056b5940bdf8a628",
           "path": "SECURITY.md"
         },
         {
-          "hash": "e9cc8e4bf8b1e2afe7ff0cbed1a8beee5caf04f009f5b6b417a9d9dd93a83f80",
+          "hash": "fc4b0f7876aba73d4b84a4d3d8b98e02328875768fd97a1ef1a0c533831ef53e",
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "fc82d778b311fe629af6c5b5e005bf7bf9bf453412573dc835f88b669604d6d0",
+          "hash": "66af5bea4794bb198b9b1128f14f4d79c1ace7e511f6ef08332e2410be0e788f",
           "path": "pyproject.toml"
         },
         {
@@ -1371,7 +1371,7 @@
           "exports": [
             "withBase"
           ],
-          "hash": "f0b3431973fa836c8a0783d91148c17389d77d8918402f7c1147aa8ef9143755",
+          "hash": "d8762581f6cba313b17c5c28b1cdc68967c91f0187b9a44139e938c158523017",
           "importNames": [
             {
               "form": "import",
@@ -7389,6 +7389,26 @@
             "tools/gate_saved_graph.py"
           ],
           "path": "tests/test_api_fixture_bank.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "test_anatomical_leg_map_sorts_by_side_and_z_and_refuses_wrong_count",
+            "test_arachnid_pmbank_codec_roundtrip_and_all_validation_gates",
+            "test_cli_arachnid_inspect_and_verify",
+            "test_overhead_tracker_distiller_and_short_video_gate",
+            "test_six_gate_radial_claw_ik_synthesis_and_negative_gate_refusals"
+          ],
+          "hash": "e6c5e04644c7027bfffdaa53a368b6ecfa5a7d5b0292d3982eeae3aee84dd7f9",
+          "importsFiles": [
+            "tests/conftest.py",
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/arachnid_mocap.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/errors.py"
+          ],
+          "path": "tests/test_arachnid_mocap.py",
           "pytestStyle": true,
           "testFramework": "pytest"
         },
@@ -15376,7 +15396,7 @@
             "test_the_population_pin_and_the_one_evidence_judge_count_the_same_sites",
             "test_the_two_dual_based_andons_are_both_kinds_of_refusal_at_once"
           ],
-          "hash": "ae33bca9fa4d515d824031d56c92788103d0b32cc680c3aded1f41cb49240aad",
+          "hash": "70d308018e07da1e5c70c23031fe129c3c69c26817771b322de287486f24e27a",
           "importOrder": [
             "tests/conftest.py",
             "tests/blender_stub.py",
@@ -16647,6 +16667,25 @@
         },
         {
           "exports": [
+            "test_compile_clean_3rocker_feet_welds_seams_measures_landmarks_and_validates_errors",
+            "test_unlocked_3rocker_retarget_and_pmbank_synthesis_walk_run_and_cross_rig",
+            "test_vestibulo_ocular_head_stabilization_attenuates_wobble_and_validates_range"
+          ],
+          "hash": "8c165edd8c6a088968deb7b9e5b8b7440b3cd643773f76c1cac420d3103a8209",
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/foot_head_stabilizer.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
+            "tools/armature_core/sprint86_pose_compiler.py"
+          ],
+          "path": "tests/test_foot_head_stabilizer.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
             "test_a_bigger_height_fraction_needs_a_closer_camera",
             "test_a_character_facing_minus_y_walks_screen_right_at_azimuth_205",
             "test_a_non_finite_composition_fraction_refuses_rather_than_returning_a_record",
@@ -17400,7 +17439,7 @@
             "test_wan_fun_control_profile_exists_and_binds_the_same_constraints",
             "test_wan_fun_control_rejects_the_same_near_misses_as_vace"
           ],
-          "hash": "1935d958df49575e0f8f36b15e38fc8d44c7d614967aaf431af56425c1942a8b",
+          "hash": "048dd5a2476dfac763321221648de37b8ec85118e742fd3bd2a92be803c8d91c",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -24579,6 +24618,42 @@
         },
         {
           "exports": [
+            "test_cli_mocap_gate_subcommand_ok_json_and_halt",
+            "test_gate_mocap_quality_registered_and_catches_all_four_failure_modes",
+            "test_multicycle_ensemble_distiller_averages_clean_cycles_and_rejects_glitched",
+            "test_ue5_optical_ensemble_distiller_happy_path_and_no_cycles_refusal"
+          ],
+          "hash": "76e27c92b79abc3d39088f47c2f01037521f2e36aa0dbb4e199769ad5121daa1",
+          "importOrder": [
+            "tests/conftest.py",
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/foot_head_stabilizer.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/mocap_quality_gate.py",
+            "tools/armature_core/sprint86_pose_compiler.py",
+            "tools/armature_core/errors.py",
+            "tests/test_foot_head_stabilizer.py"
+          ],
+          "importsFiles": [
+            "tests/conftest.py",
+            "tests/test_foot_head_stabilizer.py",
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/foot_head_stabilizer.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/mocap_quality_gate.py",
+            "tools/armature_core/sprint86_pose_compiler.py"
+          ],
+          "path": "tests/test_mocap_quality_gate.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
             "test_all_remaining_mocap_retarget_refusal_clauses",
             "test_chord_compensated_leg_retarget_eliminates_cmu_20deg_astance_scissoring",
             "test_cmu_starter_catalog_is_100_pct_commercially_permissive",
@@ -25672,6 +25747,7 @@
             "tests/test_amend_w6_andons.py",
             "tests/test_amend_w8_core_gates.py",
             "tests/test_api_fixture_bank.py",
+            "tests/test_arachnid_mocap.py",
             "tests/test_assembly.py",
             "tests/test_binding.py",
             "tests/test_blender_conventions.py",
@@ -25714,6 +25790,7 @@
             "tests/test_fit_reference.py",
             "tests/test_floor_material.py",
             "tests/test_font_resolution.py",
+            "tests/test_foot_head_stabilizer.py",
             "tests/test_framing.py",
             "tests/test_front_door_parity.py",
             "tests/test_fuzz_corpus.py",
@@ -25789,6 +25866,7 @@
             "tests/test_measure_tracking.py",
             "tests/test_measure_weight_gate.py",
             "tests/test_mocap_glb_retarget_and_omni_lift.py",
+            "tests/test_mocap_quality_gate.py",
             "tests/test_mocap_retarget.py",
             "tests/test_ok_payload_adoption.py",
             "tests/test_openpose_convention.py",
@@ -25814,6 +25892,7 @@
             "tests/test_render_visibility.py",
             "tests/test_resample.py",
             "tests/test_retopo_and_bake.py",
+            "tests/test_review_desk.py",
             "tests/test_rig_audit_v09.py",
             "tests/test_rig_character_dispatch.py",
             "tests/test_rig_gates.py",
@@ -25853,9 +25932,11 @@
             "tests/test_w_instruments_stage_d.py",
             "tests/test_w_instruments_v060.py",
             "tests/test_walk.py",
+            "tests/test_wan22_local_driver.py",
             "tools/analyze_p3.py",
             "tools/armature_core/__init__.py",
             "tools/armature_core/aapose.py",
+            "tools/armature_core/arachnid_mocap.py",
             "tools/armature_core/assembly.py",
             "tools/armature_core/binding.py",
             "tools/armature_core/blender_scene.py",
@@ -25869,6 +25950,7 @@
             "tools/armature_core/donor_gate.py",
             "tools/armature_core/errors.py",
             "tools/armature_core/external_rig.py",
+            "tools/armature_core/foot_head_stabilizer.py",
             "tools/armature_core/framing.py",
             "tools/armature_core/gate_gait_naturalness.py",
             "tools/armature_core/gate_smoothness_sparc_ldlj.py",
@@ -25884,6 +25966,7 @@
             "tools/armature_core/measure_weights.py",
             "tools/armature_core/mesh_extremity_gate.py",
             "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/mocap_quality_gate.py",
             "tools/armature_core/mocap_retarget.py",
             "tools/armature_core/openpose.py",
             "tools/armature_core/parts.py",
@@ -25893,6 +25976,7 @@
             "tools/armature_core/production_round2.py",
             "tools/armature_core/production_round2_driver.py",
             "tools/armature_core/resample.py",
+            "tools/armature_core/review_desk.py",
             "tools/armature_core/rig_audit.py",
             "tools/armature_core/rig_gates.py",
             "tools/armature_core/route_gates.py",
@@ -25905,6 +25989,7 @@
             "tools/armature_core/subject.py",
             "tools/armature_core/turnaround.py",
             "tools/armature_core/walk.py",
+            "tools/armature_core/wan22_local_driver.py",
             "tools/armature_index.py",
             "tools/author_walk.py",
             "tools/build_animate_payload.py",
@@ -26532,7 +26617,7 @@
             "test_the_policed_population_is_large_enough_for_the_census_to_mean_something",
             "test_two_policed_classes_do_not_descend_from_the_repo_root_error"
           ],
-          "hash": "f018d7f7a9ed17c099839bd196b74c36fd27ccce4a087ed18480d1e8670d6011",
+          "hash": "0d516117a3fd34ad00298aad90ac8b5d3ea686df52c8046aa9c23a8f91bcb14b",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/make_ab_clip.py",
@@ -27448,6 +27533,23 @@
             "tools/stage_render.py"
           ],
           "path": "tests/test_retopo_and_bake.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "test_cli_review_check_and_export_md",
+            "test_review_desk_catalog_atomic_ledger_exports_and_refusals",
+            "test_review_desk_live_localhost_http_range_post_and_security"
+          ],
+          "hash": "2587528c0d4658cafacbf561524c62a622c70e754cdb93d7b7b82395ece59143",
+          "importsFiles": [
+            "tests/conftest.py",
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/review_desk.py"
+          ],
+          "path": "tests/test_review_desk.py",
           "pytestStyle": true,
           "testFramework": "pytest"
         },
@@ -29984,6 +30086,25 @@
           "path": "tests/test_walk.py",
           "pytestStyle": true,
           "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "test_cli_wan22_emit_graph_subcommand",
+            "test_frame_spec_validation_enforces_16px_and_4n_plus_1_bounds",
+            "test_graph_builders_and_emit_bundle_defaults_t2v_shift8_and_i2v_shift5",
+            "test_http_json_and_encode_frames_to_mp4",
+            "test_split_expert_driver_mock_http_t2v_i2v_10s_and_error_handling"
+          ],
+          "hash": "4dfe46826edc7228ab2f70c8469994d1fcd586a342bc93b2f814d47f23a1e211",
+          "importsFiles": [
+            "tests/conftest.py",
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/wan22_local_driver.py"
+          ],
+          "path": "tests/test_wan22_local_driver.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
         }
       ],
       "globs": [
@@ -30020,7 +30141,7 @@
       "dynamicReads": 60,
       "dynamicSpawns": 0,
       "dynamicSpawnsInTests": 0,
-      "dynamicWrites": 113,
+      "dynamicWrites": 114,
       "entryPoints": [
         "tools/armature_core/cli.py"
       ],
@@ -30325,6 +30446,87 @@
             "tools/armature_core/parts.py"
           ],
           "path": "tools/armature_core/aapose.py"
+        },
+        {
+          "exports": [
+            "anatomical_leg_map",
+            "apply_homography",
+            "distill_arachnid_pmbank",
+            "extract_body_and_8legs_frame",
+            "fit_ground_homography",
+            "inspect_arachnid_pmbank",
+            "pack_arachnid_pmbank",
+            "segment_spider_mask",
+            "synthesize_arachnid_from_pmbank",
+            "track_spider_overhead_video",
+            "unpack_arachnid_pmbank",
+            "verify_arachnid_ik_gates"
+          ],
+          "failurePaths": [
+            {
+              "in": "anatomical_leg_map",
+              "kind": "raise",
+              "line": 77
+            },
+            {
+              "in": "pack_arachnid_pmbank",
+              "kind": "raise",
+              "line": 129
+            },
+            {
+              "in": "unpack_arachnid_pmbank",
+              "kind": "raise",
+              "line": 153
+            },
+            {
+              "in": "unpack_arachnid_pmbank",
+              "kind": "raise",
+              "line": 163
+            },
+            {
+              "in": "unpack_arachnid_pmbank",
+              "kind": "raise",
+              "line": 177
+            },
+            {
+              "in": "unpack_arachnid_pmbank",
+              "kind": "raise",
+              "line": 208
+            },
+            {
+              "in": "inspect_arachnid_pmbank",
+              "kind": "raise",
+              "line": 240
+            },
+            {
+              "in": "track_spider_overhead_video",
+              "kind": "raise",
+              "line": 508
+            },
+            {
+              "in": "verify_arachnid_ik_gates",
+              "kind": "raise",
+              "line": 991
+            }
+          ],
+          "hash": "d2e2fda0eff50aae36d4e2fd4422c038fe622e8734261776f21f86e83cefdea4",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/grasp.py",
+            "tools/armature_core/production_round2.py",
+            "tools/armature_core/sprint86_pose_compiler.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/grasp.py",
+            "tools/armature_core/production_round2.py",
+            "tools/armature_core/sprint86_pose_compiler.py"
+          ],
+          "path": "tools/armature_core/arachnid_mocap.py"
         },
         {
           "exports": [
@@ -31250,47 +31452,51 @@
             {
               "in": "_version",
               "kind": "except",
-              "line": 984
+              "line": 1140
             },
             {
               "in": "_gates_carried",
               "kind": "except",
-              "line": 1004
+              "line": 1160
             },
             {
               "in": "_gates_carried",
               "kind": "except",
-              "line": 1013
+              "line": 1169
             },
             {
               "in": "_function_local_dependencies",
               "kind": "except",
-              "line": 1114
+              "line": 1270
             },
             {
               "in": "_resolvable",
               "kind": "except",
-              "line": 1132
+              "line": 1288
             },
             {
               "in": "_probe",
               "kind": "except",
-              "line": 1177
+              "line": 1333
             }
           ],
-          "hash": "a61c9a2b45d7346fc261ab7535eb7d6419718f124c9d6105acb8f5e0d557752d",
+          "hash": "08a486985ea3863658c5f712913ba41d890b001416fa9b4811c230500472abb5",
           "importsFiles": [
             "tools/armature_core/__init__.py",
+            "tools/armature_core/arachnid_mocap.py",
             "tools/armature_core/canon.py",
             "tools/armature_core/canon_census.py",
             "tools/armature_core/donor_gate.py",
             "tools/armature_core/errors.py",
             "tools/armature_core/gates.py",
             "tools/armature_core/measure_weights.py",
+            "tools/armature_core/mocap_quality_gate.py",
             "tools/armature_core/parts.py",
+            "tools/armature_core/review_desk.py",
             "tools/armature_core/route_gates.py",
             "tools/armature_core/shotdiag.py",
-            "tools/armature_core/shotspec.py"
+            "tools/armature_core/shotspec.py",
+            "tools/armature_core/wan22_local_driver.py"
           ],
           "path": "tools/armature_core/cli.py",
           "sequences": [
@@ -31526,7 +31732,7 @@
             {
               "calls": [
                 {
-                  "line": 1022,
+                  "line": 1178,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31543,7 +31749,7 @@
             {
               "calls": [
                 {
-                  "line": 1022,
+                  "line": 1178,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31885,7 +32091,90 @@
             {
               "calls": [
                 {
-                  "line": 1022,
+                  "branch": "args.check",
+                  "line": 876,
+                  "name": "validate_catalog",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                },
+                {
+                  "branch": "args.export_md",
+                  "line": 884,
+                  "name": "export_ledger_markdown",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                },
+                {
+                  "line": 911,
+                  "name": "start_review_desk",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_cmd_review"
+            },
+            {
+              "calls": [
+                {
+                  "line": 930,
+                  "name": "inspect_arachnid_pmbank",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_cmd_arachnid_inspect"
+            },
+            {
+              "calls": [
+                {
+                  "line": 949,
+                  "name": "audit_soma77_mocap_quality",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                },
+                {
+                  "line": 958,
+                  "name": "gate_mocap_quality",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_cmd_mocap_gate_check"
+            },
+            {
+              "calls": [
+                {
+                  "line": 983,
+                  "name": "emit_split_expert_bundle",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_cmd_wan22_emit_graph"
+            },
+            {
+              "calls": [
+                {
+                  "line": 1178,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31901,21 +32190,21 @@
             {
               "calls": [
                 {
-                  "line": 1298,
+                  "line": 1454,
                   "name": "add_spend_flags",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 1334,
+                  "line": 1490,
                   "name": "known_hosted_tiers",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
                   }
                 },
                 {
-                  "line": 1337,
+                  "line": 1493,
                   "name": "items",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
@@ -31923,7 +32212,7 @@
                 },
                 {
                   "branch": "a.cmd == \"modules\"",
-                  "line": 1022,
+                  "line": 1178,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -32393,20 +32682,20 @@
             {
               "in": "_bind_reexports",
               "kind": "except",
-              "line": 358
+              "line": 360
             },
             {
               "in": "refresh_gate_by_id",
               "kind": "except",
-              "line": 402
+              "line": 404
             },
             {
               "in": "__getattr__",
               "kind": "raise",
-              "line": 415
+              "line": 417
             }
           ],
-          "hash": "14986e37d2822820a0ea520aad279abd0984c650f313c928c08522eda8fdc442",
+          "hash": "3a979283748066549fe7534cdc4487c00e478225b4232419e72622949f257c5f",
           "path": "tools/armature_core/errors.py",
           "sequences": []
         },
@@ -32550,6 +32839,66 @@
             "tools/armature_core/sitelist.py"
           ],
           "path": "tools/armature_core/external_rig.py"
+        },
+        {
+          "exports": [
+            "apply_sprint_safe_coat_drape_world",
+            "apply_vestibulo_ocular_head_stabilization",
+            "build_arm_bind_alignment",
+            "compile_clean_3rocker_feet",
+            "retarget_soma77_unlocked_3rocker",
+            "synthesize_pmbank_3rocker"
+          ],
+          "failurePaths": [
+            {
+              "in": "compile_clean_3rocker_feet",
+              "kind": "raise",
+              "line": 290
+            },
+            {
+              "in": "compile_clean_3rocker_feet",
+              "kind": "raise",
+              "line": 306
+            },
+            {
+              "in": "compile_clean_3rocker_feet",
+              "kind": "raise",
+              "line": 354
+            },
+            {
+              "in": "apply_vestibulo_ocular_head_stabilization",
+              "kind": "raise",
+              "line": 535
+            },
+            {
+              "in": "synthesize_pmbank_3rocker",
+              "kind": "raise",
+              "line": 777
+            },
+            {
+              "in": "synthesize_pmbank_3rocker",
+              "kind": "except",
+              "line": 1120
+            }
+          ],
+          "hash": "0585685184085ec4520cd4eb185d498ec763225c2047141ec8dc833faeda4ea7",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/grasp.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/grasp.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/so3_flow_and_inertializer.py"
+          ],
+          "path": "tools/armature_core/foot_head_stabilizer.py"
         },
         {
           "entry": "load_pinned_camera",
@@ -34788,6 +35137,92 @@
         },
         {
           "exports": [
+            "audit_soma77_mocap_quality",
+            "distill_multicycle_ensemble_pmbank",
+            "distill_ue5_optical_ensemble_pmbank",
+            "gate_mocap_quality"
+          ],
+          "failurePaths": [
+            {
+              "in": "audit_soma77_mocap_quality",
+              "kind": "raise",
+              "line": 76
+            },
+            {
+              "in": "audit_soma77_mocap_quality",
+              "kind": "except",
+              "line": 87
+            },
+            {
+              "in": "audit_soma77_mocap_quality",
+              "kind": "except",
+              "line": 90
+            },
+            {
+              "in": "audit_soma77_mocap_quality",
+              "kind": "raise",
+              "line": 91
+            },
+            {
+              "in": "audit_soma77_mocap_quality",
+              "kind": "raise",
+              "line": 105
+            },
+            {
+              "in": "audit_soma77_mocap_quality",
+              "kind": "raise",
+              "line": 120
+            },
+            {
+              "in": "audit_soma77_mocap_quality",
+              "kind": "raise",
+              "line": 132
+            },
+            {
+              "in": "audit_soma77_mocap_quality",
+              "kind": "raise",
+              "line": 147
+            },
+            {
+              "in": "gate_mocap_quality",
+              "kind": "raise",
+              "line": 264
+            },
+            {
+              "in": "distill_multicycle_ensemble_pmbank",
+              "kind": "raise",
+              "line": 507
+            },
+            {
+              "in": "distill_multicycle_ensemble_pmbank",
+              "kind": "raise",
+              "line": 578
+            },
+            {
+              "in": "distill_ue5_optical_ensemble_pmbank",
+              "kind": "raise",
+              "line": 734
+            }
+          ],
+          "hash": "17b82e0947da3f9711873a2c0c885a7225381f036af86c81611458cdec6a2479",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/foot_head_stabilizer.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/foot_head_stabilizer.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/so3_flow_and_inertializer.py"
+          ],
+          "path": "tools/armature_core/mocap_quality_gate.py"
+        },
+        {
+          "exports": [
             "axis_angle_mat3",
             "conjugate_basis_to_world",
             "normalize_vec3",
@@ -36052,6 +36487,111 @@
             "tools/armature_core/parts.py"
           ],
           "path": "tools/armature_core/resample.py"
+        },
+        {
+          "exports": [
+            "build_review_handler",
+            "export_ledger_csv",
+            "export_ledger_markdown",
+            "load_catalog",
+            "load_ledger",
+            "render_html_page",
+            "save_review",
+            "start_review_desk",
+            "validate_catalog"
+          ],
+          "failurePaths": [
+            {
+              "in": "_resolve_contained_media",
+              "kind": "raise",
+              "line": 64
+            },
+            {
+              "in": "load_catalog",
+              "kind": "except",
+              "line": 83
+            },
+            {
+              "in": "load_catalog",
+              "kind": "raise",
+              "line": 84
+            },
+            {
+              "in": "load_catalog",
+              "kind": "raise",
+              "line": 95
+            },
+            {
+              "in": "load_ledger",
+              "kind": "except",
+              "line": 114
+            },
+            {
+              "in": "load_ledger",
+              "kind": "raise",
+              "line": 115
+            },
+            {
+              "in": "load_ledger",
+              "kind": "raise",
+              "line": 126
+            },
+            {
+              "in": "validate_catalog",
+              "kind": "raise",
+              "line": 142
+            },
+            {
+              "in": "validate_catalog",
+              "kind": "raise",
+              "line": 159
+            },
+            {
+              "in": "validate_catalog",
+              "kind": "raise",
+              "line": 170
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 214
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 225
+            },
+            {
+              "in": "export_ledger_markdown",
+              "kind": "raise",
+              "line": 294
+            },
+            {
+              "in": "export_ledger_csv",
+              "kind": "raise",
+              "line": 342
+            },
+            {
+              "in": "do_GET",
+              "kind": "except",
+              "line": 839
+            },
+            {
+              "in": "do_POST",
+              "kind": "except",
+              "line": 856
+            },
+            {
+              "in": "start_review_desk",
+              "kind": "raise",
+              "line": 883
+            }
+          ],
+          "hash": "398f7acd90338dec75ab8c982f3bc5168a5dbd377b2b99c612710e4bdfcc83fb",
+          "importsFiles": [
+            "tools/armature_core/errors.py"
+          ],
+          "path": "tools/armature_core/review_desk.py"
         },
         {
           "exports": [
@@ -39012,6 +39552,92 @@
             "tools/armature_core/parts.py"
           ],
           "path": "tools/armature_core/walk.py"
+        },
+        {
+          "exports": [
+            "build_i2v_high_graph",
+            "build_i2v_low_graph",
+            "build_t2v_high_graph",
+            "build_t2v_low_graph",
+            "emit_split_expert_bundle",
+            "encode_frames_to_mp4",
+            "extract_outputs",
+            "free_comfy_memory",
+            "http_json",
+            "run_prompt",
+            "run_split_i2v",
+            "run_split_t2v",
+            "run_wan22_generation",
+            "validate_wan22_frame_spec",
+            "wait_for_comfy"
+          ],
+          "failurePaths": [
+            {
+              "in": "validate_wan22_frame_spec",
+              "kind": "raise",
+              "line": 101
+            },
+            {
+              "in": "emit_split_expert_bundle",
+              "kind": "raise",
+              "line": 471
+            },
+            {
+              "in": "emit_split_expert_bundle",
+              "kind": "raise",
+              "line": 489
+            },
+            {
+              "in": "wait_for_comfy",
+              "kind": "except",
+              "line": 684
+            },
+            {
+              "in": "wait_for_comfy",
+              "kind": "raise",
+              "line": 688
+            },
+            {
+              "in": "run_prompt",
+              "kind": "raise",
+              "line": 716
+            },
+            {
+              "in": "run_prompt",
+              "kind": "raise",
+              "line": 734
+            },
+            {
+              "in": "run_split_t2v",
+              "kind": "raise",
+              "line": 808
+            },
+            {
+              "in": "run_split_i2v",
+              "kind": "raise",
+              "line": 902
+            },
+            {
+              "in": "encode_frames_to_mp4",
+              "kind": "raise",
+              "line": 959
+            },
+            {
+              "in": "run_wan22_generation",
+              "kind": "raise",
+              "line": 1034
+            },
+            {
+              "in": "run_wan22_generation",
+              "kind": "raise",
+              "line": 1111
+            }
+          ],
+          "hash": "19d1057dc25cc2f576bcd9eee56ea1b565ee46cc4c52365c3ab442a697f231d6",
+          "importsFiles": [
+            "tools/armature_core/errors.py"
+          ],
+          "path": "tools/armature_core/wan22_local_driver.py"
         },
         {
           "exports": [
@@ -51077,11 +51703,11 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 176,
+          "reads": 181,
           "where": [
             "caller"
           ],
-          "writes": 87
+          "writes": 96
         },
         {
           "reads": 2,
@@ -51091,13 +51717,13 @@
           "writes": 4
         }
       ],
-      "outsideReads": 178,
-      "outsideWrites": 91,
+      "outsideReads": 183,
+      "outsideWrites": 100,
       "role": "code",
       "testRunners": [
         "pytest"
       ],
-      "testedBy": 221,
+      "testedBy": 226,
       "unresolvedNamed": [
         {
           "path": "tools/armature_core/cli.py",
@@ -51405,12 +52031,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 235
+          "files": 240
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 134
+          "files": 139
         },
         {
           "boundary": "fuzz",
@@ -51583,7 +52209,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 235,
+          "files": 240,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests"
@@ -51591,7 +52217,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 235,
+          "files": 240,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests with coverage"
@@ -52174,12 +52800,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 235
+          "files": 240
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 134
+          "files": 139
         },
         {
           "boundary": "fuzz",
@@ -52239,14 +52865,14 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 235,
+          "files": 240,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite"
         },
         {
           "config": "pyproject.toml",
-          "files": 235,
+          "files": 240,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite under -O"
@@ -52399,7 +53025,7 @@
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 18
+          "files": 30
         }
       ],
       "readers": [],
@@ -52459,8 +53085,8 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "f98add8aa909c2c1f1fe6fb1be65d3f946f254fd",
-    "tracked": 579
+    "commit": "e42c3609eb1c81dd5aeba55a0b92ed60bb101c73",
+    "tracked": 589
   },
   "landings": [
     {
@@ -56862,7 +57488,7 @@
       "path": "npm/package.json",
       "role": "other",
       "roleFrom": "no workspace lists it and no install step Atlas reads runs in its directory",
-      "version": "0.9.0"
+      "version": "0.10.0"
     },
     {
       "name": "site",
@@ -56937,11 +57563,11 @@
       "name": "@mcptoolshop/armature-studio",
       "purl": "pkg:npm/%40mcptoolshop/armature-studio",
       "repository": "https://github.com/mcp-tool-shop-org/armature",
-      "version": "0.9.0"
+      "version": "0.10.0"
     }
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 255,
+  "testFiles": 260,
   "unassigned": []
 }

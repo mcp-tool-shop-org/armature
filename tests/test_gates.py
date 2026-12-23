@@ -385,6 +385,7 @@ def test_the_subclass_walk_sees_every_andon_not_just_the_imported_ones():
 #: `PinnedCameraGate` (PIN) as `GateFailure` subclasses (SEAM 1, 2026-09-04). Re-DERIVE this
 #: list after the merge — never hand-edit it to make the merge green.
 RECORDED_ANDON_CLASSES = [
+    "arachnid_mocap.GateArachnidMocap",
     "assembly.AssemblyGate", "assembly.CascadeGate", "blender_scene.CompositorWiring",
     # WAVE 18 (core-solvers, F-25a5ecbf): `blender_scene.RenderedFrame`, gate `FRAME` —
     # `render_frame` was the one `bpy.ops.render.render` site in the live tree whose
@@ -402,6 +403,7 @@ RECORDED_ANDON_CLASSES = [
     # 32 -> 35, re-derived on the merged tree.
     "framing.PinnedCameraGate", "glb.GateAtlasUntouched", "glb.ReliftMismatch",
     "grasp.GateGrip", "landmarks.FacingGate", "lift_solve.SolveGate", "measure_weights.MeasureWeightGate",
+    "mocap_quality_gate.GateMocapQuality",
     "parts.GatePartsAccounting",
     "parts.GatePartsDeterminism", "parts.GateRigidArrival", "resample.ResampleGate",
     "route_gates.PairGate", "route_gates.RouteGate", "startframe.AlphaGate",
@@ -1292,8 +1294,9 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # Five-finger grasp: 856 -> 859 (GraspError, GateGrip, and the pygltflib writer refusal).
     # Round-2 production: 859 -> 871 across trajectory conversion, serialized audit, and driver refusals.
     # v0.9.0 rig_audit + mocap_retarget: 871 -> 882 (+2 RigAuditError in rig_audit.py, +9 ArmatureError in mocap_retarget.py).
-    assert total == 882, (
-        f"{total} family raises in armature_core; this pin asserts 882, MEASURED on merged tree. "
+    # v0.10.0 Sprint 88+89 canon: 882 -> 930 (+48 across foot_head_stabilizer, mocap_quality_gate, wan22_local_driver, arachnid_mocap, review_desk).
+    assert total == 930, (
+        f"{total} family raises in armature_core; this pin asserts 930, MEASURED on merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 
@@ -2191,15 +2194,17 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
     # 2026-12-19 Charter Worlds readiness: +2 in armature_core (ExternalRigError, CreatureArcError) -> 157 / 164 / 94.
     # Five-finger grasp adds GraspError and GateGrip in one new core module.
     # v0.9.0 rig_audit adds RigAuditError in one new core module.
+    # v0.10.0 Sprint 88+89 canon adds 5 core modules & 5 family classes
+    # (FootHeadStabilizerError, GateMocapQuality, Wan22DriverError, GateArachnidMocap, ReviewDeskError).
     assert measured == {
-        "names": 160,
-        "definitions": 167,
-        "modules": 96,
+        "names": 165,
+        "definitions": 172,
+        "modules": 101,
         "defined_more_than_once": {
             "ConventionError": 2, "DetectionGate": 2, "PayloadError": 5, "RenderGate": 2,
         },
-        "core_only_definitions": 68,
-        "core_only_modules": 27,
+        "core_only_definitions": 73,
+        "core_only_modules": 32,
     }, measured
     # WAVE-35 MERGE pin-fix: MEASURED on the merged tree (definitions minus core-only).
     assert measured["definitions"] - measured["core_only_definitions"] == 99

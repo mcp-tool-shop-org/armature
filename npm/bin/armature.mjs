@@ -38,6 +38,10 @@ const CLI_SUBCOMMANDS = [
   ["weights", "Gate MEASURE_WEIGHT: check local weights or list rulings"],
   ["shot", "Tier A shot diagnostics: camera error and masked identity"],
   ["routes", "inspect route_gates rulings, profiles, and attribution"],
+  ["review", "MP4 Review Desk: check, export Markdown, or serve locally"],
+  ["arachnid", "Gate ARACHNID_MOCAP: inspect/verify ARACHNID_PMBANK_v1"],
+  ["mocap-gate", "Gate MOCAP_QUALITY: audit raw SOMA77 .npz lifts"],
+  ["wan22", "emit validated Split-Expert Wan 2.2 ComfyUI workflow JSON"],
 ];
 
 /**

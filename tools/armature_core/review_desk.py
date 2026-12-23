@@ -1,0 +1,899 @@
+# SPDX-License-Identifier: MIT
+"""Studio MP4 Review Desk — Lightweight Local Dailies Judge (Zero External Dependencies).
+
+Pure Python stdlib HTTP server and atomic ledger persistence parameterized by ``desk_dir``,
+``host`` (default ``127.0.0.1`` — localhost-only), and ``port`` (default ``8792``):
+
+- Serves per-clip MP4 dailies with HTTP ``Range`` scrubbing and strict ``desk_dir``
+  containment checks (rejecting path traversal).
+- Provides one-click ``PASS`` / ``POLISH`` / ``FAIL`` / ``REASSIGN`` verdicts, star
+  ratings, defect chips, role tags, alt-canon slot tagging, and review notes.
+- Persists atomically to ``review_ledger.json`` (write-temp + ``os.replace``) and appends
+  an audit trail to ``review_events.jsonl``.
+- Exports structured Markdown, JSON, and CSV review handoffs offline or over HTTP.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+from typing import Any, Mapping
+from urllib.parse import unquote, urlparse
+
+from .errors import ArmatureError
+
+
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8792
+DEFAULT_TITLE = "Armature · MP4 Review Desk"
+VALID_VERDICTS: tuple[str, ...] = ("UNJUDGED", "PASS", "POLISH", "FAIL", "REASSIGN")
+
+
+class ReviewDeskError(ArmatureError):
+    """Input, catalog, or path-containment refusal in ``review_desk`` (``gate: None``)."""
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _catalog_path(desk_dir: Path | str) -> Path:
+    return Path(desk_dir) / "catalog.json"
+
+
+def _ledger_path(desk_dir: Path | str) -> Path:
+    return Path(desk_dir) / "review_ledger.json"
+
+
+def _events_path(desk_dir: Path | str) -> Path:
+    return Path(desk_dir) / "review_events.jsonl"
+
+
+def _resolve_contained_media(desk_dir: Path, rel: str) -> Path:
+    """Resolve ``rel`` inside ``desk_dir`` or raise ``ReviewDeskError`` on traversal."""
+    root = desk_dir.resolve()
+    clean_rel = str(rel).replace("\\", "/").lstrip("/")
+    target = (root / clean_rel).resolve()
+    if root != target and root not in target.parents:
+        raise ReviewDeskError(
+            f"media path escapes desk directory: {rel!r}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_path_traversal",
+                "rel": rel,
+            },
+        )
+    return target
+
+
+def load_catalog(desk_dir: Path | str) -> dict[str, Any]:
+    """Load ``catalog.json`` from ``desk_dir``, returning an empty v1 catalog if absent."""
+    cat_path = _catalog_path(desk_dir)
+    if not cat_path.exists():
+        return {"version": 1, "items": []}
+    try:
+        doc = json.loads(cat_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ReviewDeskError(
+            f"unable to read review catalog {cat_path}: {exc}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_catalog",
+                "path": str(cat_path),
+                "error": str(exc),
+            },
+        ) from None
+    if not isinstance(doc, dict) or not isinstance(doc.get("items", []), list):
+        raise ReviewDeskError(
+            f"review catalog must be a JSON object with an 'items' list: {cat_path}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_catalog",
+                "path": str(cat_path),
+            },
+        )
+    return doc
+
+
+def load_ledger(desk_dir: Path | str) -> dict[str, Any]:
+    """Load ``review_ledger.json`` from ``desk_dir``, returning an empty v1 ledger if absent."""
+    led_path = _ledger_path(desk_dir)
+    if not led_path.exists():
+        return {"version": 1, "updated_at": None, "reviews": {}}
+    try:
+        doc = json.loads(led_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ReviewDeskError(
+            f"unable to read review ledger {led_path}: {exc}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_catalog",
+                "path": str(led_path),
+                "error": str(exc),
+            },
+        ) from None
+    if not isinstance(doc, dict) or not isinstance(doc.get("reviews", {}), dict):
+        raise ReviewDeskError(
+            f"review ledger must be a JSON object with a 'reviews' mapping: {led_path}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_catalog",
+                "path": str(led_path),
+            },
+        )
+    return doc
+
+
+def validate_catalog(desk_dir: Path | str) -> dict[str, Any]:
+    """Validate ``desk_dir``, ``catalog.json``, media containment, and ``review_ledger.json``."""
+    root = Path(desk_dir)
+    if not root.is_dir():
+        raise ReviewDeskError(
+            f"review desk directory does not exist: {root}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_desk_dir_missing",
+                "desk_dir": str(root),
+            },
+        )
+    catalog = load_catalog(root)
+    ledger = load_ledger(root)
+    items = catalog.get("items", [])
+    seen_ids: set[str] = set()
+    missing_media: list[str] = []
+    present_media = 0
+    for idx, it in enumerate(items):
+        if not isinstance(it, dict) or not str(it.get("id", "")).strip():
+            raise ReviewDeskError(
+                f"catalog item at index {idx} is missing a non-empty string 'id'",
+                {
+                    "gate": None,
+                    "andon": "ReviewDeskError",
+                    "clause": "review_invalid_catalog",
+                    "index": idx,
+                },
+            )
+        cid = str(it["id"]).strip()
+        if cid in seen_ids:
+            raise ReviewDeskError(
+                f"duplicate clip id in catalog: {cid!r}",
+                {
+                    "gate": None,
+                    "andon": "ReviewDeskError",
+                    "clause": "review_invalid_catalog",
+                    "clip_id": cid,
+                },
+            )
+        seen_ids.add(cid)
+        mp4_rel = str(it.get("mp4_rel", "")).strip()
+        if mp4_rel:
+            target = _resolve_contained_media(root, mp4_rel)
+            if target.is_file():
+                present_media += 1
+            else:
+                missing_media.append(mp4_rel)
+
+    counts = {v: 0 for v in VALID_VERDICTS}
+    reviews = ledger.get("reviews", {})
+    for it in items:
+        verdict = str(reviews.get(it["id"], {}).get("verdict", "UNJUDGED")).upper()
+        counts[verdict] = counts.get(verdict, 0) + 1
+
+    return {
+        "desk_dir": str(root.resolve()),
+        "catalog_exists": _catalog_path(root).is_file(),
+        "ledger_exists": _ledger_path(root).is_file(),
+        "item_count": len(items),
+        "media_present": present_media,
+        "media_missing": missing_media,
+        "verdict_counts": counts,
+        "updated_at": ledger.get("updated_at"),
+    }
+
+
+def save_review(
+    desk_dir: Path | str,
+    clip_id: str,
+    payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Atomically save one clip verdict to ``review_ledger.json`` + ``review_events.jsonl``."""
+    root = Path(desk_dir)
+    if not root.is_dir():
+        raise ReviewDeskError(
+            f"review desk directory does not exist: {root}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_desk_dir_missing",
+                "desk_dir": str(root),
+            },
+        )
+    verdict = str(payload.get("verdict", "UNJUDGED")).upper()
+    if verdict not in VALID_VERDICTS:
+        raise ReviewDeskError(
+            f"invalid review verdict {verdict!r}; expected one of {list(VALID_VERDICTS)}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_verdict",
+                "clip_id": clip_id,
+                "verdict": verdict,
+                "valid_verdicts": list(VALID_VERDICTS),
+            },
+        )
+    rating_raw = int(payload.get("rating", 0) or 0)
+    rating = max(0, min(5, rating_raw))
+
+    ledger = load_ledger(root)
+    now = _utc_now()
+    prev = ledger.setdefault("reviews", {}).get(clip_id, {})
+    history = list(prev.get("history", []))
+    entry: dict[str, Any] = {
+        "clip_id": clip_id,
+        "verdict": verdict,
+        "rating": rating,
+        "issues": [str(x) for x in payload.get("issues", [])],
+        "tags": [str(x) for x in payload.get("tags", [])],
+        "alt_slot": str(payload.get("alt_slot", "")).strip(),
+        "notes": str(payload.get("notes", "")).strip(),
+        "updated_at": now,
+    }
+    if prev and (
+        prev.get("verdict") != entry["verdict"]
+        or prev.get("notes") != entry["notes"]
+        or prev.get("alt_slot") != entry["alt_slot"]
+    ):
+        history.append(
+            {
+                "verdict": prev.get("verdict"),
+                "rating": prev.get("rating", 0),
+                "issues": prev.get("issues", []),
+                "alt_slot": prev.get("alt_slot", ""),
+                "notes": prev.get("notes", ""),
+                "updated_at": prev.get("updated_at"),
+            }
+        )
+    entry["history"] = history[-10:]
+    ledger["reviews"][clip_id] = entry
+    ledger["updated_at"] = now
+
+    led_path = _ledger_path(root)
+    tmp = led_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(ledger, indent=2), encoding="utf-8")
+    os.replace(tmp, led_path)
+
+    ev_path = _events_path(root)
+    with ev_path.open("a", encoding="utf-8") as fh:
+        fh.write(
+            json.dumps({"ts": now, **{k: v for k, v in entry.items() if k != "history"}}) + "\n"
+        )
+    return entry
+
+
+def export_ledger_markdown(
+    desk_dir: Path | str,
+    *,
+    title: str = "MP4 Review Ledger Summary",
+    include_unjudged: bool = False,
+) -> str:
+    """Export the catalog + ledger reviews as a structured Markdown summary."""
+    root = Path(desk_dir)
+    if not root.is_dir():
+        raise ReviewDeskError(
+            f"review desk directory does not exist: {root}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_desk_dir_missing",
+                "desk_dir": str(root),
+            },
+        )
+    catalog = load_catalog(root)
+    ledger = load_ledger(root)
+    items = catalog.get("items", [])
+    reviews = ledger.get("reviews", {})
+    lines = [f"# {title}", ""]
+    seen: set[str] = set()
+    for it in items:
+        cid = str(it.get("id", ""))
+        seen.add(cid)
+        r = reviews.get(cid, {"verdict": "UNJUDGED", "rating": 0, "issues": [], "tags": [], "alt_slot": "", "notes": ""})
+        verdict = str(r.get("verdict", "UNJUDGED")).upper()
+        if not include_unjudged and verdict == "UNJUDGED" and not r.get("notes"):
+            continue
+        iss = f" | Issues: {', '.join(r.get('issues', []))}" if r.get("issues") else ""
+        tgs = f" | Tags: {', '.join(r.get('tags', []))}" if r.get("tags") else ""
+        alt = f" | Alt-Slot: {r.get('alt_slot')}" if r.get("alt_slot") else ""
+        rt = f" ({r.get('rating')}/5)" if r.get("rating") else ""
+        nt = f"\n  - Notes: {r.get('notes')}" if r.get("notes") else ""
+        char_lbl = it.get("character", "-")
+        move_lbl = it.get("movement_type", "-")
+        lines.append(f"- **{verdict}**{rt} — `{cid}` ({char_lbl} / {move_lbl}){iss}{tgs}{alt}{nt}")
+
+    for cid, r in sorted(reviews.items()):
+        if cid in seen:
+            continue
+        verdict = str(r.get("verdict", "UNJUDGED")).upper()
+        if not include_unjudged and verdict == "UNJUDGED" and not r.get("notes"):
+            continue
+        rt = f" ({r.get('rating')}/5)" if r.get("rating") else ""
+        nt = f"\n  - Notes: {r.get('notes')}" if r.get("notes") else ""
+        lines.append(f"- **{verdict}**{rt} — `{cid}`{nt}")
+
+    return "\n".join(lines) + "\n"
+
+
+def export_ledger_csv(desk_dir: Path | str) -> str:
+    """Export the catalog + ledger reviews as CSV."""
+    root = Path(desk_dir)
+    if not root.is_dir():
+        raise ReviewDeskError(
+            f"review desk directory does not exist: {root}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_desk_dir_missing",
+                "desk_dir": str(root),
+            },
+        )
+    cat = load_catalog(root).get("items", [])
+    revs = load_ledger(root).get("reviews", {})
+    rows = [
+        "clip_id,sprint,character,category,movement_type,verdict,rating,issues,tags,alt_slot,notes,updated_at"
+    ]
+
+    def _esc(v: Any) -> str:
+        s = str(v or "").replace('"', '""')
+        return f'"{s}"'
+
+    for it in cat:
+        r = revs.get(it["id"], {})
+        rows.append(
+            ",".join(
+                [
+                    _esc(it.get("id", "")),
+                    _esc(it.get("sprint", "")),
+                    _esc(it.get("character", "")),
+                    _esc(it.get("category", "")),
+                    _esc(it.get("movement_type", "")),
+                    _esc(r.get("verdict", "UNJUDGED")),
+                    _esc(r.get("rating", 0)),
+                    _esc("; ".join(r.get("issues", []))),
+                    _esc("; ".join(r.get("tags", []))),
+                    _esc(r.get("alt_slot", "")),
+                    _esc(r.get("notes", "")),
+                    _esc(r.get("updated_at", "")),
+                ]
+            )
+        )
+    return "\n".join(rows) + "\n"
+
+
+_HTML_TEMPLATE = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>__DESK_TITLE__</title>
+<style>
+  :root {
+    --bg: #0c1017; --panel: #131924; --panel2: #192130; --border: #263246;
+    --text: #e6edf7; --muted: #8ea0b8; --accent: #58a6ff;
+    --pass: #2ea043; --polish: #d29922; --fail: #f85149; --reassign: #a371f7;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px; }
+  body { display: grid; grid-template-rows: 54px 1fr; overflow: hidden; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 0 18px; background: #0f1520; border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 15px; letter-spacing: 0.2px; }
+  .pill-stat { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel2); color: var(--muted); }
+  .pill-stat b { color: var(--text); }
+  .hdr-actions { display: flex; align-items: center; gap: 8px; }
+  button {
+    cursor: pointer; font-family: inherit; font-size: 13px; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--panel2); color: var(--text);
+    padding: 6px 11px; transition: background .12s, border-color .12s, transform .06s;
+  }
+  button:hover { background: #222e42; border-color: #3a4d6b; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 600; }
+  button.primary:hover { background: #2b79f4; }
+  main { display: grid; grid-template-columns: 310px 1fr 370px; min-height: 0; overflow: hidden; }
+  aside.queue { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--border); }
+  .filters { padding: 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .filters input, .filters select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 13px; }
+  .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .status-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  .status-pills button { font-size: 11px; padding: 3px 7px; border-radius: 999px; }
+  .status-pills button.active { background: var(--accent); color: #08111d; border-color: var(--accent); font-weight: 700; }
+  .queue-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .q-item { padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .q-item:hover { border-color: #465d82; }
+  .q-item.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: #1a263b; }
+  .q-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .q-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q-sub { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; }
+  .badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; letter-spacing: 0.3px; }
+  .b-UNJUDGED { background: #263246; color: #b7c5d8; }
+  .b-PASS { background: rgba(46,160,67,0.22); color: #56d364; border: 1px solid rgba(46,160,67,0.5); }
+  .b-POLISH { background: rgba(210,153,34,0.22); color: #e3b341; border: 1px solid rgba(210,153,34,0.5); }
+  .b-FAIL { background: rgba(248,81,73,0.22); color: #ff7b72; border: 1px solid rgba(248,81,73,0.5); }
+  .b-REASSIGN { background: rgba(163,113,247,0.22); color: #d2a8ff; border: 1px solid rgba(163,113,247,0.5); }
+  section.stage { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 14px 18px; gap: 12px; }
+  .clip-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .clip-hdr h1 { margin: 0; font-size: 19px; }
+  .clip-meta { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .video-shell { background: #05070b; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative; }
+  video { width: 100%; max-height: 58vh; display: block; background: #000; }
+  .controls-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; }
+  .ctrl-grp { display: flex; align-items: center; gap: 6px; }
+  .spd.active { background: var(--accent); color: #08111d; border-color: var(--accent); font-weight: 700; }
+  .timecode { font-family: Consolas, monospace; font-size: 12.5px; color: #9ecbff; min-width: 118px; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; }
+  .m-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .m-k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .m-v { font-size: 14.5px; font-weight: 700; margin-top: 2px; font-family: Consolas, monospace; }
+  .shortcuts { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px; }
+  kbd { background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 11px; color: var(--text); }
+  aside.judge { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--border); padding: 14px; gap: 13px; }
+  .sec-lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .verdict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .v-btn { padding: 10px 8px; font-weight: 700; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); text-align: center; }
+  .v-btn small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .v-btn.sel-PASS { background: rgba(46,160,67,0.26); border-color: var(--pass); color: #6ee787; }
+  .v-btn.sel-POLISH { background: rgba(210,153,34,0.26); border-color: var(--polish); color: #f0c659; }
+  .v-btn.sel-FAIL { background: rgba(248,81,73,0.26); border-color: var(--fail); color: #ff8c85; }
+  .v-btn.sel-REASSIGN { background: rgba(163,113,247,0.26); border-color: var(--reassign); color: #d8b4fe; }
+  .stars { display: flex; gap: 6px; }
+  .star { font-size: 20px; background: transparent; border: none; padding: 2px 4px; color: #3a4659; }
+  .star.on { color: #f2cc60; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { font-size: 11.5px; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); cursor: pointer; user-select: none; }
+  .chip:hover { border-color: #4f678f; color: var(--text); }
+  .chip.on-issue { background: rgba(248,81,73,0.2); border-color: #f85149; color: #ffb3ae; font-weight: 600; }
+  .chip.on-tag { background: rgba(88,166,255,0.2); border-color: #58a6ff; color: #a5d6ff; font-weight: 600; }
+  input.field, textarea.field { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; font-family: inherit; font-size: 13px; }
+  textarea.field { min-height: 110px; resize: vertical; line-height: 1.45; }
+  .save-status { font-size: 12px; color: #56d364; min-height: 18px; }
+  .nav-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); }
+  .toast { position: fixed; bottom: 18px; right: 18px; background: #1f6feb; color: #fff; padding: 9px 14px; border-radius: 8px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none; transition: opacity .18s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>__DESK_TITLE__</span>
+    <span class="pill-stat" id="statSummary">Loading...</span>
+  </div>
+  <div class="hdr-actions">
+    <button id="btnCopyHandoff" class="primary">Copy Markdown Handoff</button>
+    <button id="btnExportJson">Export JSON</button>
+    <button id="btnExportCsv">Export CSV</button>
+  </div>
+</header>
+<main>
+  <aside class="queue">
+    <div class="filters">
+      <input id="qSearch" type="search" placeholder="Search clip, movement, note..." />
+      <div class="filter-row">
+        <select id="fChar"><option value="">All Characters</option></select>
+        <select id="fCat"><option value="">All Types</option></select>
+      </div>
+      <div class="status-pills" id="statusPills">
+        <button data-st="ALL" class="active">All</button>
+        <button data-st="UNJUDGED">Unjudged</button>
+        <button data-st="PASS">Pass</button>
+        <button data-st="POLISH">Polish</button>
+        <button data-st="FAIL">Fail</button>
+        <button data-st="REASSIGN">Reassign</button>
+      </div>
+    </div>
+    <div class="queue-list" id="queueList"></div>
+  </aside>
+  <section class="stage">
+    <div class="clip-hdr">
+      <div>
+        <h1 id="clipTitle">-</h1>
+        <div class="clip-meta" id="clipMeta">-</div>
+      </div>
+      <span class="badge b-UNJUDGED" id="clipBadge">UNJUDGED</span>
+    </div>
+    <div class="video-shell">
+      <video id="vid" controls loop playsinline preload="auto"></video>
+    </div>
+    <div class="controls-bar">
+      <div class="ctrl-grp">
+        <button id="btnPlay">Play / Pause</button>
+        <button id="btnPrevF">-1f</button>
+        <button id="btnNextF">+1f</button>
+        <span class="timecode" id="timecode">0.00s / 0.00s</span>
+      </div>
+      <div class="ctrl-grp">
+        <span style="font-size:12px;color:var(--muted)">Speed:</span>
+        <button class="spd" data-rate="0.25">0.25x</button>
+        <button class="spd" data-rate="0.5">0.5x</button>
+        <button class="spd" data-rate="0.75">0.75x</button>
+        <button class="spd active" data-rate="1">1.0x</button>
+      </div>
+    </div>
+    <div class="metrics-grid" id="metricsGrid"></div>
+    <div class="shortcuts">
+      <span><kbd>Space</kbd> Play/Pause</span>
+      <span><kbd>,</kbd>/<kbd>.</kbd> Frame Step</span>
+      <span><kbd>1</kbd> Pass</span>
+      <span><kbd>2</kbd> Polish</span>
+      <span><kbd>3</kbd> Fail</span>
+      <span><kbd>4</kbd> Reassign</span>
+      <span><kbd>[</kbd>/<kbd>]</kbd> Prev/Next Clip</span>
+      <span><kbd>N</kbd> Next Unjudged</span>
+    </div>
+  </section>
+  <aside class="judge">
+    <div>
+      <div class="sec-lbl"><span>Verdict</span><span id="saveStatus" class="save-status"></span></div>
+      <div class="verdict-grid">
+        <button class="v-btn" data-v="PASS">PASS (Canon)<small>Ship as approved bank</small></button>
+        <button class="v-btn" data-v="POLISH">POLISH<small>Keep base, tweak detail</small></button>
+        <button class="v-btn" data-v="FAIL">FAIL (Re-Roll)<small>Reject and recapture</small></button>
+        <button class="v-btn" data-v="REASSIGN">REASSIGN<small>Bank as alt canon slot</small></button>
+      </div>
+    </div>
+    <div>
+      <div class="sec-lbl"><span>Quality Rating</span><span id="ratingText" style="color:var(--muted)">Unrated</span></div>
+      <div class="stars" id="stars"></div>
+    </div>
+    <div>
+      <div class="sec-lbl"><span>Quick Issue Chips</span></div>
+      <div class="chips" id="issueChips"></div>
+    </div>
+    <div>
+      <div class="sec-lbl"><span>Use / Role Tags</span></div>
+      <div class="chips" id="tagChips"></div>
+    </div>
+    <div>
+      <div class="sec-lbl"><span>Alt / Reassign Canon Slot (optional)</span></div>
+      <input id="altSlot" class="field" placeholder="e.g. injured_guard_walk, boss_charge_alt..." />
+    </div>
+    <div>
+      <div class="sec-lbl"><span>Review Notes</span></div>
+      <textarea id="notes" class="field" placeholder="What looks great, what feels off, exact polish notes..."></textarea>
+    </div>
+    <div class="nav-row">
+      <button id="btnPrev">Previous</button>
+      <button id="btnNextUnjudged" class="primary">Next Unjudged</button>
+    </div>
+  </aside>
+</main>
+<div class="toast" id="toast">Copied!</div>
+<script>
+const ISSUE_OPTIONS = [
+  "Foot Slip", "Ankle / Boot", "Hands / Fingers", "Wrists",
+  "Arm Clipping", "Stiff Spine / Neck", "Head / Gaze", "Cadence / Speed",
+  "Unnatural Flow", "Flight / Gravity", "Coat / Armor Clip", "Loop Seam"
+];
+const TAG_OPTIONS = [
+  "Hero Ready", "NPC Ready", "Boss Ready", "Injured Alt", "Stealth / Heavy Alt", "Needs Curl Fists"
+];
+let CATALOG = [];
+let REVIEWS = {};
+let ACTIVE_ID = null;
+let STATUS_FILTER = "ALL";
+let SAVE_TIMER = null;
+const $ = (id) => document.getElementById(id);
+const vid = $("vid");
+function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1800); }
+function getReview(id) { return REVIEWS[id] || { clip_id: id, verdict: "UNJUDGED", rating: 0, issues: [], tags: [], alt_slot: "", notes: "" }; }
+async function init() {
+  const res = await fetch("/api/state");
+  const data = await res.json();
+  CATALOG = data.catalog.items || [];
+  REVIEWS = data.ledger.reviews || {};
+  populateDropdowns(); buildStaticChips(); renderQueue();
+  const firstUnjudged = CATALOG.find(it => getReview(it.id).verdict === "UNJUDGED") || CATALOG[0];
+  if (firstUnjudged) selectClip(firstUnjudged.id);
+}
+function populateDropdowns() {
+  [...new Set(CATALOG.map(c => c.character))].forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; $("fChar").appendChild(o); });
+  [...new Set(CATALOG.map(c => c.category))].forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; $("fCat").appendChild(o); });
+}
+function buildStaticChips() {
+  $("stars").innerHTML = "";
+  for (let i = 1; i <= 5; i++) { const b = document.createElement("button"); b.className = "star"; b.textContent = "\u2605"; b.dataset.star = i; b.onclick = () => setField("rating", getReview(ACTIVE_ID).rating === i ? 0 : i); $("stars").appendChild(b); }
+  $("issueChips").innerHTML = "";
+  ISSUE_OPTIONS.forEach(lbl => { const s = document.createElement("span"); s.className = "chip"; s.textContent = lbl; s.dataset.issue = lbl; s.onclick = () => toggleList("issues", lbl); $("issueChips").appendChild(s); });
+  $("tagChips").innerHTML = "";
+  TAG_OPTIONS.forEach(lbl => { const s = document.createElement("span"); s.className = "chip"; s.textContent = lbl; s.dataset.tag = lbl; s.onclick = () => toggleList("tags", lbl); $("tagChips").appendChild(s); });
+}
+function filteredCatalog() {
+  const q = $("qSearch").value.trim().toLowerCase(), fc = $("fChar").value, ft = $("fCat").value;
+  return CATALOG.filter(it => {
+    const rev = getReview(it.id);
+    if (STATUS_FILTER !== "ALL" && rev.verdict !== STATUS_FILTER) return false;
+    if (fc && it.character !== fc) return false;
+    if (ft && it.category !== ft) return false;
+    if (q) { const hay = `${it.id} ${it.title} ${it.character} ${it.category} ${it.movement_type} ${rev.notes} ${rev.alt_slot} ${(rev.issues||[]).join(" ")}`.toLowerCase(); if (!hay.includes(q)) return false; }
+    return true;
+  });
+}
+function updateStats() {
+  const counts = { PASS: 0, POLISH: 0, FAIL: 0, REASSIGN: 0, UNJUDGED: 0 };
+  CATALOG.forEach(it => { const v = getReview(it.id).verdict; counts[v] = (counts[v] || 0) + 1; });
+  const judged = CATALOG.length - counts.UNJUDGED;
+  $("statSummary").innerHTML = `<b>${judged}/${CATALOG.length}</b> judged · <span style="color:#56d364">${counts.PASS} Pass</span> · <span style="color:#e3b341">${counts.POLISH} Polish</span> · <span style="color:#ff7b72">${counts.FAIL} Fail</span> · <span style="color:#d2a8ff">${counts.REASSIGN} Alt</span>`;
+}
+function renderQueue() {
+  updateStats();
+  const box = $("queueList"); box.innerHTML = "";
+  filteredCatalog().forEach(it => {
+    const rev = getReview(it.id); const el = document.createElement("div");
+    el.className = "q-item" + (it.id === ACTIVE_ID ? " selected" : "");
+    el.onclick = () => selectClip(it.id);
+    el.innerHTML = `<div class="q-top"><div class="q-title">${it.title}</div><span class="badge b-${rev.verdict}">${rev.verdict}</span></div><div class="q-sub"><span>${it.character} · ${it.category}</span><span>${rev.rating ? "\u2605".repeat(rev.rating) : (it.round || "")}</span></div>`;
+    box.appendChild(el);
+  });
+}
+function selectClip(id) {
+  ACTIVE_ID = id; const it = CATALOG.find(x => x.id === id); if (!it) return;
+  const rev = getReview(id);
+  $("clipTitle").textContent = `${it.title} - ${it.character} (${it.height || ""})`;
+  $("clipMeta").textContent = `${it.sprint || ""} · ${it.category || ""} · ${it.movement_type || ""} · ${it.pipeline || ""}`;
+  const b = $("clipBadge"); b.className = `badge b-${rev.verdict}`; b.textContent = rev.verdict;
+  const rate = vid.playbackRate || 1.0; vid.src = `/media/${it.mp4_rel}`; vid.playbackRate = rate; vid.play().catch(() => {});
+  const m = it.metrics || {};
+  const cards = [[".pmbank", `${m.pmbank_bytes || 1584} B`], ["CRC32", m.crc32 || "-"], ["Cadence", `${m.cadence_spm ?? "-"} spm`], ["Speed", `${m.speed_mps ?? "-"} m/s`], ["Stride", `${m.stride_m ?? "-"} m`], ["Flight Peak", `${m.flight_peak_mm ?? 0} mm`], ["Rot RMSE", `${m.rot_rmse_deg ?? "-"} deg`], ["Froude Scale", `${m.froude_scale ?? 1.0}x`]];
+  $("metricsGrid").innerHTML = cards.map(([k, v]) => `<div class="m-card"><div class="m-k">${k}</div><div class="m-v">${v}</div></div>`).join("");
+  syncJudgePanel(); renderQueue();
+}
+function syncJudgePanel() {
+  const rev = getReview(ACTIVE_ID);
+  document.querySelectorAll(".v-btn").forEach(btn => { btn.className = "v-btn" + (btn.dataset.v === rev.verdict ? ` sel-${rev.verdict}` : ""); });
+  document.querySelectorAll(".star").forEach(s => s.classList.toggle("on", Number(s.dataset.star) <= (rev.rating || 0)));
+  $("ratingText").textContent = rev.rating ? `${rev.rating} / 5` : "Unrated";
+  document.querySelectorAll("#issueChips .chip").forEach(c => c.classList.toggle("on-issue", (rev.issues || []).includes(c.dataset.issue)));
+  document.querySelectorAll("#tagChips .chip").forEach(c => c.classList.toggle("on-tag", (rev.tags || []).includes(c.dataset.tag)));
+  $("altSlot").value = rev.alt_slot || ""; $("notes").value = rev.notes || "";
+  $("saveStatus").textContent = rev.updated_at ? `Saved ${rev.updated_at.slice(11,19)} UTC` : "";
+}
+function setField(k, v, immediate = true) {
+  if (!ACTIVE_ID) return;
+  const rev = { ...getReview(ACTIVE_ID), [k]: v }; REVIEWS[ACTIVE_ID] = rev; syncJudgePanel(); renderQueue();
+  const b = $("clipBadge"); b.className = `badge b-${rev.verdict}`; b.textContent = rev.verdict;
+  if (immediate) persistReview(ACTIVE_ID, rev);
+  else { clearTimeout(SAVE_TIMER); $("saveStatus").textContent = "Saving..."; SAVE_TIMER = setTimeout(() => persistReview(ACTIVE_ID, rev), 350); }
+}
+function toggleList(k, item) { const rev = getReview(ACTIVE_ID); const arr = new Set(rev[k] || []); if (arr.has(item)) arr.delete(item); else arr.add(item); setField(k, [...arr]); }
+async function persistReview(id, rev) {
+  const res = await fetch(`/api/review/${encodeURIComponent(id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rev) });
+  const saved = await res.json(); REVIEWS[id] = saved;
+  if (id === ACTIVE_ID) $("saveStatus").textContent = `Saved ${saved.updated_at.slice(11,19)} UTC`;
+}
+function stepClip(delta) { const list = filteredCatalog(); if (!list.length) return; const idx = list.findIndex(x => x.id === ACTIVE_ID); const next = list[(idx + delta + list.length) % list.length]; if (next) selectClip(next.id); }
+function nextUnjudged() { const idx = CATALOG.findIndex(x => x.id === ACTIVE_ID); for (let off = 1; off <= CATALOG.length; off++) { const it = CATALOG[(idx + off) % CATALOG.length]; if (getReview(it.id).verdict === "UNJUDGED") { selectClip(it.id); return; } } toast("All clips judged!"); }
+document.querySelectorAll(".v-btn").forEach(b => b.onclick = () => setField("verdict", b.dataset.v));
+document.querySelectorAll("#statusPills button").forEach(b => { b.onclick = () => { STATUS_FILTER = b.dataset.st; document.querySelectorAll("#statusPills button").forEach(x => x.classList.toggle("active", x === b)); renderQueue(); }; });
+$("qSearch").oninput = renderQueue; $("fChar").onchange = renderQueue; $("fCat").onchange = renderQueue;
+$("altSlot").oninput = (e) => setField("alt_slot", e.target.value, false);
+$("notes").oninput = (e) => setField("notes", e.target.value, false);
+$("btnPlay").onclick = () => vid.paused ? vid.play() : vid.pause();
+$("btnPrevF").onclick = () => { vid.pause(); vid.currentTime = Math.max(0, vid.currentTime - 1/30); };
+$("btnNextF").onclick = () => { vid.pause(); vid.currentTime = Math.min(vid.duration || 5, vid.currentTime + 1/30); };
+document.querySelectorAll(".spd").forEach(b => { b.onclick = () => { vid.playbackRate = Number(b.dataset.rate); document.querySelectorAll(".spd").forEach(x => x.classList.toggle("active", x === b)); }; });
+vid.ontimeupdate = () => { $("timecode").textContent = `${vid.currentTime.toFixed(2)}s / ${(vid.duration || 0).toFixed(2)}s`; };
+$("btnPrev").onclick = () => stepClip(-1); $("btnNextUnjudged").onclick = nextUnjudged;
+$("btnCopyHandoff").onclick = async () => { const res = await fetch("/api/export.md"); const md = await res.text(); await navigator.clipboard.writeText(md); toast("Copied Markdown handoff!"); };
+$("btnExportJson").onclick = () => window.location.href = "/api/export.json";
+$("btnExportCsv").onclick = () => window.location.href = "/api/export.csv";
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return;
+  if (e.code === "Space") { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
+  else if (e.key === ",") { vid.pause(); vid.currentTime = Math.max(0, vid.currentTime - 1/30); }
+  else if (e.key === ".") { vid.pause(); vid.currentTime = Math.min(vid.duration || 5, vid.currentTime + 1/30); }
+  else if (e.key === "1" || e.key.toLowerCase() === "p") setField("verdict", "PASS");
+  else if (e.key === "2" || e.key.toLowerCase() === "l") setField("verdict", "POLISH");
+  else if (e.key === "3" || e.key.toLowerCase() === "f") setField("verdict", "FAIL");
+  else if (e.key === "4" || e.key.toLowerCase() === "a") setField("verdict", "REASSIGN");
+  else if (e.key === "[") stepClip(-1);
+  else if (e.key === "]") stepClip(1);
+  else if (e.key.toLowerCase() === "n") nextUnjudged();
+});
+init();
+</script>
+</body>
+</html>
+"""
+
+
+def render_html_page(title: str = DEFAULT_TITLE) -> str:
+    """Render the self-contained Review Desk HTML document."""
+    safe_title = str(title).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return _HTML_TEMPLATE.replace("__DESK_TITLE__", safe_title)
+
+
+def build_review_handler(
+    desk_dir: Path | str,
+    *,
+    title: str = DEFAULT_TITLE,
+) -> type[BaseHTTPRequestHandler]:
+    """Build a parameterized ``BaseHTTPRequestHandler`` subclass bound to ``desk_dir``."""
+    desk_path = Path(desk_dir).resolve()
+    html_bytes = render_html_page(title=title).encode("utf-8")
+
+    class ReviewDeskHandler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+        def _send_bytes(
+            self,
+            body: bytes,
+            content_type: str,
+            status: int = 200,
+            extra_headers: dict[str, str] | None = None,
+        ) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            if extra_headers:
+                for k, v in extra_headers.items():
+                    self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _serve_media_range(self, file_path: Path) -> None:
+            if not file_path.exists() or not file_path.is_file():
+                self._send_bytes(b"Not found", "text/plain", 404)
+                return
+            size = file_path.stat().st_size
+            ctype = mimetypes.guess_type(str(file_path))[0] or "video/mp4"
+            rng = self.headers.get("Range")
+            if rng:
+                m = re.match(r"bytes=(\d+)-(\d*)", rng)
+                if m:
+                    start = int(m.group(1))
+                    end = int(m.group(2)) if m.group(2) else size - 1
+                    end = min(end, size - 1)
+                    if start <= end < size:
+                        length = end - start + 1
+                        self.send_response(HTTPStatus.PARTIAL_CONTENT)
+                        self.send_header("Content-Type", ctype)
+                        self.send_header("Accept-Ranges", "bytes")
+                        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                        self.send_header("Content-Length", str(length))
+                        self.end_headers()
+                        with file_path.open("rb") as fh:
+                            fh.seek(start)
+                            self.wfile.write(fh.read(length))
+                        return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(size))
+            self.end_headers()
+            with file_path.open("rb") as fh:
+                while True:
+                    chunk = fh.read(65536)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+
+        def do_GET(self) -> None:
+            parsed = urlparse(self.path)
+            p = unquote(parsed.path)
+            if p in ("/", "/index.html"):
+                self._send_bytes(html_bytes, "text/html; charset=utf-8")
+                return
+            if p == "/api/state":
+                body = json.dumps(
+                    {"catalog": load_catalog(desk_path), "ledger": load_ledger(desk_path)}
+                ).encode("utf-8")
+                self._send_bytes(body, "application/json; charset=utf-8")
+                return
+            if p == "/api/export.json":
+                body = json.dumps(
+                    {"catalog": load_catalog(desk_path), "ledger": load_ledger(desk_path)},
+                    indent=2,
+                ).encode("utf-8")
+                self._send_bytes(
+                    body,
+                    "application/json; charset=utf-8",
+                    extra_headers={
+                        "Content-Disposition": "attachment; filename=review_ledger.json"
+                    },
+                )
+                return
+            if p == "/api/export.csv":
+                csv_text = export_ledger_csv(desk_path)
+                self._send_bytes(
+                    csv_text.encode("utf-8"),
+                    "text/csv; charset=utf-8",
+                    extra_headers={
+                        "Content-Disposition": "attachment; filename=review_ledger.csv"
+                    },
+                )
+                return
+            if p == "/api/export.md":
+                md_text = export_ledger_markdown(desk_path)
+                self._send_bytes(md_text.encode("utf-8"), "text/markdown; charset=utf-8")
+                return
+            if p.startswith("/media/"):
+                rel = p[len("/media/") :].lstrip("/")
+                try:
+                    target = _resolve_contained_media(desk_path, rel)
+                except ReviewDeskError:
+                    self._send_bytes(b"Forbidden", "text/plain", 403)
+                    return
+                self._serve_media_range(target)
+                return
+            self._send_bytes(b"Not found", "text/plain", 404)
+
+        def do_POST(self) -> None:
+            parsed = urlparse(self.path)
+            p = unquote(parsed.path)
+            if p.startswith("/api/review/"):
+                clip_id = p[len("/api/review/") :]
+                n = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(n) if n > 0 else b"{}"
+                try:
+                    payload = json.loads(raw.decode("utf-8"))
+                    saved = save_review(desk_path, clip_id, payload)
+                except (json.JSONDecodeError, ReviewDeskError) as exc:
+                    self._send_bytes(
+                        json.dumps({"error": str(exc)}).encode("utf-8"),
+                        "application/json; charset=utf-8",
+                        status=400,
+                    )
+                    return
+                self._send_bytes(
+                    json.dumps(saved).encode("utf-8"), "application/json; charset=utf-8"
+                )
+                return
+            self._send_bytes(b"Not found", "text/plain", 404)
+
+    return ReviewDeskHandler
+
+
+def start_review_desk(
+    desk_dir: Path | str,
+    *,
+    host: str = DEFAULT_HOST,
+    port: int = DEFAULT_PORT,
+    title: str = DEFAULT_TITLE,
+    serve_forever: bool = True,
+) -> ThreadingHTTPServer:
+    """Create (and optionally serve forever) a localhost MP4 Review Desk HTTP server."""
+    root = Path(desk_dir)
+    if not root.is_dir():
+        raise ReviewDeskError(
+            f"review desk directory does not exist: {root}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_desk_dir_missing",
+                "desk_dir": str(root),
+            },
+        )
+    handler = build_review_handler(root, title=title)
+    srv = ThreadingHTTPServer((host, int(port)), handler)
+    if serve_forever:
+        try:
+            srv.serve_forever()
+        finally:
+            srv.server_close()
+    return srv

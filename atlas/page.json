@@ -67,40 +67,26 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 1,
+      "added": 10,
       "assigned": 0,
-      "changed": 13,
+      "changed": 14,
       "moved": 0,
-      "parts": 4,
+      "parts": 5,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "ci's pull request trigger now also names `docs/closed-form-two-handed-grasp.md`.",
-        "subjects": [
-          ".github/workflows/ci.yml"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "ci's push trigger now also names `docs/closed-form-two-handed-grasp.md`.",
-        "subjects": [
-          ".github/workflows/ci.yml"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "1 file added and 13 changed content, across 4 parts.",
+        "sentence": "Nothing structural changed since 2026-12-23; 10 files added and 14 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "64ab5f3af7ad4667bbbbca61af82c6ff54d0f22d",
-      "generatedAt": "2026-12-23T04:54:16.844Z"
+      "commit": "f98add8aa909c2c1f1fe6fb1be65d3f946f254fd",
+      "generatedAt": "2026-12-23T06:30:28.449Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -183,9 +169,9 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 102 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "f98add8aa909c2c1f1fe6fb1be65d3f946f254fd",
+  "commit": "e42c3609eb1c81dd5aeba55a0b92ed60bb101c73",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (375 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "9 parts, mostly Python (385 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -212,12 +198,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 235
+          "files": 240
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 134
+          "files": 139
         },
         {
           "boundary": "fuzz",
@@ -262,12 +248,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 235
+          "files": 240
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 134
+          "files": 139
         },
         {
           "boundary": "fuzz",
@@ -389,7 +375,7 @@
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 18
+          "files": 30
         }
       ],
       "runs": [
@@ -429,12 +415,12 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-23T06:30:28.449Z",
+  "generatedAt": "2026-12-23T21:10:02.950Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
-    "113 writes and 62 reads use paths built at run time and are not named here.",
+    "114 writes and 62 reads use paths built at run time and are not named here.",
     "1 write goes to places this repository does not track, so it is not listed as generated.",
-    "93 writes and 180 reads go to a path their caller passes, not to this repository.",
+    "102 writes and 185 reads go to a path their caller passes, not to this repository.",
     "4 writes and 2 reads go to the directory the command is run in, not to this repository.",
     "4 commands are built at run time and not followed."
   ],
@@ -690,16 +676,16 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 255,
+  "testFiles": 260,
   "testedBy": {
     "npm": 1,
-    "tools": 221
+    "tools": 226
   },
   "testedByScript": [
     "npm"
   ],
   "testedCodeParts": 2,
-  "unnamedWrites": 113,
+  "unnamedWrites": 114,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],

@@ -27,7 +27,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.9.0 · 14 experiments closed · 49 core modules · 8,700+ tests',
+    badge: 'v0.10.0 · 14 experiments closed · 54 core modules · 8,800+ tests',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
@@ -112,7 +112,7 @@ export const config: DefaultSiteConfig = {
       title: 'Where this is',
       subtitle:
         'armature was founded on 2026-08-10. The thesis it exists to test — does a CG-rendered control sequence hold a character through a video model — is now measured at product level across fourteen closed experiments (E01–E14, with E05 withdrawn un-run on a falsified premise), judged by the maintainer’s eye, and a negative result remains a full success here. The counters below are dated; README.md in the repo carries the live ones.',
-      columns: ['Counter', 'As of v0.9.0'],
+      columns: ['Counter', 'As of v0.10.0'],
       rows: [
         [
           'Experiments',
@@ -140,7 +140,7 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'What exists today',
-          'v0.9.0 — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a zero-dependency launcher forwarding to Python with --launcher-json), the 11-subcommand installed CLI over 49 SURFACE modules (48 pure CPython + blender_scene), multi-backend rig_audit and LBS pose_check, closed-form five-finger cylindrical grasp (grasp, grasp_gltf, Gate GRASP), C2 SO(3) flow / 60 Hz multi-clip glTF baker / 1,584 B .pmbank Troje K=8 procedural math (so3_flow_and_inertializer, gltf_multiclip_baker, sprint86_pose_compiler), hybrid UE5 / SOMA77 video-lift retargeter & .pmbank distiller (mocap_glb_retarget, mocap_retarget), external_rig and creature_arc, the three measured routes, the 80-tool tools/ shelf, shotdiag / measure_shot / measure_weights diagnostics, spend and routing gates, cross-platform verify.py and curl resolution, Python/Atheris fuzz/ corpus, OpenSSF Scorecard and Best Practices (#17830), the licence map, the experiment record E01–E14, and this page',
+          'v0.10.0 — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a zero-dependency launcher forwarding to Python with --launcher-json), the 15-subcommand installed CLI over 54 SURFACE modules (53 pure CPython + blender_scene), humanoid 3-rocker reverse-foot solver & vestibulo-ocular head stabilization (foot_head_stabilizer), Gate MOCAP_QUALITY & multi-cycle ensemble .pmbank distiller (mocap_quality_gate), pure-stdlib Split-Expert local Wan 2.2 A14B driver (wan22_local_driver), 8-leg arachnid mocap + ARACHNID_PMBANK_v1 (1,052 B) + 6-gate radial claw IK (arachnid_mocap, Gate ARACHNID_MOCAP), localhost MP4 Review Desk (review_desk), multi-backend rig_audit and LBS pose_check, closed-form five-finger cylindrical grasp (grasp, grasp_gltf, Gate GRASP), C2 SO(3) flow / 60 Hz multi-clip glTF baker / 1,584 B .pmbank Troje K=8 procedural math (so3_flow_and_inertializer, gltf_multiclip_baker, sprint86_pose_compiler), hybrid UE5 / SOMA77 video-lift retargeter & .pmbank distiller (mocap_glb_retarget, mocap_retarget), external_rig and creature_arc, the three measured routes, the 80-tool tools/ shelf, shotdiag / measure_shot / measure_weights diagnostics, spend and routing gates, cross-platform verify.py and curl resolution, Python/Atheris fuzz/ corpus, OpenSSF Scorecard and Best Practices (#17830), the licence map, the experiment record E01–E14, and this page',
         ],
         [
           'Health & feature passes',

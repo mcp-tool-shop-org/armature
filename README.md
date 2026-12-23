@@ -108,7 +108,7 @@ monorepo — experiments prove paths, no route is canon by momentum ([docs/engin
 | Licence map | every adopted dependency carries a **retrieved licence document**; UNVERIFIED is treated as NO; routes through third-party tiers additionally carry **per-route disclosure** (maintainer's decision, 2026-08-12); the gate's stated purpose is publishing the studio's art |
 | Spend gates | **Gate CANON** refuses a paid submission whose subject cannot be named against a machine-readable canon — surface is the row, a null occupant is a **hole rather than an absence**, and both directions are checked (the prompt covers the canon; everything in the prompt *is* canon). It fires **before** the output directory is created, inside each of the seven payload builders, because the irreversible step this repo owns is writing a payload. The escape is census-backed: `--no-canon` on a subject that *has* canon is refused, not honoured — and since the first health pass it is **loud on every spend**: each builder prints `[canon] ARMED: <subject>`, and on the census escape `[canon] UNGATED: <subject> — <the census row's reason>`, so a build log distinguishes a ratified hole from a subject whose canon was never written; and records the verdict under `gates.CANON`, so no record can leave the question of whether canon was armed or escaped unanswered |
 | Tests | **8631 passing on the rig** (`78` skipped, `83.01%` line coverage across `tools/`; up from `8602` at `v0.6.0` after adding `v0.6.1` `fuzz/` corpus tests and `v0.6.2` `verify.py`, cross-platform `curl`, and front-door parity tests), identical under `-O`; CI enforces `>=80%` line coverage on Python `3.13` and skips rig-local assets visibly |
-| Status | **v0.9.0** — multi-backend character rig grading (`rig_audit`), LBS FK deformation stress testing (`pose_check`), closed-form five-finger cylindrical weapon grasp (`grasp`, `grasp_gltf`, Gate `GRASP`), C2 `SO(3)` flow / 60 Hz multi-clip glTF baking / `1,584 B` Troje `K=8` `.pmbank` procedural math (`so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`), hybrid UE5 / `SOMA77` video-lift retargeting & `.pmbank` distillation (`mocap_glb_retarget`, `mocap_retarget`), external multi-limb/exotic/hero/socket GLB rig ingestion (`external_rig`), C1 creature/ship motion arcs (`creature_arc`), cross-platform `curl` + stdlib `verify.py`, OpenSSF `#17830`, `80%` CI coverage ratchet, `fuzz/` corpus, and 11-subcommand CLI over 49 `SURFACE` modules. Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open. |
+| Status | **v0.10.0** — humanoid 3-rocker reverse-foot solver & vestibulo-ocular head stabilization (`foot_head_stabilizer`), Gate `MOCAP_QUALITY` + multi-cycle ensemble `.pmbank` distiller (`mocap_quality_gate`), pure-stdlib Split-Expert local Wan 2.2 A14B driver (`wan22_local_driver`), 8-leg arachnid mocap + `ARACHNID_PMBANK_v1` (`1,052 B`) + 6-gate radial claw IK (`arachnid_mocap`, Gate `ARACHNID_MOCAP`), localhost MP4 Review Desk (`review_desk`), multi-backend character rig grading (`rig_audit`), LBS FK deformation stress testing (`pose_check`), closed-form five-finger cylindrical weapon grasp (`grasp`, `grasp_gltf`, Gate `GRASP`), C2 `SO(3)` flow / 60 Hz multi-clip glTF baking / `1,584 B` Troje `K=8` `.pmbank` procedural math (`so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`), hybrid UE5 / `SOMA77` video-lift retargeting (`mocap_glb_retarget`, `mocap_retarget`), external GLB rig ingestion (`external_rig`), C1 creature/ship motion arcs (`creature_arc`), cross-platform `curl` + stdlib `verify.py`, OpenSSF `#17830`, `80%` CI coverage ratchet, `fuzz/` corpus, and 15-subcommand CLI over 54 `SURFACE` modules. Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open. |
 
 ### What is measured (the current arc)
 
@@ -293,10 +293,11 @@ The short form:
   your `COMFY_CLOUD_API_KEY` is read from the environment and passed to `curl -K -` (`curl.exe`
   on Windows, `curl` on POSIX) over stdin only (never argv, never written to disk). **No telemetry, analytics or usage counting**
   is collected or sent; there is no opt-out because there is nothing to opt out of.
-- **Network egress** — no Python networking library is imported anywhere in `tools/` or
-  `tests/`. Four tools shell out to native `curl` (`curl.exe` on Windows, `curl` on POSIX) over HTTPS only when invoked (`fetch_run.py`,
-  `fetch_t2v_run.py`, `build_uploads_payload.py`, and `build_submit_payload.py --live`).
-  `build_routes_payload.py` delegates to those tools and adds no separate network path.
+- **Network egress** — zero third-party networking libraries are imported anywhere in `tools/` or
+  `tests/`. Four cloud-route tools shell out to native `curl` (`curl.exe` on Windows, `curl` on POSIX) over HTTPS only when invoked (`fetch_run.py`,
+  `fetch_t2v_run.py`, `build_uploads_payload.py`, and `build_submit_payload.py --live`);
+  `build_routes_payload.py` delegates to those tools with no separate network path.
+  Two opt-in local studio modules (`review_desk.py` and `wan22_local_driver.py`) use Python stdlib HTTP bound to `127.0.0.1` by default when explicitly invoked by the operator.
   Nothing else here makes a network call.
 - **Permissions** — ordinary user permissions. No elevation, no service installation, no
   registry or system-settings writes.
@@ -305,7 +306,7 @@ The short form:
   Deliberate refusals do not: every gate raises a typed error carrying the measurement that
   fired it, and **none of them is an `assert`** — the suite runs a second time under `-O` in CI
   to prove they still raise.
-- **Support status** — `main` is the only supported state. Tagged releases exist (`v0.9.0`
+- **Support status** — `main` is the only supported state. Tagged releases exist (`v0.10.0`
   is current); there is no backport policy and no SLA.
 
 **Governance & community.** [GOVERNANCE.md](GOVERNANCE.md) documents maintainer authority,
