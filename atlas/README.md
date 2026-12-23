@@ -1,19 +1,20 @@
 # armature: how it works
 
-Mapped at 2026-12-23 from commit 64ab5f3 by Atlas 1.29.0.
+Mapped at 2026-12-23 from commit f98add8 by Atlas 1.29.0.
 
 ## What this is
 
-9 parts, mostly Python (374 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
+9 parts, mostly Python (375 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-20 (92a1279)
+## What changed since 2026-12-23 (64ab5f3)
 
-- tools/armature_core/rig_audit.py is now read by tests/test_rig_audit_v09.py.
-- 24 files added and 21 changed content, across 7 parts.
+- ci's pull request trigger now also names `docs/closed-form-two-handed-grasp.md`.
+- ci's push trigger now also names `docs/closed-form-two-handed-grasp.md`.
+- 1 file added and 13 changed content, across 4 parts.
 
 ## What comes in
 
-1. **ci.** On a pull request touching 51 paths; on a push touching 51 paths; or by hand. Runs npm/bin/armature.mjs, tests/, tools/armature_core/cli.py and 3 more; checks tools/.
+1. **ci.** On a pull request touching 52 paths; on a push touching 52 paths; or by hand. Runs npm/bin/armature.mjs, tests/, tools/armature_core/cli.py and 3 more; checks tools/.
 2. **release.** When a release is published; or by hand. Runs tools/armature_core/cli.py and tests/; checks tools/.
 3. **pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`37 21 * * 1`), Monday at 21:37 UTC; or by hand. Runs no file this map can see.

@@ -67,32 +67,38 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 24,
+      "added": 1,
       "assigned": 0,
-      "changed": 21,
+      "changed": 13,
       "moved": 0,
-      "parts": 7,
+      "parts": 4,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "landing",
-        "sentence": "tools/armature_core/rig_audit.py is now read by tests/test_rig_audit_v09.py.",
+        "kind": "door",
+        "sentence": "ci's pull request trigger now also names `docs/closed-form-two-handed-grasp.md`.",
         "subjects": [
-          "tools/armature_core/rig_audit.py",
-          "tests/test_rig_audit_v09.py"
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "ci's push trigger now also names `docs/closed-form-two-handed-grasp.md`.",
+        "subjects": [
+          ".github/workflows/ci.yml"
         ]
       },
       {
         "kind": "counts",
-        "sentence": "24 files added and 21 changed content, across 7 parts.",
+        "sentence": "1 file added and 13 changed content, across 4 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "92a1279fafb2a9d86b927a0b94bcf41216995b93",
-      "generatedAt": "2026-12-20T01:46:07.094Z"
+      "commit": "64ab5f3af7ad4667bbbbca61af82c6ff54d0f22d",
+      "generatedAt": "2026-12-23T04:54:16.844Z"
     },
     "unchanged": false
   },
@@ -177,9 +183,9 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 102 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "64ab5f3af7ad4667bbbbca61af82c6ff54d0f22d",
+  "commit": "f98add8aa909c2c1f1fe6fb1be65d3f946f254fd",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (374 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "9 parts, mostly Python (375 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -206,7 +212,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 234
+          "files": 235
         },
         {
           "boundary": "tools",
@@ -236,8 +242,8 @@
       "sends": [],
       "stages": [],
       "triggers": [
-        "on a pull request touching 51 paths",
-        "on a push touching 51 paths",
+        "on a pull request touching 52 paths",
+        "on a push touching 52 paths",
         "or by hand"
       ]
     },
@@ -256,7 +262,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 234
+          "files": 235
         },
         {
           "boundary": "tools",
@@ -423,7 +429,7 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-23T04:54:16.844Z",
+  "generatedAt": "2026-12-23T06:30:28.449Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
     "113 writes and 62 reads use paths built at run time and are not named here.",
@@ -684,10 +690,10 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 254,
+  "testFiles": 255,
   "testedBy": {
     "npm": 1,
-    "tools": 220
+    "tools": 221
   },
   "testedByScript": [
     "npm"

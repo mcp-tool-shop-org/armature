@@ -3254,7 +3254,6 @@ CLAUSES_NAMED_BY_NO_FIXTURE = [
     'write_record_not_a_mapping',
     'write_record_unreadable',
     'zero_length_direction',
-    'zero_quaternion',
 ]
 
 #: The clause values that are SENTENCES rather than words, with the site that

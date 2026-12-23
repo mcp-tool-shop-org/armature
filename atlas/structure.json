@@ -172,7 +172,7 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "bcc0e7dcf4bb9fbde48f9157e9dc99697b92d981dcbd075bc736e8d2ffbf1799",
+          "hash": "54fc2524049c01239ef1f5d8f5d4b7491ccc9ebf8c970878d2619d312beaaa6c",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -180,7 +180,7 @@
           "path": ".github/workflows/pages.yml"
         },
         {
-          "hash": "b5c05bca597b44bf1c12647dbe5b7adb8e505ad2ffc8040fd24f242105267b58",
+          "hash": "3baf8f0c325c8556354ddb95025f90d193552dc1f18290737d706ef22ab0742a",
           "path": ".github/workflows/release.yml"
         },
         {
@@ -947,23 +947,23 @@
           "path": "MANIFEST.in"
         },
         {
-          "hash": "aed87d2531e39a739cba3d3d4d358731ba73b11ece7603f78881f1c8f5b4bc3c",
+          "hash": "54e30b3f766f233f89970f677a45bb7d60b851a93a0d6f6aed3b070a63719cac",
           "path": "README.es.md"
         },
         {
-          "hash": "7ad4fe22b8d44ec0d5f9fd20604ea08a63aa961432cc5e47e90cf9efaad48957",
+          "hash": "2468a511d746525b738366c613a59e1019f4702f610a7081f425d0375fe2e3a1",
           "path": "README.fr.md"
         },
         {
-          "hash": "a3249211b371d4ad8003b635049cbc8314d9f0eb6c18c3803747dbddf76d4a61",
+          "hash": "b6cd6433591589ce2543119056e4b9f162dc283df8450ed5d9bf1776c7045f63",
           "path": "README.hi.md"
         },
         {
-          "hash": "c0a9cc28d49ab309dac1ab6df8483ff7c7845ead72d56df44d16317beb5e8a9a",
+          "hash": "387ed399f2f96f45edb7d6a22d31206eda21b7e8507318cb0fb68066b37ec015",
           "path": "README.it.md"
         },
         {
-          "hash": "bc73c0a8186e9938431e7bbb73e3935aacf908fd29e601b465b9cd594b3c1b66",
+          "hash": "bd6baa9bdb8c37801f95158c537652a729912474aa25e8d7df62390b9c22eb50",
           "path": "README.ja.md"
         },
         {
@@ -971,7 +971,7 @@
           "path": "README.md"
         },
         {
-          "hash": "3734fbf89c310b30dd9063e89477a5b3e2e73a3cd7869d264abb2c9b610c8c6d",
+          "hash": "34aacde92edf5a0565a43c37310dfa77fe50a798e977cbe8e1cefc1812629f3e",
           "path": "README.pt-BR.md"
         },
         {
@@ -979,7 +979,7 @@
           "path": "README.pypi.md"
         },
         {
-          "hash": "0c3494097f20c88f853e1545836b79ba2545816f532b4086adbf43b7e90706b2",
+          "hash": "2d0e267ee0e7a1d88ee338994454ee453ff0b431527ec3d4a7ee8a1cb4330b11",
           "path": "README.zh.md"
         },
         {
@@ -1114,11 +1114,11 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "b29028003ad5a16efd463ca4ce05eb0b96383356a54ea9f19fae947dbc90e2be",
+          "hash": "88c887101cb8d59308ef0f9e21f8d8845d6e0dce8cecf459f0109e1a31c576cf",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "17b4562725ca100e1d425810d1a1aaa1e964957bac2e520e78a3fe8d96b0b891",
+          "hash": "419217793b8070e55820e4b8f6d0f33acc0f2af4531e30642813f5fcf1435d04",
           "path": "site/package.json"
         },
         {
@@ -6086,7 +6086,7 @@
             "test_the_wrapper_key_comment_states_what_the_loader_does",
             "test_two_graph_declarations_refuse_in_every_reader"
           ],
-          "hash": "cd84007fd9e1fa903f57f33fa21ec9d79ac3d47f415a9d4173c4845a53fa5c24",
+          "hash": "88d89468ec7cfbf553b4b0fb321a148d32bc3c3ca4433be91007614b088e2b6f",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/canon.py",
@@ -25831,6 +25831,7 @@
             "tests/test_shotspec.py",
             "tests/test_sitelist.py",
             "tests/test_skip_lever_census.py",
+            "tests/test_sprint86_87_coverage.py",
             "tests/test_sprint86_so3_flow_baker_and_gates.py",
             "tests/test_startframe.py",
             "tests/test_subject.py",
@@ -26531,7 +26532,7 @@
             "test_the_policed_population_is_large_enough_for_the_census_to_mean_something",
             "test_two_policed_classes_do_not_descend_from_the_repo_root_error"
           ],
-          "hash": "9c3c1a0cbf84fa3681c53c66bea4176f27ea21d28dc1fa036c8b94c00797f287",
+          "hash": "f018d7f7a9ed17c099839bd196b74c36fd27ccce4a087ed18480d1e8670d6011",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/make_ab_clip.py",
@@ -28252,6 +28253,39 @@
             "tests/conftest.py"
           ],
           "path": "tests/test_skip_lever_census.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "test_baker_5finger_upgrade_closed_form_grasp_and_skeleton_only_bake",
+            "test_dual_order_bars_vlm_verdict_pass_and_all_andons",
+            "test_gait_naturalness_21clauses_and_frames_extraction",
+            "test_glb_rig_compiler_math_ik_cones_and_biped_arachnid_compilers",
+            "test_grasp_compile_hands_advanced_modes_and_relax_edge_stretch",
+            "test_grasp_validation_clauses_and_two_handed_reach_and_obliquity_search",
+            "test_mesh_extremity_gate_adjacency_and_full_hard_gate",
+            "test_mocap_glb_retarget_all_modes_and_soma_edge_cases",
+            "test_production_round2_helpers_clips_audits_and_driver",
+            "test_smoothness_sparc_ldlj_edge_cases_sgemm_daylight_and_spdx_violations",
+            "test_sprint86_pose_compiler_depression_closed_form_pflug_and_arachnid_clip"
+          ],
+          "hash": "a456c8499595fcf9b30d3c62c69fcf1a2c2d95ab422f36575c1d80bbfbf21e51",
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/gate_gait_naturalness.py",
+            "tools/armature_core/gate_smoothness_sparc_ldlj.py",
+            "tools/armature_core/glb_rig_compiler.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/grasp.py",
+            "tools/armature_core/mesh_extremity_gate.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/production_round2.py",
+            "tools/armature_core/production_round2_driver.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
+            "tools/armature_core/sprint86_pose_compiler.py"
+          ],
+          "path": "tests/test_sprint86_87_coverage.py",
           "pytestStyle": true,
           "testFramework": "pytest"
         },
@@ -51063,7 +51097,7 @@
       "testRunners": [
         "pytest"
       ],
-      "testedBy": 220,
+      "testedBy": 221,
       "unresolvedNamed": [
         {
           "path": "tools/armature_core/cli.py",
@@ -51371,7 +51405,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 234
+          "files": 235
         },
         {
           "boundary": "tools",
@@ -51549,7 +51583,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 234,
+          "files": 235,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests"
@@ -51557,7 +51591,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 234,
+          "files": 235,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests with coverage"
@@ -51608,6 +51642,7 @@
             "docs/ROADMAP.md",
             "docs/assets/**",
             "docs/audit-first-arc.md",
+            "docs/closed-form-two-handed-grasp.md",
             "docs/comfy-consult-brief-01.md",
             "docs/engineering-rules.md",
             "docs/experiments/**",
@@ -51664,6 +51699,7 @@
             "docs/ROADMAP.md",
             "docs/assets/**",
             "docs/audit-first-arc.md",
+            "docs/closed-form-two-handed-grasp.md",
             "docs/comfy-consult-brief-01.md",
             "docs/engineering-rules.md",
             "docs/experiments/**",
@@ -52138,7 +52174,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 234
+          "files": 235
         },
         {
           "boundary": "tools",
@@ -52203,14 +52239,14 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 234,
+          "files": 235,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite"
         },
         {
           "config": "pyproject.toml",
-          "files": 234,
+          "files": 235,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite under -O"
@@ -52423,8 +52459,8 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "64ab5f3af7ad4667bbbbca61af82c6ff54d0f22d",
-    "tracked": 578
+    "commit": "f98add8aa909c2c1f1fe6fb1be65d3f946f254fd",
+    "tracked": 579
   },
   "landings": [
     {
@@ -56906,6 +56942,6 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 254,
+  "testFiles": 255,
   "unassigned": []
 }
