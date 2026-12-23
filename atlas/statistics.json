@@ -133,7 +133,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tests",
-      "qualifyingSourceCommits": 519,
+      "qualifyingSourceCommits": 517,
       "rebaseline": null
     },
     {
@@ -153,7 +153,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tools",
-      "qualifyingSourceCommits": 379,
+      "qualifyingSourceCommits": 376,
       "rebaseline": null
     }
   ],
@@ -327,7 +327,7 @@
       },
       {
         "commits": 14,
-        "lines": 441,
+        "lines": 444,
         "path": "atlas/README.md"
       },
       {
@@ -337,17 +337,17 @@
       },
       {
         "commits": 14,
-        "lines": 2015,
+        "lines": 2025,
         "path": "atlas/page.json"
       },
       {
         "commits": 14,
-        "lines": 7835,
+        "lines": 7999,
         "path": "atlas/statistics.json"
       },
       {
         "commits": 14,
-        "lines": 135701,
+        "lines": 135757,
         "path": "atlas/structure.json"
       },
       {
@@ -1146,13 +1146,13 @@
         "path": "site/astro.config.mjs"
       },
       {
-        "commits": 10,
-        "lines": 12554,
+        "commits": 11,
+        "lines": 12679,
         "path": "site/package-lock.json"
       },
       {
-        "commits": 5,
-        "lines": 29,
+        "commits": 6,
+        "lines": 32,
         "path": "site/package.json"
       },
       {
@@ -2426,8 +2426,8 @@
         "path": "tests/test_pose_arc_roundtrip.py"
       },
       {
-        "commits": 2,
-        "lines": 428,
+        "commits": 1,
+        "lines": 214,
         "path": "tests/test_pose_check_v09.py"
       },
       {
@@ -2462,7 +2462,7 @@
       },
       {
         "commits": 118,
-        "lines": 8415,
+        "lines": 8416,
         "path": "tests/test_refusal_clauses.py"
       },
       {
@@ -2486,7 +2486,7 @@
         "path": "tests/test_retopo_and_bake.py"
       },
       {
-        "commits": 2,
+        "commits": 1,
         "lines": 265,
         "path": "tests/test_rig_audit_v09.py"
       },
@@ -2569,6 +2569,11 @@
         "commits": 2,
         "lines": 236,
         "path": "tests/test_skip_lever_census.py"
+      },
+      {
+        "commits": 1,
+        "lines": 2154,
+        "path": "tests/test_sprint86_87_coverage.py"
       },
       {
         "commits": 1,
@@ -2856,8 +2861,8 @@
         "path": "tools/armature_core/pngio.py"
       },
       {
-        "commits": 4,
-        "lines": 1085,
+        "commits": 1,
+        "lines": 532,
         "path": "tools/armature_core/pose_check.py"
       },
       {
@@ -3401,9 +3406,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-23T06:30:28.449Z",
+  "generatedAt": "2026-12-23T21:10:02.950Z",
   "generatedFrom": {
-    "commit": "f98add8aa909c2c1f1fe6fb1be65d3f946f254fd"
+    "commit": "e42c3609eb1c81dd5aeba55a0b92ed60bb101c73"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3838,16 +3843,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-23T00:34:19-05:00",
-    "inScopeFiles": 584,
+    "headDate": "2026-12-23T02:14:00-05:00",
+    "inScopeFiles": 594,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 789,
+    "qualifyingCommits": 786,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-26T05:34:19.000Z",
+    "since": "2026-06-26T07:14:00.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

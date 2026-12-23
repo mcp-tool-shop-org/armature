@@ -334,6 +334,8 @@ _REEXPORTS = {
     "DonorGate": ("armature_core.donor_gate", "DonorGate"),
     "MeasureWeightGate": ("armature_core.measure_weights", "MeasureWeightGate"),
     "GateGrip": ("armature_core.grasp", "GateGrip"),
+    "GateMocapQuality": ("armature_core.mocap_quality_gate", "GateMocapQuality"),
+    "GateArachnidMocap": ("armature_core.arachnid_mocap", "GateArachnidMocap"),
 }
 
 

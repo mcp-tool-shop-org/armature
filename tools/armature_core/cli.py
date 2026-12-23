@@ -866,6 +866,156 @@ def _cmd_donor_check(args):
                          "verdict": ev.get("verdict")})
 
 
+def _cmd_review(args):
+    """Validate, export Markdown, or launch the local MP4 Review Desk."""
+    from pathlib import Path
+    from . import review_desk as RD
+
+    desk = Path(args.desk)
+    if args.check:
+        summary = RD.validate_catalog(desk)
+        if args.json:
+            print(json.dumps(summary, indent=2, default=str, allow_nan=False))
+            return 0
+        print(json.dumps(summary, indent=2, default=str, allow_nan=False))
+        return _ok("REVIEW", {"cmd": "check", **summary})
+
+    if args.export_md:
+        md = RD.export_ledger_markdown(
+            desk,
+            title=args.title,
+            include_unjudged=bool(args.include_unjudged),
+        )
+        out_path = None
+        if args.out:
+            out_path = os.path.abspath(args.out)
+            Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+            Path(out_path).write_text(md, encoding="utf-8")
+        if args.json:
+            print(json.dumps({
+                "cmd": "export-md",
+                "desk_dir": str(desk.resolve()),
+                "out": out_path,
+                "markdown": md,
+            }, indent=2, default=str, allow_nan=False))
+            return 0
+        if out_path is None:
+            print(md, end="")
+        return _ok("REVIEW", {
+            "cmd": "export-md",
+            "desk_dir": str(desk.resolve()),
+            "out": out_path,
+            "bytes": len(md.encode("utf-8")),
+        })
+
+    srv = RD.start_review_desk(
+        desk,
+        host=args.host,
+        port=args.port,
+        title=args.title,
+        serve_forever=False,
+    )
+    print(f"REVIEW_DESK_LIVE http://{args.host}:{srv.server_port} desk={desk.resolve()}", flush=True)
+    try:
+        srv.serve_forever()
+    finally:
+        srv.server_close()
+    return 0
+
+
+def _cmd_arachnid_inspect(args):
+    """Inspect or verify an ARACHNID_PMBANK_v1 binary file with CRC32 receipt."""
+    from . import arachnid_mocap as AM
+
+    info = AM.inspect_arachnid_pmbank(args.pmbank)
+    if args.json:
+        print(json.dumps(info, indent=2, default=str, allow_nan=False))
+        return 0
+    print(json.dumps(info, indent=2, default=str, allow_nan=False))
+    return _ok("ARACHNID", {
+        "cmd": args.arachnid_cmd,
+        "path": info["path"],
+        "byte_len": info["byte_len"],
+        "crc32_hex": info["crc32_hex"],
+        "cadence_hz": info["cadence_hz"],
+    })
+
+
+def _cmd_mocap_gate_check(args):
+    """Run Gate MOCAP_QUALITY on a SOMA77 .npz lift."""
+    from . import mocap_quality_gate as MQG
+
+    if args.report_only:
+        raw = MQG.audit_soma77_mocap_quality(
+            args.npz,
+            max_ankle_speed_mps=args.max_speed,
+            max_ankle_accel_mps2=args.max_accel,
+            min_hip_travel_m=args.min_hip_travel,
+            min_contralateral_corr=args.min_contralateral_corr,
+        )
+        ev = {k: v for k, v in raw.items() if k != "bad_mask_30fps"}
+    else:
+        ev = MQG.gate_mocap_quality(
+            args.npz,
+            max_ankle_speed_mps=args.max_speed,
+            max_ankle_accel_mps2=args.max_accel,
+            min_hip_travel_m=args.min_hip_travel,
+            min_contralateral_corr=args.min_contralateral_corr,
+            allow_partial_clean_windows=bool(args.allow_partial),
+        )
+    if args.json:
+        print(json.dumps(ev, indent=2, default=str, allow_nan=False))
+        return 0
+    print(json.dumps(ev, indent=2, default=str, allow_nan=False))
+    return _ok("MOCAP_GATE", {
+        "cmd": "check",
+        "file": ev["file"],
+        "passed_full_clip": ev["passed_full_clip"],
+        "clean_frame_ratio": ev["clean_frame_ratio"],
+    })
+
+
+def _cmd_wan22_emit_graph(args):
+    """Emit validated Split-Expert Wan 2.2 ComfyUI workflow JSON dry-run."""
+    from pathlib import Path
+    from . import wan22_local_driver as W22
+
+    bundle = W22.emit_split_expert_bundle(
+        args.mode,
+        args.prompt,
+        width=args.width,
+        height=args.height,
+        length=args.length,
+        seed=args.seed,
+        start_image=args.start_image,
+        tag=args.tag,
+        steps=args.steps,
+        split_step=args.split_step,
+        cfg=args.cfg,
+        shift=args.shift,
+        neg_text=args.neg,
+    )
+    out_path = None
+    if args.out:
+        out_path = os.path.abspath(args.out)
+        Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(out_path).write_text(
+            json.dumps(bundle, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
+    if args.json:
+        print(json.dumps(bundle, indent=2, default=str, allow_nan=False))
+        return 0
+    if out_path is None:
+        print(json.dumps(bundle, indent=2, default=str, allow_nan=False))
+    return _ok("WAN22", {
+        "cmd": "emit-graph",
+        "mode": bundle["mode"],
+        "expected_frames": bundle["expected_frames"],
+        "passes": len(bundle["passes"]),
+        "out": out_path,
+    })
+
+
 class _EpilogUnwrapped(argparse.HelpFormatter):
     """Wrap epilog prose paragraphs to <=78 cols while preserving blank-line and URL breaks."""
 
@@ -950,6 +1100,11 @@ SURFACE = [
     ("production_round2_driver", "staged Round-2 multi-asset certification entry point"),
     ("mocap_retarget", "chord-compensated 120 Hz mocap retargeting maths for UniRig GLBs"),
     ("mocap_glb_retarget", "hybrid 3D mocap, GEM-X/SOMA77 lift, and pmbank retargeter"),
+    ("foot_head_stabilizer", "humanoid 3-rocker reverse-foot solver and vestibulo-ocular head stabilizer"),
+    ("mocap_quality_gate", "multi-cycle ensemble .pmbank distiller and lift audit — Gate MOCAP_QUALITY"),
+    ("wan22_local_driver", "pure-stdlib split-expert Wan 2.2 A14B FP8 + LightX2V ComfyUI driver"),
+    ("arachnid_mocap", "8-leg overhead tracker, ARACHNID_PMBANK_v1 codec, 6-gate claw IK — Gate ARACHNID_MOCAP"),
+    ("review_desk", "localhost-only stdlib HTTP MP4 review desk and atomic ledger exporter"),
     ("rig_audit", "character GLB rig readiness grader and multi-backend comparison"),
     ("pose_check", "pure-NumPy GLB linear-blend-skinning FK deformation stress tester"),
     ("parts", "split a shell mesh into rigid per-segment parts — gates: PARTS, RIGID, D"),
@@ -969,7 +1124,8 @@ SURFACE = [
     ("glb", "GLB reading helpers — gates: ATLAS, RELIFT"),
     ("pngio", "a dependency-free PNG writer"),
     ("errors", "the exception types the gates raise — gates: G1, G2, G4, G5, G6, R, B, S, "
-               "N, P, D, CANON, ROUTE, PAIR, DONOR, MEASURE_WEIGHT, GRASP"),
+               "N, P, D, CANON, ROUTE, PAIR, DONOR, MEASURE_WEIGHT, GRASP, "
+               "MOCAP_QUALITY, ARACHNID_MOCAP"),
     ("blender_scene", "the only module that imports bpy — needs Blender's interpreter — "
                       "gates: COMPOSITOR, FRAME"),
 ]
@@ -1620,6 +1776,132 @@ def main(argv=None):
     p_routes_attr.add_argument("--json", action="store_true", help="machine-readable output")
     p_routes_attr.set_defaults(_routes_func=_cmd_routes_attribution)
 
+    # Studio MP4 Review Desk — validate, export Markdown, or launch localhost server.
+    p_rev = sub.add_parser(
+        "review",
+        help="MP4 Review Desk: validate catalog, export Markdown ledger, or serve locally",
+        description=(
+            "Validate a review desk catalog/ledger (--check), export a Markdown summary "
+            "(--export-md), or launch the localhost-only HTTP MP4 Review Desk server."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_rev.add_argument("--desk", default=".", help="review desk directory holding catalog.json")
+    p_rev.add_argument("--check", action="store_true", help="validate catalog & ledger non-blocking")
+    p_rev.add_argument("--export-md", action="store_true", dest="export_md",
+                       help="export Markdown ledger summary non-blocking")
+    p_rev.add_argument("--include-unjudged", action="store_true", dest="include_unjudged",
+                       help="include UNJUDGED clips in Markdown export")
+    p_rev.add_argument("--out", default=None, help="optional output path when using --export-md")
+    p_rev.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
+    p_rev.add_argument("--port", type=int, default=8792, help="bind port (default: 8792)")
+    p_rev.add_argument("--title", default="Armature · MP4 Review Desk", help="desk page/export title")
+    p_rev.add_argument("--json", action="store_true", help="machine-readable output")
+
+    # Arachnid ARACHNID_PMBANK_v1 inspector & CRC32 verifier.
+    p_arach = sub.add_parser(
+        "arachnid",
+        help="Gate ARACHNID_MOCAP: inspect or verify an ARACHNID_PMBANK_v1 binary file",
+        description=(
+            "Verify ARACHNID_PMBANK_v1 magic, 1,052-byte length, CRC32 integrity, "
+            "duty factors (beta), metachronal phases (phi), and cadence."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    arach_sub = p_arach.add_subparsers(
+        dest="arachnid_cmd", required=True, metavar="{inspect,verify}"
+    )
+    for _acmd, _ahelp in (
+        ("inspect", "inspect an ARACHNID_PMBANK_v1 file and emit cadence/beta/phi JSON"),
+        ("verify", "verify an ARACHNID_PMBANK_v1 file CRC32 and schema"),
+    ):
+        p_asub = arach_sub.add_parser(
+            _acmd, help=_ahelp, epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped
+        )
+        p_asub.add_argument("pmbank", help="path to an ARACHNID_PMBANK_v1 binary file")
+        p_asub.add_argument("--json", action="store_true", help="machine-readable output")
+        p_asub.set_defaults(_arachnid_func=_cmd_arachnid_inspect)
+
+    # Gate MOCAP_QUALITY — physical audit on a raw SOMA77 .npz lift.
+    p_mgate = sub.add_parser(
+        "mocap-gate",
+        help="Gate MOCAP_QUALITY: audit a raw SOMA77 .npz lift for physical gait integrity",
+        description=(
+            "Run Gate MOCAP_QUALITY over a SOMA77 .npz capture to detect ankle speed/accel "
+            "teleport glitches, hip-travel drops, and contralateral arm-phase inversions."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    mgate_sub = p_mgate.add_subparsers(
+        dest="mocap_gate_cmd", required=True, metavar="{check}"
+    )
+    p_mg_chk = mgate_sub.add_parser(
+        "check",
+        help="run Gate MOCAP_QUALITY on a SOMA77 .npz file",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_mg_chk.add_argument("npz", help="path to a SOMA77 .npz lift file")
+    p_mg_chk.add_argument("--max-speed", type=float, default=3.8, dest="max_speed",
+                          help="maximum permitted ankle speed in m/s (default: 3.8)")
+    p_mg_chk.add_argument("--max-accel", type=float, default=78.0, dest="max_accel",
+                          help="maximum permitted ankle acceleration in m/s^2 (default: 78.0)")
+    p_mg_chk.add_argument("--min-hip-travel", type=float, default=0.35, dest="min_hip_travel",
+                          help="minimum horizontal hip travel in meters (default: 0.35)")
+    p_mg_chk.add_argument("--min-contralateral-corr", type=float, default=-0.25,
+                          dest="min_contralateral_corr",
+                          help="minimum foot/hand contralateral correlation (default: -0.25)")
+    p_mg_chk.add_argument("--allow-partial", action="store_true", dest="allow_partial",
+                          help="pass when clean stride windows remain despite isolated spikes")
+    p_mg_chk.add_argument("--report-only", action="store_true", dest="report_only",
+                          help="emit full audit report without halting on glitch spikes")
+    p_mg_chk.add_argument("--json", action="store_true", help="machine-readable output")
+    p_mg_chk.set_defaults(_mocap_gate_func=_cmd_mocap_gate_check)
+
+    # Wan 2.2 Split-Expert ComfyUI workflow emitter (dry-run, zero GPU).
+    p_w22 = sub.add_parser(
+        "wan22",
+        help="emit validated Split-Expert Wan 2.2 A14B ComfyUI workflow JSON (dry-run)",
+        description=(
+            "Emit validated Split-Expert Wan 2.2 A14B FP8 + 4-step LightX2V ComfyUI API "
+            "workflow graphs (SaveLatent -> POST /free -> LoadLatent + VAEDecodeTiled) "
+            "without touching a GPU. Defaults: shift=8.0 for T2V, shift=5.0 for I2V. "
+            "Note: at CFG=1.0 LightX2V ignores negative prompts, so put framing rules "
+            "positively in --prompt."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    w22_sub = p_w22.add_subparsers(
+        dest="wan22_cmd", required=True, metavar="{emit-graph}"
+    )
+    p_w22_emit = w22_sub.add_parser(
+        "emit-graph",
+        help="emit Split-Expert ComfyUI API workflow JSON bundle for t2v/i2v/10s",
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_w22_emit.add_argument("--mode", choices=["t2v", "i2v", "t2v_10s", "i2v_10s"], default="t2v",
+                            help="workflow mode (default: t2v)")
+    p_w22_emit.add_argument("--prompt", default="full body character walking steadily on level ground",
+                            help="positive motion/framing prompt (CFG=1.0 ignores negative prompts)")
+    p_w22_emit.add_argument("--width", type=int, default=832, help="width divisible by 16 (default: 832)")
+    p_w22_emit.add_argument("--height", type=int, default=480, help="height divisible by 16 (default: 480)")
+    p_w22_emit.add_argument("--length", type=int, default=81, help="4n+1 frame length (default: 81)")
+    p_w22_emit.add_argument("--seed", type=int, default=880501, help="deterministic noise seed")
+    p_w22_emit.add_argument("--start-image", default="start.png", dest="start_image",
+                            help="ComfyUI input image filename for i2v/i2v_10s modes")
+    p_w22_emit.add_argument("--tag", default="wan22", help="filename prefix tag")
+    p_w22_emit.add_argument("--steps", type=int, default=4, help="total sampler steps (default: 4)")
+    p_w22_emit.add_argument("--split-step", type=int, default=2, dest="split_step",
+                            help="high-to-low expert handoff step (default: 2)")
+    p_w22_emit.add_argument("--cfg", type=float, default=1.0, help="CFG scale (default: 1.0)")
+    p_w22_emit.add_argument("--shift", type=float, default=None,
+                            help="ModelSamplingSD3 shift (default: 8.0 T2V, 5.0 I2V)")
+    p_w22_emit.add_argument("--neg", default="", help="optional negative prompt text")
+    p_w22_emit.add_argument("--out", default=None, help="optional path to write workflow JSON bundle")
+    p_w22_emit.add_argument("--json", action="store_true", help="machine-readable output")
+    p_w22_emit.set_defaults(_wan22_func=_cmd_wan22_emit_graph)
+
     a = ap.parse_args(argv)
     if hasattr(a, "_sub_roots") and a._sub_roots:
         a.roots = list(a.roots or []) + list(a._sub_roots)
@@ -1725,6 +2007,18 @@ def main(argv=None):
 
     if a.cmd == "routes":
         return _run_subcommand("ROUTE", a._routes_func, a)
+
+    if a.cmd == "review":
+        return _run_subcommand("REVIEW", _cmd_review, a)
+
+    if a.cmd == "arachnid":
+        return _run_subcommand("ARACHNID", a._arachnid_func, a)
+
+    if a.cmd == "mocap-gate":
+        return _run_subcommand("MOCAP_GATE", a._mocap_gate_func, a)
+
+    if a.cmd == "wan22":
+        return _run_subcommand("WAN22", a._wan22_func, a)
 
     ap.print_help()
     return 0
