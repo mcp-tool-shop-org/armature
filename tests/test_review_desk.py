@@ -202,6 +202,11 @@ def test_review_desk_live_localhost_http_range_post_and_security(tmp_path: Path)
         with pytest.raises(HTTPError) as exc_404:
             urlopen(f"{base}/media/clips/missing.mp4", timeout=5)
         assert exc_404.value.code == 404
+
+        # Uncatalogued files inside desk_dir (e.g. review_ledger.json) are not exposed via /media/
+        with pytest.raises(HTTPError) as exc_uncat:
+            urlopen(f"{base}/media/review_ledger.json", timeout=5)
+        assert exc_uncat.value.code == 404
     finally:
         srv.shutdown()
         srv.server_close()

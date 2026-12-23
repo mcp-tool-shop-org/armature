@@ -19,7 +19,6 @@ from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import mimetypes
 import os
 from pathlib import Path
 import re
@@ -33,6 +32,14 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8792
 DEFAULT_TITLE = "Armature · MP4 Review Desk"
 VALID_VERDICTS: tuple[str, ...] = ("UNJUDGED", "PASS", "POLISH", "FAIL", "REASSIGN")
+_MEDIA_CONTENT_TYPES: dict[str, str] = {
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+}
 
 
 class ReviewDeskError(ArmatureError):
@@ -761,7 +768,7 @@ def build_review_handler(
                 self._send_bytes(b"Not found", "text/plain", 404)
                 return
             size = file_path.stat().st_size
-            ctype = mimetypes.guess_type(str(file_path))[0] or "video/mp4"
+            ctype = _MEDIA_CONTENT_TYPES.get(file_path.suffix.lower(), "application/octet-stream")
             rng = self.headers.get("Range")
             if rng:
                 m = re.match(r"bytes=(\d+)-(\d*)", rng)
@@ -833,11 +840,26 @@ def build_review_handler(
                 self._send_bytes(md_text.encode("utf-8"), "text/markdown; charset=utf-8")
                 return
             if p.startswith("/media/"):
-                rel = p[len("/media/") :].lstrip("/")
-                try:
-                    target = _resolve_contained_media(desk_path, rel)
-                except ReviewDeskError:
+                raw_rel = p[len("/media/") :].replace("\\", "/").lstrip("/")
+                parts = [seg for seg in raw_rel.split("/") if seg]
+                if not parts or ".." in parts or "." in parts:
                     self._send_bytes(b"Forbidden", "text/plain", 403)
+                    return
+                clean_key = "/".join(parts)
+                allow: dict[str, Path] = {}
+                for item in load_catalog(desk_path).get("items", []):
+                    if not isinstance(item, Mapping):
+                        continue
+                    item_rel = str(item.get("mp4_rel", "")).replace("\\", "/").lstrip("/")
+                    if not item_rel:
+                        continue
+                    try:
+                        allow[item_rel] = _resolve_contained_media(desk_path, item_rel)
+                    except ReviewDeskError:
+                        continue
+                target = allow.get(clean_key)
+                if target is None:
+                    self._send_bytes(b"Not found", "text/plain", 404)
                     return
                 self._serve_media_range(target)
                 return
