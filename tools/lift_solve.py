@@ -140,7 +140,7 @@ def parse_args(argv=None):
                          "Mutually exclusive with --motion; requires "
                          "--bone-map and --licence-row")
     ap.add_argument("--bone-map", default=None,  # F-c743fc7d
-                    help="JSON object path OR preset alias (mixamo|gltf-humanoid) mapping "
+                    help="JSON object path OR preset alias (mixamo|gltf-humanoid|cmu) mapping "
                          "sitelist bone name -> source armature bone name. "
                          "Required with --retarget. Unmapped sitelist bones hold IDENTITY")
     ap.add_argument("--licence-row", default=None,
@@ -237,6 +237,25 @@ BONE_MAP_PRESETS = {
         "hip.R": "rightUpperLeg",
         "knee.R": "rightLowerLeg",
         "ankle.R": "rightFoot",
+    },
+    "cmu": {
+        "hips": "Hips",
+        "spine": "LowerBack",
+        "chest": "Spine1",
+        "neck": "Neck",
+        "head": "Head",
+        "shoulder.L": "LeftArm",
+        "elbow.L": "LeftForeArm",
+        "wrist.L": "LeftHand",
+        "shoulder.R": "RightArm",
+        "elbow.R": "RightForeArm",
+        "wrist.R": "RightHand",
+        "hip.L": "LeftUpLeg",
+        "knee.L": "LeftLeg",
+        "ankle.L": "LeftFoot",
+        "hip.R": "RightUpLeg",
+        "knee.R": "RightLeg",
+        "ankle.R": "RightFoot",
     },
 }
 BONE_MAP_PRESET_ALIASES = tuple(BONE_MAP_PRESETS.keys())

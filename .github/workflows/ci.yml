@@ -115,6 +115,7 @@ on:
       - "SHIP_GATE.md"
       - "docs/ROADMAP.md"
       - "docs/audit-first-arc.md"
+      - "docs/closed-form-two-handed-grasp.md"
       - "docs/comfy-consult-brief-01.md"
       - "docs/publishing.md"
       - "docs/random-routes.md"
@@ -216,6 +217,7 @@ on:
       - "SHIP_GATE.md"
       - "docs/ROADMAP.md"
       - "docs/audit-first-arc.md"
+      - "docs/closed-form-two-handed-grasp.md"
       - "docs/comfy-consult-brief-01.md"
       - "docs/publishing.md"
       - "docs/random-routes.md"
@@ -385,7 +387,7 @@ jobs:
       # nothing else here would have noticed the sdist regressing. The specifier is the
       # clean-room action's, character for character; a test holds every copy to one string.
       - name: install test dependencies
-        run: python -m pip install --upgrade pip numpy pillow pytest opencv-python-headless==5.0.0.93 matplotlib==3.11.2 "build>=1.5,<2" "requests>=2.32,<3" "coverage>=7.6,<8" "imageio-ffmpeg==0.6.0"
+        run: python -m pip install --upgrade pip numpy pillow pytest "scipy>=1.11,<2" pygltflib==1.16.5 opencv-python-headless==5.0.0.93 matplotlib==3.11.2 "build>=1.5,<2" "requests>=2.32,<3" "coverage>=7.6,<8" "imageio-ffmpeg==0.6.0"
 
       # Python dependency audit on the environment that mirrors `[project] dependencies` /
       # the `[dev]` pins just installed. site/'s `npm audit --audit-level=high` is the npm
@@ -397,8 +399,11 @@ jobs:
         run: |
           # The hosted interpreter ships setuptools 79.0.1 (PYSEC-2026-3447, fix 83.0.0).
           # pip-audit inspects the whole env, not only extras, so upgrade before the audit.
+          # Pillow 13.0.0 is latest on PyPI and GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940
+          # (PIL.ImageMath SIGFPE) has fixed_in: []. armature never uses PIL.ImageMath;
+          # remove these ignores once Pillow > 13.0.0 ships a fix.
           python -m pip install "setuptools>=83.0.0,<85" "pip-audit>=2.7,<3"
-          python -m pip_audit --progress-spinner off
+          python -m pip_audit --progress-spinner off --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       # The sheet composers resolve a real font (Arial → Liberation Sans → Noto Sans, all
       # licence-verified) or refuse by name; nothing is bundled, because a font is a binary

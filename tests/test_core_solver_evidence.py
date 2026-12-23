@@ -309,7 +309,7 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
         # function-local imports, now visible to `_gate_raises` after the errors fallback.
         # WAVE 35 pin-fix: donor_gate 15 -> 17, lift_solve 5 -> 8, turnaround 16 -> 17
         # (measured on the merged MEDIUM-execute tree).
-        "gates": 29, "glb": 4, "landmarks": 2, "lift_solve": 16, "parts": 8,
+        "gates": 29, "glb": 4, "grasp": 1, "landmarks": 2, "lift_solve": 16, "parts": 8,
                 # WAVE 20 (core-gates, 2026-09-05): +3 in `route_gates.RouteGate`, RE-DERIVED with
         # `==` in this worktree against the merged base `475f4eb`, which every census here read
         # GREEN first. BRANCH-LOCAL — the coordinator re-measures at the merge.
@@ -390,7 +390,8 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
     # Stage B (core-solvers): 260 -> 286 (+13 assembly, +1 blender_scene, +3 lift_solve, +2 startframe, +7 turnaround).
     # Stage C merged (Wave 12): 286 -> 293 (+1 startframe, +2 cli, +3 donor_gate, +1 route_gates).
     # Wave 18 feature-execute (v0.6.0): 293 -> 299 (+3 cli, +1 route_gates, +2 measure_weights).
-    assert sum(with_gates.values()) == 299
+    # Five-finger grasp: 299 -> 300 (the single GateGrip raise in verify_grip_and_wrist_gates).
+    assert sum(with_gates.values()) == 300
 
 
 def test_the_exemptions_are_real_members_and_outside_this_domain():

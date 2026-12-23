@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PIL import Image
 
 from .glb import MalformedGLB, read_chunks
 
@@ -255,6 +254,8 @@ def _sample_rigid_mask(
         if "source" not in webp_ext or webp_ext["source"] is None:
             return np.full(vert_count, metallic_factor >= metal_threshold, dtype=bool)
         img_idx = int(webp_ext["source"])
+    from PIL import Image
+
     bv = views[int(images[img_idx]["bufferView"])]
     blob = bin_bytes[int(bv.get("byteOffset", 0)) : int(bv.get("byteOffset", 0)) + int(bv["byteLength"])]
     rgb = np.array(Image.open(io.BytesIO(blob)).convert("RGB"), dtype=np.float64) / 255.0

@@ -256,3 +256,10 @@ def test_invalid_max_influences_refuses_cleanly(tmp_path: Path) -> None:
     with pytest.raises(rig_audit.RigAuditError) as exc:
         rig_audit.audit_character_rig(glb, max_influences=0)
     assert exc.value.clause == "invalid_max_influences"
+
+
+def test_compare_rigs_empty_paths_refuses_cleanly() -> None:
+    with pytest.raises(rig_audit.RigAuditError) as exc:
+        rig_audit.compare_rigs([])
+    assert exc.value.clause == "empty_paths"
+    assert exc.value.evidence["clause"] == "empty_paths"

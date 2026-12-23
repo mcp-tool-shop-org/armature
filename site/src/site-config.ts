@@ -27,7 +27,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.8.0 · 14 experiments closed · 8,615+ tests',
+    badge: 'v0.9.0 · 14 experiments closed · 49 core modules · 8,700+ tests',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
@@ -87,21 +87,21 @@ export const config: DefaultSiteConfig = {
     {
       kind: 'features',
       id: 'external-handoff',
-      title: 'External GLB rigs & C1 creature arcs (v0.7.0–v0.8.0)',
+      title: 'External rigs, closed-form grasp & .pmbank locomotion (v0.7.0–v0.9.0)',
       subtitle:
-        'Zero-bpy inspection, safe container adaptation, and C1-continuous motion trajectories connecting facet v0.11.0 assets straight into Blender 5.2.6 LTS staging.',
+        'Zero-bpy inspection, closed-form five-finger cylindrical sword lock, hybrid UE5 / SOMA77 video-lift retargeting, and 1,584-byte Troje K=8 .pmbank procedural math connecting facet v0.12.0 assets straight into Blender 5.2 LTS and game engines.',
       features: [
         {
-          title: 'Multi-limb, hero & socket inspection',
-          desc: 'armature_core.external_rig inspects and adapts creature_multi_limb (arachnid, serpentine, multi_arm, tentacled), armature_sitelist (30 phalanges, jaw, eye sockets, 6 morph targets), and socket_asset GLBs (ships and rigid wearables) without modifying geometry.',
+          title: 'Multi-limb, hero, rig-audit & pose-check',
+          desc: 'external_rig, rig_audit, and pose_check inspect and stress-test multi-limb creatures, 30-phalange heroes, and socket assets via live LBS FK with BIN SHA-256 immutability and zero NaN matrices.',
         },
         {
-          title: 'Byte-identical BIN & padding guards',
-          desc: 'adapt_rigged_glb enforces BIN SHA-256 immutability (ExternalRigError bin_sha256_mismatch) and 4-byte 0x20 JSON chunk padding, measured live in Gate C3 on 39-joint arachnid and 52-joint hero captain assets.',
+          title: 'Closed-form 5-finger grasp & 10-finger 2H lock',
+          desc: 'grasp.py and grasp_gltf.py enforce 6 mm double-wall hand skinning, bounded zero-twist two-bone IK, and cylindrical phalanx wrapping (654/654 exact 2H HEMA frames, 0.0005 mm Blender pommel lock).',
         },
         {
-          title: 'Eight C1-continuous arc presets',
-          desc: 'armature_core.creature_arc provides idle_breathe, head_look_greet, creature_roar_tail_sweep, wing_flare_hover, serpentine_slither, arachnid_skitter, multi_arm_guard, and ship_gentle_roll — returning smoothly to origin with zero NaN matrices in Blender 5.2.6 LTS.',
+          title: 'Hybrid mocap, video-lift & 1,584 B .pmbank math',
+          desc: 'mocap_glb_retarget.py and so3_flow_and_inertializer.py retarget shared 65-bone UE5 mocap and local SOMA77 video lifts into 60 Hz GLBs and distill cyclic walks into CRC32-verified 1,584 B Troje K=8 FP16 .pmbank math (0.13 deg rot / 2.02 mm ankle RMSE, zero neural network at runtime).',
         },
       ],
     },
@@ -112,7 +112,7 @@ export const config: DefaultSiteConfig = {
       title: 'Where this is',
       subtitle:
         'armature was founded on 2026-08-10. The thesis it exists to test — does a CG-rendered control sequence hold a character through a video model — is now measured at product level across fourteen closed experiments (E01–E14, with E05 withdrawn un-run on a falsified premise), judged by the maintainer’s eye, and a negative result remains a full success here. The counters below are dated; README.md in the repo carries the live ones.',
-      columns: ['Counter', 'As of v0.8.0'],
+      columns: ['Counter', 'As of v0.9.0'],
       rows: [
         [
           'Experiments',
@@ -140,7 +140,7 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'What exists today',
-          'v0.8.0 — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a zero-dependency launcher forwarding to Python with --launcher-json), the 11-subcommand installed CLI (check, modules, where, gates, canon, verify, spec, donor, weights, shot, routes), external multi-limb/exotic/hero/socket GLB rig ingestion (external_rig) and C1 creature/ship motion arcs (creature_arc), the three measured routes, the 80-tool tools/ shelf (58 plain-CPython tools — 58/58 on run_tool_main — plus 22 Blender-reaching tools: 21 top-level bpy scripts and stage_render.py, with all 80 serving --help/-h), shotdiag / measure_shot / measure_weights diagnostics (Gate MEASURE_WEIGHT), structured CONDITIONAL rulings, the spend and routing gates (Gate CANON via canon_spend, Gate SUBMIT via build_submit_payload.py, Gate UPLOAD via build_uploads_payload.py, and Gate ROUTES via build_routes_payload.py), cross-platform verify.py and curl resolution, Python/Atheris fuzz/ corpus, OpenSSF Scorecard and Best Practices (#17830) / OSPS evidence map, the licence map, the experiment record E01–E14, and this page',
+          'v0.9.0 — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a zero-dependency launcher forwarding to Python with --launcher-json), the 11-subcommand installed CLI over 49 SURFACE modules (48 pure CPython + blender_scene), multi-backend rig_audit and LBS pose_check, closed-form five-finger cylindrical grasp (grasp, grasp_gltf, Gate GRASP), C2 SO(3) flow / 60 Hz multi-clip glTF baker / 1,584 B .pmbank Troje K=8 procedural math (so3_flow_and_inertializer, gltf_multiclip_baker, sprint86_pose_compiler), hybrid UE5 / SOMA77 video-lift retargeter & .pmbank distiller (mocap_glb_retarget, mocap_retarget), external_rig and creature_arc, the three measured routes, the 80-tool tools/ shelf, shotdiag / measure_shot / measure_weights diagnostics, spend and routing gates, cross-platform verify.py and curl resolution, Python/Atheris fuzz/ corpus, OpenSSF Scorecard and Best Practices (#17830), the licence map, the experiment record E01–E14, and this page',
         ],
         [
           'Health & feature passes',

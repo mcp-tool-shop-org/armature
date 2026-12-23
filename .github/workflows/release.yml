@@ -383,15 +383,18 @@ jobs:
         # every copy of it to one string, so the constraint still cannot fork.
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest numpy pillow opencv-python-headless==5.0.0.93 matplotlib==3.11.2 "build>=1.5,<2" "requests>=2.32,<3" "coverage>=7.6,<8" "imageio-ffmpeg==0.6.0"
+          python -m pip install pytest numpy pillow "scipy>=1.11,<2" pygltflib==1.16.5 opencv-python-headless==5.0.0.93 matplotlib==3.11.2 "build>=1.5,<2" "requests>=2.32,<3" "coverage>=7.6,<8" "imageio-ffmpeg==0.6.0"
       # Same Python dep audit as ci.yml's python-tests, before the suite / clean-room spend.
       # `pip-audit` fails on any known advisory (no severity floor flag upstream); tool
       # ceiling matches ci.yml so the auditor cannot pick up a new major on release day.
       - name: audit Python dependencies
         run: |
           # Same as ci.yml python-tests: runner setuptools 79.0.1 is PYSEC-2026-3447.
+          # Pillow 13.0.0 is latest on PyPI and GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940
+          # (PIL.ImageMath SIGFPE) has fixed_in: []. armature never uses PIL.ImageMath;
+          # remove these ignores once Pillow > 13.0.0 ships a fix.
           python -m pip install "setuptools>=83.0.0,<85" "pip-audit>=2.7,<3"
-          python -m pip_audit --progress-spinner off
+          python -m pip_audit --progress-spinner off --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-rr9w-vmjp-9cg9
       # The same font ci.yml installs, from the same implementation. This job ran the suite
       # without one: two tests hard-require a permitted face and FAIL rather than skip without
       # it, so this gate depended on exactly what ci.yml refuses to depend on — and by the time

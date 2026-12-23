@@ -1,14 +1,15 @@
 # armature: how it works
 
-Mapped at 2026-12-20 from commit 92a1279 by Atlas 1.29.0.
+Mapped at 2026-12-23 from commit 64ab5f3 by Atlas 1.29.0.
 
 ## What this is
 
-9 parts, mostly Python (351 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
+9 parts, mostly Python (374 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-19 (08b86f6)
+## What changed since 2026-12-20 (92a1279)
 
-Nothing structural changed since 2026-12-19; 2 files added and 3 changed content.
+- tools/armature_core/rig_audit.py is now read by tests/test_rig_audit_v09.py.
+- 24 files added and 21 changed content, across 7 parts.
 
 ## What comes in
 
@@ -103,9 +104,9 @@ Beside the path, tools/armature_core/cli.py also calls tools/armature_core/parts
 ## What this map cannot see
 
 - 44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.
-- 113 writes and 60 reads use paths built at run time and are not named here.
+- 113 writes and 62 reads use paths built at run time and are not named here.
 - 1 write goes to places this repository does not track, so it is not listed as generated.
-- 87 writes and 175 reads go to a path their caller passes, not to this repository.
+- 93 writes and 180 reads go to a path their caller passes, not to this repository.
 - 4 writes and 2 reads go to the directory the command is run in, not to this repository.
 - 4 commands are built at run time and not followed.
 

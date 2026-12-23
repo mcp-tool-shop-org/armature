@@ -101,7 +101,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "site",
-      "qualifyingSourceCommits": 13,
+      "qualifyingSourceCommits": 15,
       "rebaseline": null
     },
     {
@@ -133,7 +133,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tests",
-      "qualifyingSourceCommits": 516,
+      "qualifyingSourceCommits": 519,
       "rebaseline": null
     },
     {
@@ -153,7 +153,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tools",
-      "qualifyingSourceCommits": 375,
+      "qualifyingSourceCommits": 379,
       "rebaseline": null
     }
   ],
@@ -226,8 +226,8 @@
         "path": ".gitignore"
       },
       {
-        "commits": 22,
-        "lines": 706,
+        "commits": 23,
+        "lines": 717,
         "path": "CHANGELOG.md"
       },
       {
@@ -291,8 +291,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 41,
-        "lines": 756,
+        "commits": 42,
+        "lines": 760,
         "path": "README.md"
       },
       {
@@ -316,18 +316,18 @@
         "path": "SCORECARD.md"
       },
       {
-        "commits": 12,
-        "lines": 403,
+        "commits": 13,
+        "lines": 409,
         "path": "SECURITY.md"
       },
       {
-        "commits": 14,
-        "lines": 304,
+        "commits": 15,
+        "lines": 310,
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 12,
-        "lines": 420,
+        "commits": 13,
+        "lines": 428,
         "path": "atlas/README.md"
       },
       {
@@ -336,18 +336,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 12,
-        "lines": 1945,
+        "commits": 13,
+        "lines": 1971,
         "path": "atlas/page.json"
       },
       {
-        "commits": 12,
-        "lines": 7643,
+        "commits": 13,
+        "lines": 7705,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 12,
-        "lines": 134254,
+        "commits": 13,
+        "lines": 134383,
         "path": "atlas/structure.json"
       },
       {
@@ -1121,13 +1121,13 @@
         "path": "npm/bin/armature.mjs"
       },
       {
-        "commits": 11,
-        "lines": 69,
+        "commits": 12,
+        "lines": 71,
         "path": "npm/package.json"
       },
       {
-        "commits": 36,
-        "lines": 657,
+        "commits": 37,
+        "lines": 659,
         "path": "pyproject.toml"
       },
       {
@@ -1221,13 +1221,13 @@
         "path": "site/src/content.config.ts"
       },
       {
-        "commits": 1,
-        "lines": 202,
+        "commits": 2,
+        "lines": 221,
         "path": "site/src/content/docs/handbook/cli-and-workflow.md"
       },
       {
-        "commits": 17,
-        "lines": 402,
+        "commits": 18,
+        "lines": 421,
         "path": "site/src/content/docs/handbook/index.md"
       },
       {
@@ -1241,13 +1241,13 @@
         "path": "site/src/content/docs/handbook/method.md"
       },
       {
-        "commits": 3,
-        "lines": 232,
+        "commits": 4,
+        "lines": 243,
         "path": "site/src/content/docs/handbook/reading-a-halt.md"
       },
       {
-        "commits": 9,
-        "lines": 246,
+        "commits": 10,
+        "lines": 261,
         "path": "site/src/content/docs/handbook/roadmap.md"
       },
       {
@@ -1271,8 +1271,8 @@
         "path": "site/src/pages/index.astro"
       },
       {
-        "commits": 14,
-        "lines": 286,
+        "commits": 16,
+        "lines": 320,
         "path": "site/src/site-config.ts"
       },
       {
@@ -1902,6 +1902,11 @@
       },
       {
         "commits": 1,
+        "lines": 189,
+        "path": "tests/test_creature_arc_v08.py"
+      },
+      {
+        "commits": 1,
         "lines": 84,
         "path": "tests/test_curl_resolution.py"
       },
@@ -1929,6 +1934,11 @@
         "commits": 1,
         "lines": 353,
         "path": "tests/test_external_rig.py"
+      },
+      {
+        "commits": 1,
+        "lines": 286,
+        "path": "tests/test_external_rig_v08.py"
       },
       {
         "commits": 4,
@@ -2021,8 +2031,8 @@
         "path": "tests/test_gate_survives_optimize.py"
       },
       {
-        "commits": 88,
-        "lines": 5994,
+        "commits": 89,
+        "lines": 5999,
         "path": "tests/test_gates.py"
       },
       {
@@ -2391,6 +2401,11 @@
         "path": "tests/test_pose_arc_roundtrip.py"
       },
       {
+        "commits": 2,
+        "lines": 428,
+        "path": "tests/test_pose_check_v09.py"
+      },
+      {
         "commits": 6,
         "lines": 452,
         "path": "tests/test_posearc.py"
@@ -2421,8 +2436,8 @@
         "path": "tests/test_record_index_binding.py"
       },
       {
-        "commits": 116,
-        "lines": 8382,
+        "commits": 117,
+        "lines": 8383,
         "path": "tests/test_refusal_clauses.py"
       },
       {
@@ -2444,6 +2459,11 @@
         "commits": 17,
         "lines": 962,
         "path": "tests/test_retopo_and_bake.py"
+      },
+      {
+        "commits": 1,
+        "lines": 258,
+        "path": "tests/test_rig_audit_v09.py"
       },
       {
         "commits": 11,
@@ -2686,8 +2706,8 @@
         "path": "tools/armature_core/clipstats.py"
       },
       {
-        "commits": 1,
-        "lines": 254,
+        "commits": 2,
+        "lines": 356,
         "path": "tools/armature_core/creature_arc.py"
       },
       {
@@ -2701,8 +2721,8 @@
         "path": "tools/armature_core/errors.py"
       },
       {
-        "commits": 1,
-        "lines": 585,
+        "commits": 2,
+        "lines": 766,
         "path": "tools/armature_core/external_rig.py"
       },
       {
@@ -2756,6 +2776,11 @@
         "path": "tools/armature_core/pngio.py"
       },
       {
+        "commits": 3,
+        "lines": 1082,
+        "path": "tools/armature_core/pose_check.py"
+      },
+      {
         "commits": 15,
         "lines": 777,
         "path": "tools/armature_core/posearc.py"
@@ -2764,6 +2789,11 @@
         "commits": 15,
         "lines": 1497,
         "path": "tools/armature_core/resample.py"
+      },
+      {
+        "commits": 1,
+        "lines": 331,
+        "path": "tools/armature_core/rig_audit.py"
       },
       {
         "commits": 21,
@@ -3271,9 +3301,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-20T01:46:07.094Z",
+  "generatedAt": "2026-12-23T04:54:16.844Z",
   "generatedFrom": {
-    "commit": "92a1279fafb2a9d86b927a0b94bcf41216995b93"
+    "commit": "64ab5f3af7ad4667bbbbca61af82c6ff54d0f22d"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3287,9 +3317,9 @@
     {
       "a": "site/src/content/docs/handbook/index.md",
       "b": "site/src/site-config.ts",
-      "either": 16,
-      "shared": 10,
-      "strength": 0.625
+      "either": 18,
+      "shared": 11,
+      "strength": 0.611111
     },
     {
       "a": "specs/E08-seeds.json",
@@ -3708,16 +3738,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-19T18:35:15-05:00",
-    "inScopeFiles": 559,
+    "headDate": "2026-12-22T23:24:40-05:00",
+    "inScopeFiles": 583,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 783,
+    "qualifyingCommits": 789,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-22T23:35:15.000Z",
+    "since": "2026-06-26T04:24:40.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

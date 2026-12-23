@@ -67,26 +67,34 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 2,
+      "added": 24,
       "assigned": 0,
-      "changed": 3,
+      "changed": 21,
       "moved": 0,
-      "parts": 2,
+      "parts": 7,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "landing",
+        "sentence": "tools/armature_core/rig_audit.py is now read by tests/test_rig_audit_v09.py.",
+        "subjects": [
+          "tools/armature_core/rig_audit.py",
+          "tests/test_rig_audit_v09.py"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-19; 2 files added and 3 changed content.",
+        "sentence": "24 files added and 21 changed content, across 7 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "08b86f635d634bf22685ec85b96fd1d5edc35724",
-      "generatedAt": "2026-12-19T23:02:33.571Z"
+      "commit": "92a1279fafb2a9d86b927a0b94bcf41216995b93",
+      "generatedAt": "2026-12-20T01:46:07.094Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
@@ -169,9 +177,9 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 102 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "92a1279fafb2a9d86b927a0b94bcf41216995b93",
+  "commit": "64ab5f3af7ad4667bbbbca61af82c6ff54d0f22d",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (351 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "9 parts, mostly Python (374 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -198,12 +206,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 226
+          "files": 234
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 119
+          "files": 134
         },
         {
           "boundary": "fuzz",
@@ -248,12 +256,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 226
+          "files": 234
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 119
+          "files": 134
         },
         {
           "boundary": "fuzz",
@@ -415,12 +423,12 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-20T01:46:07.094Z",
+  "generatedAt": "2026-12-23T04:54:16.844Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
-    "113 writes and 60 reads use paths built at run time and are not named here.",
+    "113 writes and 62 reads use paths built at run time and are not named here.",
     "1 write goes to places this repository does not track, so it is not listed as generated.",
-    "87 writes and 175 reads go to a path their caller passes, not to this repository.",
+    "93 writes and 180 reads go to a path their caller passes, not to this repository.",
     "4 writes and 2 reads go to the directory the command is run in, not to this repository.",
     "4 commands are built at run time and not followed."
   ],
@@ -676,10 +684,10 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 246,
+  "testFiles": 254,
   "testedBy": {
     "npm": 1,
-    "tools": 212
+    "tools": 220
   },
   "testedByScript": [
     "npm"

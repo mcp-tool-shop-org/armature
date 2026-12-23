@@ -13,6 +13,19 @@ installs.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-22
+
+**Multi-backend character rig grading, LBS FK deformation stress testing, closed-form five-finger cylindrical weapon grasp, C2 SO(3) flow / 1,584-byte `.pmbank` procedural math, and hybrid UE5 / SOMA77 video-lift retargeting.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target).
+
+### Added
+- **Multi-backend rig grader & LBS FK deformation stress tester (`tools/armature_core/rig_audit.py`, `pose_check.py`, `tests/test_rig_audit_v09.py`, `tests/test_pose_check_v09.py`):** Grades rigged GLBs across backends (`RigAuditError`) and exercises live LBS forward kinematics (`pose_check.py`, lazy `PIL` import preserving `lazy_third_party_roots()`) to verify joint responsiveness and zero NaN matrices before animation.
+- **Closed-form five-finger cylindrical grasp solver & glTF writer (`tools/armature_core/grasp.py`, `grasp_gltf.py`, `docs/closed-form-two-handed-grasp.md`, `tests/test_grasp.py`, `tests/test_grasp_gltf.py`):** Density-independent 6 mm double-wall hand skin binding (`compile_clean_5finger_hands`), bounded two-bone arm IK with coupled swivel and zero-axial-twist wrist solving (`solve_arm_bounded`), closed-form thumb CMC opposition + pure local-X distal phalanx wrapping (`solve_cylindrical_fingers`), FOH matrix-exponential blade filtering, and `GateGrip` audit gates (`verify_grip_and_wrist_gates`).
+- **Sprint 86 C2 SO(3) flow, exact `J_L^-1` inertializer, multi-clip glTF baker & `1,584 B` `.pmbank` (`so3_flow_and_inertializer.py`, `glb_rig_compiler.py`, `gltf_multiclip_baker.py`, `sprint86_pose_compiler.py`, `gate_smoothness_sparc_ldlj.py`, `gate_gait_naturalness.py`, `mesh_extremity_gate.py`, `production_round2.py`, `production_round2_driver.py`):** Pure-MIT zero-`bpy` 60 Hz LINEAR multi-clip GLB baking with float64-inverted Fortran IBMs, Froude 5-landmark transfer across humanoid/colossus/8-leg arachnid archetypes, and CRC32-verified `1,584 B` SIMD-aligned `v0x0086` / `v0x0087` `.pmbank` Troje `K=8` FP16 Fourier banks.
+- **Hybrid UE5 / SOMA77 video-lift retargeter & `.pmbank` distiller (`tools/armature_core/mocap_glb_retarget.py`, `mocap_retarget.py`, `tests/test_mocap_retarget.py`, `tests/test_mocap_glb_retarget_and_omni_lift.py`):** Pure-MIT (`numpy`, `scipy`, `pygltflib`) retargeter over shared 65-bone UE5/Quaternius skeletons (`KinemIQ CC0`, `100STYLE CC BY 4.0`, `CMU NSF`) and local `SOMA77` `.npz` 3D video-lift arrays (`load_gemx_soma_npz` ground-plane leveling, heading alignment, 30->60 Hz cubic/SLERP resampling), paired with coaxial medial palms, semi-rigid leather boot soles, closed-form 10-finger 2H & 5-finger 1H sword lock (`654/654` exact frames, `0.0005 mm` Blender pommel lock), and `distill_walk_clip_to_pmbank_v86` / `synthesize_walk_from_pmbank_v86` (`0.13 deg` rot / `2.02 mm` ankle RMSE, zero neural network at runtime).
+
+### Changed
+- **Runtime dependencies & censuses (`pyproject.toml`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `tools/armature_core/cli.py`, `errors.py`, `tools/lift_solve.py`):** Added `scipy>=1.11,<2` and `pygltflib==1.16.5` to runtime dependencies and CI/release test installs, registered all 49 `cli.SURFACE` modules (`48` CPython + `blender_scene`), added `GateGrip` re-export and `cmu` preset in `lift_solve.py`, and updated gate/evidence/refusal censuses (`tests/test_gates.py`, `test_core_solver_evidence.py`, `test_refusal_clauses.py`).
+
 ## [0.8.0] - 2026-12-20
 
 **Exotic multi-limb rig inspection, hero face/hand/morph detection, socket-asset support, and new C1 motion presets.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target). Latest CI on Python `3.11`/`3.13` (`#46` `841b68c`): **8,614 passed, 132 skipped** (all 14/14 checks + CodeQL green).
