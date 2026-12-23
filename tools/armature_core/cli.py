@@ -48,6 +48,8 @@ CHECK_EPILOG = (
 _PYPI_PACKAGE_HINTS = {
     "cv2": "opencv-python-headless",
     "PIL": "Pillow",
+    "scipy": "scipy",
+    "pygltflib": "pygltflib",
 }
 
 
@@ -935,6 +937,21 @@ SURFACE = [
                    "— Gate SOLVE"),
     ("joints", "joint and skeleton maths"),
     ("binding", "procedural rigid-per-segment skinning, testable without bpy"),
+    ("grasp", "double-wall five-finger binding and bounded two-handed IK — Gate GRASP"),
+    ("grasp_gltf", "pygltflib skin/accessor and 60 Hz LINEAR grasp writers"),
+    ("glb_rig_compiler", "pure-Python GLB rig and mesh-graph compiler"),
+    ("so3_flow_and_inertializer", "SO(3) flow, C2 foot IK, FOH and pmbank maths"),
+    ("gltf_multiclip_baker", "canonical rig preparation and 60 Hz multi-clip GLB baking"),
+    ("sprint86_pose_compiler", "measured biped and eight-leg production pose compiler"),
+    ("gate_smoothness_sparc_ldlj", "SPARC/LDLJ gait smoothness and licence checks"),
+    ("gate_gait_naturalness", "21-clause kinematic gait-naturalness and dual-order BARS auditor"),
+    ("mesh_extremity_gate", "batched-LBS extremity and garment measurements"),
+    ("production_round2", "real-asset trajectory conversion and serialized audits"),
+    ("production_round2_driver", "staged Round-2 multi-asset certification entry point"),
+    ("mocap_retarget", "chord-compensated 120 Hz mocap retargeting maths for UniRig GLBs"),
+    ("mocap_glb_retarget", "hybrid 3D mocap, GEM-X/SOMA77 lift, and pmbank retargeter"),
+    ("rig_audit", "character GLB rig readiness grader and multi-backend comparison"),
+    ("pose_check", "pure-NumPy GLB linear-blend-skinning FK deformation stress tester"),
     ("parts", "split a shell mesh into rigid per-segment parts — gates: PARTS, RIGID, D"),
     ("posearc", "authored performances for the procedural wire subject"),
     ("walk", "the gait model — a walk, a stop and an emote, as numbers — "
@@ -952,7 +969,7 @@ SURFACE = [
     ("glb", "GLB reading helpers — gates: ATLAS, RELIFT"),
     ("pngio", "a dependency-free PNG writer"),
     ("errors", "the exception types the gates raise — gates: G1, G2, G4, G5, G6, R, B, S, "
-               "N, P, D, CANON, ROUTE, PAIR, DONOR, MEASURE_WEIGHT"),
+               "N, P, D, CANON, ROUTE, PAIR, DONOR, MEASURE_WEIGHT, GRASP"),
     ("blender_scene", "the only module that imports bpy — needs Blender's interpreter — "
                       "gates: COMPOSITOR, FRAME"),
 ]

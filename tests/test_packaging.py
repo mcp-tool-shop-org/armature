@@ -53,6 +53,8 @@ PROVIDES = {
     "cv2": "opencv-python-headless",
     "PIL": "pillow",
     "matplotlib": "matplotlib",
+    "scipy": "scipy",
+    "pygltflib": "pygltflib",
 }
 NOT_ON_PYPI = {"bpy", "mathutils"}
 

@@ -39,7 +39,12 @@ of which imports under a plain CPython:
   extent, frame-clearance checks, and camera/identity shot diagnostics.
 - **Control channels.** `channels`, `openpose`, `aapose`, `landmarks`, `lift_solve`,
   `resample` — channel maths, pose conventions and motion resampling for driving a video model.
-- **Rig and mesh.** `joints`, `binding`, `parts`, `posearc`, `walk`, `glb`.
+- **Rig, grasp, locomotion & baking (v0.7.0–v0.9.0).** `joints`, `binding`, `parts`,
+  `posearc`, `walk`, `glb`, `external_rig`, `creature_arc`, `rig_audit`, `pose_check`,
+  `grasp`, `grasp_gltf`, `glb_rig_compiler`, `gltf_multiclip_baker`,
+  `so3_flow_and_inertializer`, `sprint86_pose_compiler`, `mocap_retarget`,
+  `mocap_glb_retarget`, `gate_smoothness_sparc_ldlj`, `gate_gait_naturalness`,
+  `mesh_extremity_gate`.
 - **Contracts, CLI and records.** `cli`, `shotspec`, `subject`, `sitelist`, `assembly`,
   `clipstats`, `clipcompare`, `pngio`, `errors`.
 
@@ -82,8 +87,9 @@ including experiments.
 ## Requirements
 
 Python `>=3.11,<3.15` (the interval `pyproject.toml` declares; CI runs 3.11 and 3.13, the
-rig exercises 3.14) and `numpy`, `opencv-python-headless`, `Pillow` and `matplotlib`. Blender
-5.x is required only for the rendering scripts in the repository, not for this package.
+rig exercises 3.14) and `numpy`, `opencv-python-headless`, `Pillow`, `matplotlib`, `scipy`,
+and `pygltflib`. Blender 5.x is required only for the rendering scripts in the repository,
+not for this package.
 
 ## License
 

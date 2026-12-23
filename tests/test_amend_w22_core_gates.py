@@ -948,7 +948,8 @@ def test_the_cause_reaches_both_output_paths(monkeypatch, capsys):
 
     assert cli.main(["check"]) == 1
     text = capsys.readouterr().out
-    assert "shotspec         MISSING" in text
+    col_w = max(len(n) for n, _ in cli.SURFACE) + 2
+    assert f"{'shotspec':<{col_w}}MISSING" in text
     assert "ValueError: boom: a table in this module is malformed" in text
     assert "UNRESOLVED: shotspec" in text
 

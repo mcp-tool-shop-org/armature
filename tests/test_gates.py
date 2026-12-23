@@ -401,7 +401,7 @@ RECORDED_ANDON_CLASSES = [
     # family and their named andons split off as `GateFailure` subclasses (core-solvers, seam 1):
     # 32 -> 35, re-derived on the merged tree.
     "framing.PinnedCameraGate", "glb.GateAtlasUntouched", "glb.ReliftMismatch",
-    "landmarks.FacingGate", "lift_solve.SolveGate", "measure_weights.MeasureWeightGate",
+    "grasp.GateGrip", "landmarks.FacingGate", "lift_solve.SolveGate", "measure_weights.MeasureWeightGate",
     "parts.GatePartsAccounting",
     "parts.GatePartsDeterminism", "parts.GateRigidArrival", "resample.ResampleGate",
     "route_gates.PairGate", "route_gates.RouteGate", "startframe.AlphaGate",
@@ -1289,8 +1289,11 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # (+16 core-gates-cli in shotdiag/measure_weights/route_gates/cli, +10 core-solvers in framing).
     # 2026-12-19 Charter Worlds readiness: 829 -> 855, MEASURED (+21 ExternalRigError, +5 CreatureArcError).
     # 2026-12-20 Wave 3 (C1+C2): 855 -> 856, MEASURED (+1 ExternalRigError bin_sha256_mismatch).
-    assert total == 856, (
-        f"{total} family raises in armature_core; this pin asserts 856, MEASURED on merged tree. "
+    # Five-finger grasp: 856 -> 859 (GraspError, GateGrip, and the pygltflib writer refusal).
+    # Round-2 production: 859 -> 871 across trajectory conversion, serialized audit, and driver refusals.
+    # v0.9.0 rig_audit + mocap_retarget: 871 -> 882 (+2 RigAuditError in rig_audit.py, +9 ArmatureError in mocap_retarget.py).
+    assert total == 882, (
+        f"{total} family raises in armature_core; this pin asserts 882, MEASURED on merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 
@@ -2186,15 +2189,17 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
     # +1 name / +1 definition / +1 module outside core; core-only counts unchanged.
     # Stage C merged (Wave 12): +1 ClipMeasureError in measure_clip.py -> 155 / 162 / 92.
     # 2026-12-19 Charter Worlds readiness: +2 in armature_core (ExternalRigError, CreatureArcError) -> 157 / 164 / 94.
+    # Five-finger grasp adds GraspError and GateGrip in one new core module.
+    # v0.9.0 rig_audit adds RigAuditError in one new core module.
     assert measured == {
-        "names": 157,
-        "definitions": 164,
-        "modules": 94,
+        "names": 160,
+        "definitions": 167,
+        "modules": 96,
         "defined_more_than_once": {
             "ConventionError": 2, "DetectionGate": 2, "PayloadError": 5, "RenderGate": 2,
         },
-        "core_only_definitions": 65,
-        "core_only_modules": 25,
+        "core_only_definitions": 68,
+        "core_only_modules": 27,
     }, measured
     # WAVE-35 MERGE pin-fix: MEASURED on the merged tree (definitions minus core-only).
     assert measured["definitions"] - measured["core_only_definitions"] == 99

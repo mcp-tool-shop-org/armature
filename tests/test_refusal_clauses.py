@@ -486,6 +486,10 @@ RECORDED_POPULATION = frozenset({
     "_UnreadablePath",
     # Joined 2026-12-19 (Charter Worlds readiness): external_rig + creature_arc.
     "CreatureArcError", "ExternalRigError",
+    # GraspError is raised by both the geometric solver and its binary writer.
+    "GraspError",
+    # v0.9.0 rig_audit: RigAuditError carries two refusal sites (invalid_max_influences, empty_paths).
+    "RigAuditError",
 })
 
 #: Re-derived 2026-09-04 and EMPTY. There is no class this census excuses: a class raised
@@ -679,7 +683,9 @@ def test_the_policed_population_is_derived_from_the_tree_and_has_not_grown_silen
     # WAVE 35 pin-fix: 131 -> 133 — MakeSheetError + RoutesGate (measured).
     # WAVE 37 pin-fix: 133 -> 134 — ReliftSelfComparison (measured).
     # Shot diagnostics (2026-11-11): 134 -> 136 — MeasureWeightGate + ShotDiagError.
-    assert len(POLICED) == 139, sorted(POLICED)
+    # Five-finger grasp: 139 -> 140 (GraspError has solver and writer raise sites).
+    # v0.9.0 rig_audit: 140 -> 141 (RigAuditError has two refusal sites in rig_audit.py).
+    assert len(POLICED) == 141, sorted(POLICED)
     assert POLICED == set(RECORDED_POPULATION), {
         "appeared": sorted(POLICED - RECORDED_POPULATION),
         "vanished": sorted(RECORDED_POPULATION - POLICED),
@@ -943,9 +949,10 @@ def test_a_class_raised_from_exactly_one_site_is_deliberately_not_policed():
     # family_here 19 -> 18 while single stays 20 (a non-family single joined).
     # WAVE 37 pin-fix: ReliftSelfComparison left single into POLICED;
     # single 20 -> 19, family_here 18 -> 17.
-    assert len(single) == 19, sorted(single)
+    # Five-finger grasp: single-site GateGrip joins; GraspError has two sites and is POLICED.
+    assert len(single) == 20, sorted(single)
     family_here = single & _family_classes_defined_under_tools()
-    assert len(family_here) == 17, sorted(family_here)
+    assert len(family_here) == 18, sorted(family_here)
 
 
 def _family_classes_defined_under_tools():
@@ -1086,7 +1093,9 @@ def test_every_family_class_under_tools_is_policed_one_site_or_named_as_raised_b
     # SubmitGate, UploadGate); SiteListError was already defined.
     # WAVE 35 pin-fix: 151 -> 152 — RoutesGate joins the family under tools/.
     # Shot diagnostics (2026-11-11): 152 -> 154 — MeasureWeightGate + ShotDiagError.
-    assert len(defined) == 157, len(defined)
+    # Five-finger grasp: 157 -> 159 (GraspError + GateGrip).
+    # v0.9.0 rig_audit: 159 -> 160 (RigAuditError).
+    assert len(defined) == 160, len(defined)
 
     zero = {n for n in defined if not RAISE_SITES.get(n)}
     one = {n for n in defined if len(RAISE_SITES.get(n, ())) == 1}
@@ -2992,6 +3001,21 @@ RECORDED_CLAUSES = [
     'zoom_size_not_positive',
 ]
 
+# Round-2 real-asset certification adds twelve measured production refusal words.
+# v0.9.0 rig_audit + mocap_retarget adds ten measured refusal clause words.
+RECORDED_CLAUSES = sorted(RECORDED_CLAUSES + [
+    'arachnid_claw_unreachable', 'claw_mesh_contact_missing',
+    'clearance_empty_population', 'empty_paths', 'invalid_max_influences',
+    'mocap_angle_non_finite', 'mocap_degenerate_direction',
+    'mocap_horizon_empty_frames', 'mocap_licence_non_commercial',
+    'mocap_licence_row_empty', 'mocap_mat3_invalid',
+    'mocap_vec3_bad_shape', 'mocap_vec3_non_finite', 'palm_basis_missing',
+    'pmbank85_4_non_finite', 'pmbank85_4_schema',
+    'pouch_mask_over_census', 'production_input_missing',
+    'real_asset_certification_failed', 'serialized_clip_missing',
+    'serialized_linear_keys', 'serialized_time_mismatch',
+])
+
 #: MEASURED 2026-09-05: the clause words no fixture under `tests/` names. A
 #: CATEGORY, not an exemption — it may not grow, and a clause that gains a
 #: fixture leaves it in the commit that adds the fixture.
@@ -3230,7 +3254,6 @@ CLAUSES_NAMED_BY_NO_FIXTURE = [
     'write_record_not_a_mapping',
     'write_record_unreadable',
     'zero_length_direction',
-    'zero_quaternion',
 ]
 
 #: The clause values that are SENTENCES rather than words, with the site that
