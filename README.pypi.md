@@ -28,6 +28,7 @@ armature review --help
 armature arachnid --help
 armature mocap-gate --help
 armature wan22 --help
+armature multimorph-mocap --help
 ```
 
 ## What this package is
@@ -36,19 +37,20 @@ The installable package is `armature_core` — the measured pieces of the pipeli
 of which imports under a plain CPython:
 
 - **Gates that raise.** `gates`, `route_gates`, `rig_gates`, `donor_gate`, `canon`,
-  `canon_census`, `measure_weights`, `mocap_quality_gate`, `arachnid_mocap` — predicates
+  `canon_census`, `measure_weights`, `mocap_quality_gate`, `arachnid_mocap`,
+  `multimorph_mocap` — predicates
   that refuse a bad step *inside* the tool performing it, rather than warning beside it.
 - **Framing, turnaround and shot diagnostics.** `framing`, `turnaround`, `startframe`,
   `shotdiag` — perspective and orthographic camera solves, shared-scale shot-sets, silhouette
   extent, frame-clearance checks, and camera/identity shot diagnostics.
 - **Control channels.** `channels`, `openpose`, `aapose`, `landmarks`, `lift_solve`,
   `resample` — channel maths, pose conventions and motion resampling for driving a video model.
-- **Rig, grasp, locomotion & baking (v0.7.0–v0.10.0).** `joints`, `binding`, `parts`,
+- **Rig, grasp, locomotion & baking (v0.7.0–v0.11.0).** `joints`, `binding`, `parts`,
   `posearc`, `walk`, `glb`, `external_rig`, `creature_arc`, `rig_audit`, `pose_check`,
   `grasp`, `grasp_gltf`, `glb_rig_compiler`, `gltf_multiclip_baker`,
   `so3_flow_and_inertializer`, `sprint86_pose_compiler`, `mocap_retarget`,
   `mocap_glb_retarget`, `foot_head_stabilizer`, `mocap_quality_gate`, `arachnid_mocap`,
-  `wan22_local_driver`, `review_desk`, `gate_smoothness_sparc_ldlj`,
+  `multimorph_mocap`, `wan22_local_driver`, `review_desk`, `gate_smoothness_sparc_ldlj`,
   `gate_gait_naturalness`, `mesh_extremity_gate`.
 - **Contracts, CLI and records.** `cli`, `shotspec`, `subject`, `sitelist`, `assembly`,
   `clipstats`, `clipcompare`, `pngio`, `errors`.

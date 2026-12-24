@@ -403,7 +403,7 @@ RECORDED_ANDON_CLASSES = [
     # 32 -> 35, re-derived on the merged tree.
     "framing.PinnedCameraGate", "glb.GateAtlasUntouched", "glb.ReliftMismatch",
     "grasp.GateGrip", "landmarks.FacingGate", "lift_solve.SolveGate", "measure_weights.MeasureWeightGate",
-    "mocap_quality_gate.GateMocapQuality",
+    "mocap_quality_gate.GateMocapQuality", "multimorph_mocap.GateMultiMorphMocap",
     "parts.GatePartsAccounting",
     "parts.GatePartsDeterminism", "parts.GateRigidArrival", "resample.ResampleGate",
     "route_gates.PairGate", "route_gates.RouteGate", "startframe.AlphaGate",
@@ -1295,8 +1295,9 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # Round-2 production: 859 -> 871 across trajectory conversion, serialized audit, and driver refusals.
     # v0.9.0 rig_audit + mocap_retarget: 871 -> 882 (+2 RigAuditError in rig_audit.py, +9 ArmatureError in mocap_retarget.py).
     # v0.10.0 Sprint 88+89 canon: 882 -> 930 (+48 across foot_head_stabilizer, mocap_quality_gate, wan22_local_driver, arachnid_mocap, review_desk).
-    assert total == 930, (
-        f"{total} family raises in armature_core; this pin asserts 930, MEASURED on merged tree. "
+    # v0.11.0 Sprint 90 multi-morphology mocap: 930 -> 958 (+28 GateMultiMorphMocap in multimorph_mocap).
+    assert total == 958, (
+        f"{total} family raises in armature_core; this pin asserts 958, MEASURED on merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 
@@ -2196,15 +2197,16 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
     # v0.9.0 rig_audit adds RigAuditError in one new core module.
     # v0.10.0 Sprint 88+89 canon adds 5 core modules & 5 family classes
     # (FootHeadStabilizerError, GateMocapQuality, Wan22DriverError, GateArachnidMocap, ReviewDeskError).
+    # v0.11.0 Sprint 90 multi-morphology mocap adds 1 core module & 1 family class (GateMultiMorphMocap).
     assert measured == {
-        "names": 165,
-        "definitions": 172,
-        "modules": 101,
+        "names": 166,
+        "definitions": 173,
+        "modules": 102,
         "defined_more_than_once": {
             "ConventionError": 2, "DetectionGate": 2, "PayloadError": 5, "RenderGate": 2,
         },
-        "core_only_definitions": 73,
-        "core_only_modules": 32,
+        "core_only_definitions": 74,
+        "core_only_modules": 33,
     }, measured
     # WAVE-35 MERGE pin-fix: MEASURED on the merged tree (definitions minus core-only).
     assert measured["definitions"] - measured["core_only_definitions"] == 99

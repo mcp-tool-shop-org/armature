@@ -330,7 +330,8 @@ RECORDED_POPULATION = frozenset({
     "ArcDidNotSurvive",
     "MeasureWeightGate", "ShotDiagError", "ClipMeasureError",
     # v0.10.0 Sprint 88+89 canon: five new core family classes, each with >= 2 raise sites.
-    "FootHeadStabilizerError", "GateArachnidMocap", "GateMocapQuality",
+    # v0.11.0 Sprint 90 multi-morphology mocap: GateMultiMorphMocap (28 raise sites).
+    "FootHeadStabilizerError", "GateArachnidMocap", "GateMocapQuality", "GateMultiMorphMocap",
     "ReviewDeskError", "Wan22DriverError",
     # WAVE 22 (instruments-measure) — MEASURED in the w22-instruments-measure worktree,
     # not carried. Two classes cross the two-site threshold as F-e40749e9's fix lands:
@@ -689,7 +690,8 @@ def test_the_policed_population_is_derived_from_the_tree_and_has_not_grown_silen
     # Five-finger grasp: 139 -> 140 (GraspError has solver and writer raise sites).
     # v0.9.0 rig_audit: 140 -> 141 (RigAuditError has two refusal sites in rig_audit.py).
     # v0.10.0 Sprint 88+89 canon: 141 -> 146 (+5 new core classes, each with >= 2 raise sites).
-    assert len(POLICED) == 146, sorted(POLICED)
+    # v0.11.0 Sprint 90 multi-morphology mocap: 146 -> 147 (+1 GateMultiMorphMocap).
+    assert len(POLICED) == 147, sorted(POLICED)
     assert POLICED == set(RECORDED_POPULATION), {
         "appeared": sorted(POLICED - RECORDED_POPULATION),
         "vanished": sorted(RECORDED_POPULATION - POLICED),
@@ -1100,7 +1102,8 @@ def test_every_family_class_under_tools_is_policed_one_site_or_named_as_raised_b
     # Five-finger grasp: 157 -> 159 (GraspError + GateGrip).
     # v0.9.0 rig_audit: 159 -> 160 (RigAuditError).
     # v0.10.0 Sprint 88+89 canon: 160 -> 165 (+5 new core family classes).
-    assert len(defined) == 165, len(defined)
+    # v0.11.0 Sprint 90 multi-morphology mocap: 165 -> 166 (+1 GateMultiMorphMocap).
+    assert len(defined) == 166, len(defined)
 
     zero = {n for n in defined if not RAISE_SITES.get(n)}
     one = {n for n in defined if len(RAISE_SITES.get(n, ())) == 1}
@@ -3009,6 +3012,7 @@ RECORDED_CLAUSES = [
 # Round-2 real-asset certification adds twelve measured production refusal words.
 # v0.9.0 rig_audit + mocap_retarget adds ten measured refusal clause words.
 # v0.10.0 Sprint 88+89 canon adds twenty-three measured refusal clause words.
+# v0.11.0 Sprint 90 multi-morphology mocap adds fifteen measured refusal clause words.
 RECORDED_CLAUSES = sorted(RECORDED_CLAUSES + [
     'arachnid_claw_unreachable', 'arachnid_ik_gate_failed', 'arachnid_leg_count',
     'arachnid_pmbank_crc', 'arachnid_pmbank_magic', 'arachnid_pmbank_non_finite',
@@ -3019,6 +3023,13 @@ RECORDED_CLAUSES = sorted(RECORDED_CLAUSES + [
     'mocap_horizon_empty_frames', 'mocap_input_unreadable', 'mocap_licence_non_commercial',
     'mocap_licence_row_empty', 'mocap_mat3_invalid', 'mocap_no_valid_cycles',
     'mocap_quality_failed', 'mocap_vec3_bad_shape', 'mocap_vec3_non_finite',
+    'multimorph_cli_args', 'multimorph_deformed_edge_stretch',
+    'multimorph_floor_penetration', 'multimorph_input_missing',
+    'multimorph_invalid_rig_glb', 'multimorph_limb_overextension',
+    'multimorph_pivot_outside_surface', 'multimorph_pmbank_byte_len',
+    'multimorph_pmbank_crc', 'multimorph_pmbank_magic', 'multimorph_pmbank_schema',
+    'multimorph_tracking_lock_low', 'multimorph_unknown_morphology',
+    'multimorph_unknown_preset', 'multimorph_video_unreadable',
     'palm_basis_missing', 'pmbank85_4_non_finite', 'pmbank85_4_schema',
     'pouch_mask_over_census', 'production_input_missing',
     'real_asset_certification_failed', 'review_desk_dir_missing',

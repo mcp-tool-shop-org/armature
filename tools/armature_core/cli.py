@@ -1016,6 +1016,33 @@ def _cmd_wan22_emit_graph(args):
     })
 
 
+def _cmd_multimorph_mocap(args):
+    """Run multi-morphology .pmbank codecs, geodesic rig compilers, video trackers, IK, or mesh audit."""
+    from . import multimorph_mocap as MM
+
+    doc, summary = MM.run_multimorph_cli_action(
+        inspect_pmbank=args.inspect_pmbank,
+        pack_preset=args.pack_preset,
+        rig_glb=args.rig_glb,
+        track_video=args.track_video,
+        synthesize=bool(args.synthesize),
+        audit_glb=args.audit_glb,
+        morphology=args.morphology,
+        out_path=args.out,
+        span_m=args.span_m,
+        glb_path=args.glb,
+        pmbank_items=args.pmbank,
+        min_duration_s=args.min_duration_s,
+        max_edge_stretch=args.max_edge_stretch,
+        min_floor_y=args.min_floor_y,
+    )
+    if args.json:
+        print(json.dumps(doc, indent=2, default=str, allow_nan=False))
+        return 0
+    print(json.dumps(doc, indent=2, default=str, allow_nan=False))
+    return _ok("MULTIMORPH_MOCAP", summary)
+
+
 class _EpilogUnwrapped(argparse.HelpFormatter):
     """Wrap epilog prose paragraphs to <=78 cols while preserving blank-line and URL breaks."""
 
@@ -1104,6 +1131,8 @@ SURFACE = [
     ("mocap_quality_gate", "multi-cycle ensemble .pmbank distiller and lift audit — Gate MOCAP_QUALITY"),
     ("wan22_local_driver", "pure-stdlib split-expert Wan 2.2 A14B FP8 + LightX2V ComfyUI driver"),
     ("arachnid_mocap", "8-leg overhead tracker, ARACHNID_PMBANK_v1 codec, 6-gate claw IK — Gate ARACHNID_MOCAP"),
+    ("multimorph_mocap", "quadruped, serpent & winged-biped .pmbank codecs, geodesic rigs, "
+                         "and 60 Hz IK — Gate MULTIMORPH_MOCAP"),
     ("review_desk", "localhost-only stdlib HTTP MP4 review desk and atomic ledger exporter"),
     ("rig_audit", "character GLB rig readiness grader and multi-backend comparison"),
     ("pose_check", "pure-NumPy GLB linear-blend-skinning FK deformation stress tester"),
@@ -1125,7 +1154,7 @@ SURFACE = [
     ("pngio", "a dependency-free PNG writer"),
     ("errors", "the exception types the gates raise — gates: G1, G2, G4, G5, G6, R, B, S, "
                "N, P, D, CANON, ROUTE, PAIR, DONOR, MEASURE_WEIGHT, GRASP, "
-               "MOCAP_QUALITY, ARACHNID_MOCAP"),
+               "MOCAP_QUALITY, ARACHNID_MOCAP, MULTIMORPH_MOCAP"),
     ("blender_scene", "the only module that imports bpy — needs Blender's interpreter — "
                       "gates: COMPOSITOR, FRAME"),
 ]
@@ -1902,6 +1931,61 @@ def main(argv=None):
     p_w22_emit.add_argument("--json", action="store_true", help="machine-readable output")
     p_w22_emit.set_defaults(_wan22_func=_cmd_wan22_emit_graph)
 
+    # Multi-morphology monster mocap (.pmbank codecs, geodesic rigs, trackers, 60 Hz IK, deformed-mesh audit).
+    # Declared as plain tuples here so `armature check` never imports numpy during parser setup.
+    _mm_presets = (
+        "quadruped_walk",
+        "quadruped_trot",
+        "quadruped_sprint",
+        "serpent_slither",
+        "serpent_sidewind",
+        "serpent_strike",
+        "winged_stalk",
+        "winged_wair",
+        "winged_hover",
+    )
+    _mm_morphs = ("quadruped", "serpentine", "winged_beast")
+    p_mm = sub.add_parser(
+        "multimorph-mocap",
+        help="Gate MULTIMORPH_MOCAP: quadruped, serpent & winged-biped .pmbank, rigs, and 60 Hz IK",
+        description=(
+            "Pack/inspect CRC32 multi-morphology .pmbank files (1,280 B quadruped, 1,184 B "
+            "serpent, 1,408 B winged biped), compile surface-geodesic rigs, track creature "
+            "silhouettes, synthesize 60 Hz LINEAR multi-clip GLBs, or audit deformed LBS meshes."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    mm_mode = p_mm.add_mutually_exclusive_group(required=True)
+    mm_mode.add_argument("--inspect-pmbank", default=None, dest="inspect_pmbank", metavar="FILE",
+                         help="auto-detect magic and verify CRC32/schema on a .pmbank file")
+    mm_mode.add_argument("--pack-preset", choices=list(_mm_presets), default=None, dest="pack_preset",
+                         help="pack one of the 9 canonical horde .pmbank presets (requires --out)")
+    mm_mode.add_argument("--rig-glb", default=None, dest="rig_glb", metavar="IN.glb",
+                         help="compile a geodesic creature rig onto IN.glb (requires --morphology and --out)")
+    mm_mode.add_argument("--track-video", default=None, dest="track_video", metavar="VIDEO.mp4",
+                         help="track silhouette cadence and lock ratio (requires --morphology)")
+    mm_mode.add_argument("--synthesize", action="store_true",
+                         help="synthesize 60 Hz LINEAR multi-clip GLB from --glb and --pmbank CLIP=PATH")
+    mm_mode.add_argument("--audit-glb", default=None, dest="audit_glb", metavar="MOCAP.glb",
+                         help="audit deformed LBS mesh edge stretch and floor clearance across all clips")
+    p_mm.add_argument("--morphology", choices=list(_mm_morphs), default=None,
+                      help="creature morphology: quadruped, serpentine, or winged_beast")
+    p_mm.add_argument("--out", default=None, metavar="FILE",
+                      help="output .pmbank or .glb path")
+    p_mm.add_argument("--span-m", type=float, default=None, dest="span_m", metavar="FLOAT",
+                      help="target canonical height/length span in meters")
+    p_mm.add_argument("--glb", default=None, metavar="RIGGED.glb",
+                      help="input rigged .glb path when running --synthesize")
+    p_mm.add_argument("--pmbank", nargs="+", action="extend", default=None, metavar="CLIP_NAME=PATH",
+                      help="one or more CLIP_NAME=PATH bindings when running --synthesize")
+    p_mm.add_argument("--min-duration-s", type=float, default=2.0, dest="min_duration_s",
+                      help="minimum synthesized clip duration in seconds (default: 2.0)")
+    p_mm.add_argument("--max-edge-stretch", type=float, default=8.0, dest="max_edge_stretch",
+                      help="maximum deformed-to-rest triangle edge stretch ratio (default: 8.0)")
+    p_mm.add_argument("--min-floor-y", type=float, default=-0.05, dest="min_floor_y",
+                      help="minimum permitted deformed vertex Y coordinate in meters (default: -0.05)")
+    p_mm.add_argument("--json", action="store_true", help="machine-readable output")
+
     a = ap.parse_args(argv)
     if hasattr(a, "_sub_roots") and a._sub_roots:
         a.roots = list(a.roots or []) + list(a._sub_roots)
@@ -2019,6 +2103,9 @@ def main(argv=None):
 
     if a.cmd == "wan22":
         return _run_subcommand("WAN22", a._wan22_func, a)
+
+    if a.cmd == "multimorph-mocap":
+        return _run_subcommand("MULTIMORPH_MOCAP", _cmd_multimorph_mocap, a)
 
     ap.print_help()
     return 0
