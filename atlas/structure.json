@@ -839,53 +839,53 @@
             {
               "in": "inspectPinnedPath",
               "kind": "catch",
-              "line": 112
+              "line": 113
             },
             {
               "in": "launcherVersion",
               "kind": "catch",
-              "line": 144
+              "line": 145
             },
             {
               "kind": "throw",
-              "line": 845
+              "line": 846
             },
             {
               "kind": "throw",
-              "line": 851
+              "line": 852
             },
             {
               "kind": "throw",
-              "line": 854
+              "line": 855
             },
             {
               "kind": "throw",
-              "line": 860
+              "line": 861
             },
             {
               "kind": "throw",
-              "line": 865
+              "line": 866
             },
             {
               "kind": "throw",
-              "line": 873
+              "line": 874
             },
             {
               "kind": "catch",
-              "line": 878
+              "line": 879
             },
             {
               "in": "onSig",
               "kind": "catch",
-              "line": 1083
+              "line": 1084
             }
           ],
-          "hash": "57673935f39089446f1d2ead3bd204f8891697ae543e68ca1fb3557c835f968f",
+          "hash": "fad33f3a782320bce5fd4f07779229017ffb609909aa77d208630a02e7387b39",
           "path": "npm/bin/armature.mjs",
           "sequences": []
         },
         {
-          "hash": "0220d652ca25003369722d86ad949f1ed81c7d51db5c55c9dd4f611eaa301665",
+          "hash": "40ab2d7723cd7ba5fa44d111ffbccc9ebfe183b39a1b9f50d48fa16ee61acfe5",
           "path": "npm/package.json"
         }
       ],
@@ -923,7 +923,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "6f5fe7ac59652c2130fded35ce8b8b4a26036cb01041d21f944ba0e3afc75e2c",
+          "hash": "8ed8435402644bb6d1703d4c5a15a87e7ec2a90b6e117cbeb1c9eb3b8833cd00",
           "path": "CHANGELOG.md"
         },
         {
@@ -947,39 +947,39 @@
           "path": "MANIFEST.in"
         },
         {
-          "hash": "54e30b3f766f233f89970f677a45bb7d60b851a93a0d6f6aed3b070a63719cac",
+          "hash": "ba2134c3f0f2aab1478a37d222637d302ed0f05e6e54ea924569bcfdda75c11f",
           "path": "README.es.md"
         },
         {
-          "hash": "2468a511d746525b738366c613a59e1019f4702f610a7081f425d0375fe2e3a1",
+          "hash": "c4d8333a048b4ca37c02e3fd776613094867b6beafd67b56135676c0691ac88a",
           "path": "README.fr.md"
         },
         {
-          "hash": "b6cd6433591589ce2543119056e4b9f162dc283df8450ed5d9bf1776c7045f63",
+          "hash": "c715883aa97227ae29f57e2f714649f7ec7c553681c950311b3632178d256588",
           "path": "README.hi.md"
         },
         {
-          "hash": "387ed399f2f96f45edb7d6a22d31206eda21b7e8507318cb0fb68066b37ec015",
+          "hash": "fa1a5a370a985768913c31cd94376bb2b3ffe84887870f7df97f2d788ae47f2b",
           "path": "README.it.md"
         },
         {
-          "hash": "bd6baa9bdb8c37801f95158c537652a729912474aa25e8d7df62390b9c22eb50",
+          "hash": "3392035266d5ce738698611811c59e4310ead5f37784f078c3646465b1a01b3d",
           "path": "README.ja.md"
         },
         {
-          "hash": "dd4b3926cb32a1499cfe37f35c7977ca02e500ea11522ce21ca3e4e9152fcb00",
+          "hash": "50d927f09ea1c2aa91a2b46e6524c06ef650419686406df85cfc8087b6e34c9b",
           "path": "README.md"
         },
         {
-          "hash": "34aacde92edf5a0565a43c37310dfa77fe50a798e977cbe8e1cefc1812629f3e",
+          "hash": "9587a853154a42840778c3b358a263cc6b36ea35dd979522ff02b3e886bd51cc",
           "path": "README.pt-BR.md"
         },
         {
-          "hash": "3720c2314d7cb35e1c2254095a2820917b0b242295418e5a512da4175a60d91f",
+          "hash": "38d64ff9d9eb184a9834fabc3d7fb45805e5585a5aa9bb4b75220eaa03ef6ad2",
           "path": "README.pypi.md"
         },
         {
-          "hash": "2d0e267ee0e7a1d88ee338994454ee453ff0b431527ec3d4a7ee8a1cb4330b11",
+          "hash": "af80c3d80e6d5bb12106d8c31b1717932e439b8178c1e801c034798610f3fd13",
           "path": "README.zh.md"
         },
         {
@@ -987,15 +987,15 @@
           "path": "SCORECARD.md"
         },
         {
-          "hash": "43c219424c4c104b8d922e4cd42a2062b62f6c2808cb0ae3056b5940bdf8a628",
+          "hash": "941a51b46294be7f70cecef385911049e129906e892b7f25a97128d78c5b7fd8",
           "path": "SECURITY.md"
         },
         {
-          "hash": "fc4b0f7876aba73d4b84a4d3d8b98e02328875768fd97a1ef1a0c533831ef53e",
+          "hash": "d1754f9f76c561b7327d86e9cd304499a6e01161a5c284a78c52851be558b070",
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "66af5bea4794bb198b9b1128f14f4d79c1ace7e511f6ef08332e2410be0e788f",
+          "hash": "f4b2cf0bff1de89c5e267eb8c7fe589e5e5a8a0a3f818606fccb565baf7fba02",
           "path": "pyproject.toml"
         },
         {
@@ -1220,11 +1220,11 @@
           "path": "site/src/content.config.ts"
         },
         {
-          "hash": "38f8c1a55e423d1d58a1f8ba8f983c6b6265a159ae30d9f0bc24943c3e30a2ff",
+          "hash": "1159f106ea9579027059f5885b1528dbbd0a8987ca6064a5714492a70cd8f662",
           "path": "site/src/content/docs/handbook/cli-and-workflow.md"
         },
         {
-          "hash": "928c4e1cca8332b31bb5458025efd776ac49ae001517f228800f20f90e689bb7",
+          "hash": "270dd7dcf601efdfea6acef8f6982a4fbb53b422589ede1b9bb31f132f637779",
           "path": "site/src/content/docs/handbook/index.md"
         },
         {
@@ -1236,11 +1236,11 @@
           "path": "site/src/content/docs/handbook/method.md"
         },
         {
-          "hash": "ef8d9f20dc99b66c88c5c6d2cdd90ab4678e1e8a952af63750c12a9f911e3cf2",
+          "hash": "34233fcff8afcc6f59121e7b836d9944879668791ee4291b50193dc0d1be2d53",
           "path": "site/src/content/docs/handbook/reading-a-halt.md"
         },
         {
-          "hash": "46e96eaf55e32dac69ce938713a70e72ac8ff55c6bdf6acd84273375b7dac2ba",
+          "hash": "204f961e7eacdd42a3bd4e1676657bd4724fb6b99ad954659ea39bdb0d6905b4",
           "path": "site/src/content/docs/handbook/roadmap.md"
         },
         {
@@ -1371,7 +1371,7 @@
           "exports": [
             "withBase"
           ],
-          "hash": "d8762581f6cba313b17c5c28b1cdc68967c91f0187b9a44139e938c158523017",
+          "hash": "dca0fab40adc3b9057cd6b24f83cd6c30cbcbe48764f738c783ca014a89db2f5",
           "importNames": [
             {
               "form": "import",
@@ -15396,7 +15396,7 @@
             "test_the_population_pin_and_the_one_evidence_judge_count_the_same_sites",
             "test_the_two_dual_based_andons_are_both_kinds_of_refusal_at_once"
           ],
-          "hash": "70d308018e07da1e5c70c23031fe129c3c69c26817771b322de287486f24e27a",
+          "hash": "74214011db1b95232216e9935bcf589fef538f88c27945fc4091dd2ffc029e7a",
           "importOrder": [
             "tests/conftest.py",
             "tests/blender_stub.py",
@@ -17439,7 +17439,7 @@
             "test_wan_fun_control_profile_exists_and_binds_the_same_constraints",
             "test_wan_fun_control_rejects_the_same_near_misses_as_vace"
           ],
-          "hash": "048dd5a2476dfac763321221648de37b8ec85118e742fd3bd2a92be803c8d91c",
+          "hash": "88744eb43d33a3a90d4b0c69f57b1cff503cc3571f8c4100cb616d159239ccf6",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -24684,6 +24684,34 @@
         },
         {
           "exports": [
+            "test_cli_multimorph_mocap_modes_and_halts",
+            "test_multimorph_pmbank_codecs_roundtrip_presets_and_negative_gates",
+            "test_quadruped_compile_synthesize_and_audit_end_to_end",
+            "test_serpent_ghost_island_prune_compile_synthesize_and_audit",
+            "test_silhouette_video_tracker_all_three_morphologies_and_refusals",
+            "test_winged_biped_double_wall_dc_tail_compile_synthesize_audit_and_gates"
+          ],
+          "hash": "c7e16716cb160b92e3cb6ac0d79eefe74973ca09be9fb1fb3faef8c579b8247d",
+          "importOrder": [
+            "tests/conftest.py",
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/multimorph_mocap.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tests/conftest.py",
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/multimorph_mocap.py"
+          ],
+          "path": "tests/test_multimorph_mocap.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
             "test_a_hand_rolled_parser_without_import_is_visible_to_the_census",
             "test_every_ok_mention_imports_load_ok_payload_or_is_exempt",
             "test_load_ok_payload_reads_one_line_and_pretty_bodies",
@@ -25868,6 +25896,7 @@
             "tests/test_mocap_glb_retarget_and_omni_lift.py",
             "tests/test_mocap_quality_gate.py",
             "tests/test_mocap_retarget.py",
+            "tests/test_multimorph_mocap.py",
             "tests/test_ok_payload_adoption.py",
             "tests/test_openpose_convention.py",
             "tests/test_ortho_convention.py",
@@ -25968,6 +25997,7 @@
             "tools/armature_core/mocap_glb_retarget.py",
             "tools/armature_core/mocap_quality_gate.py",
             "tools/armature_core/mocap_retarget.py",
+            "tools/armature_core/multimorph_mocap.py",
             "tools/armature_core/openpose.py",
             "tools/armature_core/parts.py",
             "tools/armature_core/pngio.py",
@@ -26617,7 +26647,7 @@
             "test_the_policed_population_is_large_enough_for_the_census_to_mean_something",
             "test_two_policed_classes_do_not_descend_from_the_repo_root_error"
           ],
-          "hash": "0d516117a3fd34ad00298aad90ac8b5d3ea686df52c8046aa9c23a8f91bcb14b",
+          "hash": "332cfb77e122a149e5db38f3e894df7f2a888c7c31b783849224ac54c6aabe19",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/make_ab_clip.py",
@@ -27542,7 +27572,7 @@
             "test_review_desk_catalog_atomic_ledger_exports_and_refusals",
             "test_review_desk_live_localhost_http_range_post_and_security"
           ],
-          "hash": "2587528c0d4658cafacbf561524c62a622c70e754cdb93d7b7b82395ece59143",
+          "hash": "538b5ca2a6dd5b0a2703a16319d84cd727d2ed70f1c04dbc5456b61412f9d78b",
           "importsFiles": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -31452,35 +31482,35 @@
             {
               "in": "_version",
               "kind": "except",
-              "line": 1140
-            },
-            {
-              "in": "_gates_carried",
-              "kind": "except",
-              "line": 1160
-            },
-            {
-              "in": "_gates_carried",
-              "kind": "except",
               "line": 1169
+            },
+            {
+              "in": "_gates_carried",
+              "kind": "except",
+              "line": 1189
+            },
+            {
+              "in": "_gates_carried",
+              "kind": "except",
+              "line": 1198
             },
             {
               "in": "_function_local_dependencies",
               "kind": "except",
-              "line": 1270
+              "line": 1299
             },
             {
               "in": "_resolvable",
               "kind": "except",
-              "line": 1288
+              "line": 1317
             },
             {
               "in": "_probe",
               "kind": "except",
-              "line": 1333
+              "line": 1362
             }
           ],
-          "hash": "08a486985ea3863658c5f712913ba41d890b001416fa9b4811c230500472abb5",
+          "hash": "69f3f91974a42f2ce577cdf1b9779ee914b01c707bc6e7b12c22f02d655deb35",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/arachnid_mocap.py",
@@ -31491,6 +31521,7 @@
             "tools/armature_core/gates.py",
             "tools/armature_core/measure_weights.py",
             "tools/armature_core/mocap_quality_gate.py",
+            "tools/armature_core/multimorph_mocap.py",
             "tools/armature_core/parts.py",
             "tools/armature_core/review_desk.py",
             "tools/armature_core/route_gates.py",
@@ -31732,7 +31763,7 @@
             {
               "calls": [
                 {
-                  "line": 1178,
+                  "line": 1207,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31749,7 +31780,7 @@
             {
               "calls": [
                 {
-                  "line": 1178,
+                  "line": 1207,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -32174,7 +32205,22 @@
             {
               "calls": [
                 {
-                  "line": 1178,
+                  "line": 1023,
+                  "name": "run_multimorph_cli_action",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_cmd_multimorph_mocap"
+            },
+            {
+              "calls": [
+                {
+                  "line": 1207,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -32190,21 +32236,21 @@
             {
               "calls": [
                 {
-                  "line": 1454,
+                  "line": 1483,
                   "name": "add_spend_flags",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 1490,
+                  "line": 1519,
                   "name": "known_hosted_tiers",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
                   }
                 },
                 {
-                  "line": 1493,
+                  "line": 1522,
                   "name": "items",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
@@ -32212,7 +32258,7 @@
                 },
                 {
                   "branch": "a.cmd == \"modules\"",
-                  "line": 1178,
+                  "line": 1207,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -32682,20 +32728,20 @@
             {
               "in": "_bind_reexports",
               "kind": "except",
-              "line": 360
+              "line": 361
             },
             {
               "in": "refresh_gate_by_id",
               "kind": "except",
-              "line": 404
+              "line": 405
             },
             {
               "in": "__getattr__",
               "kind": "raise",
-              "line": 417
+              "line": 418
             }
           ],
-          "hash": "3a979283748066549fe7534cdc4487c00e478225b4232419e72622949f257c5f",
+          "hash": "e55cd09bc6b335a9178b73aeed76e7b5b6e24653aaf5d54df10df5a262531965",
           "path": "tools/armature_core/errors.py",
           "sequences": []
         },
@@ -35296,6 +35342,190 @@
         },
         {
           "exports": [
+            "align_and_scale_mesh_in_memory",
+            "audit_multiclip_deformed_mesh",
+            "auto_estimate_symmetry_yaw_deg",
+            "compile_multimorph_rig",
+            "compile_quadruped_rig",
+            "compile_serpent_rig",
+            "compile_winged_biped_rig",
+            "inspect_multimorph_pmbank",
+            "pack_preset_pmbank",
+            "pack_quadruped_pmbank",
+            "pack_serpent_pmbank",
+            "pack_winged_biped_pmbank",
+            "parse_pmbank_bindings",
+            "run_multimorph_cli_action",
+            "synthesize_multimorph_multiclip",
+            "synthesize_quadruped_multiclip",
+            "synthesize_serpent_multiclip",
+            "synthesize_winged_biped_multiclip",
+            "track_creature_silhouette_kinematics",
+            "unpack_quadruped_pmbank",
+            "unpack_serpent_pmbank",
+            "unpack_winged_biped_pmbank"
+          ],
+          "failurePaths": [
+            {
+              "in": "_require_existing_file",
+              "kind": "raise",
+              "line": 100
+            },
+            {
+              "in": "_validate_morphology",
+              "kind": "raise",
+              "line": 116
+            },
+            {
+              "in": "_pack_with_crc",
+              "kind": "raise",
+              "line": 134
+            },
+            {
+              "in": "_verify_and_strip_crc",
+              "kind": "raise",
+              "line": 157
+            },
+            {
+              "in": "_verify_and_strip_crc",
+              "kind": "raise",
+              "line": 169
+            },
+            {
+              "in": "_verify_and_strip_crc",
+              "kind": "raise",
+              "line": 183
+            },
+            {
+              "in": "_verify_and_strip_crc",
+              "kind": "raise",
+              "line": 196
+            },
+            {
+              "in": "inspect_multimorph_pmbank",
+              "kind": "raise",
+              "line": 528
+            },
+            {
+              "in": "inspect_multimorph_pmbank",
+              "kind": "raise",
+              "line": 542
+            },
+            {
+              "in": "pack_preset_pmbank",
+              "kind": "raise",
+              "line": 680
+            },
+            {
+              "in": "track_creature_silhouette_kinematics",
+              "kind": "raise",
+              "line": 711
+            },
+            {
+              "in": "track_creature_silhouette_kinematics",
+              "kind": "raise",
+              "line": 731
+            },
+            {
+              "in": "track_creature_silhouette_kinematics",
+              "kind": "raise",
+              "line": 824
+            },
+            {
+              "in": "compile_winged_biped_rig",
+              "kind": "raise",
+              "line": 2071
+            },
+            {
+              "in": "synthesize_quadruped_multiclip",
+              "kind": "raise",
+              "line": 2574
+            },
+            {
+              "in": "synthesize_winged_biped_multiclip",
+              "kind": "raise",
+              "line": 3054
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "raise",
+              "line": 3152
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "raise",
+              "line": 3171
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "raise",
+              "line": 3337
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "raise",
+              "line": 3352
+            },
+            {
+              "in": "parse_pmbank_bindings",
+              "kind": "raise",
+              "line": 3392
+            },
+            {
+              "in": "parse_pmbank_bindings",
+              "kind": "raise",
+              "line": 3404
+            },
+            {
+              "in": "parse_pmbank_bindings",
+              "kind": "raise",
+              "line": 3417
+            },
+            {
+              "in": "run_multimorph_cli_action",
+              "kind": "raise",
+              "line": 3460
+            },
+            {
+              "in": "run_multimorph_cli_action",
+              "kind": "raise",
+              "line": 3486
+            },
+            {
+              "in": "run_multimorph_cli_action",
+              "kind": "raise",
+              "line": 3508
+            },
+            {
+              "in": "run_multimorph_cli_action",
+              "kind": "raise",
+              "line": 3529
+            },
+            {
+              "in": "run_multimorph_cli_action",
+              "kind": "raise",
+              "line": 3569
+            }
+          ],
+          "hash": "c219d9017a4b9cef38b1182e4167ea5119b24f6c19402424b7b25fe5722a35b1",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/glb_rig_compiler.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/glb_rig_compiler.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/so3_flow_and_inertializer.py"
+          ],
+          "path": "tools/armature_core/multimorph_mocap.py"
+        },
+        {
+          "exports": [
             "blank_canvas",
             "body_from_sites",
             "check_convention",
@@ -36504,90 +36734,90 @@
             {
               "in": "_resolve_contained_media",
               "kind": "raise",
-              "line": 64
+              "line": 71
             },
             {
               "in": "load_catalog",
               "kind": "except",
-              "line": 83
+              "line": 90
             },
             {
               "in": "load_catalog",
               "kind": "raise",
-              "line": 84
+              "line": 91
             },
             {
               "in": "load_catalog",
               "kind": "raise",
-              "line": 95
+              "line": 102
             },
             {
               "in": "load_ledger",
               "kind": "except",
-              "line": 114
+              "line": 121
             },
             {
               "in": "load_ledger",
               "kind": "raise",
-              "line": 115
+              "line": 122
             },
             {
               "in": "load_ledger",
               "kind": "raise",
-              "line": 126
+              "line": 133
             },
             {
               "in": "validate_catalog",
               "kind": "raise",
-              "line": 142
+              "line": 149
             },
             {
               "in": "validate_catalog",
               "kind": "raise",
-              "line": 159
+              "line": 166
             },
             {
               "in": "validate_catalog",
               "kind": "raise",
-              "line": 170
+              "line": 177
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 214
+              "line": 221
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 225
+              "line": 232
             },
             {
               "in": "export_ledger_markdown",
               "kind": "raise",
-              "line": 294
+              "line": 301
             },
             {
               "in": "export_ledger_csv",
               "kind": "raise",
-              "line": 342
+              "line": 349
             },
             {
               "in": "do_GET",
               "kind": "except",
-              "line": 839
+              "line": 858
             },
             {
               "in": "do_POST",
               "kind": "except",
-              "line": 856
+              "line": 878
             },
             {
               "in": "start_review_desk",
               "kind": "raise",
-              "line": 883
+              "line": 905
             }
           ],
-          "hash": "398f7acd90338dec75ab8c982f3bc5168a5dbd377b2b99c612710e4bdfcc83fb",
+          "hash": "0d3bee5cd6dc230ec8ef12f8ee518e2e4253a8e4b92b621dc6750a12f7645f34",
           "importsFiles": [
             "tools/armature_core/errors.py"
           ],
@@ -51703,11 +51933,11 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 181,
+          "reads": 183,
           "where": [
             "caller"
           ],
-          "writes": 96
+          "writes": 97
         },
         {
           "reads": 2,
@@ -51717,13 +51947,13 @@
           "writes": 4
         }
       ],
-      "outsideReads": 183,
-      "outsideWrites": 100,
+      "outsideReads": 185,
+      "outsideWrites": 101,
       "role": "code",
       "testRunners": [
         "pytest"
       ],
-      "testedBy": 226,
+      "testedBy": 227,
       "unresolvedNamed": [
         {
           "path": "tools/armature_core/cli.py",
@@ -52031,12 +52261,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 240
+          "files": 241
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 139
+          "files": 140
         },
         {
           "boundary": "fuzz",
@@ -52209,7 +52439,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 240,
+          "files": 241,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests"
@@ -52217,7 +52447,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 240,
+          "files": 241,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests with coverage"
@@ -52800,12 +53030,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 240
+          "files": 241
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 139
+          "files": 140
         },
         {
           "boundary": "fuzz",
@@ -52865,14 +53095,14 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 240,
+          "files": 241,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite"
         },
         {
           "config": "pyproject.toml",
-          "files": 240,
+          "files": 241,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite under -O"
@@ -53025,7 +53255,7 @@
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 30
+          "files": 31
         }
       ],
       "readers": [],
@@ -53085,8 +53315,8 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "e42c3609eb1c81dd5aeba55a0b92ed60bb101c73",
-    "tracked": 589
+    "commit": "2e2a5901e341375a5a7a218ce9bb190697bed85e",
+    "tracked": 591
   },
   "landings": [
     {
@@ -57488,7 +57718,7 @@
       "path": "npm/package.json",
       "role": "other",
       "roleFrom": "no workspace lists it and no install step Atlas reads runs in its directory",
-      "version": "0.10.0"
+      "version": "0.11.0"
     },
     {
       "name": "site",
@@ -57563,11 +57793,11 @@
       "name": "@mcptoolshop/armature-studio",
       "purl": "pkg:npm/%40mcptoolshop/armature-studio",
       "repository": "https://github.com/mcp-tool-shop-org/armature",
-      "version": "0.10.0"
+      "version": "0.11.0"
     }
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 260,
+  "testFiles": 261,
   "unassigned": []
 }

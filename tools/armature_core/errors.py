@@ -336,6 +336,7 @@ _REEXPORTS = {
     "GateGrip": ("armature_core.grasp", "GateGrip"),
     "GateMocapQuality": ("armature_core.mocap_quality_gate", "GateMocapQuality"),
     "GateArachnidMocap": ("armature_core.arachnid_mocap", "GateArachnidMocap"),
+    "GateMultiMorphMocap": ("armature_core.multimorph_mocap", "GateMultiMorphMocap"),
 }
 
 

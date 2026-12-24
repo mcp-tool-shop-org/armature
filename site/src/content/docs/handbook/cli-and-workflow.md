@@ -1,6 +1,6 @@
 ---
 title: CLI & workflow
-description: Reference for all 15 installed armature CLI commands, npm launcher flags, the staged GLB-to-footage workflow, and shotdiag interpretation.
+description: Reference for all 16 installed armature CLI commands, npm launcher flags, the staged GLB-to-footage workflow, and shotdiag interpretation.
 sidebar:
   order: 3.5
 ---
@@ -9,13 +9,13 @@ armature's installable surface is `armature_core` (on PyPI as `armature-studio`,
 
 The deliverable across the whole workflow is **shot footage** — film, cutscenes, character performance, or any shot image-to-video can produce from a staged GLB scene. A game is one consumer of that footage, never the boundary.
 
-## Installed CLI commands (15 subcommands)
+## Installed CLI commands (16 subcommands)
 
 Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) contract: exit `0` (`<PREFIX>_OK {json}` or raw JSON under `--json`), exit `2` on a deliberate refusal (`<PREFIX>_HALT {json}` with `evidence.clause`), and exit `1` on an unhandled crash or broken install (`check`).
 
 ### 1. `armature check [--json]`
 
-Imports every module listed in `armature_core.cli.SURFACE` (54 modules; `cli` itself is the 55th module in `armature_core`, adding `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk` in v0.10.0 alongside v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
+Imports every module listed in `armature_core.cli.SURFACE` (55 modules; `cli` itself is the 56th module in `armature_core`, adding `multimorph_mocap` in v0.11.0 alongside v0.10.0's `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk` and v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
 
 - `blender_scene` is reported as `needs-blender` outside Blender (expected).
 - Any missing module or unresolved function-local dependency prints `UNRESOLVED: ...` and exits `1`. This is a non-gate probe (it does not emit `CHECK_OK` or `CHECK_HALT`).
@@ -23,7 +23,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (54 modules; `cli` it
 
 ```json
 {
-  "version": "0.10.0",
+  "version": "0.11.0",
   "modules": {"gates": "ok", "blender_scene": "needs-blender"},
   "module_rows": [
     {"module": "gates", "status": "ok", "error": null, "message": null, "missing_root": null}
@@ -34,7 +34,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (54 modules; `cli` it
 
 ### 2. `armature modules [--json]`
 
-Lists all 54 `SURFACE` modules in `armature_core` and what each one owns.
+Lists all 55 `SURFACE` modules in `armature_core` and what each one owns.
 
 - `--json` returns an array of `{"module": "<name>", "purpose": "<summary>", "gates": ["<GATE_ID>", ...]}` objects derived from the `GateFailure` subclasses each module exposes.
 
@@ -157,6 +157,17 @@ Runs **Gate `MOCAP_QUALITY`** (`armature_core.mocap_quality_gate`, `MOCAP_QUALIT
 ### 15. `armature wan22 emit-graph [--mode {t2v,i2v,10s}] [--out PATH] [--json]`
 
 Emits validated Watchdog-safe **Split-Expert `Wan 2.2 A14B FP8 + 4-Step LightX2V`** ComfyUI API workflow JSON bundles (`SaveLatent -> POST /free -> LoadLatent + VAEDecodeTiled`) under pure CPython without touching a GPU (`WAN22_OK` / `WAN22_HALT`). Enforces `16`-pixel spatial alignment and `4n + 1` temporal frame counts (`81` / `129` / `161` at `16 fps`), defaults `ModelSamplingSD3` `shift=8.0` for T2V and `shift=5.0` for I2V, and flags that `CFG=1.0` LightX2V ignores negative prompts.
+
+### 16. `armature multimorph-mocap [mode] [--json]`
+
+Multi-morphology `.pmbank` packaging, video silhouette tracking, geodesic dual-contouring rig compilation, 60 Hz Hard-IK multi-clip synthesis, and deformed-mesh LBS auditing (`armature_core.multimorph_mocap`, `MULTIMORPH_OK` / `MULTIMORPH_HALT`, Gate `MULTIMORPH_MOCAP`):
+
+- `--inspect-pmbank FILE [--json]`: auto-detects `QUADRUPED_PMBANK_v1` (`1,280 B`), `SERPENT_PMBANK_v1` (`1,184 B`), or `WINGED_BIPED_PMBANK_v1` (`1,408 B`), verifies IEEE CRC32, and emits header kinematics.
+- `--pack-preset {quadruped_walk,quadruped_trot,quadruped_sprint,serpent_slither,serpent_sidewind,serpent_strike,winged_stalk,winged_wair,winged_hover} --out FILE [--json]`: packs one of the nine reference locomotion banks.
+- `--rig-glb IN.glb --morphology {quadruped,serpentine,winged_beast} --out RIGGED.glb [--span-m FLOAT] [--json]`: compiles a 25-joint quadruped, 33-joint serpent, or 31-joint winged-biped rig with `r <= 9 mm` back-to-back dual-contouring wall pairing.
+- `--track-video VIDEO.mp4 --morphology {quadruped,serpentine,winged_beast} [--json]`: extracts silhouette cadence and gait kinematics (`>= 0.80` tracking lock gate).
+- `--synthesize --morphology {quadruped,serpentine,winged_beast} --glb RIGGED.glb --pmbank CLIP_NAME=PATH [...] --out MOCAP.glb [--min-duration-s 2.0] [--json]`: bakes 60 Hz `LINEAR` Hard-IK clips (`<= 162 deg` interior limb extension gate).
+- `--audit-glb MOCAP.glb [--max-edge-stretch 8.0] [--json]`: audits deformed LBS vertices across all baked clips for edge stretch and floor clearance.
 
 ### npm launcher flags (`@mcptoolshop/armature-studio`)
 

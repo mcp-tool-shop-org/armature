@@ -42,6 +42,7 @@ const CLI_SUBCOMMANDS = [
   ["arachnid", "Gate ARACHNID_MOCAP: inspect/verify ARACHNID_PMBANK_v1"],
   ["mocap-gate", "Gate MOCAP_QUALITY: audit raw SOMA77 .npz lifts"],
   ["wan22", "emit validated Split-Expert Wan 2.2 ComfyUI workflow JSON"],
+  ["multimorph-mocap", "Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK"],
 ];
 
 /**
@@ -616,7 +617,7 @@ function reportSignal(signal) {
  */
 function printLauncherHelp(opts = {}) {
   const cmdRows = CLI_SUBCOMMANDS.map(
-    ([name, desc]) => `    ${name.padEnd(10)} ${desc}\n`
+    ([name, desc]) => `    ${name.padEnd(16)} ${desc}\n`
   ).join("");
   const subcommandNote = opts.subcommand
     ? `\n  Note: \`armature ${opts.subcommand} --help\` needs the Python toolkit installed\n` +

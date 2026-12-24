@@ -86,12 +86,14 @@ the path, the frame reached and the total) from an unreadable spec or asset
 
 ## `--help` and the installed CLI
 
-The installed `armature` CLI (`armature_core.cli`) exposes **15 top-level subcommands**, each
+The installed `armature` CLI (`armature_core.cli`) exposes **16 top-level subcommands**, each
 answering `--help`: `check`, `modules`, `where`, `gates`, `canon` (`resolve`, `coverage`, `check`,
 `spend`, `subjects`), `verify`, `spec` (`check`, `schema`), `donor check`, `weights` (`check`,
 `list`), `shot measure`, `routes` (`check-weight`, `profiles`, `rulings`, `attribution`), `review`
 (`--check`, `--export-md`, localhost serve), `arachnid` (`inspect`, `verify`), `mocap-gate`
-(`check`), and `wan22` (`emit-graph`). Full flags, `--json` contracts, and npm launcher flags live
+(`check`), `wan22` (`emit-graph`), and `multimorph-mocap` (`--inspect-pmbank`, `--pack-preset`,
+`--rig-glb`, `--track-video`, `--synthesize`, `--audit-glb`). Full flags, `--json` contracts, and
+npm launcher flags live
 on [CLI & workflow](../cli-and-workflow/).
 
 Under `tools/` (**80 scripts total**: **58** plain-CPython tools — 58/58 on `run_tool_main` — and
