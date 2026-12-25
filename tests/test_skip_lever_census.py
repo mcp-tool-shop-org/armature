@@ -114,5 +114,5 @@ def test_the_skip_lever_census_goes_red_on_a_silent_reason(tmp_path):
     p = tmp_path / "test_silent.py"
     p.write_text(src, encoding="utf-8")
     reasons = _skipif_reasons(str(p))
-    assert len(reasons) == 1
-    assert not _reason_names_a_lever(reasons[0][1])
+    assert len(reasons) == 1, reasons
+    assert not _reason_names_a_lever(reasons[0][1]), reasons[0]

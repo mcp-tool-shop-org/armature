@@ -9,9 +9,7 @@ import struct
 import numpy as np
 import pygltflib
 import pytest
-
 from armature_core import glb_clip_scanner as GCS
-from armature_core.errors import ArmatureError
 
 
 def _axis_angle_quat_xyzw(axis: tuple[float, float, float], angle_rad: float) -> np.ndarray:
@@ -86,7 +84,7 @@ def _build_synthetic_two_part_glb(tmp_path, *, penetrate_leg_through_coat: bool)
         blob.extend(raw)
         bvi = len(bvs)
         bvs.append(pygltflib.BufferView(buffer=0, byteOffset=off, byteLength=len(raw)))
-        ac = pygltflib.Accessor(bufferView=bvi, byteOffset=0, componentType=ctype, count=int(len(arr)), type=atype)
+        ac = pygltflib.Accessor(bufferView=bvi, byteOffset=0, componentType=ctype, count=len(arr), type=atype)
         if with_mm:
             if arr.ndim == 1:
                 ac.min, ac.max = [float(arr.min())], [float(arr.max())]
@@ -207,7 +205,7 @@ def _build_hierarchical_quat_glb(
         blob.extend(raw)
         bvi = len(bvs)
         bvs.append(pygltflib.BufferView(buffer=0, byteOffset=off, byteLength=len(raw)))
-        ac = pygltflib.Accessor(bufferView=bvi, byteOffset=0, componentType=ctype, count=int(len(arr)), type=atype)
+        ac = pygltflib.Accessor(bufferView=bvi, byteOffset=0, componentType=ctype, count=len(arr), type=atype)
         if with_mm:
             if arr.ndim == 1:
                 ac.min, ac.max = [float(arr.min())], [float(arr.max())]
@@ -438,10 +436,9 @@ def test_malformed_unskinned_and_animationless_glb_refusals(tmp_path) -> None:
     # 1. Truncated/malformed GLB bytes
     bad_glb = tmp_path / "truncated.glb"
     bad_glb.write_bytes(struct.pack("<III", 0x46546C67, 2, 12))
-    with pytest.raises(
-        (ArmatureError, AttributeError, ValueError, KeyError, IndexError, TypeError, struct.error, OSError)
-    ):
+    with pytest.raises(GCS.GlbClipScannerError) as exc_bad:
         GCS.prepare_glb_scanner_context(bad_glb)
+    assert exc_bad.value.evidence.get("clause")
 
     # 2. Valid unskinned GLB (mesh present, zero skins)
     verts = np.array([[0.0, 0.0, 0.0], [0.1, 0.0, 0.0], [0.0, 0.1, 0.0]], dtype=np.float32)
@@ -458,8 +455,9 @@ def test_malformed_unskinned_and_animationless_glb_refusals(tmp_path) -> None:
     g_unskinned.set_binary_blob(raw)
     unskinned_path = tmp_path / "unskinned.glb"
     g_unskinned.save_binary(str(unskinned_path))
-    with pytest.raises((ArmatureError, ValueError, IndexError, TypeError)):
+    with pytest.raises(GCS.GlbClipScannerError) as exc_unskinned:
         GCS.prepare_glb_scanner_context(unskinned_path)
+    assert exc_unskinned.value.evidence["clause"] == "scanner_missing_skin"
 
     # 3. Skinned GLB with zero animations -> scan_clip_intersections refuses cleanly
     joint_specs = [("thigh_l", [0.0, 0.50, 0.0], None), ("coat_grid_c00_r01", [0.0, 0.50, 0.12], None)]
@@ -483,5 +481,6 @@ def test_malformed_unskinned_and_animationless_glb_refusals(tmp_path) -> None:
         include_animations=False,
     )
     ctx_animless = GCS.prepare_glb_scanner_context(animless_path)
-    with pytest.raises((ArmatureError, IndexError, ValueError)):
+    with pytest.raises(GCS.GlbClipScannerError) as exc_animless:
         GCS.scan_clip_intersections(ctx_animless, 0, frame_stride=1)
+    assert exc_animless.value.evidence["clause"] == "scanner_invalid_animation_index"

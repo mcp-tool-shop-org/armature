@@ -44,18 +44,26 @@ def test_a_bitrate_cannot_be_mistaken_for_a_dimension():
     assert all_matches == [("1024", "576")], all_matches
 
 
-def test_a_line_with_no_dimensions_is_refused_rather_than_defaulted():
-    with pytest.raises(X.ClipReadError,
-                       match=r"no WxH in the stream line: 'Stream #0:0: Video: h264"):
-        X.probe.__wrapped__ if False else _probe_from(
-            "Stream #0:0: Video: h264 (High), yuv420p, 2996 kb/s")
+def test_a_line_with_no_dimensions_is_refused_rather_than_defaulted(monkeypatch, tmp_path):
+    """Drive `X.probe` directly with stubbed ffmpeg stderr carrying no WxH."""
+    from types import SimpleNamespace
 
-
-def _probe_from(line):
-    """Exercise the same failure `probe` raises, without shelling out to ffmpeg."""
-    if not X.DIM.search(line):
-        raise X.ClipReadError(f"no WxH in the stream line: {line!r}", {"line": line})
-    return line
+    clip = tmp_path / "no_dim.mp4"
+    clip.write_bytes(b"\x00" * 16)
+    monkeypatch.setattr(X, "gate_ffmpeg_binary", lambda: None)
+    monkeypatch.setattr(
+        X,
+        "run_ffmpeg",
+        lambda *a, **k: SimpleNamespace(
+            stderr="Stream #0:0: Video: h264 (High), yuv420p, 2996 kb/s\n"
+        ),
+    )
+    with pytest.raises(
+        X.ClipReadError,
+        match=r"no WxH in the stream line: 'Stream #0:0: Video: h264",
+    ) as exc:
+        X.probe(str(clip))
+    assert exc.value.evidence["clause"] == "stream_line_carries_no_resolution"
 
 
 def test_the_dimension_pattern_needs_a_delimiter_on_both_sides():

@@ -49,10 +49,13 @@ _RESOLVED = {}
 
 def resolved_start_frame(size=(B.WIDTH, B.HEIGHT)):
     """A resolved start frame at a given authored size, built once per size."""
+    import atexit
+    import shutil
     import tempfile
 
     if size not in _RESOLVED:
         d = tempfile.mkdtemp()
+        atexit.register(shutil.rmtree, d, ignore_errors=True)
         _RESOLVED[size] = B.resolve_start_frame(
             authored_start_frame(d, f"start_{size[0]}x{size[1]}.png", size), None)
     return _RESOLVED[size]

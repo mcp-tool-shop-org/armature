@@ -10,7 +10,6 @@ from pathlib import Path
 import numpy as np
 import pygltflib
 import pytest
-
 from armature_core import garment_sim as GS
 from armature_core import glb_clip_scanner as GCS
 from armature_core import gltf_multiclip_baker as GMB
@@ -18,6 +17,7 @@ from armature_core import mocap_glb_retarget as MGR
 from armature_core import self_collision_ik as SCI
 from armature_core import sprint86_pose_compiler as SPC
 from armature_core.errors import ArmatureError
+
 WARDEN_GLB_ENV = "ARMATURE_WARDEN_GLB"
 _WARDEN_ENV_VAL = os.environ.get(WARDEN_GLB_ENV, "").strip()
 WARDEN_GLB: Path | None = Path(_WARDEN_ENV_VAL) if _WARDEN_ENV_VAL else None
@@ -311,7 +311,7 @@ def _build_synthetic_humanoid_glb(tmp_path: Path, filename: str = "synth_humanoi
         blob.extend(raw)
         bvi = len(bvs)
         bvs.append(pygltflib.BufferView(buffer=0, byteOffset=off, byteLength=len(raw), target=target))
-        ac = pygltflib.Accessor(bufferView=bvi, byteOffset=0, componentType=ctype, count=int(len(arr)), type=atype)
+        ac = pygltflib.Accessor(bufferView=bvi, byteOffset=0, componentType=ctype, count=len(arr), type=atype)
         if with_mm:
             ac.min = [float(x) for x in arr.min(axis=0)]
             ac.max = [float(x) for x in arr.max(axis=0)]
@@ -692,7 +692,7 @@ def test_warden_v10_parallel_twist_dp_swivel_outer_shell_ckdtree_and_coat_yield(
     assert tw_spec.reweighted_forearm_verts > 4000
 
     # Verify locked-clip 0.000000 mm vertex parity across ALL 358k vertices under posed arms when twist leaves hold identity!
-    verts_tw, j0_tw, w0_tw = SCI._read_mesh_positions_joints(gltf, mesh_index=2)
+    _verts_tw, j0_tw, w0_tw = SCI._read_mesh_positions_joints(gltf, mesh_index=2)
     J_tw = len(meta["joint_names"])
     wb_tw = cal["world_bind_matrices"]
     G_pose_orig = np.stack(wb0, axis=0)[None].copy()
