@@ -27,7 +27,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 from .errors import ArmatureError
 
@@ -37,6 +37,17 @@ DEFAULT_TITLE = "Armature · MP4 Review Desk"
 VALID_VERDICTS: tuple[str, ...] = ("UNJUDGED", "PASS", "POLISH", "FAIL", "REASSIGN")
 MAX_REVIEW_BODY_BYTES = 1_048_576
 _LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
+_FAVICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">'
+    '<rect width="32" height="32" rx="7" fill="#0f1520" stroke="#263246" stroke-width="2"/>'
+    '<circle cx="16" cy="8.5" r="3" fill="#58a6ff"/>'
+    '<path d="M16 12v7.5M10 14.5l6-1.5 6 1.5M16 19.5l-4.5 6.5M16 19.5l4.5 6.5" '
+    'stroke="#e6edf7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<circle cx="16" cy="19.5" r="2" fill="#58a6ff"/>'
+    "</svg>"
+)
+_FAVICON_BYTES = _FAVICON_SVG.encode("utf-8")
+_FAVICON_DATA_URI = "data:image/svg+xml," + quote(_FAVICON_SVG, safe="=:/,;")
 _LEDGER_LOCKS_GUARD = threading.Lock()
 _LEDGER_LOCKS: dict[Path, threading.Lock] = {}
 
@@ -108,7 +119,7 @@ def _parse_host_header(host_header: str) -> tuple[str, int | None] | None:
         if not rest.startswith(":"):
             return None
         port_s = rest[1:]
-        if not port_s.isdigit():
+        if not (port_s.isascii() and port_s.isdigit()):
             return None
         port = int(port_s)
         if port < 1 or port > 65535:
@@ -118,7 +129,7 @@ def _parse_host_header(host_header: str) -> tuple[str, int | None] | None:
         if raw.count(":") > 1:
             return None
         host, port_s = raw.rsplit(":", 1)
-        if not host or not port_s.isdigit():
+        if not host or not (port_s.isascii() and port_s.isdigit()):
             return None
         port = int(port_s)
         if port < 1 or port > 65535:
@@ -580,14 +591,19 @@ _HTML_TEMPLATE = r"""<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="theme-color" content="#0c1017" />
+<link rel="icon" type="image/svg+xml" href="__FAVICON_DATA_URI__" />
 <title>__DESK_TITLE__</title>
 <style>
   :root {
+    color-scheme: dark;
+    scrollbar-color: #2f3f59 #0c1017;
+    scrollbar-width: thin;
     --bg: #0c1017; --panel: #131924; --panel2: #192130; --border: #263246;
     --text: #e6edf7; --muted: #8ea0b8; --accent: #58a6ff;
     --pass: #2ea043; --polish: #d29922; --fail: #f85149; --reassign: #a371f7;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; scrollbar-color: #2f3f59 #0c1017; scrollbar-width: thin; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px; }
   body { display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -608,7 +624,7 @@ _HTML_TEMPLATE = r"""<!doctype html>
   button:active { transform: translateY(1px); }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 600; }
-  button.primary:hover { background: #2b79f4; }
+  button.primary:hover { background: #1a5fd0; border-color: #79c0ff; }
   main { display: grid; grid-template-columns: 310px 1fr 370px; min-height: 0; overflow: hidden; }
   aside.queue { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--border); }
   .filters { padding: 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
@@ -642,38 +658,52 @@ _HTML_TEMPLATE = r"""<!doctype html>
   .controls-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; }
   .ctrl-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .spd.active { background: var(--accent); color: #08111d; border-color: var(--accent); font-weight: 700; }
-  .timecode { font-family: Consolas, monospace; font-size: 12.5px; color: #9ecbff; min-width: 118px; }
+  .timecode { font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 12.5px; color: #9ecbff; min-width: 118px; }
   .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; }
   .m-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
   .m-k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-  .m-v { font-size: 14.5px; font-weight: 700; margin-top: 2px; font-family: Consolas, monospace; }
+  .m-v { font-size: 14.5px; font-weight: 700; margin-top: 2px; font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
   .shortcuts { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px 12px; }
-  kbd { background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 11px; color: var(--text); }
+  kbd { background: var(--panel2); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 11px; color: var(--text); }
   aside.judge { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--border); padding: 14px; gap: 13px; }
   .sec-lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .sec-lbl label { cursor: pointer; }
   .verdict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
   .v-btn { padding: 10px 8px; font-weight: 700; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); text-align: center; }
   .v-btn small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .v-btn:hover { background: #222e42; border-color: #3a4d6b; }
   .v-btn.sel-PASS { background: rgba(46,160,67,0.26); border-color: var(--pass); color: #6ee787; }
+  .v-btn.sel-PASS:hover { background: rgba(46,160,67,0.34); border-color: #3fb950; filter: brightness(1.08); }
   .v-btn.sel-POLISH { background: rgba(210,153,34,0.26); border-color: var(--polish); color: #f0c659; }
+  .v-btn.sel-POLISH:hover { background: rgba(210,153,34,0.34); border-color: #e3b341; filter: brightness(1.08); }
   .v-btn.sel-FAIL { background: rgba(248,81,73,0.26); border-color: var(--fail); color: #ff8c85; }
+  .v-btn.sel-FAIL:hover { background: rgba(248,81,73,0.34); border-color: #ff7b72; filter: brightness(1.08); }
   .v-btn.sel-REASSIGN { background: rgba(163,113,247,0.26); border-color: var(--reassign); color: #d8b4fe; }
+  .v-btn.sel-REASSIGN:hover { background: rgba(163,113,247,0.34); border-color: #bc8cff; filter: brightness(1.08); }
   .stars { display: flex; gap: 6px; }
-  .star { font-size: 20px; background: transparent; border: none; padding: 2px 4px; color: #3a4659; }
+  .star { font-size: 20px; background: transparent; border: none; padding: 2px 4px; color: #7c90ad; border-radius: 6px; }
+  .star:hover { background: rgba(242,204,96,0.12); color: #f2cc60; border-color: transparent; }
   .star.on { color: #f2cc60; }
+  .star.on:hover { background: rgba(242,204,96,0.18); color: #ffe082; border-color: transparent; }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; }
   .chip { font-size: 11.5px; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); cursor: pointer; user-select: none; }
   .chip:hover { border-color: #4f678f; color: var(--text); background: #161f2e; }
   .chip.on-issue { background: rgba(248,81,73,0.2); border-color: #f85149; color: #ffb3ae; font-weight: 600; }
   .chip.on-tag { background: rgba(88,166,255,0.2); border-color: #58a6ff; color: #a5d6ff; font-weight: 600; }
   input.field, textarea.field { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; font-family: inherit; font-size: 13px; }
+  ::placeholder { color: #8ea0b8; opacity: 1; }
   textarea.field { min-height: 110px; resize: vertical; line-height: 1.45; }
   .save-status { font-size: 12px; color: #56d364; min-height: 18px; }
   .save-status.error { color: #ff7b72; font-weight: 600; }
   .nav-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); }
-  .toast { position: fixed; bottom: 18px; right: 18px; background: #1f6feb; color: #fff; padding: 9px 14px; border-radius: 8px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 20; }
+  .toast { position: fixed; bottom: 18px; right: 18px; background: #1f6feb; border: 1px solid #388bfd; color: #fff; padding: 9px 14px; border-radius: 8px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 20; }
+  .toast.error { background: #b62324; border: 1px solid #f85149; color: #fff; }
+  .toast.ok { background: #1a7f37; border: 1px solid #3fb950; color: #fff; }
   .toast.show { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    button, .toast { transition: none; }
+    button:active { transform: none; }
+  }
   @media (max-width: 1100px) {
     html, body { height: auto; min-height: 100%; }
     body { overflow-y: auto; grid-template-rows: auto auto; }
@@ -694,6 +724,12 @@ _HTML_TEMPLATE = r"""<!doctype html>
 <body>
 <header>
   <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+      <rect width="32" height="32" rx="7" fill="#0f1520" stroke="#263246" stroke-width="2" />
+      <circle cx="16" cy="8.5" r="3" fill="#58a6ff" />
+      <path d="M16 12v7.5M10 14.5l6-1.5 6 1.5M16 19.5l-4.5 6.5M16 19.5l4.5 6.5" stroke="#e6edf7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="16" cy="19.5" r="2" fill="#58a6ff" />
+    </svg>
     <span>__DESK_TITLE__</span>
     <span class="pill-stat" id="statSummary" role="status" aria-live="polite">Loading...</span>
   </div>
@@ -755,12 +791,12 @@ _HTML_TEMPLATE = r"""<!doctype html>
     <div class="metrics-grid" id="metricsGrid"></div>
     <div class="shortcuts" aria-label="Keyboard shortcuts">
       <span><kbd>Space</kbd> Play/Pause</span>
-      <span><kbd>,</kbd>/<kbd>.</kbd> Frame Step</span>
+      <span><kbd>,</kbd> / <kbd>.</kbd> Frame Step</span>
       <span><kbd>1</kbd> Pass</span>
       <span><kbd>2</kbd> Polish</span>
       <span><kbd>3</kbd> Fail</span>
       <span><kbd>4</kbd> Reassign</span>
-      <span><kbd>[</kbd>/<kbd>]</kbd> Prev/Next Clip</span>
+      <span><kbd>[</kbd> / <kbd>]</kbd> Prev/Next Clip</span>
       <span><kbd>N</kbd> Next Unjudged</span>
     </div>
   </section>
@@ -827,9 +863,20 @@ const SAVE_SEQ = new Map();
 const $ = (id) => document.getElementById(id);
 const vid = $("vid");
 
-function toast(msg) {
+function toast(msg, kind = "info") {
   const el = $("toast");
+  const safeKind = (kind === "error" || kind === "ok") ? kind : "info";
   el.textContent = msg;
+  el.classList.remove("error", "ok");
+  if (safeKind === "error") {
+    el.classList.add("error");
+    el.setAttribute("role", "alert");
+    el.setAttribute("aria-live", "assertive");
+  } else {
+    if (safeKind === "ok") el.classList.add("ok");
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+  }
   el.classList.add("show");
   clearTimeout(TOAST_TIMER);
   TOAST_TIMER = setTimeout(() => { el.classList.remove("show"); TOAST_TIMER = null; }, 1800);
@@ -919,7 +966,7 @@ async function init() {
     if (!res.ok) {
       const msg = data.error || `HTTP ${res.status}`;
       $("statSummary").textContent = `Load error: ${msg}`;
-      toast(`Failed to load state: ${msg}`);
+      toast(`Failed to load state: ${msg}`, "error");
       return;
     }
     CATALOG = (data.catalog && data.catalog.items) || [];
@@ -942,7 +989,7 @@ async function init() {
   } catch (err) {
     const msg = (err && err.message) ? err.message : String(err);
     $("statSummary").textContent = `Load error: ${msg}`;
-    toast(`Failed to load state: ${msg}`);
+    toast(`Failed to load state: ${msg}`, "error");
   }
 }
 function populateDropdowns() {
@@ -1196,7 +1243,7 @@ async function persistReview(id, rev, opts = {}) {
     if (!res.ok) {
       const msg = body.error || `HTTP ${res.status}`;
       if (id === ACTIVE_ID) setSaveStatus(`Save failed: ${msg}`, true);
-      toast(`Save failed: ${msg}`);
+      toast(`Save failed: ${msg}`, "error");
       return;
     }
     REVIEWS[id] = body;
@@ -1208,7 +1255,7 @@ async function persistReview(id, rev, opts = {}) {
     if (SAVE_SEQ.get(id) !== seq) return;
     const msg = (err && err.message) ? err.message : String(err);
     if (id === ACTIVE_ID) setSaveStatus(`Save failed: ${msg}`, true);
-    toast(`Save failed: ${msg}`);
+    toast(`Save failed: ${msg}`, "error");
   }
 }
 async function downloadExport(endpoint, filename) {
@@ -1216,7 +1263,7 @@ async function downloadExport(endpoint, filename) {
     const res = await fetch(endpoint);
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
-      toast(`Export failed: ${errBody.error || `HTTP ${res.status}`}`);
+      toast(`Export failed: ${errBody.error || `HTTP ${res.status}`}`, "error");
       return;
     }
     const blob = await res.blob();
@@ -1230,7 +1277,7 @@ async function downloadExport(endpoint, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (err) {
     const msg = (err && err.message) ? err.message : String(err);
-    toast(`Export failed: ${msg}`);
+    toast(`Export failed: ${msg}`, "error");
   }
 }
 function stepClip(delta) {
@@ -1246,7 +1293,7 @@ function nextUnjudged() {
     const it = CATALOG[(idx + off) % CATALOG.length];
     if (getReview(it.id).verdict === "UNJUDGED") { selectClip(it.id); return; }
   }
-  toast("All clips judged!");
+  toast("All clips judged!", "ok");
 }
 function togglePlay() {
   if (vid.paused) vid.play().catch(() => {});
@@ -1288,15 +1335,15 @@ $("btnCopyHandoff").onclick = async () => {
     const res = await fetch("/api/export.md");
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
-      toast(`Export failed: ${errBody.error || `HTTP ${res.status}`}`);
+      toast(`Export failed: ${errBody.error || `HTTP ${res.status}`}`, "error");
       return;
     }
     const md = await res.text();
     await navigator.clipboard.writeText(md);
-    toast("Copied Markdown handoff!");
+    toast("Copied Markdown handoff!", "ok");
   } catch (err) {
     const msg = (err && err.message) ? err.message : String(err);
-    toast(`Copy failed: ${msg}`);
+    toast(`Copy failed: ${msg}`, "error");
   }
 };
 $("btnExportJson").onclick = () => downloadExport("/api/export.json", "review_ledger.json");
@@ -1333,7 +1380,11 @@ init();
 def render_html_page(title: str = DEFAULT_TITLE) -> str:
     """Render the self-contained Review Desk HTML document."""
     safe_title = str(title).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return _HTML_TEMPLATE.replace("__DESK_TITLE__", safe_title)
+    return (
+        _HTML_TEMPLATE.replace("__DESK_TITLE__", safe_title).replace(
+            "__FAVICON_DATA_URI__", _FAVICON_DATA_URI
+        )
+    )
 
 
 def build_review_handler(
@@ -1378,7 +1429,7 @@ def build_review_handler(
 
         def _serve_media_range(self, file_path: Path) -> None:
             if not file_path.exists() or not file_path.is_file():
-                self._send_bytes(b"Not found", "text/plain", 404)
+                self._send_bytes(b"Not found: media file missing", "text/plain; charset=utf-8", 404)
                 return
             size = file_path.stat().st_size
             ctype = _MEDIA_CONTENT_TYPES.get(file_path.suffix.lower(), "application/octet-stream")
@@ -1446,6 +1497,9 @@ def build_review_handler(
             p = unquote(parsed.path)
             if p in ("/", "/index.html"):
                 self._send_bytes(html_bytes, "text/html; charset=utf-8")
+                return
+            if p in ("/favicon.ico", "/favicon.svg"):
+                self._send_bytes(_FAVICON_BYTES, "image/svg+xml")
                 return
             if p == "/api/state":
                 try:
@@ -1521,11 +1575,15 @@ def build_review_handler(
                         continue
                 target = allow.get(clean_key)
                 if target is None:
-                    self._send_bytes(b"Not found", "text/plain", 404)
+                    self._send_bytes(
+                        b"Not found: clip media is not catalogued",
+                        "text/plain; charset=utf-8",
+                        404,
+                    )
                     return
                 self._serve_media_range(target)
                 return
-            self._send_bytes(b"Not found", "text/plain", 404)
+            self._send_bytes(b"Not found", "text/plain; charset=utf-8", 404)
 
         def do_POST(self) -> None:
             parsed = urlparse(self.path)
@@ -1619,7 +1677,7 @@ def build_review_handler(
                     json.dumps(saved).encode("utf-8"), "application/json; charset=utf-8"
                 )
                 return
-            self._send_bytes(b"Not found", "text/plain", 404)
+            self._send_bytes(b"Not found", "text/plain; charset=utf-8", 404)
 
     return ReviewDeskHandler
 

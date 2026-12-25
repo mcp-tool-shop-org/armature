@@ -1505,7 +1505,7 @@ def main(argv=None):
     ap.add_argument("--version", action="version", version=f"armature-studio {_version()}")
     sub = ap.add_subparsers(dest="cmd", title="commands", metavar="COMMAND")
 
-    p_mod = sub.add_parser("modules", help="list the installed modules and what each is for")
+    p_mod = sub.add_parser("modules", help="list installed modules and their purposes")
     p_mod.add_argument("--json", action="store_true", help="machine-readable output")
 
     p_chk = sub.add_parser(
@@ -1518,7 +1518,7 @@ def main(argv=None):
     )
     p_chk.add_argument("--json", action="store_true", help="machine-readable output")
 
-    p_where = sub.add_parser("where", help="print where the docs and the render scripts live")
+    p_where = sub.add_parser("where", help="print where docs and render scripts live")
     p_where.add_argument("--json", action="store_true", help="machine-readable output")
 
     # Gate CANON — the five subcommands tools/canon_gate.py exposes, on the installed
@@ -1536,7 +1536,7 @@ def main(argv=None):
 
     p_canon = sub.add_parser(
         "canon",
-        help="Gate CANON: resolve, coverage, check, spend, or list subjects",
+        help="Gate CANON: resolve, coverage, check, spend",
         description=(
             "Gate CANON at the command line: resolve a subject to its canon, measure "
             "coverage, check a prompt, run the spend gate every payload builder "
@@ -1605,7 +1605,7 @@ def main(argv=None):
     # Gate id → module reverse index over SURFACE + _gates_carried (F-9a78b722).
     p_gates = sub.add_parser(
         "gates",
-        help="map a halt receipt gate id to its SURFACE module",
+        help="map a halt gate id to its SURFACE module",
         description=(
             "Reverse of `armature modules --json` gates lists: given a gate id "
             "from a halt record (ROUTE, PAIR, CANON, …), name the module that "
@@ -1627,7 +1627,7 @@ def main(argv=None):
     )
     p_ver = sub.add_parser(
         "verify",
-        help="Gate ROUTE/PAIR: load a graph and admit it before credits are spent",
+        help="Gate ROUTE/PAIR: admit a graph before spend",
         description=(
             "Run Gate ROUTE / PAIR on a saved or API-format graph. Pure CPython — "
             "no Blender. Reuses the frame/hosted-tier/attribution kwargs builders pass."),
@@ -1664,7 +1664,7 @@ def main(argv=None):
     # Shot-spec preflight — schema (+ optional G1 / asset sha256) before Blender (F-6a125ca5).
     p_spec = sub.add_parser(
         "spec",
-        help="shot-spec preflight: schema check, optional G1 and asset check",
+        help="shot-spec preflight: schema, G1, and asset",
         description=(
             "Validate a shot spec under plain CPython before a Blender render. "
             "Wraps shotspec.load_spec; asset.path existence and asset.sha256 pinning "
@@ -1711,7 +1711,7 @@ def main(argv=None):
     # Gate DONOR — grade a clip before lift (F-debb7f91).
     p_donor = sub.add_parser(
         "donor",
-        help="Gate DONOR: grade a clip for baseline fitness before lift",
+        help="Gate DONOR: grade clip fitness before lift",
         description=(
             "Ask whether a clip is fit to be a baseline. Reuses frame_paths, "
             "mean_consecutive_frame_difference, ankle_framing, and gate_donor. "
@@ -1740,7 +1740,7 @@ def main(argv=None):
     # Gate MEASURE_WEIGHT — verify or inspect local measurement weights (F-4d6e8b62).
     p_weights = sub.add_parser(
         "weights",
-        help="Gate MEASURE_WEIGHT: verify a local weight file or list weight rulings",
+        help="Gate MEASURE_WEIGHT: check weights or rulings",
         description=(
             "Check local measurement weight files offline via SHA-256 and inspect "
             "MEASUREMENT_WEIGHTS / DISTINCTIVE_BANNED_STEMS with 90-day advisory aging."),
@@ -1784,7 +1784,7 @@ def main(argv=None):
     # Shot diagnostics — Tier A camera error and optional masked identity (F-eeb81702).
     p_shot = sub.add_parser(
         "shot",
-        help="shot diagnostics: Tier A camera error and optional masked identity",
+        help="Tier A camera error and masked identity",
         description=(
             "Run Tier A two-view camera error and optional masked DINOv2 identity "
             "diagnostics on lossless NNNNN.png frames. Report-only — gates nothing."),
@@ -1851,7 +1851,7 @@ def main(argv=None):
     # Route inspection — rulings, profiles, and graph attribution requirements (F-58aa8f98).
     p_routes = sub.add_parser(
         "routes",
-        help="inspect route licence rulings, generator/hosted profiles, and graph attribution",
+        help="inspect route rulings, profiles, attribution",
         description=(
             "Inspect route_gates licence rulings, gated weight families, G1/hosted-tier "
             "profiles, and graph CONDITIONAL attribution entries offline."),
@@ -1912,7 +1912,7 @@ def main(argv=None):
     # Studio MP4 Review Desk — validate, export Markdown, or launch localhost server.
     p_rev = sub.add_parser(
         "review",
-        help="MP4 Review Desk: validate catalog, export Markdown ledger, or serve locally",
+        help="MP4 Review Desk: check, export, or serve",
         description=(
             "Validate a review desk catalog/ledger (--check), export a Markdown summary "
             "(--export-md), or launch the localhost-only HTTP MP4 Review Desk server."),
@@ -1936,7 +1936,7 @@ def main(argv=None):
     # Arachnid ARACHNID_PMBANK_v1 inspector & CRC32 verifier.
     p_arach = sub.add_parser(
         "arachnid",
-        help="Gate ARACHNID_MOCAP: inspect or verify an ARACHNID_PMBANK_v1 binary file",
+        help="Gate ARACHNID_MOCAP: inspect/verify .pmbank",
         description=(
             "Verify ARACHNID_PMBANK_v1 magic, 1,052-byte length, CRC32 integrity, "
             "duty factors (beta), metachronal phases (phi), and cadence."),
@@ -1960,7 +1960,7 @@ def main(argv=None):
     # Gate MOCAP_QUALITY — physical audit on a raw SOMA77 .npz lift.
     p_mgate = sub.add_parser(
         "mocap-gate",
-        help="Gate MOCAP_QUALITY: audit a raw SOMA77 .npz lift for physical gait integrity",
+        help="Gate MOCAP_QUALITY: audit SOMA77 .npz lifts",
         description=(
             "Run Gate MOCAP_QUALITY over a SOMA77 .npz capture to detect ankle speed/accel "
             "teleport glitches, hip-travel drops, and contralateral arm-phase inversions."),
@@ -1996,7 +1996,7 @@ def main(argv=None):
     # Wan 2.2 Split-Expert ComfyUI workflow emitter (dry-run, zero GPU).
     p_w22 = sub.add_parser(
         "wan22",
-        help="emit validated Split-Expert Wan 2.2 A14B ComfyUI workflow JSON (dry-run)",
+        help="emit Split-Expert Wan 2.2 workflow JSON",
         description=(
             "Emit validated Split-Expert Wan 2.2 A14B FP8 + 4-step LightX2V ComfyUI API "
             "workflow graphs (SaveLatent -> POST /free -> LoadLatent + VAEDecodeTiled) "
@@ -2057,7 +2057,7 @@ def main(argv=None):
     _mm_morphs = ("quadruped", "serpentine", "winged_beast")
     p_mm = sub.add_parser(
         "multimorph-mocap",
-        help="Gate MULTIMORPH_MOCAP: quadruped, serpent & winged-biped .pmbank, rigs, and 60 Hz IK",
+        help="Gate MULTIMORPH_MOCAP: .pmbank & 60 Hz IK",
         description=(
             "Pack/inspect CRC32 multi-morphology .pmbank files (1,280 B quadruped, 1,184 B "
             "serpent, 1,408 B winged biped), compile surface-geodesic rigs, track creature "
