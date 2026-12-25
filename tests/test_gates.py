@@ -480,7 +480,7 @@ def test_the_andon_the_enumerator_used_to_skip_is_asked_the_class_wide_invariant
         [_sys.executable, "-c",
          "import sys; sys.path.insert(0, sys.argv[1]); "
          "import armature_core.blender_scene", TOOLS],
-        capture_output=True, text=True, encoding="utf-8", errors="replace")
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     assert proc.returncode != 0, (
         "blender_scene now imports under a plain CPython; re-derive this exclusion")
     assert "bpy" in proc.stderr, proc.stderr[-800:]

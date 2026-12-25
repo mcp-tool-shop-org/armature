@@ -83,7 +83,7 @@ def test_the_halt_line_an_operator_reads_on_the_lost_class_operand_names_the_and
          f"--seeds={d / 'seeds.json'}", f"--out={out}",
          "--experiment=E09", "--stage=B2"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
-        cwd=os.path.dirname(TOOLS))
+        cwd=os.path.dirname(TOOLS), timeout=120)
     assert r.returncode == 2, (r.returncode, r.stdout[-800:], r.stderr[-800:])
     lines = [l for l in r.stdout.splitlines() if l.split(" ", 1)[0] == "SAVED_ADMISSION_HALT"]
     assert len(lines) == 1, r.stdout[-1200:]

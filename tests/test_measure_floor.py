@@ -382,7 +382,7 @@ def test_the_floor_andons_survive_python_optimize(tmp_path):
         "except MF.FloorError:\n"
         "    print('SPAN_RAISED')\n"
     ) % (os.path.join(root, "tools"), os.path.join(str(tmp_path), "r1"))
-    out = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    out = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "STRAY_RAISED" in out.stdout, out.stderr
     assert "SIZE_RAISED" in out.stdout, out.stderr
     assert "SPAN_RAISED" in out.stdout, out.stderr
@@ -477,7 +477,7 @@ def test_the_name_andon_survives_python_optimize(tmp_path):
         "except MF.FloorError:\n"
         "    print('NAMES_RAISED')\n"
     ) % os.path.join(root, "tools")
-    out = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    out = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "NAMES_RAISED" in out.stdout, out.stderr
 
 

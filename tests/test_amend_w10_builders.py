@@ -305,7 +305,7 @@ def _padded_map(path, n=9):
 def _run(tool, *args, cwd=None):
     env = dict(os.environ, PYTHONPATH=os.path.join(REPO, "tools"))
     return subprocess.run([sys.executable, os.path.join(REPO, "tools", tool), *args],
-                          capture_output=True, text=True, env=env, cwd=cwd or REPO)
+                          capture_output=True, text=True, env=env, cwd=cwd or REPO, timeout=120)
 
 
 @pytest.mark.parametrize("tool,prefix,frames", [

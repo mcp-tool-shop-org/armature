@@ -67,7 +67,8 @@ def test_glb_fuzz_corpus(tmp_path):
         struct.pack("<III", 0x46546C67, 2, 16) + b"\x00\x00\x00\x00",
         struct.pack("<III", 0x46546C67, 2, 22) + struct.pack("<II", 0xFFFFFFFF, 0x4E4F534A) + b"{}",
         T.build_valid_glb([]),
-        T.build_valid_glb({"a": float("nan")}) if False else (
+        # Raw GLB JSON chunk containing non-standard NaN token (json.dumps rejects allow_nan=False).
+        (
             struct.pack("<III", 0x46546C67, 2, 32)
             + struct.pack("<II", 12, 0x4E4F534A)
             + b'{"a": NaN}  '
@@ -185,8 +186,56 @@ def test_shotspec_and_canon_regression_and_corpus(tmp_path):
         T.fuzz_cli(text)
 
 
+def test_glb_clip_scanner_and_pmbank_fuzz_corpus(tmp_path):
+    """Malformed GLB scanner inputs and binary .pmbank payloads refuse cleanly without crashes."""
+    d = str(tmp_path)
+    glb_corpus = [
+        b"",
+        b"not-a-glb",
+        struct.pack("<III", 0x46546C67, 2, 12),
+        T.build_valid_glb({"asset": {"version": "2.0"}}),
+        T.build_valid_glb({"asset": {"version": "2.0"}, "skins": [], "meshes": [], "nodes": []}),
+        T.build_valid_glb(
+            {
+                "asset": {"version": "2.0"},
+                "skins": [{"joints": [0], "inverseBindMatrices": 0}],
+                "nodes": [{"name": "hips"}],
+                "accessors": [{"bufferView": 0, "componentType": 5126, "count": 1, "type": "MAT4"}],
+                "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 4}],
+                "buffers": [{"byteLength": 4}],
+            },
+            b"\x00\x00\x00\x00",
+        ),
+    ]
+    for payload in glb_corpus:
+        T.fuzz_glb_clip_scanner(payload, d)
+
+    # Malformed, truncated, bad-CRC, and NaN-bearing binary .pmbank blobs
+    quad_bad_crc = b"QUADB01\x00" + (b"\x00" * (1280 - 8))
+    serp_bad_crc = b"SERPB01\x00" + (b"\x00" * (1184 - 8))
+    wing_bad_crc = b"WINGB01\x00" + (b"\x00" * (1408 - 8))
+    arach_bad_crc = b"PMBA8V1\x00" + (b"\x00" * (1052 - 8))
+    # Valid CRC arachnid blob carrying NaN in header floats
+    arach_nan_body = b"PMBA8V1\x00" + struct.pack("<6f", float("nan"), 1.0, 1.0, 1.0, 0.1, 0.9) + (b"\x00" * (1052 - 36))
+    arach_nan = arach_nan_body + struct.pack("<I", zlib.crc32(arach_nan_body) & 0xFFFFFFFF)
+    pmbk_v86_bad = b"PMBK" + (b"\x00" * (1584 - 4))
+    pmbank_corpus = [
+        b"",
+        b"PMBA8V1\x00short",
+        b"QUADB01\x00short",
+        quad_bad_crc,
+        serp_bad_crc,
+        wing_bad_crc,
+        arach_bad_crc,
+        arach_nan,
+        pmbk_v86_bad,
+    ]
+    for blob in pmbank_corpus:
+        T.fuzz_pmbank(blob)
+
+
 def test_deterministic_prng_fuzz_sweep(tmp_path):
-    """Run deterministic pseudo-random byte vectors through all 8 pure-CPU fuzz targets."""
+    """Run deterministic pseudo-random byte vectors through all 10 pure-CPU fuzz targets."""
     rng = random.Random(20261208)
     d = str(tmp_path)
     for _ in range(300):

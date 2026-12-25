@@ -47,7 +47,7 @@ def _drive(tool, argv, sentinel):
     """Run a tool's own `__main__` as a REAL subprocess and read its printed lines."""
     proc = subprocess.run([sys.executable, os.path.join(TOOLS, tool), *argv],
                           capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", cwd=REPO)
+                          errors="replace", cwd=REPO, timeout=120)
     halts = [ln for ln in proc.stdout.splitlines() if ln.startswith(sentinel + "_HALT ")]
     oks = [ln for ln in proc.stdout.splitlines()
            if ln == sentinel + "_OK" or ln.startswith(sentinel + "_OK ")]
@@ -649,7 +649,7 @@ def test_a_missing_downloader_is_a_named_refusal_in_both_fetchers(tool, prefix, 
             else [f"--dump={dump}", f"--out={out}"])
     proc = subprocess.run([sys.executable, os.path.join(TOOLS, tool), *argv],
                           capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", cwd=REPO, env=_no_pwsh_env(tmp_path))
+                          errors="replace", cwd=REPO, env=_no_pwsh_env(tmp_path), timeout=120)
     lines = [ln for ln in proc.stdout.splitlines()
              if ln.startswith(prefix + "_HALT ")]
     assert lines, proc.stdout + proc.stderr

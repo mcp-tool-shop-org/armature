@@ -61,7 +61,7 @@ def _run_main_block(module, argv, cwd=None):
     env["PYTHONPATH"] = TOOLS + os.pathsep + env.get("PYTHONPATH", "")
     return subprocess.run(
         [sys.executable, os.path.join(TOOLS, f"{module}.py")] + list(argv),
-        capture_output=True, text=True, cwd=cwd or REPO, env=env)
+        capture_output=True, text=True, cwd=cwd or REPO, env=env, timeout=120)
 
 
 def _halt_record(proc, prefix):

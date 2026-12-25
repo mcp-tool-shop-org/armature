@@ -45,6 +45,8 @@ Operator levers (defaults are this rig's paths; set them on any other machine):
   `<repo>/../facet/docs/experiments/E33-twin-prompts-r3.json`
 - `ARMATURE_E09_PROVENANCE` — path to the E09 previz `render_provenance.json` fixture read
   by `test_pinned_camera.py`; default `outputs/E09/b2-a3-render-lifted/render_provenance.json`
+- `ARMATURE_WARDEN_GLB` — optional path to a banked hero multi-clip GLB read by
+  `test_collision_aware_glb.py`; unset skips only the optional banked extra tests
 
 Skip families, one sentence each:
 
@@ -112,6 +114,7 @@ SKIP_LEVER_VOCABULARY = (
     "ARMATURE_RECORD_INDEX",
     "ARMATURE_TWIN_PROMPT_JSON",
     "ARMATURE_E09_PROVENANCE",
+    "ARMATURE_WARDEN_GLB",
     "imageio-ffmpeg",
     "bash",
     "node",
@@ -868,9 +871,13 @@ def _module_marker_names(path):
             text = ""
         if "ARMATURE_BLENDER" in text or "blender_stub" in text:
             marks.add("blender")
-    # Wave 37 F-4b60724b: every item is `full`; `fast` is the non-blender/non-paid partition.
+    # Wave 37 F-4b60724b / F-415b5392: every item is `full`; `fast` is the non-blender/non-paid
+    # partition excluding heavy banked-GLB integration modules (e.g. `test_collision_aware_glb`,
+    # whose optional banked 358k-vertex Warden GLB tests run ~33.7 s when mounted).
     marks.add("full")
-    if "blender" not in marks and "paid" not in marks:
+    if ("blender" not in marks
+            and "paid" not in marks
+            and stem != "test_collision_aware_glb"):
         marks.add("fast")
     return marks
 

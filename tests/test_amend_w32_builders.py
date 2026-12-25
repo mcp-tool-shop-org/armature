@@ -58,7 +58,7 @@ def _help_text(module_path):
     proc = subprocess.run(
         [sys.executable, module_path, "--help"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=REPO, env={**os.environ, "PYTHONPATH": f"{REPO};{TOOLS}"})
+        cwd=REPO, env={**os.environ, "PYTHONPATH": f"{REPO};{TOOLS}"}, timeout=120)
     assert proc.returncode == 0, proc.stderr
     return proc.stdout
 

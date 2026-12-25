@@ -175,6 +175,7 @@ def test_gate_exits_nonzero_on_severe_stretch(tmp_path: Path) -> None:
         env={"PYTHONPATH": env_path, "PATH": "/usr/bin:/bin"},
         capture_output=True,
         text=True,
+        timeout=120,
     )
     if proc.returncode == 0:
         raise ValueError("expected non-zero exit when severe stretch exceeds gate")
@@ -202,6 +203,7 @@ def test_cli_json_out(tmp_path: Path) -> None:
         check=True,
         capture_output=True,
         text=True,
+        timeout=120,
     )
     if proc.returncode != 0:
         raise ValueError("expected exit 0")

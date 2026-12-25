@@ -40,6 +40,7 @@ def _run_tool(script_name, *args, env=None):
         errors="replace",
         cwd=REPO,
         env=run_env,
+        timeout=120,
     )
 
 

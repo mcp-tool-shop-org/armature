@@ -888,7 +888,7 @@ def _run_o_probe(tmp_path, *, flag=False, env_var=False):
         env["PYTHONOPTIMIZE"] = "1"
     else:
         env.pop("PYTHONOPTIMIZE", None)
-    res = subprocess.run(argv, capture_output=True, text=True, env=env, cwd=str(tmp_path))
+    res = subprocess.run(argv, capture_output=True, text=True, env=env, cwd=str(tmp_path), timeout=120)
     assert res.returncode == 0, res.stderr
     return json.loads(res.stdout.strip().splitlines()[-1])
 
