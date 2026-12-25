@@ -61,18 +61,59 @@ def test_reference_still_drawn_for_a_control_labelled_first_row(scene):
     assert (200, 30, 200) in set(Image.open(out).convert("RGB").getdata())
 
 
-def test_azimuth_captions_are_opt_in_now(scene):
+def test_azimuth_captions_are_opt_in_now(scene, monkeypatch):
     """A video route's frames are TIME. Labelling frame 4 of 8 as 'az 180d' states a camera
     orbit that never happened, in a caption nobody double-checks."""
+    from PIL import ImageDraw
+
     ctl, arm, ref, tmp = scene
     out = str(tmp / "sheet3.png")
     stdout = _run(f"--control={ctl}", f"--arms=A:{arm}", "--reference=none", f"--out={out}",
                   "--frames=0,4", "--tile-height=36")
     assert "THESIS_SHEET" in stdout
+    assert os.path.isfile(out) and os.path.getsize(out) > 0
+    with Image.open(out) as im1:
+        assert im1.format == "PNG"
+        px1 = im1.convert("RGB").tobytes()
+        size1 = im1.size
+
     # opt-in flag still available for the turnaround case it is actually true for
     out2 = str(tmp / "sheet4.png")
-    _run(f"--control={ctl}", f"--arms=A:{arm}", "--reference=none", f"--out={out2}",
-         "--frames=0,4", "--tile-height=36", "--azimuth-captions")
+    stdout2 = _run(f"--control={ctl}", f"--arms=A:{arm}", "--reference=none", f"--out={out2}",
+                   "--frames=0,4", "--tile-height=36", "--azimuth-captions")
+    assert "THESIS_SHEET" in stdout2
+    assert os.path.isfile(out2) and os.path.getsize(out2) > 0
+    with Image.open(out2) as im2:
+        assert im2.format == "PNG"
+        px2 = im2.convert("RGB").tobytes()
+        size2 = im2.size
+    assert size2 != size1 or px2 != px1, "default and --azimuth-captions sheets rendered identically"
+
+    # Capture exact drawn captions in-process for both default and --azimuth-captions runs.
+    drawn = []
+    orig_text = ImageDraw.ImageDraw.text
+
+    def _spy_text(self, xy, text, *args, **kwargs):
+        drawn.append(str(text))
+        return orig_text(self, xy, text, *args, **kwargs)
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", _spy_text)
+
+    drawn.clear()
+    MTS.main([f"--control={ctl}", f"--arms=A:{arm}", "--reference=none",
+              f"--out={tmp / 'cap_default.png'}", "--frames=0,4", "--tile-height=36"])
+    default_caps = list(drawn)
+    assert any(t == "f000" for t in default_caps), default_caps
+    assert not any("az " in t for t in default_caps), default_caps
+
+    drawn.clear()
+    MTS.main([f"--control={ctl}", f"--arms=A:{arm}", "--reference=none",
+              f"--out={tmp / 'cap_az.png'}", "--frames=0,4", "--tile-height=36",
+              "--azimuth-captions"])
+    az_caps = list(drawn)
+    assert any("az " in t for t in az_caps), az_caps
+    assert any("az 0d" in t for t in az_caps), az_caps
+    assert any("az 180d" in t for t in az_caps), az_caps
 
 
 def test_no_reference_note_is_not_hardcoded_to_one_experiment(scene):

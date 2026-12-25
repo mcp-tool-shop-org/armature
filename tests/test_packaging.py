@@ -2403,8 +2403,44 @@ def test_the_container_backstop_is_measured_against_git_itself(tmp_path):
             "destination is an operator-supplied path with no directory constraint")
 
 
+def _derive_cli_top_level_subcommands():
+    """Derive top-level subcommands directly from armature_core.cli.main's parser."""
+    import argparse
+    import importlib
+    from unittest import mock
+
+    tools_dir = os.path.join(REPO, "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    cli_mod = importlib.import_module("armature_core.cli")
+    captured = {}
+
+    class _GotParser(Exception):
+        pass
+
+    orig_parse = argparse.ArgumentParser.parse_args
+
+    def _capture(self, args=None, namespace=None):
+        if self.prog == "armature":
+            for action in self._actions:
+                if isinstance(action, argparse._SubParsersAction):
+                    captured["commands"] = tuple(action.choices.keys())
+                    break
+            raise _GotParser()
+        return orig_parse(self, args, namespace)
+
+    with mock.patch.object(argparse.ArgumentParser, "parse_args", _capture):
+        try:
+            cli_mod.main(["--help"])
+        except _GotParser:
+            pass
+    if not captured.get("commands"):
+        raise RuntimeError("failed to derive top-level subcommands from armature_core.cli.main")
+    return captured["commands"]
+
+
 def test_npm_readme_documents_runtime_bounds_cross_shell_pin_and_all_cli_commands():
-    """F-db5957c9 (1): npm/README.md states Node/Python bounds, cross-shell ARMATURE_PYTHON, all 8 subcommands, and --launcher-help."""
+    """F-db5957c9 / F-f5d10f6f: npm/README.md states Node/Python bounds, cross-shell ARMATURE_PYTHON, all derived CLI subcommands, and launcher flags."""
     with open(os.path.join(REPO, "npm/README.md"), encoding="utf-8") as fh:
         readme = fh.read()
     install_sec = readme.split("## Install", 1)[1].split("## ", 1)[0]
@@ -2414,20 +2450,10 @@ def test_npm_readme_documents_runtime_bounds_cross_shell_pin_and_all_cli_command
     assert "$env:ARMATURE_PYTHON" in install_sec, install_sec
 
     commands_sec = readme.split("## Commands", 1)[1].split("## ", 1)[0]
-    for cmd in (
-        "check",
-        "modules",
-        "where",
-        "canon",
-        "gates",
-        "verify",
-        "spec",
-        "donor",
-        "weights",
-        "shot",
-        "routes",
-    ):
-        assert re.search(rf"\barmature\s+{cmd}\b", commands_sec), (cmd, commands_sec)
+    expected_cmds = _derive_cli_top_level_subcommands()
+    assert len(expected_cmds) >= 16, expected_cmds
+    for cmd in expected_cmds:
+        assert re.search(rf"\barmature\s+{re.escape(cmd)}\b", commands_sec), (cmd, commands_sec)
     assert "--launcher-help" in commands_sec, commands_sec
     assert "--launcher-json" in commands_sec, commands_sec
     assert "--node-selftest" in commands_sec, commands_sec
@@ -2471,4 +2497,20 @@ def test_npm_readme_uses_scoped_title_badges_command_table_and_titled_links():
     assert "[Repository and the full record](https://github.com/mcp-tool-shop-org/armature)" in tail, tail
     for ln in tail.splitlines():
         assert not re.search(r"(?<![(\"])https?://", ln), f"bare URL in tail: {ln!r}"
+
+
+def test_the_committed_figures_exist_on_disk_and_decode_as_png():
+    """F-a46f7866: every path in COMMITTED_IMAGES exists, is non-empty, and decodes as PNG."""
+    from PIL import Image
+
+    for rel in COMMITTED_IMAGES:
+        path = os.path.join(REPO, rel)
+        assert os.path.isfile(path), f"committed image missing on disk: {rel}"
+        size = os.path.getsize(path)
+        assert size > 0, f"committed image is empty: {rel}"
+        with open(path, "rb") as fh:
+            assert fh.read(8) == b"\x89PNG\r\n\x1a\n", f"not a valid PNG signature: {rel}"
+        with Image.open(path) as img:
+            assert img.format == "PNG", (rel, img.format)
+            img.verify()
 
