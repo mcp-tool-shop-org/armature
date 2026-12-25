@@ -55,14 +55,16 @@ main > section:first-of-type p code {
  * so inserting .copy-snippet-btn causes zero post-paint layout shift.
  */
 main > section:first-of-type .grid > div:has(p code) > p:first-child,
-main [data-snippet-card] > p:first-child {
+main [data-snippet-card] > p:first-child,
+main [data-quickstart-card] > p:first-child {
   display: flex;
   align-items: center;
   min-height: 1.75rem;
 }
 
 html.has-copy-btn main > section:first-of-type .grid > div:has(p code) > p:first-child,
-html.has-copy-btn main [data-snippet-card] > p:first-child {
+html.has-copy-btn main [data-snippet-card] > p:first-child,
+html.has-copy-btn main [data-quickstart-card] > p:first-child {
   padding-right: 5rem;
 }
 
