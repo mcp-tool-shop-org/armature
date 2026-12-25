@@ -1,5 +1,11 @@
 # Comfy consult brief #1 — armature E02 (control-sequence → video)
 
+> **Historical snapshot notice (added 2026-12-25):** This is the sealed 2026-08-10 E02
+> consult brief, preserved unchanged below as a point-in-time record. Several present-tense
+> statements below are superseded (for example, current tool inventory and skeleton/pose
+> capabilities, and the Depth Anything V3 licence rulings narrowed on 2026-11-11). For current
+> capabilities and rulings, see [tools.md](tools.md) and [license-map.md](license-map.md).
+
 **Project:** `armature` (mcp-tool-shop-org/armature). Commercial game studio. **Hard licence
 rule: nothing non-commercial anywhere in the pipeline, including experiments** — CC-BY-NC,
 research-only and academic-only are banned outright, so please flag any component whose

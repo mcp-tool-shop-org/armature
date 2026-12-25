@@ -11,8 +11,13 @@ rendition is kept for its fuller camera/atmosphere/style vocabulary.
 
 **Version scope.** The core formulas are stated Wan-generic; §3 below is explicitly
 Wan 2.6+. Our routes run 2.2 tiers. Per the posture's dated-field-check rule,
-everything here is **ADVISORY until measured on the tier that would use it**, and 2.6+
-features are knowledge, not admission — no 2.6 variant has a licence-map row.
+everything here is **ADVISORY until measured on the exact tier that would use it**.
+For licensing, the Wan 2.6/2.7 partner tier (`wan2.6-i2v`, `wan2.6-r2v`, `wan2.7-r2v`,
+`wan2.7-t2v`, `wan2.7-videoedit`) is recorded as **`CONDITIONAL ACCEPTED` (2026-08-12)**
+in [`docs/license-map.md`](license-map.md) with mandatory per-route disclosure
+([`docs/engineering-rules.md#per-route-disclosure`](engineering-rules.md#per-route-disclosure));
+prompt guidance for 2.6+ features remains knowledge and advisory until measured on the
+exact tier.
 
 ## The formulas (as the document states them)
 

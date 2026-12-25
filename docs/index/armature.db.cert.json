@@ -1,13 +1,13 @@
 {
   "corpus": {
     "files": 94,
-    "id": "33c113bc4817584db62906d6c96c68afa423e7d44d92e01868ac585315250f72",
+    "id": "f75058011b7895663f69b32dee6336cbd4e6e7f5f8395784cfe0fdd2b1ec81ce",
     "manifest": {
       "README.md": "ea1d3dacf6392465c5c8492c2d789c5e2003b59bd11340b7414ad8fd30f5b345",
       "docs/ROADMAP.md": "829f807e2c1d02c3204e46f2a849f743da997c8d4021afedc01afa3fe9ebe517",
       "docs/audit-first-arc.md": "f9ca16180fcb909fb0806ff67d6ed6e8da8c545579cb7e8d53f128b14fe2177e",
       "docs/closed-form-two-handed-grasp.md": "8abdd70ca4bb390574f8cba12b67219992b0255483c7db9b62f9e60cfe5c0006",
-      "docs/comfy-consult-brief-01.md": "e070bf1bc4342b0c8e50fca0127f3d31c36ba2ecb1dda4656d1ae1e84e575b16",
+      "docs/comfy-consult-brief-01.md": "448d6a5d6023eddb935cae75b8cb5212e466e673ee04ccf13099ab857cff88fa",
       "docs/engineering-rules.md": "963dc1296f01130bfca15a19143bd54ff13359f53962a8c9a05445d4367ada88",
       "docs/experiments/E01-control-sequence-exporter.md": "8200c491d0f11c1e64253ae2f40c5291ec47915b285cbdee556464e77487a109",
       "docs/experiments/E01-report.md": "bf3bde6f56d56dd8d80deaa4dd0c616fa249555746a78269a4bb1f627503fc4d",
@@ -86,23 +86,23 @@
       "docs/experiments/E14-predictions.md": "fd6f8d93f065e0b78ec3ba48b627850741484790f94d0ff41c11afc4f18f78b1",
       "docs/experiments/E14-report.md": "bc2840eeeca1a074f92926ac5ca601bf356bce941d138a599bb20cdb279556aa",
       "docs/license-map.md": "358d516032192d179a12d870373789c28950a2a06783b654bf1dbafb0b69bce1",
-      "docs/publishing.md": "82d1d3944b0f3da0f5dc0e7ab30ef0bb1f3cb167197748a96e30e5f7227e68e6",
+      "docs/publishing.md": "5a4c42bed25f7f41a75de3655298a1208062b0aed101f395f054139d649f7f24",
       "docs/random-routes.md": "e55a0fc035c9737fd76aaab1167384e823a6ecb8351af282d7330107f92cdb23",
       "docs/research-grounding-e08.md": "5139cb88d799f886df9cd38b8057e67d6eb348d171497a54f1c6131384cbb651",
       "docs/research-grounding-movement-library.md": "58b4c303abd74035c150f04fab23ba214669fdb2405526d6eb3aa61bd80fee94",
       "docs/research-grounding-verification-gates.md": "6cdc57bbfd65ae452300453190f5a9d85384ebb8930dd681feb3a47663c6b829",
       "docs/research-grounding.md": "174c7b3308c8815c7e31377c44e55100f22ea5f84ad0b057504493df0d7db3af",
-      "docs/tools.md": "d4bd0c79be4acbfaeb9cf6c0ce37676a2cde110a0cef28bc181bdbbe6a5fc7d1",
+      "docs/tools.md": "391c4d9d85f34e6ba863d8405a890ba1e1ec488650052a711158c7808b6772ba",
       "docs/video-provider-field-notes.md": "335af1de6a7fd23fa1234c09b318509aefbc0e6254d74ed27d5b1456e42db862",
-      "docs/wan-video-prompt-guide-notes.md": "bb66570187ff5740b83b8258659c350ff6f17aa3b01c1ab28071080402992c0a",
-      "docs/wan21-prompt-guide-notes.md": "8f251041defc8d8b507ec01169581f9e01e19472730a154fce7f05bae507cb20",
-      "docs/wan26-image-guide-notes.md": "9f989d4214769cb91bedb671a24e2418dff50fe9a8c7873abb4a7027d137ea26"
+      "docs/wan-video-prompt-guide-notes.md": "d32c1fe2595a49ebb87fc1b778e387de468e918f71740535169da4d732aaca54",
+      "docs/wan21-prompt-guide-notes.md": "2bef871fb7cbdd1052acc5c92eed7eb43c26cea845aa88ff2f6cf22820fe433b",
+      "docs/wan26-image-guide-notes.md": "e0502896666d1c89525e5027d0d94253426f0bf3adce35f4f3da431687be8c63"
     }
   },
   "db": {
     "bytes": 2813952,
     "path": "armature.db",
-    "sha256": "81113667c6ba3ce33b63e268bb1da4ac54b7495709e9c3e3b0ce50aa27e3b82d"
+    "sha256": "ca012e28bf2cec135f6c5aea2b4fbe9ee1dab158f169ffe6e14d3f000ea3065d"
   },
   "repo": "armature",
   "schema": "record-index-certificate/1",
@@ -162,11 +162,11 @@
     "  laws            20 rows   dangling 0",
     "  experiments     14 rows   dangling 0",
     "  handoffs         0 rows   dangling 0",
-    "  artifacts      441 rows   dangling 0",
+    "  artifacts      443 rows   dangling 0",
     "  phenomena        0 rows   dangling 0",
     "  decisions        0 rows   dangling 0",
-    "  fts           1387 rows   dangling 0",
-    "  total checked 522, dangling 0",
+    "  fts           1389 rows   dangling 0",
+    "  total checked 524, dangling 0",
     "",
     "[leg 4] the seeded question set - target within the top 3",
     "  is the character arm admissible    rank 1   docs/experiments/E01-ruling.md · Ruling 1",
@@ -192,7 +192,7 @@
     "",
     "[vocabulary] what each declared vocabulary did not recognise",
     "             REPORT ONLY - this section never fails the run",
-    "  artifact kinds         recognised  1444   unrecognised    0",
+    "  artifact kinds         recognised  1454   unrecognised    0",
     "  law paid_for_by        recognised     0   unrecognised    0",
     "  ruling headers         recognised    90   unrecognised   38",
     "      not recognised: ## 1. CORRECTION — \"lossless by construction\" is withdra, ## 3. Gate C — the observation is the maintainer's, not , ## 3. My third falsified premise, and the pattern is now, ## 4. The finding that changes the roadmap: the pose cha, ## 5. Accepted without change, and worth keeping, ## 6. The blindness corroboration — produced by my own e, ## 7. And I did it again — second cross-session contamin, ## 8. Awaiting the maintainer  (+30 more occurrence(s))",
@@ -206,7 +206,7 @@
     ""
   ],
   "verb": "build_and_certify",
-  "verified_utc": "2026-12-25T10:18:56Z",
+  "verified_utc": "2026-12-25T11:11:18Z",
   "verify_exit_code": 0,
   "written_by": "record_index.certificate"
 }

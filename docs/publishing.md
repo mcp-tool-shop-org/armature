@@ -37,7 +37,7 @@ see [CHANGELOG.md](../CHANGELOG.md) for the authoritative release history rather
 The bootstrap sentence is kept struck because it was the plan until it ran.
 
 **The release rehearsal, in order** (the ordering `release.yml` carries as a comment beside its steps, written
-here so a reader does not have to open the workflow): (1) `verify.ps1` green on the rig, (2) the tag pushed and the
+here so a reader does not have to open the workflow): (1) `pwsh -NoProfile -File verify.ps1` green on the rig (PowerShell 7.4+; see [Platform and Runtime Environment](engineering-rules.md#platform-and-runtime-environment)), (2) the tag pushed and the
 GitHub release published, which is the only trigger `release.yml` answers to, (3) the workflow's `verify` job — the
 suite on both CI Pythons, the two clean rooms, the classifier gate; its three pure-shell gates (tag/ref, visibility,
 pre-release) run immediately after `setup-python`, so a dispatch from a branch is refused in seconds rather than after
