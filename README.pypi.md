@@ -20,7 +20,10 @@ pip install armature-studio
 ```
 
 ```bash
+armature --help
 armature check
+armature canon --help
+armature verify --help
 armature weights --help
 armature shot measure --help
 armature routes --help
@@ -96,7 +99,8 @@ including experiments.
 
 Python `>=3.11,<3.15` (the interval `pyproject.toml` declares; CI runs 3.11 and 3.13, the
 rig exercises 3.14) and `numpy`, `opencv-python-headless`, `Pillow`, `matplotlib`, `scipy`,
-and `pygltflib`. Blender 5.x is required only for the rendering scripts in the repository,
+and `pygltflib`. For optional bundled FFmpeg encoding (`imageio-ffmpeg==0.6.0`), install
+`pip install "armature-studio[media]"`. Blender 5.x is required only for the rendering scripts in the repository,
 not for this package.
 
 ## License

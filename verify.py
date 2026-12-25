@@ -331,7 +331,13 @@ def _preflight(python_exe: str, *, no_site: bool, no_package: bool, json_mode: b
     resolved_py = _resolve_python(python_exe)
     if resolved_py is None:
         _emit(f"ANDON: no interpreter at {python_exe}", json_mode=json_mode)
-        _emit("Pass --python <path> or create the repo virtualenv at .venv.", json_mode=json_mode)
+        _emit("Pass --python <path> or create and populate .venv first:", json_mode=json_mode)
+        if os.name == "nt":
+            _emit("  py -3 -m venv .venv", json_mode=json_mode)
+            _emit('  .\\.venv\\Scripts\\python.exe -m pip install -e ".[dev]"', json_mode=json_mode)
+        else:
+            _emit("  python3 -m venv .venv", json_mode=json_mode)
+            _emit('  ./.venv/bin/python -m pip install -e ".[dev]"', json_mode=json_mode)
         return 2
     ok_pytest, missing_pytest = _check_python_modules(resolved_py, ("pytest",))
     if not ok_pytest:
@@ -363,7 +369,7 @@ def _preflight(python_exe: str, *, no_site: bool, no_package: bool, json_mode: b
     if absent:
         _emit(f"ANDON: not on PATH: {', '.join(absent)}", json_mode=json_mode)
         _emit(
-            "Install Node.js/npm or skip those legs with --no-package / --no-site.",
+            "Install Node.js/npm or skip those legs by passing both --no-package and --no-site.",
             json_mode=json_mode,
         )
         return 2
@@ -501,6 +507,8 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             return rc, err or "pip install build/twine/trove-classifiers failed"
 
     dist_dir = REPO / "dist"
+    if dist_dir.exists() and not dist_dir.is_dir():
+        return 1, f"{dist_dir} exists and is not a directory -- remove it and re-run"
     if dist_dir.exists():
         clear_errors: list[str] = []
         for entry in list(dist_dir.iterdir()):
@@ -897,6 +905,24 @@ def _collect_font_report(python_exe: str) -> list[str]:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Cross-platform pre-PR verifier mirroring verify.ps1 and ci.yml.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Exit codes:\n"
+            "  0  PASS or PASS_PARTIAL (all selected legs passed)\n"
+            "  1  REFUSED (one or more legs failed)\n"
+            "  2  ANDON (preflight prerequisite missing)\n"
+            "\n"
+            "Examples:\n"
+            "  python verify.py\n"
+            "  python verify.py --pip-audit\n"
+            "  python verify.py --no-site --no-package --filter test_verify_py\n"
+            "  python verify.py --json\n"
+            "\n"
+            "Note:\n"
+            "  Local verification does not exercise release.yml's tag/ref equality,\n"
+            "  repository visibility, or pre-release gates. Rehearse before tagging:\n"
+            "  gh workflow run release.yml --ref <tag-carrying-actions> -f rehearse=true\n"
+        ),
     )
     parser.add_argument("--no-site", action="store_true", help="Skip the site/ build leg.")
     parser.add_argument("--no-package", action="store_true", help="Skip wheel/sdist/npm packaging leg.")

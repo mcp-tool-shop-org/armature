@@ -83,7 +83,7 @@ Implementation languages: `Python, JavaScript`
 | `dependency_monitoring` / `OSPS-VM-05.01` | Silver / L3 | Ready | `.github/dependabot.yml`, `pip-audit`, `npm audit --audit-level=high` in `.github/workflows/ci.yml` |
 | `test_statement_coverage80` | Silver | Ready | `.github/workflows/ci.yml` Python `3.13` coverage gate (`--fail-under=80`, measured `>=83%`) |
 | `test_policy_mandated` / `OSPS-QA-06.01` | Silver / L2 | Ready | [CONTRIBUTING.md](CONTRIBUTING.md), [verify.py](verify.py), [verify.ps1](verify.ps1) |
-| `implement_secure_design` / `OSPS-SA-01.01` | Silver / L2 | Ready | Zero third-party Python network imports (opt-in `127.0.0.1` stdlib HTTP in `review_desk.py` and `wan22_local_driver.py`), `-O`-safe `ArmatureError` gates, cross-platform `curl -K -` stdin auth |
+| `implement_secure_design` / `OSPS-SA-01.01` | Silver / L2 | Ready | Zero third-party Python network imports in `tools/` (metadata-only test exception at `tests/test_packaging.py:34` for `NETRC_FILES`; opt-in `127.0.0.1` stdlib HTTP in `review_desk.py` and `wan22_local_driver.py`), `-O`-safe `ArmatureError` gates, cross-platform `curl -K -` stdin auth |
 | `input_validation` / `OSPS-SA-03.01` | Silver / L2 | Ready | `fuzz/fuzz_armature.py`, `fuzz/targets.py`, `tests/test_fuzz_corpus.py`, strict `shotspec`/`canon` validation |
 | `signed_releases` / `OSPS-BR-07.01` | Silver / L1 | Ready | OIDC Trusted Publishing + provenance attestation in `.github/workflows/release.yml` |
 | `dynamic_analysis` / `static_analysis` / `OSPS-QA-07.01` | Passing / L3 | Ready | CodeQL, `.github/workflows/scorecard.yml`, Python/Atheris fuzz harness in `fuzz/` |
