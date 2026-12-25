@@ -46,7 +46,7 @@ Prints where the handbook site, GitHub repository, and headless Blender render s
 
 ### 4. `armature gates [--gate ID] [--json]`
 
-Reverse lookup from a halt receipt's `"gate"` field (`ROUTE`, `PAIR`, `CANON`, `G1`–`G6`, `R`, `B`, `S`, `N`, `P`, `D`, `DONOR`, `MEASURE_WEIGHT`, `COMPOSITOR`, `FRAME`, `PIN`, `TURN`, `ALPHA`, `CROP`, `WHOLE`, `BACKDROP`, `FACING`, `SOLVE`, `PARTS`, `RIGID`, `GAIT`, `CADENCE`, `RESAMPLE`, `ASSEMBLY`, `CASCADE`, `ATLAS`, `RELIFT`) to the `SURFACE` module(s) that raise it.
+Reverse lookup from a halt receipt's `"gate"` field across all 39 `SURFACE` gate IDs (`ALPHA`, `ARACHNID_MOCAP`, `ASSEMBLY`, `ATLAS`, `B`, `BACKDROP`, `CADENCE`, `CANON`, `CASCADE`, `COMPOSITOR`, `CROP`, `D`, `DONOR`, `FACING`, `FRAME`, `G1`, `G2`, `G4`, `G5`, `G6`, `GAIT`, `GRASP`, `MEASURE_WEIGHT`, `MOCAP_QUALITY`, `MULTIMORPH_MOCAP`, `N`, `P`, `PAIR`, `PARTS`, `PIN`, `R`, `RELIFT`, `RESAMPLE`, `RIGID`, `ROUTE`, `S`, `SOLVE`, `TURN`, `WHOLE`) to the `SURFACE` module(s) that raise it. (The four spend/network tool-level gates — `SUBMIT`, `CEILING_BUDGET`, `UPLOAD`, and `ROUTES` — live under `tools/` rather than `SURFACE` and are documented in the workflow below.)
 
 - Omit `--gate` to list every registered gate ID and its module(s).
 - Pass `--gate <ID>` to resolve a single gate ID; an unknown ID exits `2` (`{"error": "unknown_gate", "gate": "...", "known": [...]}` under `--json`).
@@ -158,7 +158,7 @@ Runs **Gate `MOCAP_QUALITY`** (`armature_core.mocap_quality_gate`, `MOCAP_QUALIT
 
 Emits validated Watchdog-safe **Split-Expert `Wan 2.2 A14B FP8 + 4-Step LightX2V`** ComfyUI API workflow JSON bundles (`SaveLatent -> POST /free -> LoadLatent + VAEDecodeTiled`) under pure CPython without touching a GPU (`WAN22_OK` / `WAN22_HALT`). Enforces `16`-pixel spatial alignment and `4n + 1` temporal frame counts (`81` / `129` / `161` at `16 fps`), defaults `ModelSamplingSD3` `shift=8.0` for T2V and `shift=5.0` for I2V, and flags that `CFG=1.0` LightX2V ignores negative prompts.
 
-### 16. `armature multimorph-mocap [mode] [--json]`
+### 16. `armature multimorph-mocap (--inspect-pmbank | --pack-preset | --rig-glb | --track-video | --synthesize | --audit-glb) [--json]`
 
 Multi-morphology `.pmbank` packaging, video silhouette tracking, geodesic dual-contouring rig compilation, 60 Hz Hard-IK multi-clip synthesis, and deformed-mesh LBS auditing (`armature_core.multimorph_mocap`, `MULTIMORPH_OK` / `MULTIMORPH_HALT`, Gate `MULTIMORPH_MOCAP`):
 

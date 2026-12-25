@@ -6,7 +6,7 @@ sidebar:
 ---
 
 Every instrument under `tools/` is a script an operator runs, and the whole of what it says to that
-operator was standardized in the health run of 2026-09-03 to 09-06 and extended through v0.6.0.
+operator was standardized in the health run of 2026-09-03 to 09-06 and extended through v0.11.0.
 This page describes the contract on the rig, on a CI runner, and inside
 Blender's own interpreter; the suite holds every sentence of it as a census, so a tool that drifts
 from it fails a test by name.
@@ -41,8 +41,8 @@ keys:
 - `message` is the refusal's own prose, written for a person: what was measured (the value, the path,
   the frame, the file), which clause fired, and what to change (a flag, a file, a value).
 - `evidence.clause` is the machine-readable word a caller branches on. The clause vocabulary —
-  **1,306** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
-  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, v0.6.0, and v0.7.0–v0.8.0 `external_rig`/`creature_arc`) — is pinned by equality; an unregistered
+  **1,366** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
+  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, v0.6.0, and v0.7.0–v0.8.0 `external_rig`/`creature_arc` to 1,306, plus 12 Round-2 real-asset certification, 10 v0.9.0 `rig_audit`/`mocap_retarget`, 23 v0.10.0 Sprint 88+89 canon, and 15 v0.11.0 Sprint 90 `multimorph_mocap` clauses) — is pinned by equality; an unregistered
   clause fails the suite.
 - The record is strict JSON with the tool's prose left as prose; where the terminal's encoding cannot
   carry a character, that character falls back to a `\uXXXX` escape rather than the line failing to
@@ -145,17 +145,17 @@ and `verify.ps1` (Windows PowerShell 7.4+) run the suite twice (once under `-O`,
 an optimiser flag can delete is not a gate), build and clean-room install the Python and npm packages,
 and audit and build the site:
 
-- `-Filter <expr>` passes `-k <expr>` to `pytest` in both the normal and `-O` legs and records
+- `--filter <expr>` / `-Filter <expr>` passes `-k <expr>` to `pytest` in both the normal and `-O` legs and records
   `overall: "PASS_PARTIAL"` rather than `"PASS"`.
-- `-Json` emits the verification receipt JSON object to stdout after writing
+- `--json` / `-Json` emits the verification receipt JSON object to stdout after writing
   `outputs/verify/<stamp>.json`.
-- `-PipAudit` runs the opt-in `pip-audit` advisory check at the start of the tests leg.
-- `-NoSite` / `-NoPackage` skip the site leg or packaging clean-room leg when iterating locally
+- `--pip-audit` / `-PipAudit` runs the opt-in `pip-audit` advisory check at the start of the tests leg.
+- `--no-site` / `-NoSite` and `--no-package` / `-NoPackage` skip the site leg or packaging clean-room leg when iterating locally
   (not a full verify).
 
-The live suite runs **8,615 passing tests** (`132` skipped, `83.23%` line coverage in Python `3.13` Linux CI;
-`1,117 passed, 8 skipped` under `-O`; previously 8,631 / 78 at v0.6.2, 8,602 at v0.6.0, 8,051 / 59 at v0.5.0,
-7,811 / 66 after Stage D, and 7,538 / 64 at v0.4.0).
+As of **v0.11.0**, the suite exceeds **8,800+ tests** (historical CI baseline at **v0.8.0**: **8,615 passing tests**,
+`132` skipped, `83.23%` line coverage in Python `3.13` Linux CI; `1,117 passed, 8 skipped` under `-O`;
+previously 8,631 / 78 at v0.6.2, 8,602 at v0.6.0, 8,051 / 59 at v0.5.0, 7,811 / 66 after Stage D, and 7,538 / 64 at v0.4.0).
 
 Two things the suite holds that are easy to break from outside: every `<TOOL>_HALT` line must be
 strict JSON, and a tool's success token must be the one its halt token pairs with — a second all-caps

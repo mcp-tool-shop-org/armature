@@ -89,7 +89,7 @@ export const config: DefaultSiteConfig = {
       id: 'external-handoff',
       title: 'External rigs, grasp, Wan 2.2 local mocap & .pmbank canons (v0.7.0–v0.11.0)',
       subtitle:
-        'Zero-bpy inspection, closed-form five-finger cylindrical sword lock, humanoid 3-rocker feet & vestibulo-ocular head stabilization, Split-Expert local Wan 2.2 A14B capture, and humanoid (1,584 B), 8-leg arachnid (1,052 B), quadruped (1,280 B), serpentine (1,184 B), and winged-biped (1,408 B) .pmbank procedural math connecting facet v0.12.0 assets straight into Blender 5.2 LTS and game engines.',
+        'Zero-bpy inspection, closed-form five-finger cylindrical sword lock, humanoid 3-rocker feet & vestibulo-ocular head stabilization, Split-Expert local Wan 2.2 A14B capture, and humanoid (1,584 B), 8-leg arachnid (1,052 B), quadruped (1,280 B), serpentine (1,184 B), and winged-biped (1,408 B) .pmbank procedural math connecting facet v0.12.3 assets straight into Blender 5.2 LTS and game engines.',
       features: [
         {
           title: 'Multi-limb, hero, rig-audit & pose-check',
