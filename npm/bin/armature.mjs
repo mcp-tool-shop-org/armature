@@ -43,6 +43,8 @@ const CLI_SUBCOMMANDS = [
   ["mocap-gate", "Gate MOCAP_QUALITY: audit raw SOMA77 .npz lifts"],
   ["wan22", "emit validated Split-Expert Wan 2.2 ComfyUI workflow JSON"],
   ["multimorph-mocap", "Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK"],
+  ["clip-scan", "Gate CLIP_SCAN: scan GLB clips for self-clip & floor"],
+  ["pmbank", "Gate PMBANK: inspect or verify any studio .pmbank file"],
 ];
 
 /**

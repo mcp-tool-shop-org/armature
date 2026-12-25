@@ -16,6 +16,7 @@ Pure Python stdlib HTTP server and atomic ledger persistence parameterized by ``
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import socket
@@ -369,6 +370,7 @@ def save_review(
 
     raw_issues = payload.get("issues", [])
     raw_tags = payload.get("tags", [])
+    raw_bookmarks = payload.get("bookmarks", [])
     if isinstance(raw_issues, (str, bytes)) or not isinstance(raw_issues, list):
         raise ReviewDeskError(
             "review issues must be a list",
@@ -391,6 +393,44 @@ def save_review(
                 "field": "tags",
             },
         )
+    if isinstance(raw_bookmarks, (str, bytes)) or not isinstance(raw_bookmarks, list):
+        raise ReviewDeskError(
+            "review bookmarks must be a list of non-negative finite floats",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_payload",
+                "clip_id": clip_id,
+                "field": "bookmarks",
+            },
+        )
+    parsed_bookmarks: list[float] = []
+    for item in raw_bookmarks:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise ReviewDeskError(
+                f"review bookmark must be a finite non-negative number, got {item!r}",
+                {
+                    "gate": None,
+                    "andon": "ReviewDeskError",
+                    "clause": "review_invalid_payload",
+                    "clip_id": clip_id,
+                    "field": "bookmarks",
+                },
+            )
+        val = float(item)
+        if not math.isfinite(val) or val < 0.0:
+            raise ReviewDeskError(
+                f"review bookmark must be finite and >= 0, got {item!r}",
+                {
+                    "gate": None,
+                    "andon": "ReviewDeskError",
+                    "clause": "review_invalid_payload",
+                    "clip_id": clip_id,
+                    "field": "bookmarks",
+                },
+            )
+        parsed_bookmarks.append(round(val, 3))
+    bookmarks = sorted(set(parsed_bookmarks))
 
     with _desk_lock(root):
         ledger = load_ledger(root)
@@ -403,6 +443,7 @@ def save_review(
             "rating": rating,
             "issues": [str(x) for x in raw_issues],
             "tags": [str(x) for x in raw_tags],
+            "bookmarks": bookmarks,
             "alt_slot": str(payload.get("alt_slot", "")).strip(),
             "notes": str(payload.get("notes", "")).strip(),
             "updated_at": now,
@@ -411,12 +452,14 @@ def save_review(
             prev.get("verdict") != entry["verdict"]
             or prev.get("notes") != entry["notes"]
             or prev.get("alt_slot") != entry["alt_slot"]
+            or prev.get("bookmarks", []) != entry["bookmarks"]
         ):
             history.append(
                 {
                     "verdict": prev.get("verdict"),
                     "rating": prev.get("rating", 0),
                     "issues": prev.get("issues", []),
+                    "bookmarks": prev.get("bookmarks", []),
                     "alt_slot": prev.get("alt_slot", ""),
                     "notes": prev.get("notes", ""),
                     "updated_at": prev.get("updated_at"),
@@ -485,28 +528,43 @@ def export_ledger_markdown(
     for it in items:
         cid = str(it.get("id", ""))
         seen.add(cid)
-        r = reviews.get(cid, {"verdict": "UNJUDGED", "rating": 0, "issues": [], "tags": [], "alt_slot": "", "notes": ""})
+        r = reviews.get(
+            cid,
+            {
+                "verdict": "UNJUDGED",
+                "rating": 0,
+                "issues": [],
+                "tags": [],
+                "bookmarks": [],
+                "alt_slot": "",
+                "notes": "",
+            },
+        )
         verdict = str(r.get("verdict", "UNJUDGED")).upper()
-        if not include_unjudged and verdict == "UNJUDGED" and not r.get("notes"):
+        if not include_unjudged and verdict == "UNJUDGED" and not r.get("notes") and not r.get("bookmarks"):
             continue
         iss = f" | Issues: {', '.join(r.get('issues', []))}" if r.get("issues") else ""
         tgs = f" | Tags: {', '.join(r.get('tags', []))}" if r.get("tags") else ""
+        bms_raw = [float(t) for t in r.get("bookmarks", []) if isinstance(t, (int, float)) and not isinstance(t, bool)]
+        bms = f" | Bookmarks: {', '.join(f'{t:.2f}s' for t in bms_raw)}" if bms_raw else ""
         alt = f" | Alt-Slot: {r.get('alt_slot')}" if r.get("alt_slot") else ""
         rt = f" ({r.get('rating')}/5)" if r.get("rating") else ""
         nt = f"\n  - Notes: {r.get('notes')}" if r.get("notes") else ""
         char_lbl = it.get("character", "-")
         move_lbl = it.get("movement_type", "-")
-        lines.append(f"- **{verdict}**{rt} — `{cid}` ({char_lbl} / {move_lbl}){iss}{tgs}{alt}{nt}")
+        lines.append(f"- **{verdict}**{rt} — `{cid}` ({char_lbl} / {move_lbl}){iss}{tgs}{bms}{alt}{nt}")
 
     for cid, r in sorted(reviews.items()):
         if cid in seen:
             continue
         verdict = str(r.get("verdict", "UNJUDGED")).upper()
-        if not include_unjudged and verdict == "UNJUDGED" and not r.get("notes"):
+        if not include_unjudged and verdict == "UNJUDGED" and not r.get("notes") and not r.get("bookmarks"):
             continue
+        bms_raw = [float(t) for t in r.get("bookmarks", []) if isinstance(t, (int, float)) and not isinstance(t, bool)]
+        bms = f" | Bookmarks: {', '.join(f'{t:.2f}s' for t in bms_raw)}" if bms_raw else ""
         rt = f" ({r.get('rating')}/5)" if r.get("rating") else ""
         nt = f"\n  - Notes: {r.get('notes')}" if r.get("notes") else ""
-        lines.append(f"- **{verdict}**{rt} — `{cid}`{nt}")
+        lines.append(f"- **{verdict}**{rt} — `{cid}`{bms}{nt}")
 
     return "\n".join(lines) + "\n"
 
@@ -527,7 +585,7 @@ def export_ledger_csv(desk_dir: Path | str) -> str:
     cat = load_catalog(root).get("items", [])
     revs = load_ledger(root).get("reviews", {})
     rows = [
-        "clip_id,sprint,character,category,movement_type,verdict,rating,issues,tags,alt_slot,notes,updated_at"
+        "clip_id,sprint,character,category,movement_type,verdict,rating,issues,tags,alt_slot,notes,bookmarks,updated_at"
     ]
     formula_prefixes = ("=", "+", "-", "@", "\t", "\r")
 
@@ -537,6 +595,10 @@ def export_ledger_csv(desk_dir: Path | str) -> str:
             s = "'" + s
         s = s.replace('"', '""')
         return f'"{s}"'
+
+    def _fmt_bookmarks(r: Mapping[str, Any]) -> str:
+        vals = [float(t) for t in r.get("bookmarks", []) if isinstance(t, (int, float)) and not isinstance(t, bool)]
+        return "; ".join(f"{t:.2f}s" for t in vals)
 
     seen: set[str] = set()
     for it in cat:
@@ -557,6 +619,7 @@ def export_ledger_csv(desk_dir: Path | str) -> str:
                     _esc("; ".join(r.get("tags", []))),
                     _esc(r.get("alt_slot", "")),
                     _esc(r.get("notes", "")),
+                    _esc(_fmt_bookmarks(r)),
                     _esc(r.get("updated_at", "")),
                 ]
             )
@@ -579,6 +642,7 @@ def export_ledger_csv(desk_dir: Path | str) -> str:
                     _esc("; ".join(r.get("tags", []))),
                     _esc(r.get("alt_slot", "")),
                     _esc(r.get("notes", "")),
+                    _esc(_fmt_bookmarks(r)),
                     _esc(r.get("updated_at", "")),
                 ]
             )
@@ -626,46 +690,65 @@ _HTML_TEMPLATE = r"""<!doctype html>
   button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 600; }
   button.primary:hover { background: #1a5fd0; border-color: #79c0ff; }
   main { display: grid; grid-template-columns: 310px 1fr 370px; min-height: 0; overflow: hidden; }
-  aside.queue { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--border); }
+  aside.queue { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--panel); border-right: 1px solid var(--border); }
   .filters { padding: 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
   .filters input, .filters select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 13px; }
   .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .status-pills { display: flex; flex-wrap: wrap; gap: 4px; }
   .status-pills button { font-size: 11px; padding: 3px 7px; border-radius: 999px; }
   .status-pills button.active { background: var(--accent); color: #08111d; border-color: var(--accent); font-weight: 700; }
+  .status-pills button.active:hover { background: #79b8ff; border-color: #79b8ff; color: #08111d; }
   .queue-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .q-item { width: 100%; text-align: left; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
   .q-item:hover { border-color: #465d82; background: #1c2638; }
   .q-item.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: #1a263b; }
-  .q-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; }
-  .q-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .q-sub { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; width: 100%; }
+  .q-item.selected:hover { border-color: #79b8ff; box-shadow: 0 0 0 1px #79b8ff inset; background: #20304a; }
+  .q-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+  .q-title { display: block; min-width: 0; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q-sub { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; width: 100%; min-width: 0; }
+  .q-sub > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q-sub > span:last-child { flex-shrink: 0; white-space: nowrap; }
   .empty-state { padding: 18px 12px; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 13px; }
-  .badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; letter-spacing: 0.3px; }
+  .badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; letter-spacing: 0.3px; flex-shrink: 0; white-space: nowrap; }
   .b-UNJUDGED { background: #263246; color: #b7c5d8; }
   .b-PASS { background: rgba(46,160,67,0.22); color: #56d364; border: 1px solid rgba(46,160,67,0.5); }
   .b-POLISH { background: rgba(210,153,34,0.22); color: #e3b341; border: 1px solid rgba(210,153,34,0.5); }
   .b-FAIL { background: rgba(248,81,73,0.22); color: #ff7b72; border: 1px solid rgba(248,81,73,0.5); }
   .b-REASSIGN { background: rgba(163,113,247,0.22); color: #d2a8ff; border: 1px solid rgba(163,113,247,0.5); }
-  section.stage { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 14px 18px; gap: 12px; }
-  .clip-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-  .clip-hdr h1 { margin: 0; font-size: 19px; }
-  .clip-meta { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
-  .video-shell { background: #05070b; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative; min-height: 180px; }
+  section.stage { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto; padding: 14px 18px; gap: 12px; }
+  .clip-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; min-width: 0; }
+  .clip-hdr > div { min-width: 0; }
+  .clip-hdr h1 { margin: 0; font-size: 19px; overflow-wrap: anywhere; }
+  .clip-meta { color: var(--muted); font-size: 12.5px; margin-top: 3px; overflow-wrap: anywhere; }
+  .video-grid { display: grid; grid-template-columns: 1fr; gap: 10px; min-width: 0; }
+  .video-grid.ab-active { grid-template-columns: 1fr 1fr; }
+  .video-shell { background: #05070b; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative; min-height: 180px; min-width: 0; }
+  .video-shell[hidden] { display: none; }
+  .pane-tag { position: absolute; top: 8px; left: 8px; z-index: 2; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(12,16,23,0.86); border: 1px solid var(--border); color: #9ecbff; pointer-events: none; }
+  .pane-tag[hidden] { display: none; }
   video { width: 100%; max-height: 58vh; display: block; background: #000; }
   .video-error { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; background: rgba(12,16,23,0.88); color: #ffb3ae; font-weight: 600; font-size: 13.5px; }
   .video-error[hidden] { display: none; }
   .controls-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; }
   .ctrl-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ab-select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 12.5px; max-width: 210px; }
   .spd.active { background: var(--accent); color: #08111d; border-color: var(--accent); font-weight: 700; }
+  .spd.active:hover { background: #79b8ff; border-color: #79b8ff; color: #08111d; }
   .timecode { font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 12.5px; color: #9ecbff; min-width: 118px; }
+  .bookmarks-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 0; }
+  .bookmarks-bar:empty { display: none; }
+  .bm-pill { display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid #355078; background: rgba(88,166,255,0.14); overflow: hidden; }
+  .bm-jump { border: none; background: transparent; color: #a5d6ff; font-size: 11.5px; font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; padding: 3px 8px; border-radius: 0; }
+  .bm-jump:hover { background: rgba(88,166,255,0.24); color: #e6f2ff; border-color: transparent; }
+  .bm-del { border: none; border-left: 1px solid #355078; background: transparent; color: #c9d8eb; font-size: 11.5px; padding: 3px 7px; border-radius: 0; }
+  .bm-del:hover { background: rgba(248,81,73,0.28); color: #ffd4d1; border-color: transparent; }
   .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; }
-  .m-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .m-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-width: 0; }
   .m-k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-  .m-v { font-size: 14.5px; font-weight: 700; margin-top: 2px; font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .m-v { font-size: 14.5px; font-weight: 700; margin-top: 2px; font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .shortcuts { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px 12px; }
   kbd { background: var(--panel2); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 11px; color: var(--text); }
-  aside.judge { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--border); padding: 14px; gap: 13px; }
+  aside.judge { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--border); padding: 14px; gap: 13px; }
   .sec-lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .sec-lbl label { cursor: pointer; }
   .verdict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
@@ -680,6 +763,8 @@ _HTML_TEMPLATE = r"""<!doctype html>
   .v-btn.sel-FAIL:hover { background: rgba(248,81,73,0.34); border-color: #ff7b72; filter: brightness(1.08); }
   .v-btn.sel-REASSIGN { background: rgba(163,113,247,0.26); border-color: var(--reassign); color: #d8b4fe; }
   .v-btn.sel-REASSIGN:hover { background: rgba(163,113,247,0.34); border-color: #bc8cff; filter: brightness(1.08); }
+  .v-btn.sel-PASS small, .v-btn.sel-POLISH small, .v-btn.sel-FAIL small, .v-btn.sel-REASSIGN small { color: #dce5f2; }
+  .v-btn.sel-PASS:hover small, .v-btn.sel-POLISH:hover small, .v-btn.sel-FAIL:hover small, .v-btn.sel-REASSIGN:hover small { color: #eef4fc; }
   .stars { display: flex; gap: 6px; }
   .star { font-size: 20px; background: transparent; border: none; padding: 2px 4px; color: #7c90ad; border-radius: 6px; }
   .star:hover { background: rgba(242,204,96,0.12); color: #f2cc60; border-color: transparent; }
@@ -689,7 +774,9 @@ _HTML_TEMPLATE = r"""<!doctype html>
   .chip { font-size: 11.5px; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); cursor: pointer; user-select: none; }
   .chip:hover { border-color: #4f678f; color: var(--text); background: #161f2e; }
   .chip.on-issue { background: rgba(248,81,73,0.2); border-color: #f85149; color: #ffb3ae; font-weight: 600; }
+  .chip.on-issue:hover { background: rgba(248,81,73,0.3); border-color: #ff7b72; color: #ffd4d1; }
   .chip.on-tag { background: rgba(88,166,255,0.2); border-color: #58a6ff; color: #a5d6ff; font-weight: 600; }
+  .chip.on-tag:hover { background: rgba(88,166,255,0.3); border-color: #79c0ff; color: #cde6ff; }
   input.field, textarea.field { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; font-family: inherit; font-size: 13px; }
   ::placeholder { color: #8ea0b8; opacity: 1; }
   textarea.field { min-height: 110px; resize: vertical; line-height: 1.45; }
@@ -717,6 +804,7 @@ _HTML_TEMPLATE = r"""<!doctype html>
     main { grid-template-columns: 1fr; }
     aside.queue { max-height: 36vh; border-right: none; border-bottom: 1px solid var(--border); }
     section.stage { padding: 12px; }
+    .video-grid.ab-active { grid-template-columns: 1fr; }
     .controls-bar { gap: 8px; }
   }
 </style>
@@ -769,16 +857,32 @@ _HTML_TEMPLATE = r"""<!doctype html>
       </div>
       <span class="badge b-UNJUDGED" id="clipBadge">UNJUDGED</span>
     </div>
-    <div class="video-shell">
-      <video id="vid" controls loop playsinline preload="auto"></video>
-      <div id="videoError" class="video-error" role="alert" hidden></div>
+    <div class="video-grid" id="videoGrid">
+      <div class="video-shell">
+        <span class="pane-tag" id="paneLabelA" hidden>A</span>
+        <video id="vid" controls loop playsinline preload="auto"></video>
+        <div id="videoError" class="video-error" role="alert" hidden></div>
+      </div>
+      <div class="video-shell" id="abPane" hidden>
+        <span class="pane-tag" id="paneLabelB">B</span>
+        <video id="vidB" controls loop playsinline preload="auto"></video>
+        <div id="videoErrorB" class="video-error" role="alert" hidden></div>
+      </div>
     </div>
     <div class="controls-bar">
       <div class="ctrl-grp">
         <button type="button" id="btnPlay">Play / Pause</button>
         <button type="button" id="btnPrevF">-1f</button>
         <button type="button" id="btnNextF">+1f</button>
+        <button type="button" id="btnBookmark" title="Bookmark current frame (B)">+ Bookmark</button>
         <span class="timecode" id="timecode">0.00s / 0.00s</span>
+      </div>
+      <div class="ctrl-grp">
+        <label for="abSelect" style="font-size:12px;color:var(--muted)">Compare B:</label>
+        <select id="abSelect" class="ab-select" aria-label="Compare clip B">
+          <option value="">Off (Single)</option>
+        </select>
+        <button type="button" id="btnAbLock" class="spd active" aria-pressed="true" title="Lock A/B playback and scrub sync">Sync</button>
       </div>
       <div class="ctrl-grp" role="group" aria-label="Playback speed">
         <span style="font-size:12px;color:var(--muted)">Speed:</span>
@@ -788,10 +892,12 @@ _HTML_TEMPLATE = r"""<!doctype html>
         <button type="button" class="spd active" data-rate="1" aria-pressed="true">1.0x</button>
       </div>
     </div>
+    <div class="bookmarks-bar" id="bookmarksBar" role="region" aria-label="Frame bookmarks"></div>
     <div class="metrics-grid" id="metricsGrid"></div>
     <div class="shortcuts" aria-label="Keyboard shortcuts">
       <span><kbd>Space</kbd> Play/Pause</span>
       <span><kbd>,</kbd> / <kbd>.</kbd> Frame Step</span>
+      <span><kbd>B</kbd> Bookmark</span>
       <span><kbd>1</kbd> Pass</span>
       <span><kbd>2</kbd> Polish</span>
       <span><kbd>3</kbd> Fail</span>
@@ -853,6 +959,9 @@ const STORAGE_KEY = `armature_review_desk::${document.title || ""}::${window.loc
 let CATALOG = [];
 let REVIEWS = {};
 let ACTIVE_ID = null;
+let AB_ID = "";
+let AB_SYNC = true;
+let SYNCING_AB = false;
 let STATUS_FILTER = "ALL";
 let CURRENT_RATE = 1.0;
 let TOAST_TIMER = null;
@@ -862,6 +971,7 @@ const SAVE_SEQ = new Map();
 
 const $ = (id) => document.getElementById(id);
 const vid = $("vid");
+const vidB = $("vidB");
 
 function toast(msg, kind = "info") {
   const el = $("toast");
@@ -900,6 +1010,8 @@ function saveViewState() {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
       activeId: ACTIVE_ID,
+      abId: AB_ID,
+      abSync: AB_SYNC,
       statusFilter: STATUS_FILTER,
       search: $("qSearch").value,
       fChar: $("fChar").value,
@@ -909,7 +1021,8 @@ function saveViewState() {
   } catch (_) {}
 }
 function getReview(id) {
-  return REVIEWS[id] || { clip_id: id, verdict: "UNJUDGED", rating: 0, issues: [], tags: [], alt_slot: "", notes: "" };
+  const base = REVIEWS[id] || { clip_id: id, verdict: "UNJUDGED", rating: 0, issues: [], tags: [], bookmarks: [], alt_slot: "", notes: "" };
+  return { ...base, bookmarks: Array.isArray(base.bookmarks) ? base.bookmarks : [] };
 }
 function safeVerdictClass(v) { return ALLOWED_VERDICTS.has(v) ? v : "UNJUDGED"; }
 function encodeMediaPath(rel) {
@@ -926,11 +1039,79 @@ function applyPlaybackRate(rate, persist = true) {
   if (!Number.isFinite(r) || r <= 0) return;
   CURRENT_RATE = r;
   vid.playbackRate = r;
-  document.querySelectorAll(".spd").forEach(x => {
+  if (AB_ID) vidB.playbackRate = r;
+  document.querySelectorAll(".spd[data-rate]").forEach(x => {
     const isAct = Math.abs(Number(x.dataset.rate) - r) < 1e-6;
     x.classList.toggle("active", isAct);
     x.setAttribute("aria-pressed", isAct ? "true" : "false");
   });
+  if (persist) saveViewState();
+}
+function setAbSync(enabled, persist = true) {
+  AB_SYNC = Boolean(enabled);
+  const btn = $("btnAbLock");
+  btn.classList.toggle("active", AB_SYNC);
+  btn.setAttribute("aria-pressed", AB_SYNC ? "true" : "false");
+  if (persist) saveViewState();
+}
+function setVideoErrorB(msg) {
+  const el = $("videoErrorB");
+  if (msg) {
+    el.textContent = msg;
+    el.hidden = false;
+  } else {
+    el.textContent = "";
+    el.hidden = true;
+  }
+}
+function syncVideoTime(src, dst) {
+  if (!AB_ID || !AB_SYNC || SYNCING_AB) return;
+  SYNCING_AB = true;
+  try {
+    const dur = Number.isFinite(dst.duration) ? dst.duration : null;
+    const t = Math.max(0, dur !== null ? Math.min(dur, src.currentTime) : src.currentTime);
+    if (Math.abs(dst.currentTime - t) > 0.015) dst.currentTime = t;
+  } finally {
+    SYNCING_AB = false;
+  }
+}
+function setCompareClip(id, persist = true) {
+  const cleanId = String(id || "").trim();
+  const it = cleanId ? CATALOG.find(x => x.id === cleanId) : null;
+  AB_ID = it ? it.id : "";
+  $("abSelect").value = AB_ID;
+  const grid = $("videoGrid");
+  const paneB = $("abPane");
+  const lblA = $("paneLabelA");
+  const lblB = $("paneLabelB");
+  setVideoErrorB("");
+  if (!it) {
+    vidB.pause();
+    vidB.removeAttribute("src");
+    vidB.load();
+    paneB.hidden = true;
+    lblA.hidden = true;
+    grid.classList.remove("ab-active");
+    if (persist) saveViewState();
+    return;
+  }
+  grid.classList.add("ab-active");
+  paneB.hidden = false;
+  lblA.hidden = false;
+  lblB.textContent = `B: ${it.title || it.id}`;
+  const mediaRel = encodeMediaPath(it.mp4_rel);
+  if (mediaRel) {
+    vidB.src = `/media/${mediaRel}`;
+    vidB.playbackRate = CURRENT_RATE;
+    vidB.onloadedmetadata = () => {
+      if (AB_SYNC) syncVideoTime(vid, vidB);
+      if (AB_SYNC && !vid.paused) vidB.play().catch(() => {});
+    };
+  } else {
+    vidB.removeAttribute("src");
+    vidB.load();
+    setVideoErrorB("No video file configured for comparison clip.");
+  }
   if (persist) saveViewState();
 }
 function applyStatusFilter(st, persist = true) {
@@ -981,11 +1162,13 @@ async function init() {
     if (typeof saved.playbackRate === "number" && [0.25, 0.5, 0.75, 1].some(v => Math.abs(v - saved.playbackRate) < 1e-6)) {
       applyPlaybackRate(saved.playbackRate, false);
     }
+    if (typeof saved.abSync === "boolean") setAbSync(saved.abSync, false);
     renderQueue();
     const restored = (typeof saved.activeId === "string") ? CATALOG.find(it => it.id === saved.activeId) : null;
     const firstUnjudged = CATALOG.find(it => getReview(it.id).verdict === "UNJUDGED") || CATALOG[0];
     const initial = restored || firstUnjudged;
     if (initial) selectClip(initial.id);
+    if (typeof saved.abId === "string" && saved.abId) setCompareClip(saved.abId, false);
   } catch (err) {
     const msg = (err && err.message) ? err.message : String(err);
     $("statSummary").textContent = `Load error: ${msg}`;
@@ -995,8 +1178,10 @@ async function init() {
 function populateDropdowns() {
   const fChar = $("fChar");
   const fCat = $("fCat");
+  const abSel = $("abSelect");
   while (fChar.options.length > 1) fChar.remove(1);
   while (fCat.options.length > 1) fCat.remove(1);
+  while (abSel.options.length > 1) abSel.remove(1);
   [...new Set(CATALOG.map(c => c.character).filter(v => v != null && String(v).trim() !== ""))].forEach(c => {
     const o = document.createElement("option");
     o.value = String(c);
@@ -1008,6 +1193,13 @@ function populateDropdowns() {
     o.value = String(c);
     o.textContent = String(c);
     fCat.appendChild(o);
+  });
+  CATALOG.forEach(c => {
+    const o = document.createElement("option");
+    o.value = String(c.id);
+    const lbl = [c.id, c.title].map(v => String(v ?? "").trim()).filter(Boolean).join(" - ");
+    o.textContent = lbl || String(c.id);
+    abSel.appendChild(o);
   });
 }
 function buildStaticChips() {
@@ -1095,12 +1287,13 @@ function renderQueue() {
     el.className = "q-item" + (it.id === ACTIVE_ID ? " selected" : "");
     if (it.id === ACTIVE_ID) el.setAttribute("aria-current", "true");
     el.onclick = () => selectClip(it.id);
-    const top = document.createElement("div"); top.className = "q-top";
-    const titleEl = document.createElement("div"); titleEl.className = "q-title"; titleEl.textContent = String(it.title ?? "");
+    const top = document.createElement("span"); top.className = "q-top";
+    const titleEl = document.createElement("span"); titleEl.className = "q-title"; titleEl.textContent = String(it.title ?? "");
     const badge = document.createElement("span"); badge.className = `badge b-${safeVerdictClass(rev.verdict)}`; badge.textContent = String(rev.verdict ?? "UNJUDGED");
     top.appendChild(titleEl); top.appendChild(badge);
-    const sub = document.createElement("div"); sub.className = "q-sub";
-    const subLeft = document.createElement("span"); subLeft.textContent = `${it.character ?? ""} · ${it.category ?? ""}`;
+    const sub = document.createElement("span"); sub.className = "q-sub";
+    const subLeft = document.createElement("span");
+    subLeft.textContent = [it.character, it.category].map(v => String(v ?? "").trim()).filter(Boolean).join(" \u00b7 ");
     const subRight = document.createElement("span");
     const rCount = Math.max(0, Math.min(5, Number(rev.rating) || 0));
     subRight.textContent = rCount ? "\u2605".repeat(rCount) : String(it.round || "");
@@ -1134,8 +1327,15 @@ function selectClip(id) {
   const it = CATALOG.find(x => x.id === id);
   if (!it) return;
   const rev = getReview(id);
-  $("clipTitle").textContent = `${it.title ?? ""} - ${it.character ?? ""} (${it.height || ""})`;
-  $("clipMeta").textContent = `${it.sprint || ""} · ${it.category || ""} · ${it.movement_type || ""} · ${it.pipeline || ""}`;
+  const titleParts = [it.title, it.character].map(v => String(v ?? "").trim()).filter(Boolean);
+  const baseTitle = titleParts.join(" - ") || String(it.id ?? "-");
+  const heightStr = String(it.height ?? "").trim();
+  $("clipTitle").textContent = heightStr ? `${baseTitle} (${heightStr})` : baseTitle;
+  const metaParts = [it.sprint, it.category, it.movement_type, it.pipeline]
+    .map(v => String(v ?? "").trim())
+    .filter(Boolean);
+  $("clipMeta").textContent = metaParts.join(" \u00b7 ") || "-";
+  $("paneLabelA").textContent = `A: ${it.title || it.id}`;
   const b = $("clipBadge"); b.className = `badge b-${safeVerdictClass(rev.verdict)}`; b.textContent = String(rev.verdict ?? "UNJUDGED");
   setVideoError("");
   const mediaRel = encodeMediaPath(it.mp4_rel);
@@ -1149,7 +1349,27 @@ function selectClip(id) {
     setVideoError("No video file configured for this clip.");
   }
   const m = it.metrics || {};
-  const cards = [[".pmbank", `${m.pmbank_bytes || 1584} B`], ["CRC32", m.crc32 || "-"], ["Cadence", `${m.cadence_spm ?? "-"} spm`], ["Speed", `${m.speed_mps ?? "-"} m/s`], ["Stride", `${m.stride_m ?? "-"} m`], ["Flight Peak", `${m.flight_peak_mm ?? 0} mm`], ["Rot RMSE", `${m.rot_rmse_deg ?? "-"} deg`], ["Froude Scale", `${m.froude_scale ?? 1.0}x`]];
+  const pmBytes = (m.pmbank_bytes != null && String(m.pmbank_bytes).trim() !== "") ? `${m.pmbank_bytes} B` : "-";
+  const cards = [
+    [".pmbank", pmBytes],
+    ["CRC32", m.crc32 || "-"],
+    ["Cadence", `${m.cadence_spm ?? "-"} spm`],
+    ["Speed", `${m.speed_mps ?? "-"} m/s`],
+    ["Stride", `${m.stride_m ?? "-"} m`],
+    ["Flight Peak", `${m.flight_peak_mm ?? 0} mm`],
+    ["Rot RMSE", `${m.rot_rmse_deg ?? "-"} deg`],
+    ["Froude Scale", `${m.froude_scale ?? 1.0}x`],
+  ];
+  const cs = (it.clip_scan && typeof it.clip_scan === "object")
+    ? it.clip_scan
+    : (m.clip_scan && typeof m.clip_scan === "object" ? m.clip_scan : m);
+  if (cs.worst_frame_tri_pairs != null) cards.push(["Clip Pairs", `${cs.worst_frame_tri_pairs}`]);
+  if (cs.worst_pair_label != null && String(cs.worst_pair_label).trim() !== "") {
+    cards.push(["Worst Pair", String(cs.worst_pair_label)]);
+  }
+  if (cs.floor_min_nonfoot_clearance_mm != null) {
+    cards.push(["Floor Clr", `${cs.floor_min_nonfoot_clearance_mm} mm`]);
+  }
   const grid = $("metricsGrid"); grid.textContent = "";
   cards.forEach(([k, v]) => {
     const card = document.createElement("div"); card.className = "m-card";
@@ -1158,7 +1378,61 @@ function selectClip(id) {
     card.appendChild(kEl); card.appendChild(vEl); grid.appendChild(card);
   });
   syncJudgePanel();
+  renderBookmarks();
   renderQueue();
+}
+function renderBookmarks() {
+  const bar = $("bookmarksBar");
+  bar.textContent = "";
+  if (!ACTIVE_ID) return;
+  const bms = (getReview(ACTIVE_ID).bookmarks || [])
+    .map(Number)
+    .filter(t => Number.isFinite(t) && t >= 0)
+    .sort((a, b) => a - b);
+  bms.forEach(t => {
+    const pill = document.createElement("span");
+    pill.className = "bm-pill";
+    const jump = document.createElement("button");
+    jump.type = "button";
+    jump.className = "bm-jump";
+    jump.textContent = `${t.toFixed(2)}s`;
+    jump.title = `Jump to ${t.toFixed(2)}s`;
+    jump.onclick = () => {
+      vid.currentTime = t;
+      if (AB_ID && AB_SYNC) syncVideoTime(vid, vidB);
+    };
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "bm-del";
+    del.textContent = "\u00d7";
+    del.setAttribute("aria-label", `Remove bookmark at ${t.toFixed(2)}s`);
+    del.onclick = () => removeBookmark(t);
+    pill.appendChild(jump);
+    pill.appendChild(del);
+    bar.appendChild(pill);
+  });
+}
+function addBookmark() {
+  if (!ACTIVE_ID) return;
+  const raw = Number(vid.currentTime);
+  if (!Number.isFinite(raw) || raw < 0) return;
+  const t = Number(raw.toFixed(3));
+  const cur = (getReview(ACTIVE_ID).bookmarks || []).map(Number).filter(x => Number.isFinite(x) && x >= 0);
+  if (cur.some(x => Math.abs(x - t) < 0.001)) {
+    toast(`Bookmark already at ${t.toFixed(2)}s`, "info");
+    return;
+  }
+  const next = [...cur, t].sort((a, b) => a - b);
+  setField("bookmarks", next);
+  renderBookmarks();
+  toast(`Bookmarked ${t.toFixed(2)}s`, "ok");
+}
+function removeBookmark(t) {
+  if (!ACTIVE_ID) return;
+  const cur = (getReview(ACTIVE_ID).bookmarks || []).map(Number).filter(x => Number.isFinite(x) && x >= 0);
+  const next = cur.filter(x => Math.abs(x - t) >= 0.001);
+  setField("bookmarks", next);
+  renderBookmarks();
 }
 function syncJudgePanel() {
   const rev = getReview(ACTIVE_ID);
@@ -1186,6 +1460,7 @@ function syncJudgePanel() {
   });
   $("altSlot").value = rev.alt_slot || "";
   $("notes").value = rev.notes || "";
+  renderBookmarks();
   if (ACTIVE_ID && PENDING_PAYLOADS.has(ACTIVE_ID)) {
     setSaveStatus("Saving...", false);
   } else {
@@ -1296,14 +1571,24 @@ function nextUnjudged() {
   toast("All clips judged!", "ok");
 }
 function togglePlay() {
-  if (vid.paused) vid.play().catch(() => {});
-  else vid.pause();
+  if (vid.paused) {
+    vid.play().catch(() => {});
+    if (AB_ID && AB_SYNC) vidB.play().catch(() => {});
+  } else {
+    vid.pause();
+    if (AB_ID && AB_SYNC) vidB.pause();
+  }
 }
 function stepFrame(dir) {
   const step = getClipFrameStep();
   vid.pause();
+  if (AB_ID && AB_SYNC) vidB.pause();
   const dur = Number.isFinite(vid.duration) ? vid.duration : 5;
   vid.currentTime = Math.max(0, Math.min(dur, vid.currentTime + dir * step));
+  if (AB_ID && AB_SYNC) {
+    const durB = Number.isFinite(vidB.duration) ? vidB.duration : dur;
+    vidB.currentTime = Math.max(0, Math.min(durB, vid.currentTime));
+  }
 }
 
 vid.onloadeddata = () => setVideoError("");
@@ -1312,6 +1597,40 @@ vid.onerror = () => {
   const rel = it ? it.mp4_rel : "";
   setVideoError(rel ? `Video unavailable or unsupported: ${rel}` : "Video unavailable or unsupported.");
 };
+vidB.onloadeddata = () => setVideoErrorB("");
+vidB.onerror = () => {
+  const it = CATALOG.find(x => x.id === AB_ID);
+  const rel = it ? it.mp4_rel : "";
+  setVideoErrorB(rel ? `Video B unavailable or unsupported: ${rel}` : "Video B unavailable or unsupported.");
+};
+vid.onplay = () => {
+  if (AB_ID && AB_SYNC && !SYNCING_AB && vidB.paused) {
+    SYNCING_AB = true;
+    vidB.play().catch(() => {}).finally(() => { SYNCING_AB = false; });
+  }
+};
+vid.onpause = () => {
+  if (AB_ID && AB_SYNC && !SYNCING_AB && !vidB.paused) {
+    SYNCING_AB = true;
+    vidB.pause();
+    SYNCING_AB = false;
+  }
+};
+vid.onseeking = () => syncVideoTime(vid, vidB);
+vidB.onplay = () => {
+  if (AB_ID && AB_SYNC && !SYNCING_AB && vid.paused) {
+    SYNCING_AB = true;
+    vid.play().catch(() => {}).finally(() => { SYNCING_AB = false; });
+  }
+};
+vidB.onpause = () => {
+  if (AB_ID && AB_SYNC && !SYNCING_AB && !vid.paused) {
+    SYNCING_AB = true;
+    vid.pause();
+    SYNCING_AB = false;
+  }
+};
+vidB.onseeking = () => syncVideoTime(vidB, vid);
 document.querySelectorAll(".v-btn").forEach(b => b.onclick = () => setField("verdict", b.dataset.v));
 document.querySelectorAll("#statusPills button").forEach(b => {
   b.onclick = () => { applyStatusFilter(b.dataset.st); renderQueue(); };
@@ -1319,12 +1638,15 @@ document.querySelectorAll("#statusPills button").forEach(b => {
 $("qSearch").oninput = () => { saveViewState(); renderQueue(); };
 $("fChar").onchange = () => { saveViewState(); renderQueue(); };
 $("fCat").onchange = () => { saveViewState(); renderQueue(); };
+$("abSelect").onchange = (e) => setCompareClip(e.target.value);
+$("btnAbLock").onclick = () => setAbSync(!AB_SYNC);
 $("altSlot").oninput = (e) => setField("alt_slot", e.target.value, false);
 $("notes").oninput = (e) => setField("notes", e.target.value, false);
 $("btnPlay").onclick = togglePlay;
 $("btnPrevF").onclick = () => stepFrame(-1);
 $("btnNextF").onclick = () => stepFrame(1);
-document.querySelectorAll(".spd").forEach(b => {
+$("btnBookmark").onclick = addBookmark;
+document.querySelectorAll(".spd[data-rate]").forEach(b => {
   b.onclick = () => applyPlaybackRate(Number(b.dataset.rate));
 });
 vid.ontimeupdate = () => { $("timecode").textContent = `${vid.currentTime.toFixed(2)}s / ${(vid.duration || 0).toFixed(2)}s`; };
@@ -1362,6 +1684,7 @@ document.addEventListener("keydown", (e) => {
   }
   else if (e.key === ",") stepFrame(-1);
   else if (e.key === ".") stepFrame(1);
+  else if (e.key.toLowerCase() === "b") addBookmark();
   else if (e.key === "1") setField("verdict", "PASS");
   else if (e.key === "2") setField("verdict", "POLISH");
   else if (e.key === "3") setField("verdict", "FAIL");

@@ -1147,6 +1147,48 @@ def _cmd_multimorph_mocap(args):
     return _ok("MULTIMORPH_MOCAP", summary)
 
 
+def _cmd_clip_scan(args):
+    """Run Gate CLIP_SCAN across all animation clips in a rigged GLB."""
+    from . import glb_clip_scanner as GCS
+
+    result = GCS.gate_clip_scan(
+        args.glb,
+        max_tri_pairs=args.max_tri_pairs,
+        min_floor_mm=args.min_floor_mm,
+        frame_stride=args.stride,
+        include_tris=bool(args.include_tris),
+    )
+    if args.json:
+        print(json.dumps(result, indent=2, default=str, allow_nan=False))
+        return 0
+    print(json.dumps(result, indent=2, default=str, allow_nan=False))
+    return _ok("CLIP_SCAN", {
+        "cmd": "clip-scan",
+        "ok": True,
+        "glb": result["glb"],
+        "clip_count": result["clip_count"],
+    })
+
+
+def _cmd_pmbank(args):
+    """Inspect or verify any studio .pmbank binary file under Gate PMBANK."""
+    from . import pmbank_inspect as PI
+
+    info = PI.inspect_pmbank(args.file)
+    if args.json:
+        print(json.dumps(info, indent=2, default=str, allow_nan=False))
+        return 0
+    print(json.dumps(info, indent=2, default=str, allow_nan=False))
+    return _ok("PMBANK", {
+        "cmd": args.pmbank_cmd,
+        "ok": True,
+        "path": info["path"],
+        "format": info["format"],
+        "byte_len": info["byte_len"],
+        "crc32_hex": info["crc32_hex"],
+    })
+
+
 class _EpilogUnwrapped(argparse.HelpFormatter):
     """Wrap epilog prose paragraphs to <=78 cols while preserving blank-line and URL breaks."""
 
@@ -1221,7 +1263,7 @@ SURFACE = [
     ("grasp", "double-wall five-finger binding and bounded two-handed IK — Gate GRASP"),
     ("grasp_gltf", "pygltflib skin/accessor and 60 Hz LINEAR grasp writers"),
     ("glb_rig_compiler", "pure-Python GLB rig and mesh-graph compiler"),
-    ("so3_flow_and_inertializer", "SO(3) flow, C2 foot IK, FOH and pmbank maths"),
+    ("so3_flow_and_inertializer", "SO(3) flow, C2 foot IK, FOH and pmbank maths — Gate PMBANK"),
     ("gltf_multiclip_baker", "canonical rig preparation and 60 Hz multi-clip GLB baking"),
     ("sprint86_pose_compiler", "measured biped and eight-leg production pose compiler"),
     ("gate_smoothness_sparc_ldlj", "SPARC/LDLJ gait smoothness and licence checks"),
@@ -1237,7 +1279,10 @@ SURFACE = [
     ("arachnid_mocap", "8-leg overhead tracker, ARACHNID_PMBANK_v1 codec, 6-gate claw IK — Gate ARACHNID_MOCAP"),
     ("multimorph_mocap", ("quadruped, serpent & winged-biped .pmbank codecs, geodesic rigs, "
                           "and 60 Hz IK — Gate MULTIMORPH_MOCAP")),
-    ("glb_clip_scanner", "all-parts deformed triangle-triangle and floor intersection scanner for rigged GLBs"),
+    ("glb_clip_scanner", ("all-parts deformed triangle-triangle and floor intersection "
+                          "scanner for rigged GLBs — Gate CLIP_SCAN")),
+    ("pmbank_inspect", ("unified .pmbank codec inspector and CRC32 verifier across all "
+                        "studio formats — Gate PMBANK")),
     ("garment_sim", "24-bone radial garment skirt compiler, Verlet coat drape, and VRMC_springBone exporter"),
     ("self_collision_ik", "parallel-leaf arm twist, rigid armor purification, HEMA wrist IK, and round-trip audit — Gate GRASP"),
     ("review_desk", "localhost-only stdlib HTTP MP4 review desk and atomic ledger exporter"),
@@ -1261,7 +1306,7 @@ SURFACE = [
     ("pngio", "a dependency-free PNG writer"),
     ("errors", ("the exception types the gates raise — gates: G1, G2, G4, G5, G6, R, B, S, "
                 "N, P, D, CANON, ROUTE, PAIR, DONOR, MEASURE_WEIGHT, GRASP, "
-                "MOCAP_QUALITY, ARACHNID_MOCAP, MULTIMORPH_MOCAP")),
+                "MOCAP_QUALITY, ARACHNID_MOCAP, MULTIMORPH_MOCAP, CLIP_SCAN, PMBANK")),
     ("blender_scene", ("the only module that imports bpy — needs Blender's interpreter — "
                        "gates: COMPOSITOR, FRAME")),
 ]
@@ -2106,6 +2151,60 @@ def main(argv=None):
                       help="minimum permitted deformed vertex Y coordinate in meters (default: -0.05)")
     p_mm.add_argument("--json", action="store_true", help="machine-readable output")
 
+    # Gate CLIP_SCAN — all-parts LBS triangle intersection & floor clearance scanner.
+    p_cscan = sub.add_parser(
+        "clip-scan",
+        help="Gate CLIP_SCAN: scan GLB clips for clipping",
+        description=(
+            "Scan every animation clip in a rigged GLB for non-adjacent deformed "
+            "triangle-triangle intersections and non-foot floor clearance violations."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    p_cscan.add_argument("glb", help="path to a rigged animated .glb file")
+    p_cscan.add_argument(
+        "--max-tri-pairs", type=int, default=0, dest="max_tri_pairs",
+        help="max allowed intersecting triangle pairs per frame (default: 0)",
+    )
+    p_cscan.add_argument(
+        "--min-floor-mm", type=float, default=-2.0, dest="min_floor_mm",
+        help="minimum non-foot floor clearance in mm (default: -2.0)",
+    )
+    p_cscan.add_argument(
+        "--stride", type=int, default=2,
+        help="frame scan stride >= 1 (default: 2)",
+    )
+    p_cscan.add_argument(
+        "--include-tris", action="store_true", dest="include_tris",
+        help="include worst-frame offending triangle indices in output",
+    )
+    p_cscan.add_argument("--json", action="store_true", help="machine-readable output")
+
+    # Gate PMBANK — unified inspector/verifier across all studio .pmbank formats.
+    p_pm = sub.add_parser(
+        "pmbank",
+        help="Gate PMBANK: inspect or verify .pmbank files",
+        description=(
+            "Auto-detect, inspect, and CRC32-verify any studio .pmbank binary "
+            "(humanoid v0x0086, modular v0x0087, arachnid, quadruped, serpent, "
+            "winged biped, or facial FACEB01)."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    pm_sub = p_pm.add_subparsers(
+        dest="pmbank_cmd", required=True, metavar="{inspect,verify}"
+    )
+    for _pcmd, _phelp in (
+        ("inspect", "inspect any studio .pmbank file and emit metadata JSON"),
+        ("verify", "verify .pmbank magic, size, header fields, and CRC32"),
+    ):
+        p_psub = pm_sub.add_parser(
+            _pcmd, help=_phelp, epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped
+        )
+        p_psub.add_argument("file", help="path to a studio .pmbank binary file")
+        p_psub.add_argument("--json", action="store_true", help="machine-readable output")
+        p_psub.set_defaults(_pmbank_func=_cmd_pmbank)
+
     a = ap.parse_args(argv)
     if hasattr(a, "_sub_roots") and a._sub_roots:
         a.roots = list(a.roots or []) + list(a._sub_roots)
@@ -2226,6 +2325,12 @@ def main(argv=None):
 
     if a.cmd == "multimorph-mocap":
         return _run_subcommand("MULTIMORPH_MOCAP", _cmd_multimorph_mocap, a)
+
+    if a.cmd == "clip-scan":
+        return _run_subcommand("CLIP_SCAN", _cmd_clip_scan, a)
+
+    if a.cmd == "pmbank":
+        return _run_subcommand("PMBANK", a._pmbank_func, a)
 
     ap.print_help()
     return 0

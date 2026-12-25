@@ -31,11 +31,13 @@ from scipy.spatial import cKDTree
 
 from . import glb_rig_compiler as GRC
 from . import self_collision_ik as SCI
-from .errors import ArmatureError
+from .errors import ArmatureError, GateFailure
 
 
-class GlbClipScannerError(ArmatureError):
-    """Input or geometry refusal in ``glb_clip_scanner`` (``gate: None``)."""
+class GlbClipScannerError(GateFailure):
+    """Input, geometry, or clip-intersection refusal in ``glb_clip_scanner`` (Gate CLIP_SCAN)."""
+
+    gate = "CLIP_SCAN"
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,27 @@ class ClipIntersectionReport:
             self.floor_min_nonfoot_clearance_mm is not None
             and self.floor_min_nonfoot_clearance_mm < -8.0
         )
+
+    def to_dict(self, *, include_tris: bool = False) -> dict[str, Any]:
+        """Serialize this report into a JSON-safe dictionary."""
+        out: dict[str, Any] = {
+            "glb_path": self.glb_path,
+            "clip_name": self.clip_name,
+            "n_frames_60hz": self.n_frames_60hz,
+            "scanned_frames": self.scanned_frames,
+            "total_intersecting_tri_pairs_across_clip": self.total_intersecting_tri_pairs_across_clip,
+            "worst_frame_60hz": self.worst_frame_60hz,
+            "worst_frame_tri_pairs": self.worst_frame_tri_pairs,
+            "worst_pair_label": self.worst_pair_label,
+            "pair_breakdown": {k: dict(v) for k, v in self.pair_breakdown.items()},
+            "floor_min_nonfoot_clearance_mm": self.floor_min_nonfoot_clearance_mm,
+            "floor_worst_frame_60hz": self.floor_worst_frame_60hz,
+            "has_clipping": self.has_clipping,
+        }
+        if include_tris:
+            out["worst_frame_part_a_tris"] = list(self.worst_frame_part_a_tris)
+            out["worst_frame_part_b_tris"] = list(self.worst_frame_part_b_tris)
+        return out
 
 
 def _side_token(toks: list[str]) -> str | None:
@@ -348,7 +371,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"GLB file does not exist: {p}",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_glb_missing",
                 "glb_path": str(p),
@@ -363,7 +386,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"Unable to parse GLB {p}: {exc}",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_invalid_glb",
                 "glb_path": str(p),
@@ -375,7 +398,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"GLB {p} contains no skins",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_missing_skin",
                 "glb_path": str(p),
@@ -388,7 +411,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"GLB {p} skin 0 has non-integer joint indices: {exc}",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_invalid_glb",
                 "glb_path": str(p),
@@ -399,7 +422,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"GLB {p} skin 0 has no joints",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_missing_skin",
                 "glb_path": str(p),
@@ -411,7 +434,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
             raise GlbClipScannerError(
                 f"GLB {p} skin 0 joint node index {n} out of range (nodes={len(nodes)})",
                 {
-                    "gate": None,
+                    "gate": "CLIP_SCAN",
                     "andon": "GlbClipScannerError",
                     "clause": "scanner_invalid_glb",
                     "glb_path": str(p),
@@ -433,7 +456,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"GLB {p} skin 0 is missing inverseBindMatrices",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_missing_ibm",
                 "glb_path": str(p),
@@ -446,7 +469,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"GLB {p} failed to read inverseBindMatrices accessor {ibm_idx}: {exc}",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_invalid_ibm",
                 "glb_path": str(p),
@@ -458,7 +481,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"GLB {p} inverseBindMatrices count ({ibms_f64.shape[0]}) does not match skin joints ({len(jnodes)}) or contains non-finite values",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_invalid_ibm",
                 "glb_path": str(p),
@@ -487,7 +510,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
                 raise GlbClipScannerError(
                     f"GLB {p} failed to read mesh {mi} primitive {pi} buffers: {exc}",
                     {
-                        "gate": None,
+                        "gate": "CLIP_SCAN",
                         "andon": "GlbClipScannerError",
                         "clause": "scanner_invalid_glb",
                         "glb_path": str(p),
@@ -513,7 +536,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
                 raise GlbClipScannerError(
                     f"GLB {p} mesh {mi} primitive {pi} has mismatched attribute array shapes",
                     {
-                        "gate": None,
+                        "gate": "CLIP_SCAN",
                         "andon": "GlbClipScannerError",
                         "clause": "scanner_invalid_glb",
                         "glb_path": str(p),
@@ -525,7 +548,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
                 raise GlbClipScannerError(
                     f"GLB {p} mesh {mi} primitive {pi} triangle indices out of vertex range",
                     {
-                        "gate": None,
+                        "gate": "CLIP_SCAN",
                         "andon": "GlbClipScannerError",
                         "clause": "scanner_invalid_glb",
                         "glb_path": str(p),
@@ -544,7 +567,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"No primary skinned meshes with triangles found in {p}",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_no_skinned_meshes",
                 "glb_path": str(p),
@@ -560,7 +583,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"GLB {p} contains non-finite vertex positions or skinning weights",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_invalid_glb",
                 "glb_path": str(p),
@@ -570,7 +593,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"GLB {p} JOINTS_0 indices out of range for {len(jnodes)} skin joints",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_invalid_glb",
                 "glb_path": str(p),
@@ -584,7 +607,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"No non-ignored semantic parts found in {p}",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_no_part_triangles",
                 "glb_path": str(p),
@@ -671,7 +694,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         raise GlbClipScannerError(
             f"No skinned part triangles extracted from {p}",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_no_part_triangles",
                 "glb_path": str(p),
@@ -746,7 +769,7 @@ def scan_clip_intersections(
         raise GlbClipScannerError(
             f"Animation index {anim_index} out of range for GLB with {len(g.animations or [])} animations",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_invalid_animation_index",
                 "anim_index": int(anim_index),
@@ -759,7 +782,7 @@ def scan_clip_intersections(
         raise GlbClipScannerError(
             f"Failed to reconstruct animation clip {anim_index} in {ctx.get('glb_path')}: {exc}",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_invalid_animation",
                 "glb_path": str(ctx.get("glb_path", "")),
@@ -772,7 +795,7 @@ def scan_clip_intersections(
         raise GlbClipScannerError(
             f"Reconstructed clip {cname!r} pose tensor shape {tuple(G_w.shape)} incompatible with {ibms_f64.shape[0]} IBMs",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_invalid_animation",
                 "glb_path": str(ctx.get("glb_path", "")),
@@ -784,7 +807,7 @@ def scan_clip_intersections(
         raise GlbClipScannerError(
             f"Animation clip {cname!r} has zero frames",
             {
-                "gate": None,
+                "gate": "CLIP_SCAN",
                 "andon": "GlbClipScannerError",
                 "clause": "scanner_empty_animation_clip",
                 "clip_name": str(cname),
@@ -971,3 +994,165 @@ def scan_clip_intersections(
         worst_frame_part_a_tris=worst_tris_a,
         worst_frame_part_b_tris=worst_tris_b,
     )
+
+
+def scan_all_clips(
+    ctx_or_path: Mapping[str, Any] | str | Path,
+    *,
+    frame_stride: int = 2,
+    max_tris_per_part: int = 9000,
+) -> list[ClipIntersectionReport]:
+    """Scan every animation clip in a rigged GLB, reusing one prepared scanner context."""
+    ctx = (
+        ctx_or_path
+        if isinstance(ctx_or_path, Mapping)
+        else prepare_glb_scanner_context(ctx_or_path, max_tris_per_part=max_tris_per_part)
+    )
+    g: pygltflib.GLTF2 = ctx["gltf"]
+    anims = g.animations or []
+    if not anims:
+        raise GlbClipScannerError(
+            f"GLB {ctx.get('glb_path')} contains zero animations to scan",
+            {
+                "gate": "CLIP_SCAN",
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_no_animations",
+                "glb_path": str(ctx.get("glb_path", "")),
+                "animation_count": 0,
+            },
+        )
+    return [
+        scan_clip_intersections(ctx, anim_idx, frame_stride=frame_stride)
+        for anim_idx in range(len(anims))
+    ]
+
+
+def gate_clip_scan(
+    glb_path: str | Path,
+    *,
+    max_tri_pairs: int = 0,
+    min_floor_mm: float = -2.0,
+    frame_stride: int = 2,
+    max_tris_per_part: int = 9000,
+    include_tris: bool = False,
+) -> dict[str, Any]:
+    """Run Gate CLIP_SCAN over all clips in ``glb_path`` and halt on intersection/floor violations."""
+    import math
+
+    if isinstance(max_tri_pairs, bool) or not isinstance(max_tri_pairs, int) or max_tri_pairs < 0:
+        raise GlbClipScannerError(
+            f"max_tri_pairs must be a non-negative integer, got {max_tri_pairs!r}",
+            {
+                "gate": "CLIP_SCAN",
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_threshold",
+                "field": "max_tri_pairs",
+                "value": max_tri_pairs,
+            },
+        )
+    if (
+        isinstance(min_floor_mm, bool)
+        or not isinstance(min_floor_mm, (int, float))
+        or not math.isfinite(float(min_floor_mm))
+    ):
+        raise GlbClipScannerError(
+            f"min_floor_mm must be a finite number, got {min_floor_mm!r}",
+            {
+                "gate": "CLIP_SCAN",
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_threshold",
+                "field": "min_floor_mm",
+                "value": min_floor_mm,
+            },
+        )
+    if isinstance(frame_stride, bool) or not isinstance(frame_stride, int) or frame_stride < 1:
+        raise GlbClipScannerError(
+            f"frame_stride must be an integer >= 1, got {frame_stride!r}",
+            {
+                "gate": "CLIP_SCAN",
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_threshold",
+                "field": "frame_stride",
+                "value": frame_stride,
+            },
+        )
+
+    min_floor_f = float(min_floor_mm)
+    ctx = prepare_glb_scanner_context(glb_path, max_tris_per_part=max_tris_per_part)
+    reports = scan_all_clips(ctx, frame_stride=frame_stride)
+    clips_out = [rep.to_dict(include_tris=include_tris) for rep in reports]
+
+    tri_violations: list[dict[str, Any]] = []
+    floor_violations: list[dict[str, Any]] = []
+    for rep in reports:
+        if rep.worst_frame_tri_pairs > max_tri_pairs:
+            tri_violations.append(
+                {
+                    "clip_name": rep.clip_name,
+                    "worst_frame_60hz": rep.worst_frame_60hz,
+                    "worst_frame_tri_pairs": rep.worst_frame_tri_pairs,
+                    "worst_pair_label": rep.worst_pair_label,
+                    "max_tri_pairs": max_tri_pairs,
+                }
+            )
+        if (
+            rep.floor_min_nonfoot_clearance_mm is not None
+            and rep.floor_min_nonfoot_clearance_mm < min_floor_f
+        ):
+            floor_violations.append(
+                {
+                    "clip_name": rep.clip_name,
+                    "floor_worst_frame_60hz": rep.floor_worst_frame_60hz,
+                    "floor_min_nonfoot_clearance_mm": rep.floor_min_nonfoot_clearance_mm,
+                    "min_floor_mm": min_floor_f,
+                }
+            )
+
+    if tri_violations:
+        first = tri_violations[0]
+        raise GlbClipScannerError(
+            f"GLB clip scan failed for {ctx['glb_path']}: {len(tri_violations)} clip(s) "
+            f"exceeded max_tri_pairs={max_tri_pairs} (worst: {first['clip_name']!r} had "
+            f"{first['worst_frame_tri_pairs']} pairs on {first['worst_pair_label']} at "
+            f"f={first['worst_frame_60hz']})",
+            {
+                "gate": "CLIP_SCAN",
+                "andon": "GlbClipScannerError",
+                "clause": "clip_intersection_violation",
+                "glb": str(ctx["glb_path"]),
+                "clip_count": len(reports),
+                "max_tri_pairs": max_tri_pairs,
+                "min_floor_mm": min_floor_f,
+                "tri_violations": tri_violations,
+                "floor_violations": floor_violations,
+                "clips": clips_out,
+            },
+        )
+    if floor_violations:
+        first_f = floor_violations[0]
+        raise GlbClipScannerError(
+            f"GLB clip scan failed for {ctx['glb_path']}: {len(floor_violations)} clip(s) "
+            f"below min_floor_mm={min_floor_f} (worst: {first_f['clip_name']!r} at "
+            f"{first_f['floor_min_nonfoot_clearance_mm']} mm at f={first_f['floor_worst_frame_60hz']})",
+            {
+                "gate": "CLIP_SCAN",
+                "andon": "GlbClipScannerError",
+                "clause": "clip_floor_violation",
+                "glb": str(ctx["glb_path"]),
+                "clip_count": len(reports),
+                "max_tri_pairs": max_tri_pairs,
+                "min_floor_mm": min_floor_f,
+                "tri_violations": tri_violations,
+                "floor_violations": floor_violations,
+                "clips": clips_out,
+            },
+        )
+
+    return {
+        "ok": True,
+        "glb": str(ctx["glb_path"]),
+        "clip_count": len(reports),
+        "max_tri_pairs": max_tri_pairs,
+        "min_floor_mm": min_floor_f,
+        "clips": clips_out,
+    }
