@@ -198,6 +198,39 @@ def test_canon_gate_and_gate_saved_graph_help_wrap_and_carry_halt_contract():
 # ---------------------------------------------------------------------------
 
 
+_NON_HALT_SIGNPOSTS = frozenset({"modules", "where", "gates"})
+
+
+def _top_level_cli_subcommands():
+    import argparse
+    from unittest import mock
+
+    captured = {}
+
+    class _GotParser(Exception):
+        pass
+
+    orig_parse = argparse.ArgumentParser.parse_args
+
+    def _capture(self, args=None, namespace=None):
+        if self.prog == "armature":
+            for action in self._actions:
+                if isinstance(action, argparse._SubParsersAction):
+                    captured["commands"] = tuple(action.choices.keys())
+                    break
+            raise _GotParser()
+        return orig_parse(self, args, namespace)
+
+    with mock.patch.object(argparse.ArgumentParser, "parse_args", _capture):
+        try:
+            cli.main(["--help"])
+        except _GotParser:
+            pass
+    if not captured.get("commands"):
+        raise RuntimeError("failed to derive top-level subcommands from armature_core.cli.main")
+    return captured["commands"]
+
+
 @pytest.mark.parametrize(
     "argv",
     [
@@ -214,6 +247,14 @@ def test_canon_gate_and_gate_saved_graph_help_wrap_and_carry_halt_contract():
         ["spec", "check", "--help"],
         ["donor", "--help"],
         ["donor", "check", "--help"],
+        ["weights", "--help"],
+        ["shot", "--help"],
+        ["routes", "--help"],
+        ["review", "--help"],
+        ["arachnid", "--help"],
+        ["mocap-gate", "--help"],
+        ["wan22", "--help"],
+        ["multimorph-mocap", "--help"],
     ],
 )
 def test_armature_cli_halt_contract_wraps_at_78_cols(argv, capsys):
@@ -226,6 +267,22 @@ def test_armature_cli_halt_contract_wraps_at_78_cols(argv, capsys):
     if argv == ["--help"]:
         assert "Rendering scripts run inside Blender, from the repo:\n" in out
         assert cli.REPO + "\n\nHalt contract:" in out
+
+
+def test_all_derived_top_level_cli_subcommands_help_and_halt_wrap(capsys):
+    """F-973a396b: derive all top-level CLI subcommands so none bypass the Stage D --help check."""
+    commands = _top_level_cli_subcommands()
+    for required in ("review", "arachnid", "mocap-gate", "wan22", "multimorph-mocap"):
+        assert required in commands, commands
+    for cmd in commands:
+        out = _cli_help([cmd, "--help"], capsys)
+        if cmd in _NON_HALT_SIGNPOSTS:
+            assert "Halt contract:" not in out, (cmd, out)
+            continue
+        halt_idx = out.index("Halt contract:")
+        halt_lines = out[halt_idx:].strip("\n").splitlines()
+        assert len(halt_lines) >= 2, f"Halt contract not wrapped for {cmd}: {halt_lines!r}"
+        assert all(len(ln) <= 78 for ln in halt_lines), (cmd, halt_lines)
 
 
 def test_armature_index_halt_contract_wraps_at_78_cols(capsys):

@@ -465,13 +465,13 @@ def test_silhouette_video_tracker_all_three_morphologies_and_refusals(tmp_path: 
     for morph in ("quadruped", "serpentine", "winged_beast"):
         vid = _write_synthetic_creature_video(tmp_path / f"{morph}.avi", morph, n_frames=36, fps=16.0)
         rep = MM.track_creature_silhouette_kinematics(vid, morph)
-        assert rep["morphology"] == morph
-        assert rep["frames"] == 36
-        assert rep["lock_ratio"] >= 0.95
-        assert 0.40 <= rep["measured_freq_hz"] <= 3.50
-        assert rep["cycles_observed"] >= 1
+        assert rep["morphology"] == morph, (morph, rep)
+        assert rep["frames"] == 36, (morph, rep)
+        assert rep["lock_ratio"] >= 0.95, (morph, rep)
+        assert 0.40 <= rep["measured_freq_hz"] <= 3.50, (morph, rep)
+        assert rep["cycles_observed"] >= 1, (morph, rep)
         if morph == "serpentine":
-            assert rep["serpent_rel_amp"] > 0.01
+            assert rep["serpent_rel_amp"] > 0.01, (morph, rep)
 
     # Low silhouette lock (< 0.80) refuses with multimorph_tracking_lock_low
     low_lock_vid = _write_synthetic_creature_video(
