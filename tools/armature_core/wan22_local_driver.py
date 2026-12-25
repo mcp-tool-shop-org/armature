@@ -897,18 +897,19 @@ def run_prompt(
                 if poll_err_msg is not None
                 else f"timed out after {elapsed:.1f}s waiting for ComfyUI prompt {pid} ({label})"
             )
-            ev: dict[str, Any] = {
-                "gate": None,
-                "andon": "Wan22DriverError",
-                "clause": "wan22_comfy_error",
-                "label": label,
-                "prompt_id": pid,
-                "max_wait_s": float(max_wait_s),
-            }
-            if poll_err_detail is not None:
-                ev["last_error"] = poll_err_detail
-                ev["poll_retries"] = retry_limit
-            raise Wan22DriverError(msg, ev)
+            raise Wan22DriverError(
+                msg,
+                {
+                    "gate": None,
+                    "andon": "Wan22DriverError",
+                    "clause": "wan22_comfy_error",
+                    "label": label,
+                    "prompt_id": pid,
+                    "max_wait_s": float(max_wait_s),
+                    "last_error": poll_err_detail,
+                    "poll_retries": retry_limit if poll_err_detail is not None else 0,
+                },
+            )
 
 
 def extract_outputs(outputs: dict[str, Any], key: str, comfy_output_dir: Path) -> list[Path]:

@@ -1,14 +1,14 @@
 # armature: how it works
 
-Mapped at 2026-12-25 from commit f695db3 by Atlas 1.29.0.
+Mapped at 2026-12-25 from commit 77c08e9 by Atlas 1.29.0.
 
 ## What this is
 
 9 parts, mostly Python (393 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-25 (902cd46)
+## What changed since 2026-12-25 (f695db3)
 
-Nothing structural changed since 2026-12-25; 53 files changed content.
+Nothing structural changed since 2026-12-25; 37 files changed content.
 
 ## What comes in
 
@@ -90,7 +90,7 @@ Nothing in this repository writes to a tracked place this map can see.
 
 ## Hand-authored
 
-People write .github/, docs/, the repository root and site/. The data in specs/ is written by no code this map names; 113 writes with paths built at run time may land here.
+People write .github/, docs/, the repository root and site/. The data in specs/ is written by no code this map names; 114 writes with paths built at run time may land here.
 
 ## Where to start
 
@@ -103,9 +103,9 @@ Beside the path, tools/armature_core/cli.py also calls tools/armature_core/parts
 ## What this map cannot see
 
 - 44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.
-- 113 writes and 62 reads use paths built at run time and are not named here.
+- 114 writes and 62 reads use paths built at run time and are not named here.
 - 1 write goes to places this repository does not track, so it is not listed as generated.
-- 104 writes and 188 reads go to a path their caller passes, not to this repository.
+- 103 writes and 188 reads go to a path their caller passes, not to this repository.
 - 4 writes and 2 reads go to the directory the command is run in, not to this repository.
 - 4 commands are built at run time and not followed.
 

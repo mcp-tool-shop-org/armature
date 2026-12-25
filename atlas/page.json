@@ -69,7 +69,7 @@
     "fileCounts": {
       "added": 0,
       "assigned": 0,
-      "changed": 53,
+      "changed": 37,
       "moved": 0,
       "parts": 7,
       "removed": 0,
@@ -78,13 +78,13 @@
     "items": [
       {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-25; 53 files changed content.",
+        "sentence": "Nothing structural changed since 2026-12-25; 37 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "902cd465f940e06060b425541829249b9b613990",
-      "generatedAt": "2026-12-25T09:10:04.064Z"
+      "commit": "f695db315ad6e135b5013e3221980b7fb354d663",
+      "generatedAt": "2026-12-25T10:28:10.638Z"
     },
     "unchanged": true
   },
@@ -169,7 +169,7 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 105 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "f695db315ad6e135b5013e3221980b7fb354d663",
+  "commit": "77c08e96c83fe3498c66eb74a04938b86cbf635a",
   "defaultBranch": "main",
   "derived": "9 parts, mostly Python (393 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
@@ -415,12 +415,12 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-25T10:28:10.638Z",
+  "generatedAt": "2026-12-25T11:24:07.978Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
-    "113 writes and 62 reads use paths built at run time and are not named here.",
+    "114 writes and 62 reads use paths built at run time and are not named here.",
     "1 write goes to places this repository does not track, so it is not listed as generated.",
-    "104 writes and 188 reads go to a path their caller passes, not to this repository.",
+    "103 writes and 188 reads go to a path their caller passes, not to this repository.",
     "4 writes and 2 reads go to the directory the command is run in, not to this repository.",
     "4 commands are built at run time and not followed."
   ],
@@ -685,7 +685,7 @@
     "npm"
   ],
   "testedCodeParts": 2,
-  "unnamedWrites": 113,
+  "unnamedWrites": 114,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],

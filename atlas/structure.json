@@ -242,7 +242,7 @@
           "path": "docs/closed-form-two-handed-grasp.md"
         },
         {
-          "hash": "e070bf1bc4342b0c8e50fca0127f3d31c36ba2ecb1dda4656d1ae1e84e575b16",
+          "hash": "448d6a5d6023eddb935cae75b8cb5212e466e673ee04ccf13099ab857cff88fa",
           "path": "docs/comfy-consult-brief-01.md"
         },
         {
@@ -554,11 +554,11 @@
           "path": "docs/experiments/E14-report.md"
         },
         {
-          "hash": "81113667c6ba3ce33b63e268bb1da4ac54b7495709e9c3e3b0ce50aa27e3b82d",
+          "hash": "ca012e28bf2cec135f6c5aea2b4fbe9ee1dab158f169ffe6e14d3f000ea3065d",
           "path": "docs/index/armature.db"
         },
         {
-          "hash": "b9586c82000262585e9defbb176255e97c3e90c5883c5fc7d6d71165d0d065aa",
+          "hash": "eeaab6286661dfd6573d2f2d0ef33e5617cc42559b0bc548be3facdab989424e",
           "path": "docs/index/armature.db.cert.json"
         },
         {
@@ -570,7 +570,7 @@
           "path": "docs/license-map.md"
         },
         {
-          "hash": "82d1d3944b0f3da0f5dc0e7ab30ef0bb1f3cb167197748a96e30e5f7227e68e6",
+          "hash": "5a4c42bed25f7f41a75de3655298a1208062b0aed101f395f054139d649f7f24",
           "path": "docs/publishing.md"
         },
         {
@@ -594,7 +594,7 @@
           "path": "docs/research-grounding.md"
         },
         {
-          "hash": "d4bd0c79be4acbfaeb9cf6c0ce37676a2cde110a0cef28bc181bdbbe6a5fc7d1",
+          "hash": "391c4d9d85f34e6ba863d8405a890ba1e1ec488650052a711158c7808b6772ba",
           "path": "docs/tools.md"
         },
         {
@@ -602,15 +602,15 @@
           "path": "docs/video-provider-field-notes.md"
         },
         {
-          "hash": "bb66570187ff5740b83b8258659c350ff6f17aa3b01c1ab28071080402992c0a",
+          "hash": "d32c1fe2595a49ebb87fc1b778e387de468e918f71740535169da4d732aaca54",
           "path": "docs/wan-video-prompt-guide-notes.md"
         },
         {
-          "hash": "8f251041defc8d8b507ec01169581f9e01e19472730a154fce7f05bae507cb20",
+          "hash": "2bef871fb7cbdd1052acc5c92eed7eb43c26cea845aa88ff2f6cf22820fe433b",
           "path": "docs/wan21-prompt-guide-notes.md"
         },
         {
-          "hash": "9f989d4214769cb91bedb671a24e2418dff50fe9a8c7873abb4a7027d137ea26",
+          "hash": "e0502896666d1c89525e5027d0d94253426f0bf3adce35f4f3da431687be8c63",
           "path": "docs/wan26-image-guide-notes.md"
         }
       ],
@@ -776,7 +776,7 @@
               "line": 298
             }
           ],
-          "hash": "337997f36421e5d4a1013d63ecc82e11651d5d9a8cd6d05eb5b69250252b389d",
+          "hash": "f4c226984c615003ebd46275fc8b783295b738e76b8a8e02d7134628be2f7003",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/arachnid_mocap.py",
@@ -869,43 +869,43 @@
             {
               "in": "launcherVersion",
               "kind": "catch",
-              "line": 145
+              "line": 149
             },
             {
               "kind": "throw",
-              "line": 846
+              "line": 850
             },
             {
               "kind": "throw",
-              "line": 852
+              "line": 856
             },
             {
               "kind": "throw",
-              "line": 855
+              "line": 859
             },
             {
               "kind": "throw",
-              "line": 861
+              "line": 865
             },
             {
               "kind": "throw",
-              "line": 866
+              "line": 870
             },
             {
               "kind": "throw",
-              "line": 874
+              "line": 878
             },
             {
               "kind": "catch",
-              "line": 879
+              "line": 883
             },
             {
               "in": "onSig",
               "kind": "catch",
-              "line": 1084
+              "line": 1088
             }
           ],
-          "hash": "fad33f3a782320bce5fd4f07779229017ffb609909aa77d208630a02e7387b39",
+          "hash": "0c994592bdecbe7face9a43d3807838cf4ce6c010e7dc22f45d7ed486956ce73",
           "path": "npm/bin/armature.mjs",
           "sequences": []
         },
@@ -956,11 +956,11 @@
           "path": "CODE_OF_CONDUCT.md"
         },
         {
-          "hash": "a8d352088da4e4115c962f39c8dc65b09739b36b6d25f7d1bf2ab91fb7bbcf28",
+          "hash": "0b8bb441c2180d40c7397fa4e17de0bdd912a35a0b7cc225ccea78c8d4c5442b",
           "path": "CONTRIBUTING.md"
         },
         {
-          "hash": "525fbf31178437e4ae2a420bee6d7c1afa56f00e7ddd441ae2022a5b6559cd26",
+          "hash": "873737efb033f97f7159e1a2c0c44e4b2612456851d20aaa336ded121af03fc8",
           "path": "GOVERNANCE.md"
         },
         {
@@ -992,7 +992,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "ea1d3dacf6392465c5c8492c2d789c5e2003b59bd11340b7414ad8fd30f5b345",
+          "hash": "b88ae02e77b8f9b32bf735ae4b86cdfac152ca6e0f2be36b42a55660cb1058b4",
           "path": "README.md"
         },
         {
@@ -1000,7 +1000,7 @@
           "path": "README.pt-BR.md"
         },
         {
-          "hash": "299a976d47406b05513f32764635acc8fb5bba55d6dc0e1856e9c3b93b910569",
+          "hash": "c68b5774c076c311e542707751170178747bbdbb840ab3074ea8a3215cec6cbc",
           "path": "README.pypi.md"
         },
         {
@@ -1012,11 +1012,11 @@
           "path": "SCORECARD.md"
         },
         {
-          "hash": "b8c7b327ad3c0e3f0f4c31acdbb4576bd20aee9bdc0be46a76a9a16b15409def",
+          "hash": "acd75436068cf13b3019ea0f3795cd95beccdc90b76eb1fb2e4f179aebee18b8",
           "path": "SECURITY.md"
         },
         {
-          "hash": "cafbb4ff13c12aee0bd1da1e49e44f875435fd6be14f93903059d1a3101ea492",
+          "hash": "bea2621604fcfbdb0e1b090155fa32b7685c53fca319a01d41ae3d5da62ad352",
           "path": "SHIP_GATE.md"
         },
         {
@@ -1065,49 +1065,49 @@
             {
               "in": "_parse_json_stdout",
               "kind": "except",
-              "line": 407
+              "line": 413
             },
             {
               "in": "_leg_package",
               "kind": "except",
-              "line": 512
+              "line": 520
             },
             {
               "in": "_probe_version",
               "kind": "except",
-              "line": 778
+              "line": 786
             },
             {
               "in": "_collect_pinned_report",
               "kind": "except",
-              "line": 841
+              "line": 849
             },
             {
               "in": "_collect_font_report",
               "kind": "except",
-              "line": 888
+              "line": 896
             },
             {
               "in": "_write_receipt",
               "kind": "except",
-              "line": 943
+              "line": 969
             },
             {
               "in": "_write_receipt",
               "kind": "raise",
-              "line": 946
+              "line": 972
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 1066
+              "line": 1092
             },
             {
               "kind": "raise",
-              "line": 1144
+              "line": 1170
             }
           ],
-          "hash": "774803d1ae8d3a11bea2a8d3709baad6b32f37d9e5cd1a1f95ee2e538878f4cd",
+          "hash": "ff58ab66304c321d02a6a13fd9bd003b985decd9afdf3b26942bec46e4c39557",
           "path": "verify.py"
         }
       ],
@@ -1237,7 +1237,7 @@
           "path": "site/public/site.webmanifest"
         },
         {
-          "hash": "eef4a5eaff5c55b211856a1de2b764e732c891f56c984a6c90b394e587084311",
+          "hash": "d4541286d1f8db842403cf8a74c92eae7a9d867c57047328b18b9bc1e0de9826",
           "importsFiles": [
             "site/src/site-config.ts"
           ],
@@ -1299,7 +1299,7 @@
           "path": "site/src/content/docs/handbook/cli-and-workflow.md"
         },
         {
-          "hash": "32a1c1ac15aac2753bf31099971244367be86d273f2c8733a1ea80ca8188b63f",
+          "hash": "a631beb358ed498ee03827803c9a962bbf2e876f0f2196cf9e6cd1c99860ba05",
           "path": "site/src/content/docs/handbook/index.md"
         },
         {
@@ -1311,7 +1311,7 @@
           "path": "site/src/content/docs/handbook/method.md"
         },
         {
-          "hash": "18ad049421e1822d696de42cf94baec46a7733e4d96b5c9faeccd18de364a291",
+          "hash": "9611ae784583ca829026745e0fba58fb47056be880a00f8ca3fb8b105dbfbd06",
           "path": "site/src/content/docs/handbook/reading-a-halt.md"
         },
         {
@@ -1471,7 +1471,7 @@
           "path": "site/src/site-config.ts"
         },
         {
-          "hash": "986c13397f78b6c3fc320922cdd4d1c8b7774efe0989de5600c87d12f7c059f1",
+          "hash": "47a3fbd5bbcbec2e30f4533257eff831318d7925b3c9ee4b45e579eb878864cc",
           "path": "site/src/styles/global.css"
         },
         {
@@ -2441,7 +2441,7 @@
             "test_the_unreadable_node_refusal_reaches_the_halt_contract",
             "test_verify_refuses_a_conditional_component_the_record_does_not_credit"
           ],
-          "hash": "55dee1a51642513a9a697f4d084b93b178a69c73e1a051341b924b488dfc5c82",
+          "hash": "2f1b68872489c30d2cff54a240ee6e9e210c7b41f82a711f230bc6c180d2c739",
           "importsFiles": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -7514,7 +7514,14 @@
             "test_overhead_tracker_distiller_and_short_video_gate",
             "test_six_gate_radial_claw_ik_synthesis_and_negative_gate_refusals"
           ],
-          "hash": "e6c5e04644c7027bfffdaa53a368b6ecfa5a7d5b0292d3982eeae3aee84dd7f9",
+          "hash": "b55ac760ce6ee4bd62714aaf6eba8d279be79a3a260a9628776ae7389ea8c395",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/arachnid_mocap.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/errors.py",
+            "tests/conftest.py"
+          ],
           "importsFiles": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -15423,7 +15430,7 @@
             "test_warden_v10_parallel_twist_dp_swivel_outer_shell_ckdtree_and_coat_yield",
             "test_warden_v11_wrist_cone_bracer_purification_relaxed_hands_clavicle_and_roundtrip_gate"
           ],
-          "hash": "004cac300b685d2c75ba7321a502572ae0d3a30fb59cbc5e4b086ecce34eafcf",
+          "hash": "69594b0a53fa2ce81153428fe84735c61a983a2ae69ac82c2a4581b0fe0b6511",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/garment_sim.py",
@@ -16908,7 +16915,7 @@
             "test_png_fuzz_corpus",
             "test_shotspec_and_canon_regression_and_corpus"
           ],
-          "hash": "98656064dc72864602946ffa2316493285f4a4a3cb9d236d854e57a05e821dc3",
+          "hash": "b91c0d9f5b38b19e17660dda00cbc0c3a5f8dc994c9691802a5b95ad5335e4a8",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/canon.py",
@@ -17594,7 +17601,7 @@
             "test_wan_fun_control_profile_exists_and_binds_the_same_constraints",
             "test_wan_fun_control_rejects_the_same_near_misses_as_vace"
           ],
-          "hash": "e9b4300dfbafb2ad08b684eaecf6ab669719baaa3b593217d5aa0dd92b1bc646",
+          "hash": "121e9983ff6fbbf88a6bc321752667b07aa315c89ec2a044c2b79e14e1051636",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -21028,7 +21035,7 @@
             "test_three_frames_still_measure",
             "test_two_two_frame_records_are_refused_with_the_frame_count_in_the_evidence"
           ],
-          "hash": "bc796e0b6d0d96e90a716c17f8f0c55240b92d7c1d158e222c60e9a4c3233a9f",
+          "hash": "bb06d83de003856f7720cdb3b806146e7898248f1d48f4dd22fab801cc3c0f67",
           "importsFiles": [
             "tests/blender_stub.py",
             "tests/test_instrument_write_ordering.py",
@@ -24866,13 +24873,13 @@
             "test_silhouette_video_tracker_all_three_morphologies_and_refusals",
             "test_winged_biped_double_wall_dc_tail_compile_synthesize_audit_and_gates"
           ],
-          "hash": "c7e16716cb160b92e3cb6ac0d79eefe74973ca09be9fb1fb3faef8c579b8247d",
+          "hash": "3987064bf7b2fee12ee766dfdc81795d5b7f3ba51591ac9320f92a47d04a170c",
           "importOrder": [
-            "tests/conftest.py",
             "tools/armature_core/__init__.py",
             "tools/armature_core/cli.py",
             "tools/armature_core/multimorph_mocap.py",
-            "tools/armature_core/errors.py"
+            "tools/armature_core/errors.py",
+            "tests/conftest.py"
           ],
           "importsFiles": [
             "tests/conftest.py",
@@ -27762,7 +27769,13 @@
             "test_review_desk_catalog_atomic_ledger_exports_and_refusals",
             "test_review_desk_live_localhost_http_range_post_and_security"
           ],
-          "hash": "538b5ca2a6dd5b0a2703a16319d84cd727d2ed70f1c04dbc5456b61412f9d78b",
+          "hash": "dca16e84c73085d3841caaa0c55ed8426729de7611d3d9b26eb76e99ab8161b4",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/review_desk.py",
+            "tests/conftest.py"
+          ],
           "importsFiles": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -29510,7 +29523,7 @@
             "test_saved_graph_help_clean_refusal_prose_cp1252_and_gate_b_skipped",
             "test_verify_maps_g1_profile_family_and_family_rules_lists_known"
           ],
-          "hash": "edb3e4b4fe3af2019f25210d266b66d923dc5de3b27eb4f8427c1e270af0ba8e",
+          "hash": "b2a9ae6062a932e82db40f48114a836a465b3a5f7dfd445fbaed464c4c959a84",
           "importOrder": [
             "tests/conftest.py",
             "tools/canon_gate.py",
@@ -30317,7 +30330,13 @@
             "test_http_json_and_encode_frames_to_mp4",
             "test_split_expert_driver_mock_http_t2v_i2v_10s_and_error_handling"
           ],
-          "hash": "4dfe46826edc7228ab2f70c8469994d1fcd586a342bc93b2f814d47f23a1e211",
+          "hash": "9698d2e76a9fb9bc24f79ab2ae1040632a99047471b64bb17d36bf79799ac7ad",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/wan22_local_driver.py",
+            "tests/conftest.py"
+          ],
           "importsFiles": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -30363,7 +30382,7 @@
       "dynamicReads": 60,
       "dynamicSpawns": 0,
       "dynamicSpawnsInTests": 0,
-      "dynamicWrites": 113,
+      "dynamicWrites": 114,
       "entryPoints": [
         "tools/armature_core/cli.py"
       ],
@@ -31592,117 +31611,142 @@
           ],
           "failurePaths": [
             {
+              "in": "_printable",
+              "kind": "except",
+              "line": 105
+            },
+            {
+              "in": "_printable",
+              "kind": "except",
+              "line": 109
+            },
+            {
+              "in": "_emit_halt_stdlib",
+              "kind": "except",
+              "line": 143
+            },
+            {
+              "in": "_emit_halt_stdlib",
+              "kind": "except",
+              "line": 148
+            },
+            {
+              "in": "_halt",
+              "kind": "except",
+              "line": 157
+            },
+            {
               "in": "_run_subcommand",
               "kind": "except",
-              "line": 67
+              "line": 167
             },
             {
               "in": "_run_subcommand",
               "kind": "raise",
-              "line": 68
+              "line": 168
             },
             {
               "in": "_run_subcommand",
               "kind": "except",
-              "line": 69
+              "line": 169
             },
             {
               "in": "_cmd_canon_resolve",
               "kind": "raise",
-              "line": 95
+              "line": 195
             },
             {
               "in": "_cmd_canon_check",
               "kind": "raise",
-              "line": 153
+              "line": 253
             },
             {
               "in": "_cmd_canon_check",
               "kind": "raise",
-              "line": 163
+              "line": 263
             },
             {
               "in": "_cmd_canon_spend",
               "kind": "raise",
-              "line": 189
+              "line": 289
             },
             {
               "in": "_parse_frame",
               "kind": "except",
-              "line": 294
+              "line": 394
             },
             {
               "in": "_parse_frame",
               "kind": "raise",
-              "line": 297
+              "line": 397
             },
             {
               "in": "_reject_non_finite_json",
               "kind": "raise",
-              "line": 306
+              "line": 406
             },
             {
               "in": "_parse_attribution_json",
               "kind": "except",
-              "line": 350
+              "line": 450
             },
             {
               "in": "_parse_attribution_json",
               "kind": "raise",
-              "line": 351
+              "line": 451
             },
             {
               "in": "_parse_attribution_json",
               "kind": "raise",
-              "line": 360
+              "line": 460
             },
             {
               "in": "_cmd_verify",
               "kind": "raise",
-              "line": 372
+              "line": 472
             },
             {
               "in": "_cmd_verify",
               "kind": "except",
-              "line": 386
+              "line": 486
             },
             {
               "in": "_cmd_verify",
               "kind": "raise",
-              "line": 387
+              "line": 487
             },
             {
               "in": "_version",
               "kind": "except",
-              "line": 1174
+              "line": 1276
             },
             {
               "in": "_gates_carried",
               "kind": "except",
-              "line": 1194
+              "line": 1296
             },
             {
               "in": "_gates_carried",
               "kind": "except",
-              "line": 1203
+              "line": 1305
             },
             {
               "in": "_function_local_dependencies",
               "kind": "except",
-              "line": 1304
+              "line": 1405
             },
             {
               "in": "_resolvable",
               "kind": "except",
-              "line": 1322
+              "line": 1423
             },
             {
               "in": "_probe",
               "kind": "except",
-              "line": 1367
+              "line": 1468
             }
           ],
-          "hash": "ec7a6901fb2935d72f99d2fc98be831706d4b49b965f7d156bde4a769b84f255",
+          "hash": "9fb6cc93fdd1859a60eb562a8f554c9a7a4789a38f8da1f9417bf5738aed1ff7",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/arachnid_mocap.py",
@@ -31726,7 +31770,49 @@
             {
               "calls": [
                 {
-                  "line": 60,
+                  "line": 112,
+                  "name": "GateFailure",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  }
+                },
+                {
+                  "line": 114,
+                  "name": "ArmatureError",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_emit_halt_stdlib"
+            },
+            {
+              "calls": [
+                {
+                  "line": 112,
+                  "name": "GateFailure",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
+                },
+                {
+                  "line": 114,
+                  "name": "ArmatureError",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
+                },
+                {
+                  "line": 160,
                   "name": "emit_halt",
                   "target": {
                     "file": "tools/armature_core/parts.py"
@@ -31741,7 +31827,25 @@
             {
               "calls": [
                 {
-                  "line": 60,
+                  "line": 112,
+                  "name": "GateFailure",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
+                },
+                {
+                  "line": 114,
+                  "name": "ArmatureError",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
+                },
+                {
+                  "line": 160,
                   "name": "emit_halt",
                   "target": {
                     "file": "tools/armature_core/parts.py"
@@ -31757,7 +31861,7 @@
             {
               "calls": [
                 {
-                  "line": 82,
+                  "line": 182,
                   "name": "load_census",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31772,7 +31876,7 @@
             {
               "calls": [
                 {
-                  "line": 82,
+                  "line": 182,
                   "name": "load_census",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31780,7 +31884,7 @@
                   "via": "_load_census"
                 },
                 {
-                  "line": 91,
+                  "line": 191,
                   "name": "gate_census_table",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31788,21 +31892,21 @@
                 },
                 {
                   "branch": "rec is None",
-                  "line": 95,
+                  "line": 195,
                   "name": "GateCanon",
                   "target": {
                     "file": "tools/armature_core/errors.py"
                   }
                 },
                 {
-                  "line": 117,
+                  "line": 217,
                   "name": "resolve",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 118,
+                  "line": 218,
                   "name": "coverage",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31817,14 +31921,14 @@
             {
               "calls": [
                 {
-                  "line": 137,
+                  "line": 237,
                   "name": "load",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 138,
+                  "line": 238,
                   "name": "coverage",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31840,7 +31944,7 @@
               "calls": [
                 {
                   "branch": "args.subject and args.canon",
-                  "line": 153,
+                  "line": 253,
                   "name": "GateCanon",
                   "target": {
                     "file": "tools/armature_core/errors.py"
@@ -31848,7 +31952,7 @@
                 },
                 {
                   "branch": "not args.subject and not args.canon",
-                  "line": 82,
+                  "line": 182,
                   "name": "load_census",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31857,7 +31961,7 @@
                 },
                 {
                   "branch": "not args.subject and not args.canon",
-                  "line": 162,
+                  "line": 262,
                   "name": "gate_census_table",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31865,28 +31969,28 @@
                 },
                 {
                   "branch": "not args.subject and not args.canon",
-                  "line": 163,
+                  "line": 263,
                   "name": "GateCanon",
                   "target": {
                     "file": "tools/armature_core/errors.py"
                   }
                 },
                 {
-                  "line": 169,
+                  "line": 269,
                   "name": "load",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 171,
+                  "line": 271,
                   "name": "resolve",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 173,
+                  "line": 273,
                   "name": "cover",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31902,14 +32006,14 @@
               "calls": [
                 {
                   "branch": "args.canon_prompt is not None and args.canon_prompt != args…",
-                  "line": 189,
+                  "line": 289,
                   "name": "GateCanon",
                   "target": {
                     "file": "tools/armature_core/errors.py"
                   }
                 },
                 {
-                  "line": 82,
+                  "line": 182,
                   "name": "load_census",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31917,7 +32021,7 @@
                   "via": "_load_census"
                 },
                 {
-                  "line": 196,
+                  "line": 296,
                   "name": "gate_write",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31932,7 +32036,7 @@
             {
               "calls": [
                 {
-                  "line": 82,
+                  "line": 182,
                   "name": "load_census",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31940,7 +32044,7 @@
                   "via": "_load_census"
                 },
                 {
-                  "line": 215,
+                  "line": 315,
                   "name": "gate_census_table",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31955,7 +32059,7 @@
             {
               "calls": [
                 {
-                  "line": 1212,
+                  "line": 1314,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31972,7 +32076,7 @@
             {
               "calls": [
                 {
-                  "line": 1212,
+                  "line": 1314,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31990,7 +32094,7 @@
               "calls": [
                 {
                   "branch": "parsed is None",
-                  "line": 297,
+                  "line": 397,
                   "name": "RouteGate",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
@@ -32005,7 +32109,7 @@
             {
               "calls": [
                 {
-                  "line": 351,
+                  "line": 451,
                   "name": "RouteGate",
                   "target": null
                 }
@@ -32019,14 +32123,14 @@
               "calls": [
                 {
                   "branch": "args.attribution is not None and args.attribution_file is n…",
-                  "line": 372,
+                  "line": 472,
                   "name": "RouteGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 379,
+                  "line": 479,
                   "name": "load_graph",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32034,7 +32138,7 @@
                 },
                 {
                   "branch": "parsed is None",
-                  "line": 297,
+                  "line": 397,
                   "name": "RouteGate",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
@@ -32042,20 +32146,20 @@
                   "via": "_parse_frame"
                 },
                 {
-                  "line": 387,
+                  "line": 487,
                   "name": "RouteGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 351,
+                  "line": 451,
                   "name": "RouteGate",
                   "target": null,
                   "via": "_parse_attribution_json"
                 },
                 {
-                  "line": 394,
+                  "line": 494,
                   "name": "route_gates",
                   "passed": true,
                   "target": {
@@ -32063,7 +32167,7 @@
                   }
                 },
                 {
-                  "line": 400,
+                  "line": 500,
                   "name": "verify",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32078,21 +32182,21 @@
             {
               "calls": [
                 {
-                  "line": 423,
+                  "line": 523,
                   "name": "load_spec",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 439,
+                  "line": 539,
                   "name": "g1_generator_legality",
                   "target": {
                     "file": "tools/armature_core/gates.py"
                   }
                 },
                 {
-                  "line": 448,
+                  "line": 548,
                   "name": "resolve_asset",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32107,14 +32211,14 @@
             {
               "calls": [
                 {
-                  "line": 508,
+                  "line": 608,
                   "name": "parse_ruling_json",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 509,
+                  "line": 609,
                   "name": "gate_measurement_weight",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32129,7 +32233,7 @@
             {
               "calls": [
                 {
-                  "line": 533,
+                  "line": 633,
                   "name": "list_weights_catalog",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32144,14 +32248,14 @@
             {
               "calls": [
                 {
-                  "line": 586,
+                  "line": 686,
                   "name": "prepare_shot_diagnostics",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 603,
+                  "line": 703,
                   "name": "write_shot_record",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32166,12 +32270,12 @@
             {
               "calls": [
                 {
-                  "line": 618,
+                  "line": 718,
                   "name": "licence_advisory_after",
                   "target": null
                 },
                 {
-                  "line": 619,
+                  "line": 719,
                   "name": "licence_age_days",
                   "target": null
                 }
@@ -32184,33 +32288,33 @@
             {
               "calls": [
                 {
-                  "line": 633,
+                  "line": 733,
                   "name": "_today",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 634,
+                  "line": 734,
                   "name": "rulings_for",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 618,
+                  "line": 718,
                   "name": "licence_advisory_after",
                   "target": null,
                   "via": "_annotate_route_hits"
                 },
                 {
-                  "line": 619,
+                  "line": 719,
                   "name": "licence_age_days",
                   "target": null,
                   "via": "_annotate_route_hits"
                 },
                 {
-                  "line": 634,
+                  "line": 734,
                   "name": "route_gates",
                   "passed": true,
                   "target": {
@@ -32218,14 +32322,14 @@
                   }
                 },
                 {
-                  "line": 636,
+                  "line": 736,
                   "name": "rulings_for_class",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 636,
+                  "line": 736,
                   "name": "route_gates",
                   "passed": true,
                   "target": {
@@ -32233,14 +32337,14 @@
                   }
                 },
                 {
-                  "line": 640,
+                  "line": 740,
                   "name": "gated_families_of",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 642,
+                  "line": 742,
                   "name": "unclassified_gated_families_of",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32255,7 +32359,7 @@
             {
               "calls": [
                 {
-                  "line": 780,
+                  "line": 880,
                   "name": "rulings_catalog",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32270,21 +32374,21 @@
             {
               "calls": [
                 {
-                  "line": 830,
+                  "line": 930,
                   "name": "load_graph",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 831,
+                  "line": 931,
                   "name": "conditional_component_keys",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 832,
+                  "line": 932,
                   "name": "attribution_entry_for",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32299,7 +32403,7 @@
             {
               "calls": [
                 {
-                  "line": 858,
+                  "line": 958,
                   "name": "check_donor_clip",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32315,7 +32419,7 @@
               "calls": [
                 {
                   "branch": "args.check",
-                  "line": 876,
+                  "line": 977,
                   "name": "validate_catalog",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32323,14 +32427,14 @@
                 },
                 {
                   "branch": "args.export_md",
-                  "line": 884,
+                  "line": 985,
                   "name": "export_ledger_markdown",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 911,
+                  "line": 1012,
                   "name": "start_review_desk",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32345,7 +32449,7 @@
             {
               "calls": [
                 {
-                  "line": 932,
+                  "line": 1033,
                   "name": "inspect_arachnid_pmbank",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32360,14 +32464,14 @@
             {
               "calls": [
                 {
-                  "line": 951,
+                  "line": 1052,
                   "name": "audit_soma77_mocap_quality",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 960,
+                  "line": 1061,
                   "name": "gate_mocap_quality",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32382,7 +32486,7 @@
             {
               "calls": [
                 {
-                  "line": 985,
+                  "line": 1087,
                   "name": "emit_split_expert_bundle",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32397,7 +32501,7 @@
             {
               "calls": [
                 {
-                  "line": 1025,
+                  "line": 1127,
                   "name": "run_multimorph_cli_action",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32412,7 +32516,7 @@
             {
               "calls": [
                 {
-                  "line": 1212,
+                  "line": 1314,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -32428,21 +32532,21 @@
             {
               "calls": [
                 {
-                  "line": 1488,
+                  "line": 1589,
                   "name": "add_spend_flags",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 1524,
+                  "line": 1623,
                   "name": "known_hosted_tiers",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
                   }
                 },
                 {
-                  "line": 1527,
+                  "line": 1626,
                   "name": "items",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
@@ -32450,13 +32554,33 @@
                 },
                 {
                   "branch": "a.cmd == \"modules\"",
-                  "line": 1212,
+                  "line": 1314,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
                     "file": "tools/armature_core/errors.py"
                   },
                   "via": "_gates_carried"
+                },
+                {
+                  "branch": "a.cmd == \"canon\"",
+                  "line": 112,
+                  "name": "GateFailure",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
+                },
+                {
+                  "branch": "a.cmd == \"canon\"",
+                  "line": 114,
+                  "name": "ArmatureError",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
                 },
                 {
                   "branch": "a.cmd == \"canon\"",
@@ -32486,7 +32610,7 @@
                       "via": "halt_ascii_standins"
                     }
                   ],
-                  "line": 60,
+                  "line": 160,
                   "name": "emit_halt",
                   "target": {
                     "file": "tools/armature_core/parts.py"
@@ -34454,87 +34578,82 @@
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 329
+              "line": 348
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 341
+              "line": 360
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "except",
-              "line": 343
+              "line": 362
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 344
+              "line": 363
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 356
+              "line": 375
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "except",
-              "line": 368
+              "line": 387
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 369
+              "line": 388
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 380
+              "line": 399
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 392
+              "line": 411
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 414
+              "line": 433
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "except",
-              "line": 426
+              "line": 445
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 427
+              "line": 446
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 439
+              "line": 458
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "except",
-              "line": 467
+              "line": 486
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 468
+              "line": 487
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 494
-            },
-            {
-              "in": "prepare_glb_scanner_context",
-              "kind": "raise",
-              "line": 506
+              "line": 513
             },
             {
               "in": "prepare_glb_scanner_context",
@@ -34544,50 +34663,55 @@
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 541
+              "line": 544
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 551
+              "line": 560
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 565
+              "line": 570
             },
             {
               "in": "prepare_glb_scanner_context",
               "kind": "raise",
-              "line": 652
+              "line": 584
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 671
             },
             {
               "in": "scan_clip_intersections",
               "kind": "raise",
-              "line": 727
+              "line": 746
             },
             {
               "in": "scan_clip_intersections",
               "kind": "except",
-              "line": 739
+              "line": 758
             },
             {
               "in": "scan_clip_intersections",
               "kind": "raise",
-              "line": 740
+              "line": 759
             },
             {
               "in": "scan_clip_intersections",
               "kind": "raise",
-              "line": 753
+              "line": 772
             },
             {
               "in": "scan_clip_intersections",
               "kind": "raise",
-              "line": 765
+              "line": 784
             }
           ],
-          "hash": "6dff8672d1e5ad081f50fcad364444fb22a8e5ba603dc52a8826efd57cd1cffd",
+          "hash": "9e68f12a10dc9fa3add452bef7e0cea9259456ffbf8489f9180628498c8023a3",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/glb_rig_compiler.py",
@@ -35956,70 +36080,80 @@
             {
               "in": "audit_multiclip_deformed_mesh",
               "kind": "raise",
-              "line": 3275
+              "line": 3274
             },
             {
               "in": "audit_multiclip_deformed_mesh",
-              "kind": "except",
+              "kind": "raise",
+              "line": 3277
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "raise",
               "line": 3280
             },
             {
               "in": "audit_multiclip_deformed_mesh",
-              "kind": "raise",
-              "line": 3281
+              "kind": "except",
+              "line": 3285
             },
             {
               "in": "audit_multiclip_deformed_mesh",
               "kind": "raise",
-              "line": 3431
+              "line": 3286
             },
             {
               "in": "audit_multiclip_deformed_mesh",
               "kind": "raise",
-              "line": 3446
+              "line": 3436
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "raise",
+              "line": 3451
             },
             {
               "in": "parse_pmbank_bindings",
               "kind": "raise",
-              "line": 3486
+              "line": 3491
             },
             {
               "in": "parse_pmbank_bindings",
               "kind": "raise",
-              "line": 3498
+              "line": 3503
             },
             {
               "in": "parse_pmbank_bindings",
               "kind": "raise",
-              "line": 3511
+              "line": 3516
             },
             {
               "in": "run_multimorph_cli_action",
               "kind": "raise",
-              "line": 3554
+              "line": 3559
             },
             {
               "in": "run_multimorph_cli_action",
               "kind": "raise",
-              "line": 3580
+              "line": 3585
             },
             {
               "in": "run_multimorph_cli_action",
               "kind": "raise",
-              "line": 3602
+              "line": 3607
             },
             {
               "in": "run_multimorph_cli_action",
               "kind": "raise",
-              "line": 3623
+              "line": 3628
             },
             {
               "in": "run_multimorph_cli_action",
               "kind": "raise",
-              "line": 3663
+              "line": 3668
             }
           ],
-          "hash": "c47ea97a71d737fade5e56b34a1a43eff7e4f48ee90180b5853f7d4f316c4395",
+          "hash": "4c83d2374c9499e06a8f887b1248813f2db9c86062b9ccbdff9c3fecb9ee2da4",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/glb_rig_compiler.py",
@@ -37254,207 +37388,202 @@
               "line": 82
             },
             {
-              "in": "_parse_host_header",
-              "kind": "except",
-              "line": 110
-            },
-            {
-              "in": "_parse_host_header",
-              "kind": "except",
-              "line": 119
-            },
-            {
               "in": "_resolve_contained_media",
               "kind": "raise",
-              "line": 143
+              "line": 148
             },
             {
               "in": "load_catalog",
               "kind": "except",
-              "line": 162
+              "line": 167
             },
             {
               "in": "load_catalog",
               "kind": "raise",
-              "line": 163
+              "line": 168
             },
             {
               "in": "load_catalog",
               "kind": "raise",
-              "line": 174
+              "line": 179
             },
             {
               "in": "load_ledger",
               "kind": "except",
-              "line": 193
+              "line": 198
             },
             {
               "in": "load_ledger",
               "kind": "raise",
-              "line": 194
+              "line": 199
             },
             {
               "in": "load_ledger",
               "kind": "raise",
-              "line": 205
+              "line": 210
             },
             {
               "in": "validate_catalog",
               "kind": "raise",
-              "line": 221
+              "line": 226
             },
             {
               "in": "validate_catalog",
               "kind": "raise",
-              "line": 238
+              "line": 243
             },
             {
               "in": "validate_catalog",
               "kind": "raise",
-              "line": 249
+              "line": 254
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 293
+              "line": 298
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 304
+              "line": 309
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 316
+              "line": 321
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 329
+              "line": 334
             },
             {
               "in": "save_review",
               "kind": "except",
-              "line": 341
+              "line": 346
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 342
+              "line": 347
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 357
+              "line": 362
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 368
+              "line": 373
             },
             {
               "in": "save_review",
               "kind": "except",
-              "line": 434
+              "line": 439
             },
             {
               "in": "export_ledger_markdown",
               "kind": "raise",
-              "line": 454
+              "line": 459
             },
             {
               "in": "export_ledger_csv",
               "kind": "raise",
-              "line": 502
+              "line": 507
             },
             {
               "in": "_send_bytes",
               "kind": "except",
-              "line": 1009
+              "line": 1369
             },
             {
               "in": "_serve_media_range",
               "kind": "except",
-              "line": 1066
+              "line": 1426
             },
             {
               "in": "_serve_media_range",
               "kind": "except",
-              "line": 1081
+              "line": 1441
             },
             {
               "in": "do_GET",
               "kind": "except",
-              "line": 1095
+              "line": 1455
             },
             {
               "in": "do_GET",
               "kind": "except",
-              "line": 1106
+              "line": 1466
             },
             {
               "in": "do_GET",
               "kind": "except",
-              "line": 1120
+              "line": 1480
             },
             {
               "in": "do_GET",
               "kind": "except",
-              "line": 1134
+              "line": 1494
             },
             {
               "in": "do_GET",
               "kind": "except",
-              "line": 1148
+              "line": 1508
             },
             {
               "in": "do_GET",
               "kind": "except",
-              "line": 1160
+              "line": 1520
             },
             {
               "in": "do_POST",
               "kind": "except",
-              "line": 1215
+              "line": 1559
             },
             {
               "in": "do_POST",
               "kind": "except",
-              "line": 1222
+              "line": 1586
             },
             {
               "in": "do_POST",
               "kind": "except",
-              "line": 1244
+              "line": 1593
+            },
+            {
+              "in": "do_POST",
+              "kind": "except",
+              "line": 1615
             },
             {
               "in": "start_review_desk",
               "kind": "raise",
-              "line": 1273
+              "line": 1644
             },
             {
               "in": "start_review_desk",
               "kind": "raise",
-              "line": 1283
+              "line": 1654
             },
             {
               "in": "start_review_desk",
               "kind": "raise",
-              "line": 1296
+              "line": 1667
             },
             {
               "in": "start_review_desk",
               "kind": "except",
-              "line": 1310
+              "line": 1681
             },
             {
               "in": "start_review_desk",
               "kind": "raise",
-              "line": 1311
+              "line": 1682
             }
           ],
-          "hash": "aae8c8abace5f16883a4d87852af57a0a163c3d4a60a011766128c8fbf963e97",
+          "hash": "2e29414a23b6610c9c534897ccd3bc4551d4cd74d617eef2c5b112e4ecdb5913",
           "importsFiles": [
             "tools/armature_core/errors.py"
           ],
@@ -38909,27 +39038,37 @@
               "line": 1985
             },
             {
+              "in": "_reconstruct_clip_world_poses_from_serialized_glb",
+              "kind": "except",
+              "line": 3445
+            },
+            {
               "in": "_rd_acc",
               "kind": "except",
-              "line": 3452
+              "line": 3455
             },
             {
               "in": "audit_v11_serialized_glb_roundtrip",
               "kind": "raise",
-              "line": 3611
+              "line": 3616
             },
             {
               "in": "audit_v11_serialized_glb_roundtrip",
               "kind": "except",
-              "line": 3613
+              "line": 3618
             },
             {
               "in": "audit_v11_serialized_glb_roundtrip",
               "kind": "except",
-              "line": 3651
+              "line": 3626
+            },
+            {
+              "in": "audit_v11_serialized_glb_roundtrip",
+              "kind": "except",
+              "line": 3659
             }
           ],
-          "hash": "81c5583f73b33cf022e18c23ad7a85f6c207052b204619b24d08a024de1e0436",
+          "hash": "cd0975c39d44712445d0453f60bbd6a88999d013a572b2df52cf72934cf24f7a",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/glb_rig_compiler.py",
@@ -40586,220 +40725,225 @@
             {
               "in": "validate_wan22_frame_spec",
               "kind": "raise",
-              "line": 103
+              "line": 104
             },
             {
               "in": "emit_split_expert_bundle",
               "kind": "raise",
-              "line": 473
+              "line": 474
             },
             {
               "in": "emit_split_expert_bundle",
               "kind": "raise",
-              "line": 491
+              "line": 492
             },
             {
               "in": "http_json",
               "kind": "raise",
-              "line": 649
+              "line": 650
             },
             {
               "in": "http_json",
               "kind": "except",
-              "line": 668
-            },
-            {
-              "in": "http_json",
-              "kind": "raise",
               "line": 669
             },
             {
               "in": "http_json",
-              "kind": "except",
-              "line": 681
+              "kind": "raise",
+              "line": 670
             },
             {
               "in": "http_json",
-              "kind": "raise",
+              "kind": "except",
               "line": 682
             },
             {
               "in": "http_json",
+              "kind": "raise",
+              "line": 683
+            },
+            {
+              "in": "http_json",
               "kind": "except",
-              "line": 693
+              "line": 694
             },
             {
               "in": "http_json",
               "kind": "raise",
-              "line": 694
+              "line": 695
             },
             {
               "in": "wait_for_comfy",
               "kind": "except",
-              "line": 737
+              "line": 770
             },
             {
               "in": "wait_for_comfy",
               "kind": "raise",
-              "line": 748
+              "line": 785
             },
             {
               "in": "run_prompt",
               "kind": "raise",
-              "line": 778
+              "line": 817
             },
             {
               "in": "run_prompt",
-              "kind": "raise",
-              "line": 796
+              "kind": "except",
+              "line": 839
             },
             {
               "in": "run_prompt",
-              "kind": "raise",
-              "line": 810
-            },
-            {
-              "in": "extract_outputs",
-              "kind": "raise",
-              "line": 828
-            },
-            {
-              "in": "extract_outputs",
-              "kind": "raise",
-              "line": 842
-            },
-            {
-              "in": "extract_outputs",
-              "kind": "raise",
-              "line": 853
-            },
-            {
-              "in": "extract_outputs",
-              "kind": "raise",
-              "line": 866
-            },
-            {
-              "in": "extract_outputs",
               "kind": "raise",
               "line": 876
             },
             {
+              "in": "run_prompt",
+              "kind": "raise",
+              "line": 900
+            },
+            {
               "in": "extract_outputs",
               "kind": "raise",
-              "line": 889
+              "line": 920
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 934
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 945
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 958
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 968
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 981
             },
             {
               "in": "run_split_t2v",
               "kind": "raise",
-              "line": 953
+              "line": 1047
             },
             {
               "in": "run_split_t2v",
               "kind": "except",
-              "line": 990
+              "line": 1085
             },
             {
               "in": "run_split_t2v",
               "kind": "raise",
-              "line": 992
+              "line": 1087
             },
             {
               "in": "run_split_t2v",
               "kind": "except",
-              "line": 998
+              "line": 1093
             },
             {
               "in": "run_split_t2v",
               "kind": "raise",
-              "line": 1000
+              "line": 1095
             },
             {
               "in": "run_split_i2v",
               "kind": "raise",
-              "line": 1055
-            },
-            {
-              "in": "run_split_i2v",
-              "kind": "except",
-              "line": 1096
-            },
-            {
-              "in": "run_split_i2v",
-              "kind": "raise",
-              "line": 1098
+              "line": 1152
             },
             {
               "in": "run_split_i2v",
               "kind": "except",
-              "line": 1104
+              "line": 1194
             },
             {
               "in": "run_split_i2v",
               "kind": "raise",
-              "line": 1106
+              "line": 1196
+            },
+            {
+              "in": "run_split_i2v",
+              "kind": "except",
+              "line": 1202
+            },
+            {
+              "in": "run_split_i2v",
+              "kind": "raise",
+              "line": 1204
             },
             {
               "in": "encode_frames_to_mp4",
               "kind": "raise",
-              "line": 1120
+              "line": 1218
             },
             {
               "in": "encode_frames_to_mp4",
               "kind": "raise",
-              "line": 1130
+              "line": 1228
             },
             {
               "in": "encode_frames_to_mp4",
               "kind": "except",
-              "line": 1173
+              "line": 1272
             },
             {
               "in": "encode_frames_to_mp4",
               "kind": "raise",
-              "line": 1181
+              "line": 1280
             },
             {
               "in": "encode_frames_to_mp4",
               "kind": "except",
-              "line": 1192
+              "line": 1291
             },
             {
               "in": "encode_frames_to_mp4",
               "kind": "raise",
-              "line": 1193
+              "line": 1292
             },
             {
               "in": "run_wan22_generation",
               "kind": "raise",
-              "line": 1235
+              "line": 1333
             },
             {
               "in": "run_wan22_generation",
               "kind": "raise",
-              "line": 1247
+              "line": 1345
             },
             {
               "in": "run_wan22_generation",
               "kind": "raise",
-              "line": 1290
+              "line": 1396
             },
             {
               "in": "run_wan22_generation",
               "kind": "raise",
-              "line": 1331
+              "line": 1437
             },
             {
               "in": "run_wan22_generation",
               "kind": "raise",
-              "line": 1373
+              "line": 1479
             },
             {
               "in": "run_wan22_generation",
               "kind": "raise",
-              "line": 1414
+              "line": 1520
             }
           ],
-          "hash": "184554caea1d794044048adeb6512ade670bea83b4a2cef2992d1878508579d6",
+          "hash": "f3f3815d965465cef0c69157fcfed42a711af7d9611d10b1aa78ca3de0e0e576",
           "importsFiles": [
             "tools/armature_core/errors.py"
           ],
@@ -52873,7 +53017,7 @@
           "where": [
             "caller"
           ],
-          "writes": 97
+          "writes": 96
         },
         {
           "reads": 2,
@@ -52884,7 +53028,7 @@
         }
       ],
       "outsideReads": 186,
-      "outsideWrites": 101,
+      "outsideWrites": 100,
       "role": "code",
       "testRunners": [
         "pytest"
@@ -54251,7 +54395,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "f695db315ad6e135b5013e3221980b7fb354d663",
+    "commit": "77c08e96c83fe3498c66eb74a04938b86cbf635a",
     "tracked": 597
   },
   "landings": [
