@@ -2,26 +2,26 @@
   <title>armature</title>
   <rect width="64" height="64" rx="14" fill="#23252b"/>
   <g stroke="#d68d66" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <!-- wire-loop head -->
-    <circle cx="32" cy="12" r="5.4" stroke-width="3.3"/>
+    <!-- wire-loop head: widened inner aperture for 16-32px legibility -->
+    <circle cx="32" cy="13.5" r="5.9" stroke-width="2.9"/>
     <!-- neck, spine, pelvis -->
-    <path d="M32 17.4V23M32 23v13.5M25.5 36.5h13" stroke-width="4"/>
-    <!-- T-pose arms: the bind pose, which is what makes the figure read as a rig -->
-    <path d="M13.5 25.5h37" stroke-width="4"/>
+    <path d="M32 20.4V26.5M32 26.5v11.0M25.8 37.5h12.4" stroke-width="3.6"/>
+    <!-- T-pose arms: extended forearms clearly past the outer elbow joints -->
+    <path d="M10.5 26.5h43" stroke-width="3.6"/>
     <!-- legs -->
-    <path d="M26.2 36.5 23.8 45 23 54M37.8 36.5 40.2 45 41 54" stroke-width="4"/>
+    <path d="M26.4 37.5 24.0 46.2 23.2 54.8M37.6 37.5 40.0 46.2 40.8 54.8" stroke-width="3.6"/>
     <!-- feet -->
-    <path d="M20.4 55.2h4M39.6 55.2h4" stroke-width="3.4"/>
+    <path d="M20.6 56.2h4.2M39.2 56.2h4.2" stroke-width="3.3"/>
   </g>
   <!-- ball joints: elbows, shoulders, hips, knees -->
   <g fill="#d68d66">
-    <circle cx="16.2" cy="25.5" r="3.05"/>
-    <circle cx="24.4" cy="25.5" r="3.05"/>
-    <circle cx="39.6" cy="25.5" r="3.05"/>
-    <circle cx="47.8" cy="25.5" r="3.05"/>
-    <circle cx="25.5" cy="36.5" r="3.05"/>
-    <circle cx="38.5" cy="36.5" r="3.05"/>
-    <circle cx="23.8" cy="45" r="3.05"/>
-    <circle cx="40.2" cy="45" r="3.05"/>
+    <circle cx="17.6" cy="26.5" r="2.65"/>
+    <circle cx="24.8" cy="26.5" r="2.65"/>
+    <circle cx="39.2" cy="26.5" r="2.65"/>
+    <circle cx="46.4" cy="26.5" r="2.65"/>
+    <circle cx="26.0" cy="37.5" r="2.65"/>
+    <circle cx="38.0" cy="37.5" r="2.65"/>
+    <circle cx="24.0" cy="46.2" r="2.65"/>
+    <circle cx="40.0" cy="46.2" r="2.65"/>
   </g>
 </svg>

@@ -96,23 +96,12 @@ answering `--help`: `check`, `modules`, `where`, `gates`, `canon` (`resolve`, `c
 npm launcher flags live
 on [CLI & workflow](../cli-and-workflow/).
 
-Under `tools/` (**80 scripts total**: **58** plain-CPython tools — 58/58 on `run_tool_main` — and
-**22** Blender-reaching tools comprising **21** top-level `bpy` scripts plus `stage_render.py`, which
-drives Blender lazily and also calls `run_tool_main`), all **54** argparse-based CPython instruments
-answer `python tools/<name>.py --help` with one sentence saying what it does and to whom, text on
-every flag that reaches an operator, `choices=` where a value set exists, the default named where a
-default matters, and an `--help` epilogue (`epilog=`) naming the route, gate, or refusal contract.
-On the spend and network boundary, `canon_gate` and the seven `canon_spend` payload builders sit
-beside `gate_saved_graph`, `build_submit_payload.py` (`Gate SUBMIT` / `Gate CEILING_BUDGET`, the one
-dry-run / ceiling-gated Comfy Cloud submitter), `build_uploads_payload.py` (`Gate UPLOAD`, the only
-other network writer in the repo, authoring the `--uploads` maps six builders require via `--dry-run`
-SHA-256 names or live `curl.exe` multipart upload), and `build_routes_payload.py` (`Gate ROUTES`,
-the `specs/routes.json` route catalog and dispatcher across all nine graph builders,
-`gate_saved_graph`, `fetch_run`, `build_submit_payload`, and `build_uploads_payload`). All 80 scripts under `tools/` — including the hand-parsed `--key=value` instruments (`stage_render`, `make_sheet`, `analyze_p3`, `rig_sheet_compose`, `sheet_compose`, and their Blender-side siblings) — serve `--help` / `-h` at exit 0, and each hand-parsed instrument also refuses an unknown token by name and prints its own flag set in the refusal.
-The 21 top-level `bpy` tools (and `stage_render.py` when rendering) run under `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py`
-on a top-level `bpy` script fails with `No module named 'bpy'`. The snapshot inventory is in
-[docs/tools.md](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/tools.md), generated
-from the docstrings.
+Under `tools/` (**80 scripts total**: **58** plain-CPython tools and **22** Blender-reaching tools):
+
+- **CPython tools (`58/58` on `run_tool_main`):** All **54** argparse-based CPython instruments answer `python tools/<name>.py --help` with one sentence saying what it does and to whom, text on every flag that reaches an operator, `choices=` where a value set exists, the default named where a default matters, and an `--help` epilogue (`epilog=`) naming the route, gate, or refusal contract.
+- **Spend and network boundary:** `canon_gate` and the seven `canon_spend` payload builders sit beside `gate_saved_graph`, `build_submit_payload.py` (`Gate SUBMIT` / `Gate CEILING_BUDGET`, the one dry-run / ceiling-gated Comfy Cloud submitter), `build_uploads_payload.py` (`Gate UPLOAD`, the only other network writer in the repo, authoring the `--uploads` maps six builders require via `--dry-run` SHA-256 names or live `curl.exe` multipart upload), and `build_routes_payload.py` (`Gate ROUTES`, the `specs/routes.json` route catalog and dispatcher across all nine graph builders, `gate_saved_graph`, `fetch_run`, `build_submit_payload`, and `build_uploads_payload`).
+- **Hand-parsed flags:** All 80 scripts under `tools/` — including the hand-parsed `--key=value` instruments (`stage_render`, `make_sheet`, `analyze_p3`, `rig_sheet_compose`, `sheet_compose`, and their Blender-side siblings) — serve `--help` / `-h` at exit 0, and each hand-parsed instrument also refuses an unknown token by name and prints its own flag set in the refusal.
+- **Blender `bpy` scripts (`21` top-level + `stage_render.py`):** The 21 top-level `bpy` tools (and `stage_render.py`, which drives Blender lazily and also calls `run_tool_main`) run under `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py` on a top-level `bpy` script fails with `No module named 'bpy'`. The snapshot inventory is in [docs/tools.md](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/tools.md), generated from the docstrings.
 
 ## Running the suite
 

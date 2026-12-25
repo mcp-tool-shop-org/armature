@@ -26,6 +26,8 @@ const ogImageAlt = 'armature — Image-to-video with a GLB instead of an image. 
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={ogImage} />
 <meta name="twitter:image:alt" content={ogImageAlt} />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
 <link rel="sitemap" href={withBase('sitemap-index.xml')} />
 <link rel="icon" href={withBase('favicon.ico')} sizes="16x16 32x32 48x48 64x64" />
 <link rel="icon" type="image/png" sizes="32x32" href={withBase('favicon-32.png')} />
@@ -63,9 +65,13 @@ const ogImageAlt = 'armature — Image-to-video with a GLB instead of an image. 
     });
 
     let pendingPointerDetails = null;
+    const clearPendingPointer = () => {
+      pendingPointerDetails = null;
+    };
     document.addEventListener(
       'pointerdown',
       (event) => {
+        if (event.button !== 0) return;
         const target = event.target;
         pendingPointerDetails =
           target instanceof Element ? target.closest('header details[open]') : null;
@@ -75,19 +81,13 @@ const ogImageAlt = 'armature — Image-to-video with a GLB instead of an image. 
     document.addEventListener(
       'pointerup',
       () => {
-        window.setTimeout(() => {
-          pendingPointerDetails = null;
-        }, 0);
+        window.setTimeout(clearPendingPointer, 0);
       },
       true,
     );
-    document.addEventListener(
-      'pointercancel',
-      () => {
-        pendingPointerDetails = null;
-      },
-      true,
-    );
+    document.addEventListener('pointercancel', clearPendingPointer, true);
+    document.addEventListener('contextmenu', clearPendingPointer, true);
+    window.addEventListener('blur', clearPendingPointer);
 
     document.addEventListener('focusin', (event) => {
       const target = event.target;
