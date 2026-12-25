@@ -7,9 +7,10 @@
 **Provenance.** Retrieved by the maintainer on 2026-08-12 as a local text export
 (`Wan 2.1 Prompt Guide.txt`) of a web rendition titled "Wan 2.1 Prompt Guide (Official
 Reference)" — byline "Wan AI Team", page-dated 2025-03-19, self-linking to a `wan2-2`
-site path. This is **not** the official DingTalk guide; that original remains unfetched
-(JS-rendered; the attempt is recorded in the handoff's admin shelf). Treat everything
-below as a secondary source's account, distilled in our own words.
+site path. This is **not** the official DingTalk guide; the earlier direct retrieval
+attempt hit a JS-rendered page, and the English translation of the official DingTalk
+guide subsequently landed in [`docs/wan-video-prompt-guide-notes.md`](wan-video-prompt-guide-notes.md)
+on 2026-08-12. Treat everything below as a secondary source's account, distilled in our own words.
 
 **Version scope.** Written for Wan 2.1. Our routes run Wan 2.2-family tiers. Per the
 posture's dated-field-check rule, every technique here is **ADVISORY until measured on

@@ -94,7 +94,7 @@ Every tool under `tools/` answers `--help` / `-h` (exiting 0 with usage text), a
 | `rig_repair.py` | Arm (d), the route that actually works — **repair the shell, do not resample it**. |
 | `rig_retopo.py` | Arm (d) stage 1 — strip the interior wall, then retopologise with **stock Blender only**. |
 
-The halt contract every one of these follows — exit codes, the `<TOOL>_HALT` line, the success sentinel — is in [README.md](../README.md) under "Reading a halt".
+The halt contract every one of these follows — exit codes, the `<TOOL>_HALT` line, the success sentinel — is in [Reading a halt](../README.md#reading-a-halt).
 
 ## Core package modules (`tools/armature_core/*.py`, 59 modules)
 
@@ -198,11 +198,12 @@ All 80 `tools/*.py` instruments and 59 `tools/armature_core/*.py` modules fall i
 
 ## Runtime environment variables (`ARMATURE_*`)
 
-Five runtime environment variables are read by tools. (`ARMATURE_AUTO` is a Blender vertex-weighting constant referenced in `tools/diagnose_bone_heat.py`, not an environment variable.)
+Six runtime environment variables are read directly as user configuration. (`ARMATURE_AUTO` is a Blender vertex-weighting constant referenced in `tools/diagnose_bone_heat.py`, not an environment variable. `ARMATURE_FETCH_MANIFEST`, `ARMATURE_FETCH_EXITS`, and `ARMATURE_CURL_BIN` are internal child-process IPC variables set by `tools/fetch_run.py` — with `ARMATURE_FETCH_MANIFEST` also declared in `tools/fetch_t2v_run.py` — rather than user configuration levers.)
 
 | Variable | Default / fallback | Owning scripts / modules | Purpose |
 |---|---|---|---|
 | `ARMATURE_FFMPEG` | `imageio-ffmpeg` wheel binary, then `ffmpeg` on `PATH` (skips `imageio-ffmpeg` on Intel macOS) | `tools/encode_control.py`, `tools/extract_clip_frames.py`, `tools/measure_cascade_clip.py`, `tools/armature_core/wan22_local_driver.py` | Override the `ffmpeg` executable path for encoding/decoding clips. |
+| `ARMATURE_FONT_DIR` | OS platform font directories (`%WINDIR%\Fonts` / macOS / XDG font dirs) | `tools/sheet_compose.py` | `os.pathsep`-separated directories searched before platform font directories for permitted typefaces. |
 | `ARMATURE_PYTHON` | `<repo>/.venv` Python, then `sys.executable` | `tools/render_performer.py` | Select the CPython interpreter carrying Pillow for helper subprocesses invoked from Blender. |
 | `ARMATURE_RECORD_INDEX` | `<repo>/../record-index` | `tools/armature_index.py` | Path to the shared `record-index` checkout used for `build` / `verify` / `health`. |
 | `ARMATURE_INDEX_DB` | `docs/index/armature.db` (overridden by `--db`) | `tools/armature_index.py` | Override the SQLite record-index database path. |
@@ -210,27 +211,32 @@ Five runtime environment variables are read by tools. (`ARMATURE_AUTO` is a Blen
 
 ## Gate halt remediation summary
 
-All 20 gate families exported by `armature_core.errors` emit a `<TOOL>_HALT` JSON line with `gate` and `evidence.clause` on exit code `2`. Run `armature gates --gate=<ID>` to confirm the carrying module(s) in `cli.SURFACE`.
+All 20 gate families exported by `armature_core.errors` emit a `<TOOL>_HALT` JSON line with `gate` and `evidence.clause` on exit code `2`. Map any gate id to its carrying module(s) in `cli.SURFACE` before inspecting the check command below:
+
+```text
+ENCODE_CONTROL_HALT {"tool": "encode_control", "outcome": "HALTED — a gate fired", "gate": "G5", "evidence": {"clause": "depth_polarity_mismatch"}, "error": "GateG5Error", "message": "..."}
+armature gates --gate=ROUTE
+```
 
 | Gate ID | Carrying module(s) | Primary check command | Typical remediation |
 |---|---|---|---|
-| `G1` | `gates` | `armature spec check --g1` | Round width/height to multiples of 16 and frame count to `4k + 1` matching the generator profile. |
-| `G2` | `gates` | `armature spec check` | Ensure every expected control/output frame file exists with non-zero length before packaging. |
-| `G4` | `gates` | `tools/stage_render.py` | Re-frame camera or subject distance so the projected silhouette fits within the frame margin. |
-| `G5` | `gates` | `tools/encode_control.py` | Restore expected channel polarity, bit depth, or normalization convention before encoding. |
-| `G6` | `gates` | `tools/stage_render.py` | Verify the action/rig actually moves across frames instead of exporting a static pose. |
-| `R` | `gates` | `tools/encode_control.py` / `tools/gate_b_frames.py` | Re-encode with the lossless bridge settings so decoded frames round-trip within tolerance. |
-| `B` | `gates` | `tools/gate_b_frames.py` | Verify the saved batch count matches the shot spec before submitting (no silent padding/truncation). |
-| `S` | `gates` | `tools/build_submit_payload.py --dry-run` | Register every used seed in the committed `*-seeds.json` file and stay within `ceiling`. |
-| `N` | `rig_gates` | `tools/rig_character.py` | Match every rig bone name to the required canonical anatomical bone list. |
-| `P` | `rig_gates` | `tools/rig_character.py` | Correct the rest-pose orientation/joint positions so bind checks pass before skinning. |
-| `D` | `rig_gates`, `parts` | `tools/rig_character.py` / `tools/rig_parts.py` | Remove nondeterministic ordering or floating-point drift between repeated rig/part builds. |
-| `CANON` | `canon`, `canon_census` | `armature canon check` | Register the subject's surfaces file and resolve missing canon coverage before spend. |
-| `ROUTE` | `route_gates` | `armature verify` | Remove banned/unverified components or wiring defects and re-check `docs/license-map.md`. |
-| `PAIR` | `route_gates` | `armature verify` | Pair conditioning nodes with the exact weight family they require (no mismatched adapters). |
-| `DONOR` | `donor_gate` | `armature donor check` | Supply a sharper, unoccluded, properly framed baseline clip before running motion lift. |
-| `MEASURE_WEIGHT` | `measure_weights` | `armature weights check` | Verify exact `(repo_id, revision, filename, sha256)` against `MEASUREMENT_WEIGHTS` or supply a scoped ruling for `CONDITIONAL` rows. |
-| `GRASP` | `grasp`, `self_collision_ik` | `armature_core.grasp` / `verify_grip_and_wrist_gates` | Adjust reach, palm contacts, or wrist-cone/swivel targets so LBS, socket lock, and capsule checks pass. |
-| `MOCAP_QUALITY` | `mocap_quality_gate` | `armature mocap-gate check` | Fix physical gait integrity failures (foot slip, ground penetration, or corrupt tracks) in the `.npz` lift. |
-| `ARACHNID_MOCAP` | `arachnid_mocap` | `armature arachnid verify` | Repair `.pmbank` magic, `1,052 B` length, CRC32, finite duty factors, or radial claw IK clearance. |
-| `MULTIMORPH_MOCAP` | `multimorph_mocap` | `armature multimorph-mocap --inspect-pmbank` / `--audit-glb` | Repair codec magic (`QUADB01`/`SERPB01`/`WINGB01`), byte length, CRC32, or deformed-mesh IK violations. |
+| `G1` | `gates` | `armature spec check --g1 <spec>` | Round width/height to multiples of 16 and frame count to `4k + 1` matching the generator profile. |
+| `G2` | `gates` | `armature spec check <spec>` | Ensure every expected control/output frame file exists with non-zero length before packaging. |
+| `G4` | `gates` | `blender -b -P tools/stage_render.py -- <args>` | Re-frame camera or subject distance so the projected silhouette fits within the frame margin. |
+| `G5` | `gates` | `python tools/encode_control.py <args>` | Restore expected channel polarity, bit depth, or normalization convention before encoding. |
+| `G6` | `gates` | `blender -b -P tools/stage_render.py -- <args>` | Verify the action/rig actually moves across frames instead of exporting a static pose. |
+| `R` | `gates` | `python tools/encode_control.py <args>` / `python tools/gate_b_frames.py <args>` | Re-encode with the lossless bridge settings so decoded frames round-trip within tolerance. |
+| `B` | `gates` | `python tools/gate_b_frames.py <args>` | Verify the saved batch count matches the shot spec before submitting (no silent padding/truncation). |
+| `S` | `gates` | `python tools/build_submit_payload.py --dry-run <args>` | Register every used seed in the committed `*-seeds.json` file and stay within `ceiling`. |
+| `N` | `rig_gates` | `blender -b -P tools/rig_character.py -- <args>` | Match every rig bone name to the required canonical anatomical bone list. |
+| `P` | `rig_gates` | `blender -b -P tools/rig_character.py -- <args>` | Correct the rest-pose orientation/joint positions so bind checks pass before skinning. |
+| `D` | `rig_gates`, `parts` | `blender -b -P tools/rig_character.py -- <args>` / `blender -b -P tools/rig_parts.py -- <args>` | Remove nondeterministic ordering or floating-point drift between repeated rig/part builds. |
+| `CANON` | `canon`, `canon_census` | `armature canon check --canon <file> --prompt <text>` | Register the subject's surfaces file and resolve missing canon coverage before spend. |
+| `ROUTE` | `route_gates` | `armature verify <graph>` | Remove banned/unverified components or wiring defects and re-check `docs/license-map.md`. |
+| `PAIR` | `route_gates` | `armature verify <graph>` | Pair conditioning nodes with the exact weight family they require (no mismatched adapters). |
+| `DONOR` | `donor_gate` | `armature donor check --frames <dir> --detection <json>` | Supply a sharper, unoccluded, properly framed baseline clip before running motion lift. |
+| `MEASURE_WEIGHT` | `measure_weights` | `armature weights check <file>` | Verify exact `(repo_id, revision, filename, sha256)` against `MEASUREMENT_WEIGHTS` or supply a scoped ruling for `CONDITIONAL` rows. |
+| `GRASP` | `grasp`, `self_collision_ik` | Python API: `armature_core.grasp` / `verify_grip_and_wrist_gates` (no CLI subcommand) | Adjust reach, palm contacts, or wrist-cone/swivel targets so LBS, socket lock, and capsule checks pass. |
+| `MOCAP_QUALITY` | `mocap_quality_gate` | `armature mocap-gate check <lift.npz>` | Fix physical gait integrity failures (foot slip, ground penetration, or corrupt tracks) in the `.npz` lift. |
+| `ARACHNID_MOCAP` | `arachnid_mocap` | `armature arachnid verify <file.pmbank>` | Repair `.pmbank` magic, `1,052 B` length, CRC32, finite duty factors, or radial claw IK clearance. |
+| `MULTIMORPH_MOCAP` | `multimorph_mocap` | `armature multimorph-mocap --inspect-pmbank <file.pmbank>` / `--audit-glb <mocap.glb>` | Repair codec magic (`QUADB01`/`SERPB01`/`WINGB01`), byte length, CRC32, or deformed-mesh IK violations. |
