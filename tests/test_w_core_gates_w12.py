@@ -743,6 +743,10 @@ def test_cli_halt_epilog_hosted_tier_halt_allow_validation_and_flag_prose(
         ["spec", "--help"],
         ["donor", "--help"],
         ["check", "--help"],
+        ["review", "--help"],
+        ["wan22", "--help"],
+        ["multimorph-mocap", "--help"],
+        ["arachnid", "--help"],
     ):
         with pytest.raises(SystemExit) as h_exc:
             cli.main(argv)

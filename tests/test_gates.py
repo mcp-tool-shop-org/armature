@@ -1681,37 +1681,43 @@ def test_the_tree_wide_census_goes_red_on_a_tools_side_class_the_core_walk_canno
     must find it and report it; the core-only walk, reconstructed here, must not see it at
     all. If both saw it the comparison would be with itself.
     """
+    import shutil
+    import tempfile
+
     from armature_core.errors import ArmatureError
 
-    root = _pathlib.Path(__import__("tempfile").mkdtemp())
-    (root / "armature_core").mkdir()
-    (root / "armature_core" / "errors.py").write_text(
-        "class ArmatureError(RuntimeError):\n"
-        "    def __init__(self, message, evidence=None):\n"
-        "        super().__init__(message)\n"
-        "        self.evidence = evidence\n", encoding="utf-8")
-    (root / "make_synthetic_sheet.py").write_text(
-        "from armature_core.errors import ArmatureError\n"
-        "class ProbeNormalisingRefusal(ArmatureError):\n"
-        "    def __init__(self, message, evidence=None):\n"
-        "        super().__init__(message)\n"
-        "        self.evidence = evidence or {}\n", encoding="utf-8")
+    root = _pathlib.Path(tempfile.mkdtemp())
+    try:
+        (root / "armature_core").mkdir()
+        (root / "armature_core" / "errors.py").write_text(
+            "class ArmatureError(RuntimeError):\n"
+            "    def __init__(self, message, evidence=None):\n"
+            "        super().__init__(message)\n"
+            "        self.evidence = evidence\n", encoding="utf-8")
+        (root / "make_synthetic_sheet.py").write_text(
+            "from armature_core.errors import ArmatureError\n"
+            "class ProbeNormalisingRefusal(ArmatureError):\n"
+            "    def __init__(self, message, evidence=None):\n"
+            "        super().__init__(message)\n"
+            "        self.evidence = evidence or {}\n", encoding="utf-8")
 
-    defined = _family_classes_defined_under(root)
-    assert "make_synthetic_sheet.py" in defined, sorted(defined)
-    live, failed = _live_family_classes(root)
-    assert failed == {}, failed
-    cls = live["make_synthetic_sheet.py::ProbeNormalisingRefusal"]
-    assert cls("m").evidence == {}, "the probe class does not carry the defect"
-    assert "__init__" in vars(cls)
+        defined = _family_classes_defined_under(root)
+        assert "make_synthetic_sheet.py" in defined, sorted(defined)
+        live, failed = _live_family_classes(root)
+        assert failed == {}, failed
+        cls = live["make_synthetic_sheet.py::ProbeNormalisingRefusal"]
+        assert cls("m").evidence == {}, "the probe class does not carry the defect"
+        assert "__init__" in vars(cls)
 
-    # the CORE-ONLY walk, reconstructed: it globs one directory and cannot reach a tool.
-    core_only = sorted(p.name for p in (root / "armature_core").glob("*.py"))
-    assert core_only == ["errors.py"], core_only
-    assert not any(p.name == "make_synthetic_sheet.py"
-                   for p in (root / "armature_core").glob("*.py"))
-    # and the real base is the honest one, or the probe proves nothing about normalising
-    assert ArmatureError("m").evidence is None
+        # the CORE-ONLY walk, reconstructed: it globs one directory and cannot reach a tool.
+        core_only = sorted(p.name for p in (root / "armature_core").glob("*.py"))
+        assert core_only == ["errors.py"], core_only
+        assert not any(p.name == "make_synthetic_sheet.py"
+                       for p in (root / "armature_core").glob("*.py"))
+        # and the real base is the honest one, or the probe proves nothing about normalising
+        assert ArmatureError("m").evidence is None
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def test_the_evidence_a_family_class_stores_is_the_object_the_halt_line_reads():

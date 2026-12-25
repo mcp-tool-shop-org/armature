@@ -5,21 +5,20 @@ from __future__ import annotations
 import json
 import math
 import os
-from pathlib import Path
 import struct
 import subprocess
 import sys
 import zlib
+from pathlib import Path
 
 import cv2
 import numpy as np
 import pygltflib
 import pytest
-
-from conftest import REPO, TOOLS, assert_gate, load_ok_payload
 from armature_core import cli
 from armature_core import multimorph_mocap as MM
 from armature_core.errors import GATE_BY_ID, GateMultiMorphMocap
+from conftest import REPO, TOOLS, assert_gate, load_ok_payload
 
 
 # ---------------------------------------------------------------------------
@@ -404,8 +403,8 @@ def test_multimorph_pmbank_codecs_roundtrip_presets_and_negative_gates(tmp_path:
     for preset in MM.PRESET_NAMES:
         blob = MM.pack_preset_pmbank(preset)
         info = MM.inspect_multimorph_pmbank(blob)
-        assert info["crc32_ok"] is True
-        assert info["byte_len"] == expected_sizes[info["morphology"]]
+        assert info["crc32_ok"] is True, f"{preset}: {info}"
+        assert info["byte_len"] == expected_sizes[info["morphology"]], f"{preset}: {info}"
 
     # Negative Gate 1: bad magic (unpack + inspect)
     with pytest.raises(GateMultiMorphMocap) as exc_m1:
@@ -515,8 +514,8 @@ def test_quadruped_compile_synthesize_and_audit_end_to_end(tmp_path: Path) -> No
     syn = MM.synthesize_quadruped_multiclip(rig_glb, pmbanks, mocap_glb, min_duration_s=1.5)
     for cname, diag in syn["clips"].items():
         assert diag["max_stance_paw_fk_err_mm"] == 0.0, (cname, diag)
-        assert diag["max_interior_joint_deg"] <= 162.0
-        assert diag["loop_seam_deg"] == 0.0
+        assert diag["max_interior_joint_deg"] <= 162.0, (cname, diag)
+        assert diag["loop_seam_deg"] == 0.0, (cname, diag)
 
     audit = MM.audit_multiclip_deformed_mesh(mocap_glb, max_edge_stretch=8.0, min_floor_y=-0.08)
     assert audit["passed"] is True
@@ -553,8 +552,8 @@ def test_serpent_ghost_island_prune_compile_synthesize_and_audit(tmp_path: Path)
     }
     syn = MM.synthesize_serpent_multiclip(rig_glb, pmbanks, mocap_glb, min_duration_s=1.5)
     for cname, diag in syn["clips"].items():
-        assert diag["max_axial_torsion_deg"] == 0.0
-        assert diag["loop_seam_deg"] == 0.0
+        assert diag["max_axial_torsion_deg"] == 0.0, (cname, diag)
+        assert diag["loop_seam_deg"] == 0.0, (cname, diag)
 
     audit = MM.audit_multiclip_deformed_mesh(mocap_glb, max_edge_stretch=8.0, min_floor_y=-0.05)
     assert audit["passed"] is True
@@ -571,7 +570,7 @@ def test_winged_biped_double_wall_dc_tail_compile_synthesize_audit_and_gates(tmp
     rig_info = MM.compile_winged_biped_rig(raw_glb, rig_glb, target_height_m=1.85)
     assert rig_info["joint_count"] == 31
     assert rig_info["rest_bind_ibm_max_err"] < 1e-5
-    assert rig_info["max_pivot_to_surface_m"] <= 0.14
+    assert rig_info["max_pivot_to_surface_m"] <= 0.14, rig_info
 
     pmbanks = {
         "WB01_stalk": MM.pack_preset_pmbank("winged_stalk"),
@@ -580,9 +579,9 @@ def test_winged_biped_double_wall_dc_tail_compile_synthesize_audit_and_gates(tmp
     }
     syn = MM.synthesize_winged_biped_multiclip(rig_glb, pmbanks, mocap_glb, min_duration_s=1.8)
     for cname, diag in syn["clips"].items():
-        assert diag["max_stance_paw_fk_err_mm"] == 0.0
-        assert diag["max_stance_talon_fk_err_mm"] == 0.0
-        assert diag["max_interior_joint_deg"] <= 162.0
+        assert diag["max_stance_paw_fk_err_mm"] == 0.0, (cname, diag)
+        assert diag["max_stance_talon_fk_err_mm"] == 0.0, (cname, diag)
+        assert diag["max_interior_joint_deg"] <= 162.0, (cname, diag)
 
     audit = MM.audit_multiclip_deformed_mesh(mocap_glb, max_edge_stretch=8.0, min_floor_y=-0.08)
     assert audit["passed"] is True
@@ -690,6 +689,9 @@ def test_cli_multimorph_mocap_modes_and_halts(tmp_path: Path, capsys) -> None:
     out_bad = capsys.readouterr().out
     assert rc_bad == 2
     assert "MULTIMORPH_MOCAP_HALT " in out_bad
+    halt_bad = json.loads(out_bad.split("MULTIMORPH_MOCAP_HALT ", 1)[1])
+    assert halt_bad["evidence"]["clause"] == "multimorph_cli_args", halt_bad
+    assert "--out" in halt_bad["message"], halt_bad
 
     with pytest.raises(GateMultiMorphMocap) as exc_cli:
         MM.parse_pmbank_bindings(["missing_equals_sign"])
@@ -710,6 +712,7 @@ def test_cli_multimorph_mocap_modes_and_halts(tmp_path: Path, capsys) -> None:
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
     assert proc.returncode == 0, proc.stderr
     assert load_ok_payload(proc.stdout, "MULTIMORPH_MOCAP_OK")["byte_len"] == 1280
