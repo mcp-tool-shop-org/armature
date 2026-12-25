@@ -8,19 +8,39 @@ Thank you for contributing to `armature`.
 - **Node.js:** `>=18` for the `npm/` launcher (`>=22.12.0` for `site/`)
 - **Optional Blender:** Required only for Blender rendering scripts (`tools/render_*.py`, `tools/stage_render.py`). All `armature_core` gates, solvers, and offline tests run under plain CPython without Blender.
 
-Install editable dev dependencies locally:
+Install editable dev dependencies locally (add `media` for optional bundled FFmpeg):
 
 ```bash
 python -m pip install -e ".[dev]"
+# Optional bundled FFmpeg (imageio-ffmpeg):
+python -m pip install -e ".[dev,media]"
 ```
 
 ## Verification before opening a PR
 
-Run the test suite (including `-O` assert-stripping verification) and packaging checks:
+Run the test suite (including `-O` assert-stripping verification with `PYTHONOPTIMIZE=1` so spawned Python subprocesses also strip `assert` statements) and packaging checks:
 
 ```bash
 python -m pytest tests -q
-python -O -m pytest tests/test_ci_workflows.py tests/test_packaging.py tests/test_gates.py tests/test_fuzz_corpus.py -q
+# POSIX:
+PYTHONOPTIMIZE=1 python -O -m pytest \
+  tests/test_ci_workflows.py tests/test_packaging.py \
+  tests/test_gates.py tests/test_fuzz_corpus.py -q
+```
+
+```powershell
+# PowerShell:
+$env:PYTHONOPTIMIZE='1'
+python -O -m pytest `
+  tests/test_ci_workflows.py tests/test_packaging.py `
+  tests/test_gates.py tests/test_fuzz_corpus.py -q
+Remove-Item Env:PYTHONOPTIMIZE
+```
+
+Fast targeted verification (skips site and packaging legs, records `PASS_PARTIAL`):
+
+```bash
+python verify.py --no-site --no-package --filter <expr>
 ```
 
 Cross-platform verification (Linux, macOS, Windows Python `>=3.11,<3.15`):

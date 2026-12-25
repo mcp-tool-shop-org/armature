@@ -559,7 +559,7 @@ def test_every_builder_in_the_population_has_a_subprocess_refusal():
 def _run_builder(name, argv):
     return subprocess.run([sys.executable, os.path.join(TOOLS, f"{name}.py"), *argv],
                           capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", cwd=REPO)
+                          errors="replace", cwd=REPO, timeout=120)
 
 
 @pytest.mark.parametrize("name", BUILDERS)

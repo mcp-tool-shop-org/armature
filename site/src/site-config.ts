@@ -24,10 +24,10 @@ export const config: DefaultSiteConfig = {
   packageUrl: 'https://pypi.org/project/armature-studio/',
   packageLabel: 'PyPI · armature-studio',
   footerText:
-    'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
+    'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" class="site-footer-link">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.11.0 · 14 experiments closed · 55 core modules · 8,800+ tests',
+    badge: 'v0.11.0 · 14 experiments closed · 59 core modules · 8,800+ tests',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
@@ -87,17 +87,17 @@ export const config: DefaultSiteConfig = {
     {
       kind: 'features',
       id: 'external-handoff',
-      title: 'External rigs, grasp, Wan 2.2 local mocap & .pmbank canons (v0.7.0–v0.11.0)',
+      title: 'External rigs, grasp, zero-clip IK, Wan 2.2 local mocap & .pmbank canons (v0.7.0–v0.11.0)',
       subtitle:
-        'Zero-bpy inspection, closed-form five-finger cylindrical sword lock, humanoid 3-rocker feet & vestibulo-ocular head stabilization, Split-Expert local Wan 2.2 A14B capture, and humanoid (1,584 B), 8-leg arachnid (1,052 B), quadruped (1,280 B), serpentine (1,184 B), and winged-biped (1,408 B) .pmbank procedural math connecting facet v0.12.0 assets straight into Blender 5.2 LTS and game engines.',
+        'Zero-bpy inspection, closed-form grasp, zero-clip auditing, local Wan 2.2 mocap, and .pmbank procedural math connecting facet v0.12.3 assets straight into Blender 5.2 LTS and game engines.',
       features: [
         {
-          title: 'Multi-limb, hero, rig-audit & pose-check',
-          desc: 'external_rig, rig_audit, and pose_check inspect and stress-test multi-limb creatures, 30-phalange heroes, and socket assets via live LBS FK with BIN SHA-256 immutability and zero NaN matrices.',
+          title: 'Multi-limb, hero, rig-audit & zero-clip scanning',
+          desc: 'external_rig, rig_audit, pose_check, and glb_clip_scanner inspect and stress-test multi-limb creatures, 30-phalange heroes, and deformed LBS triangle/floor intersections with BIN SHA-256 immutability and zero NaN matrices.',
         },
         {
-          title: 'Closed-form 5-finger grasp & 3-rocker feet',
-          desc: 'grasp.py enforces 6 mm double-wall hand skinning and cylindrical phalanx wrapping (654/654 exact 2H HEMA frames, 0.0005 mm pommel lock), while foot_head_stabilizer.py compiles 3-rocker boots and damps monocular head jitter.',
+          title: 'Closed-form 5-finger grasp, self-collision IK & garment drape',
+          desc: 'grasp.py enforces 6 mm double-wall hand skinning and cylindrical phalanx wrapping (654/654 exact 2H HEMA frames, 0.0005 mm pommel lock), self_collision_ik.py adds parallel-leaf arm twist and rigid armor purification, garment_sim.py compiles 24-bone Verlet coats with VRMC_springBone export, and foot_head_stabilizer.py compiles 3-rocker boots.',
         },
         {
           title: 'Wan 2.2 local mocap, Review Desk & multi-morphology .pmbank math',
@@ -140,11 +140,11 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'What exists today',
-          'v0.11.0 — armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio, a zero-dependency launcher forwarding to Python with --launcher-json), the 16-subcommand installed CLI over 55 SURFACE modules (54 pure CPython + blender_scene), multi-morphology quadruped/serpent/winged-biped .pmbank codecs (1,280 B / 1,184 B / 1,408 B), silhouette video kinematics tracker, geodesic dual-contouring rig compilers & 60 Hz Hard-IK multi-clip synthesizers + deformed-mesh LBS auditor (multimorph_mocap, Gate MULTIMORPH_MOCAP), humanoid 3-rocker reverse-foot solver & vestibulo-ocular head stabilization (foot_head_stabilizer), Gate MOCAP_QUALITY & multi-cycle ensemble .pmbank distiller (mocap_quality_gate), pure-stdlib Split-Expert local Wan 2.2 A14B driver (wan22_local_driver), 8-leg arachnid mocap + ARACHNID_PMBANK_v1 (1,052 B) + 6-gate radial claw IK (arachnid_mocap, Gate ARACHNID_MOCAP), localhost MP4 Review Desk (review_desk), multi-backend rig_audit and LBS pose_check, closed-form five-finger cylindrical grasp (grasp, grasp_gltf, Gate GRASP), C2 SO(3) flow / 60 Hz multi-clip glTF baker / 1,584 B .pmbank Troje K=8 procedural math (so3_flow_and_inertializer, gltf_multiclip_baker, sprint86_pose_compiler), hybrid UE5 / SOMA77 video-lift retargeter & .pmbank distiller (mocap_glb_retarget, mocap_retarget), external_rig and creature_arc, the three measured routes, the 80-tool tools/ shelf, shotdiag / measure_shot / measure_weights diagnostics, spend and routing gates, cross-platform verify.py and curl resolution, Python/Atheris fuzz/ corpus, OpenSSF Scorecard and Best Practices (#17830), the licence map, the experiment record E01–E14, and this page',
+          'v0.11.0 ships armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio launcher with --launcher-json), exposing an 18-subcommand CLI over 59 SURFACE modules (58 pure CPython + blender_scene; 60 total in armature_core including cli.py) and an 80-tool tools/ shelf. Recent modules cover pmbank_inspect, multimorph_mocap, garment_sim, glb_clip_scanner, self_collision_ik, foot_head_stabilizer, mocap_quality_gate, wan22_local_driver, arachnid_mocap, and review_desk alongside external_rig, creature_arc, grasp, shotdiag, and the spend/routing/licence gates. See handbook/cli-and-workflow/ for the complete command and module reference.',
         ],
         [
           'Health & feature passes',
-          'v0.4.0 closed 28 dogfood-swarm waves (2026-09-03 → 09-06: 832 findings fixed, one strict-JSON halt contract, 7,538 tests); v0.5.0 (2026-09-07) landed Stage D visual polish and the feature pass (8,051 passed / 59 skipped at the v0.5.0 tag); v0.6.0 (2026-12-04) folds post-v0.5.0 shot diagnostics, structured CONDITIONAL rulings, upload/route dispatchers, a 16-wave Stages A–D health pass (207 findings fixed), and 15 Law-8 features (8,602 passing tests, identical under -O); v0.6.1 (2026-12-08) added Python/Atheris fuzz/ harnesses and OpenSSF Scorecard (#17830); v0.6.2 (2026-12-19) adds cross-platform curl resolution, stdlib verify.py, GOVERNANCE.md / CODE_OF_CONDUCT.md, 80% CI coverage ratchet, and front-door parity tests (8,631 passed, 78 skipped, 83.01% line coverage); v0.7.0–v0.8.0 (2026-12-19 → 12-20) added external multi-limb GLB rig ingestion and C1 exotic/ship presets; v0.9.0 (2026-12-22) added rig_audit, pose_check, closed-form five-finger weapon grasp, C2 SO(3) flow / 1,584 B .pmbank math, and UE5/SOMA77 video-lift retargeting (96% patch coverage); v0.10.0 (2026-12-23) added humanoid 3-rocker feet & vestibulo-ocular head stabilization, Gate MOCAP_QUALITY + multi-cycle ensemble distillation, Split-Expert local Wan 2.2 A14B driver, 8-leg arachnid mocap + ARACHNID_PMBANK_v1 (1,052 B) + 6-gate radial claw IK, and the localhost MP4 Review Desk (97% patch coverage across 5 new modules); v0.11.0 (2026-12-23) adds multi-morphology procedural mocap (QUADRUPED_PMBANK_v1 1,280 B, SERPENT_PMBANK_v1 1,184 B, WINGED_BIPED_PMBANK_v1 1,408 B), video silhouette kinematics tracking, geodesic dual-contouring rig compilers (FACET-DOGFOOD-04..07), and 60 Hz Hard-IK multi-clip synthesizers + deformed-mesh LBS auditing under Gate MULTIMORPH_MOCAP (97% patch coverage)',
+          'The suite progressed from v0.4.0 (28 dogfood-swarm waves, 832 findings fixed, 7,538 tests) through v0.6.0–v0.10.0 (shot diagnostics, 16-wave health pass, fuzz/ corpus, OpenSSF Scorecard #17830, external GLB ingestion, weapon grasp, Wan 2.2 local driver, arachnid mocap, and Review Desk). v0.11.0 adds multi-morphology .pmbank codecs (quadruped, serpent, winged biped), garment_sim, glb_clip_scanner, and self_collision_ik (8,800+ tests, 97% patch coverage). See handbook/roadmap/ for the full per-version ledger.',
         ],
       ],
     },

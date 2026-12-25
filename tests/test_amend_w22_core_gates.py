@@ -162,7 +162,7 @@ def _halt_line(argv, prefix, tool, expect_code=2):
 
     env = dict(os.environ, PYTHONPATH=os.path.join(REPO, "tools"))
     proc = subprocess.run([sys.executable, os.path.join(REPO, "tools", tool)] + argv,
-                          capture_output=True, text=True, env=env, cwd=REPO)
+                          capture_output=True, text=True, env=env, cwd=REPO, timeout=120)
     assert proc.returncode == expect_code, proc.stdout + proc.stderr
     halts = [ln for ln in proc.stdout.splitlines() if ln.startswith(prefix + " ")]
     assert len(halts) == 1, proc.stdout + proc.stderr
@@ -1007,7 +1007,7 @@ def test_the_check_cause_reaches_the_real_main_block(tmp_path):
         encoding="utf-8")
     env = dict(os.environ, PYTHONPATH=os.path.join(REPO, "tools"))
     proc = subprocess.run([sys.executable, str(driver), "check"],
-                          capture_output=True, text=True, env=env, cwd=REPO)
+                          capture_output=True, text=True, env=env, cwd=REPO, timeout=120)
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "UNRESOLVED: shotspec" in proc.stdout
     assert "ValueError: boom: a table in this module is malformed" in proc.stdout

@@ -154,7 +154,7 @@ def test_the_pairing_gate_on_a_sheet_survives_python_optimize(tmp_path):
         "except ML.PairingGate:\n"
         "    print('RAISED')\n"
     ) % (os.path.join(root, "tools"), argv)
-    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "RAISED" in res.stdout, res.stderr
 
 
@@ -571,7 +571,7 @@ def test_the_empty_population_refusal_survives_python_optimize(tmp_path):
         "except ML.PairingGate:\n"
         "    print('RAISED')\n"
     ) % (os.path.join(root, "tools"),)
-    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "RAISED" in res.stdout, res.stderr
 
 
@@ -1050,7 +1050,7 @@ def test_a_sheet_that_reads_the_plate_flag_offers_it_on_its_own_help(mod):
     proc = subprocess.run(
         [sys.executable, os.path.join(_tools_dir(), mod + ".py"), "--help"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        env=dict(os.environ, PYTHONPATH=_tools_dir()), cwd=_tools_dir())
+        env=dict(os.environ, PYTHONPATH=_tools_dir()), cwd=_tools_dir(), timeout=120)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "--sheet-plate" in proc.stdout, (
         f"tools/{mod}.py reads `a.sheet_plate` and never offers `--sheet-plate`:\n"

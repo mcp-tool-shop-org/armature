@@ -113,5 +113,5 @@ def test_the_gate_survives_python_optimize(tmp_path):
         "except ML.PairingGate:\n"
         "    print('RAISED')\n"
     ) % os.path.join(repo, "tools")
-    out = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    out = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "RAISED" in out.stdout, out.stderr

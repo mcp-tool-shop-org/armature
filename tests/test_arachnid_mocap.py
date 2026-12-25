@@ -5,18 +5,17 @@ from __future__ import annotations
 import json
 import math
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
-
-from conftest import REPO, TOOLS, assert_gate, load_ok_payload
 from armature_core import arachnid_mocap as AM
 from armature_core import cli
 from armature_core.errors import GATE_BY_ID, GateArachnidMocap
+from conftest import REPO, TOOLS, assert_gate, load_ok_payload
 
 
 def _build_synthetic_spider_rig() -> tuple[dict, dict]:
@@ -321,16 +320,16 @@ def test_six_gate_radial_claw_ik_synthesis_and_negative_gate_refusals() -> None:
         enforce_gates=True,
     )
     d = synth["diagnostics"]
-    assert d["pmbank_bytes"] == 1052
-    assert d["max_stance_slip_mm"] < 0.01
-    assert d["max_coxa_detach_mm"] < 0.1
-    assert d["max_knee_angle_deg"] <= 155.0
-    assert d["min_inter_leg_gap_mm"] >= 40.0
-    assert d["min_adj_dz_mm"] >= 20.0
-    assert d["min_planted_legs"] >= 3
-    assert d["loop_seam_deg"] < 0.01
-    assert d["ik_gates"]["passed"] is True
-    assert d["ik_gates"]["gates_passed"] == 6
+    assert d["pmbank_bytes"] == 1052, d
+    assert d["max_stance_slip_mm"] < 0.01, d
+    assert d["max_coxa_detach_mm"] < 0.1, d
+    assert d["max_knee_angle_deg"] <= 155.0, d
+    assert d["min_inter_leg_gap_mm"] >= 40.0, d
+    assert d["min_adj_dz_mm"] >= 20.0, d
+    assert d["min_planted_legs"] >= 3, d
+    assert d["loop_seam_deg"] < 0.01, d
+    assert d["ik_gates"]["passed"] is True, d["ik_gates"]
+    assert d["ik_gates"]["gates_passed"] == 6, d["ik_gates"]
 
     # Verify each of the 6 gates fires GateArachnidMocap cleanly when violated
     for key, bad_val, expected_gate in (
@@ -371,6 +370,9 @@ def test_cli_arachnid_inspect_and_verify(tmp_path: Path, capsys) -> None:
     out_bad = capsys.readouterr().out
     assert rc_bad == 2
     assert "ARACHNID_HALT " in out_bad
+    halt_bad = json.loads(out_bad.split("ARACHNID_HALT ", 1)[1])
+    assert halt_bad["evidence"]["clause"] == "arachnid_pmbank_magic", halt_bad
+    assert "magic" in halt_bad["message"].lower(), halt_bad
 
     # Real subprocess check
     proc = subprocess.run(
@@ -380,6 +382,7 @@ def test_cli_arachnid_inspect_and_verify(tmp_path: Path, capsys) -> None:
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
     assert proc.returncode == 0, proc.stderr
     assert load_ok_payload(proc.stdout, "ARACHNID_OK")["byte_len"] == 1052

@@ -129,6 +129,7 @@ def test_gate_b_cli_emits_six_key_halt_on_exit_2_without_traceback(tmp_path):
          "--batchprobe", str(tmp_path / "missing_batch"),
          "--out", str(tmp_path / "gate_b.json")],
         capture_output=True, text=True, env=env, cwd=repo,
+        timeout=120,
     )
     assert proc.returncode == 2, proc.stdout + proc.stderr
     assert "Traceback" not in proc.stderr

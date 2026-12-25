@@ -545,6 +545,7 @@ def test_measure_shot_upfront_checks_intrinsics_halt_decoy_clause_and_full_diges
         text=True,
         cwd=REPO,
         env=dict(os.environ, PYTHONPATH=TOOLS),
+        timeout=120,
     )
     assert proc.returncode == 2
     halt_lines = [
@@ -620,6 +621,7 @@ def test_armature_index_help_and_halt_when_record_index_unavailable(tmp_path):
         text=True,
         cwd=REPO,
         env=env,
+        timeout=120,
     )
     assert help_proc.returncode == 0, help_proc.stdout + help_proc.stderr
     assert "ARMATURE_INDEX_DB" in help_proc.stdout
@@ -634,6 +636,7 @@ def test_armature_index_help_and_halt_when_record_index_unavailable(tmp_path):
         text=True,
         cwd=REPO,
         env=env,
+        timeout=120,
     )
     assert halt_proc.returncode == 2, halt_proc.stdout + halt_proc.stderr
     assert "Traceback" not in halt_proc.stderr
@@ -740,6 +743,10 @@ def test_cli_halt_epilog_hosted_tier_halt_allow_validation_and_flag_prose(
         ["spec", "--help"],
         ["donor", "--help"],
         ["check", "--help"],
+        ["review", "--help"],
+        ["wan22", "--help"],
+        ["multimorph-mocap", "--help"],
+        ["arachnid", "--help"],
     ):
         with pytest.raises(SystemExit) as h_exc:
             cli.main(argv)

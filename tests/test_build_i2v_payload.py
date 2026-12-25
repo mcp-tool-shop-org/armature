@@ -52,10 +52,13 @@ def _authored_start_frame(tmp_path, name="start.png", size=(832, 480)):
 
 
 def _resolved_start_frame(size=(B.WIDTH, B.HEIGHT)):
+    import atexit
+    import shutil
     import tempfile
 
     if size not in _RESOLVED:
         d = tempfile.mkdtemp()
+        atexit.register(shutil.rmtree, d, ignore_errors=True)
         _RESOLVED[size] = B.resolve_start_frame(
             _authored_start_frame(d, f"start_{size[0]}x{size[1]}.png", size))
     return _RESOLVED[size]

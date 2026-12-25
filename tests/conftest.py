@@ -24,9 +24,11 @@ Suite selection (wave 34, F-19d81931; wave 37, F-4b60724b) — registered in
 `pytest_collection_modifyitems`:
 
 - `-m paid` / `-m "not blender"` / `-m sheet` / `-m measure` / `-m amend` /
-  `-m control_sequence` / `-m fast` / `-m full`
+  `-m control_sequence` / `-m subprocess` / `-m slow` / `-m real_asset` /
+  `-m fast` / `-m full`
 - `--suite-family=<name>` — second axis that keeps only items carrying that marker
-- `--suite-speed=fast` — census/pure unit tests (excludes blender + paid); short local loop
+- `--suite-speed=fast` — fast hermetic unit tests (excludes blender, paid, amend,
+  subprocess, slow, and real_asset); short local pre-commit loop
 - `--suite-speed=full` — entire suite (default when the option is omitted)
 
 pytest-xdist (parallel workers) is OUT-OF-DOMAIN for this task — ci-packaging owns the
@@ -45,6 +47,8 @@ Operator levers (defaults are this rig's paths; set them on any other machine):
   `<repo>/../facet/docs/experiments/E33-twin-prompts-r3.json`
 - `ARMATURE_E09_PROVENANCE` — path to the E09 previz `render_provenance.json` fixture read
   by `test_pinned_camera.py`; default `outputs/E09/b2-a3-render-lifted/render_provenance.json`
+- `ARMATURE_WARDEN_GLB` — optional path to a banked hero multi-clip GLB read by
+  `test_collision_aware_glb.py`; unset skips only the optional banked extra tests
 
 Skip families, one sentence each:
 
@@ -64,6 +68,7 @@ Skip families, one sentence each:
 """
 
 import copy
+import functools
 import importlib.util
 import json
 import os
@@ -112,6 +117,7 @@ SKIP_LEVER_VOCABULARY = (
     "ARMATURE_RECORD_INDEX",
     "ARMATURE_TWIN_PROMPT_JSON",
     "ARMATURE_E09_PROVENANCE",
+    "ARMATURE_WARDEN_GLB",
     "imageio-ffmpeg",
     "bash",
     "node",
@@ -798,9 +804,16 @@ SUITE_MARKERS = (
     ("sheet", "sheet composers and sheet argv SUCCESS fixtures"),
     ("measure", "measure_* clip/floor/lift/tracking diagnostics"),
     ("amend", "wave amend pins (test_amend_* / test_instruments_*amend_*)"),
-    ("fast", "census/pure unit tests — excludes blender and paid (wave 37 F-4b60724b)"),
-    ("full", "full suite including blender, paid, and subprocess instruments"),
+    ("subprocess", "modules that spawn subprocesses (excluded from --suite-speed=fast)"),
+    ("slow", "heavy integration or optional large-asset stress tests (excluded from fast)"),
+    ("real_asset", "optional local real-asset tests gated by ARMATURE_WARDEN_GLB etc. (excluded from fast)"),
+    ("fast", "fast hermetic unit tests — excludes blender, paid, amend, subprocess, slow, real_asset"),
+    ("full", "full suite including blender, paid, amend, subprocess, and real-asset stress tests"),
 )
+
+
+_ITEM_SLOW_MARKERS = frozenset({"slow", "real_asset"})
+_FAST_EXCLUDED_MODULE_MARKERS = frozenset({"blender", "paid", "amend", "subprocess"})
 
 
 def pytest_configure(config):
@@ -815,12 +828,13 @@ def pytest_addoption(parser):
              f"(one of: {', '.join(n for n, _ in SUITE_MARKERS)})")
     parser.addoption(
         "--suite-speed", action="store", default=None, choices=("fast", "full"),
-        help="fast = census/pure (no blender/paid); full = entire suite "
-             "(wave 37 F-4b60724b; xdist install is ci-packaging's)")
+        help="fast = hermetic unit tests (no blender/paid/amend/subprocess/slow/real_asset); "
+             "full = entire suite (wave 14 F-cf556053 / F-5b04c627)")
 
 
+@functools.lru_cache(maxsize=None)
 def _module_marker_names(path):
-    """Suite markers derived from a collected module's path/name — never typed per test."""
+    """Suite markers derived from a collected module's path/name — cached per module path."""
     base = os.path.basename(path)
     stem = base[:-3] if base.endswith(".py") else base
     marks = set()
@@ -831,6 +845,7 @@ def _module_marker_names(path):
         marks.add("amend")
     if (stem.startswith("test_build_") or stem.startswith("test_fetch_")
             or stem.startswith("test_gate_saved") or stem.startswith("test_gate_b")
+            or (stem.startswith("test_amend_") and stem.endswith("_builders"))
             or stem in ("test_assembly", "test_cascade", "test_r2v_payload",
                         "test_canon_spend", "test_route_gates", "test_paid_argv_smoke",
                         "test_api_fixture_bank", "test_encode_control",
@@ -858,21 +873,26 @@ def _module_marker_names(path):
     if stem in ("test_encode_control", "test_invert_frames", "test_pack_pose_pack",
                 "test_extract_clip_frames", "test_instrument_argv_smoke"):
         marks.add("control_sequence")
-    # Source scan: a module that skipifs on ARMATURE_BLENDER / BLENDER is blender-family
-    # even when its name does not say so.
+    # Cached single source scan per module path: detect Blender-only and subprocess-heavy
+    # modules once per file rather than once per collected test item.
     if os.path.isfile(path):
         try:
             with open(path, encoding="utf-8") as _fh:
-                text = _fh.read(8000)
+                text = _fh.read()
         except OSError:
             text = ""
         if "ARMATURE_BLENDER" in text or "blender_stub" in text:
             marks.add("blender")
-    # Wave 37 F-4b60724b: every item is `full`; `fast` is the non-blender/non-paid partition.
+        if "import subprocess" in text or "subprocess." in text:
+            marks.add("subprocess")
+    # Every item is `full`; `fast` keeps fast hermetic unit modules (excluding blender,
+    # paid, amend, and subprocess-spawning regression sweeps). Item-level `slow` /
+    # `real_asset` markers opt individual tests out of `fast` below so synthetic unit
+    # tests in modules like `test_collision_aware_glb` remain in `fast`.
     marks.add("full")
-    if "blender" not in marks and "paid" not in marks:
+    if not (marks & _FAST_EXCLUDED_MODULE_MARKERS):
         marks.add("fast")
-    return marks
+    return frozenset(marks)
 
 
 def pytest_collection_modifyitems(config, items):
@@ -881,7 +901,11 @@ def pytest_collection_modifyitems(config, items):
     kept = []
     for item in items:
         path = str(getattr(item, "fspath", "") or getattr(item, "path", ""))
+        existing = {m.name for m in item.iter_markers()}
+        item_is_slow = bool(existing & _ITEM_SLOW_MARKERS)
         for name in _module_marker_names(path):
+            if name == "fast" and item_is_slow:
+                continue
             item.add_marker(getattr(pytest.mark, name))
         names = {m.name for m in item.iter_markers()}
         if family and family not in names:

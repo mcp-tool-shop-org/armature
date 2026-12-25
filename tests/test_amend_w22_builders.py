@@ -40,7 +40,7 @@ def _sub(tool, args, sentinel):
     """Drive a tool's own `__main__` in a subprocess and READ its printed halt record."""
     proc = subprocess.run(
         [sys.executable, os.path.join(TOOLS, tool), *args],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO, timeout=120)
     halts = [ln for ln in proc.stdout.splitlines() if ln.startswith(sentinel + " ")]
     oks = [ln for ln in proc.stdout.splitlines()
            if ln.startswith(sentinel.replace("_HALT", "_OK") + " ")]
@@ -154,7 +154,7 @@ def test_the_halt_line_reads_the_unreadable_node_clause(tmp_path):
     argv = _assembly_cli(tmp_path, api=_api_missing_inputs())
     proc = subprocess.run([sys.executable, os.path.join(TOOLS, "gate_saved_graph.py"),
                            *argv], capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", cwd=REPO)
+                          errors="replace", cwd=REPO, timeout=120)
     line = [ln for ln in proc.stdout.splitlines()
             if ln.startswith("SAVED_ADMISSION_HALT ")]
     assert line, proc.stdout + proc.stderr
@@ -413,7 +413,7 @@ def test_the_halt_line_reads_the_gate_OUT_clause(tmp_path):
     proc = subprocess.run(
         [sys.executable, os.path.join(TOOLS, "gate_saved_graph.py"),
          *_assembly_cli(tmp_path, out=isadir)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO, timeout=120)
     line = [ln for ln in proc.stdout.splitlines()
             if ln.startswith("SAVED_ADMISSION_HALT ")]
     assert line, proc.stdout + proc.stderr
@@ -633,7 +633,7 @@ def test_the_frame_source_reaches_the_subprocess_line_too(tmp_path):
     proc = subprocess.run(
         [sys.executable, os.path.join(TOOLS, "gate_saved_graph.py"),
          *_latent_cli(tmp_path)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO, timeout=120)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     from conftest import load_ok_payload
     printed = load_ok_payload(proc.stdout)

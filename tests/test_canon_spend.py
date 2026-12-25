@@ -13,7 +13,7 @@ import sys
 import pytest
 
 from armature_core import canon as C
-from armature_core.errors import GateCanon
+from armature_core.errors import ArmatureError, GateCanon
 
 from conftest import load_ok_payload, upload_record
 from test_canon import COVERED, FIXTURES, TEST_CENSUS
@@ -154,7 +154,7 @@ def test_a_canon_refusal_exits_2_with_exactly_one_CANON_GATE_HALT_line(tmp_path)
          "spend", "--subject", "PROBE",
          "--prompt", "a wire figure in an empty studio, even lighting",
          "--out", str(tmp_path / "cli-spend-sub")],
-        capture_output=True, text=True, env=env, cwd=repo)
+        capture_output=True, text=True, env=env, cwd=repo, timeout=120)
     assert proc.returncode == 2, proc.stdout + proc.stderr
     halts = [ln for ln in proc.stdout.splitlines() if ln.startswith("CANON_GATE_HALT ")]
     assert len(halts) == 1, proc.stdout
@@ -713,7 +713,7 @@ def _capture_parser(mod):
     try:
         try:
             mod.main([])
-        except BaseException:
+        except (SystemExit, ArmatureError):
             # argparse's SystemExit on a missing required flag, or the gate itself on a
             # builder with no required flags. Either way the parser has been built.
             pass

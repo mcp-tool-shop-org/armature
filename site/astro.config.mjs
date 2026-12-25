@@ -20,6 +20,9 @@ export default defineConfig({
         alt: '',
       },
       description: 'You block the shot. The model shoots it. — the handbook.',
+      editLink: {
+        baseUrl: 'https://github.com/mcp-tool-shop-org/armature/edit/main/site/',
+      },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/mcp-tool-shop-org/armature' },
       ],
@@ -71,7 +74,7 @@ export default defineConfig({
           tag: 'meta',
           attrs: {
             property: 'og:image:alt',
-            content: 'armature — Image-to-video, with a GLB instead of an image. The model shoots it.',
+            content: 'armature — Image-to-video with a GLB instead of an image. You block the shot. The model shoots it.',
           },
         },
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
@@ -80,9 +83,11 @@ export default defineConfig({
           tag: 'meta',
           attrs: {
             name: 'twitter:image:alt',
-            content: 'armature — Image-to-video, with a GLB instead of an image. The model shoots it.',
+            content: 'armature — Image-to-video with a GLB instead of an image. You block the shot. The model shoots it.',
           },
         },
+        { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#09090b' } },
+        { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#fafafa' } },
         { tag: 'link', attrs: { rel: 'sitemap', href: `${basePrefix}sitemap-index.xml` } },
         { tag: 'link', attrs: { rel: 'icon', href: `${basePrefix}favicon.ico`, sizes: '16x16 32x32 48x48 64x64' } },
         { tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '32x32', href: `${basePrefix}favicon-32.png` } },

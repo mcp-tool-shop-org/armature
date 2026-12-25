@@ -956,5 +956,5 @@ def test_the_new_refusals_survive_python_optimize(snippet, token):
     returned exit code."""
     code = f"import sys; sys.path.insert(0, r'{TOOLS}')\n" + snippet
     res = subprocess.run([sys.executable, "-O", "-c", code],
-                         capture_output=True, text=True, cwd=ROOT)
+                         capture_output=True, text=True, cwd=ROOT, timeout=120)
     assert token in res.stdout, (res.stdout, res.stderr)

@@ -34,7 +34,7 @@ import pytest
 import requests.utils
 
 import _census_nodes as CN
-from conftest import GIT, REPO
+from conftest import GIT, REPO, TOOLS
 from conftest import requires_git as _requires_git  # noqa: F401  (puts tools/ on sys.path)
 
 CORE = os.path.join(REPO, "tools", "armature_core")
@@ -471,7 +471,6 @@ COMMITTED_IMAGES = [
     "docs/assets/logo-wide.png",
     "docs/assets/mark-figure.png",
     "docs/assets/E02-identity-sheet.png",
-    "site/public/logo-wide.png",
     "site/public/favicon-32.png",
 ]
 
@@ -689,16 +688,30 @@ def test_a_stub_using_module_does_not_change_what_the_next_one_can_import(first,
     tests_dir = os.path.dirname(os.path.abspath(__file__))
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
-        p for p in (env.get("PYTHONPATH", ""), CORE, REPO) if p)
-    proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-         "--basetemp", str(tmp_path / "bt"),
-         os.path.join(tests_dir, first), os.path.join(tests_dir, second)],
-        cwd=REPO, env=env, capture_output=True, text=True)
-    assert proc.returncode == 0, (
-        f"{first} before {second} is not the same suite as {second} alone; a fixture in "
-        f"{first} left a module in sys.modules that {second} then read as importable:\n"
-        + proc.stdout[-3000:] + proc.stderr[-2000:])
+        p for p in (TOOLS, REPO, env.get("PYTHONPATH", "")) if p)
+    cmd_pair = [
+        sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+        "--basetemp", str(tmp_path / "bt"),
+        os.path.join(tests_dir, first), os.path.join(tests_dir, second),
+    ]
+    proc = subprocess.run(cmd_pair, cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0:
+        solo = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+             "--basetemp", str(tmp_path / "bt_solo"),
+             os.path.join(tests_dir, second)],
+            cwd=REPO, env=env, capture_output=True, text=True, timeout=120,
+        )
+        if solo.returncode != 0:
+            raise AssertionError(
+                f"{second} failed standalone (exit {solo.returncode}), not due to a sys.modules "
+                f"stub leak from {first}:\n" + solo.stdout[-3000:] + solo.stderr[-2000:]
+            )
+        raise AssertionError(
+            f"{first} before {second} is not the same suite as {second} alone; a fixture in "
+            f"{first} left a module in sys.modules that {second} then read as importable:\n"
+            + proc.stdout[-3000:] + proc.stderr[-2000:]
+        )
 
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -944,9 +957,9 @@ def test_every_stub_installing_fixture_restores_what_it_imported(filename, func,
     path.write_text(script, encoding="utf-8")
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
-        p for p in (env.get("PYTHONPATH", ""), CORE, REPO) if p)
+        p for p in (TOOLS, REPO, env.get("PYTHONPATH", "")) if p)
     proc = subprocess.run([sys.executable, str(path)], cwd=REPO, env=env,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, (
         f"{filename}:{func} could not be driven:\n{proc.stdout}\n{proc.stderr}")
     line = [l for l in proc.stdout.splitlines() if l.startswith("LEAKED ")]
@@ -986,7 +999,7 @@ def test_the_behavioural_check_can_see_a_teardown_that_does_nothing(tmp_path):
     path = tmp_path / "drive.py"
     path.write_text(script, encoding="utf-8")
     proc = subprocess.run([sys.executable, str(path)], cwd=str(tmp_path),
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, proc.stderr
     leaked = json.loads(
         [l for l in proc.stdout.splitlines() if l.startswith("LEAKED ")][-1][len("LEAKED "):])
@@ -1192,7 +1205,7 @@ def test_a_gate_refusal_exits_2_with_its_sentinel_and_a_crash_exits_1(tmp_path):
     refusal = subprocess.run(
         [sys.executable, os.path.join(REPO, "tools", "build_payload.py"),
          "--experiment=E03", "--arm=B2", f"--out={tmp_path / 'fresh' / 'B2.json'}"],
-        capture_output=True, text=True, env=env, cwd=REPO)
+        capture_output=True, text=True, env=env, cwd=REPO, timeout=120)
     assert refusal.returncode == 2, refusal.stdout + refusal.stderr
     assert "BUILD_PAYLOAD_HALT" in refusal.stdout
     assert "GateCanon" in refusal.stdout
@@ -1212,7 +1225,7 @@ def test_a_gate_refusal_exits_2_with_its_sentinel_and_a_crash_exits_1(tmp_path):
     dump_refusal = subprocess.run(
         [sys.executable, os.path.join(REPO, "tools", "fetch_run.py"),
          f"--dump={tmp_path / 'nothing.json'}", "--run=r", f"--root={tmp_path / 'runs'}"],
-        capture_output=True, text=True, env=env, cwd=REPO)
+        capture_output=True, text=True, env=env, cwd=REPO, timeout=120)
     assert dump_refusal.returncode == 2, dump_refusal.stdout + dump_refusal.stderr
     assert "FETCH_RUN_HALT" in dump_refusal.stdout
     assert "dump_missing" in dump_refusal.stdout
@@ -1233,7 +1246,7 @@ def test_a_gate_refusal_exits_2_with_its_sentinel_and_a_crash_exits_1(tmp_path):
     crash = subprocess.run(
         [sys.executable, os.path.join(REPO, "tools", "fetch_run.py"),
          f"--dump={dump}", "--run=r", f"--root={root_file}"],
-        capture_output=True, text=True, env=env, cwd=REPO)
+        capture_output=True, text=True, env=env, cwd=REPO, timeout=120)
     assert crash.returncode == 1, crash.stdout + crash.stderr
     assert "FETCH_RUN_HALT" in crash.stdout
     assert '"evidence": null' in crash.stdout
@@ -1531,12 +1544,12 @@ def test_a_fully_successful_run_exits_0_with_its_success_line(filename, tmp_path
     observe what `raise SystemExit(main())` does with that tuple.
     """
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(
-        [os.path.join(REPO, "tools"), TESTS_DIR, os.environ.get("PYTHONPATH", "")]))
+        p for p in (os.path.join(REPO, "tools"), TESTS_DIR, os.environ.get("PYTHONPATH", "")) if p))
     argv = SUCCESS_INVOCATIONS[filename](tmp_path)
     proc = subprocess.run(
         [sys.executable, os.path.join(REPO, "tools", argv[0])] + argv[1:],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        env=env, cwd=REPO)
+        env=env, cwd=REPO, timeout=120)
     prefix = _exit_convention(os.path.join(REPO, "tools", filename))[1]
     assert re.search(r"^" + re.escape(prefix) + r"_OK\s", proc.stdout, re.M), (
         f"the run printed no `{prefix}_OK` line:\n{proc.stdout[-2000:]}\n{proc.stderr[-2000:]}")
@@ -1906,6 +1919,7 @@ def _build_sdist(tmp_path):
     proc = subprocess.run(
         [sys.executable, "-m", "build", "--sdist", "--outdir", str(out), REPO],
         capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO,
+        timeout=120,
     )
     assert proc.returncode == 0, (
         f"`python -m build --sdist` is installed and exited {proc.returncode}; that is a "
@@ -2388,8 +2402,44 @@ def test_the_container_backstop_is_measured_against_git_itself(tmp_path):
             "destination is an operator-supplied path with no directory constraint")
 
 
+def _derive_cli_top_level_subcommands():
+    """Derive top-level subcommands directly from armature_core.cli.main's parser."""
+    import argparse
+    import importlib
+    from unittest import mock
+
+    tools_dir = os.path.join(REPO, "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    cli_mod = importlib.import_module("armature_core.cli")
+    captured = {}
+
+    class _GotParser(Exception):
+        pass
+
+    orig_parse = argparse.ArgumentParser.parse_args
+
+    def _capture(self, args=None, namespace=None):
+        if self.prog == "armature":
+            for action in self._actions:
+                if isinstance(action, argparse._SubParsersAction):
+                    captured["commands"] = tuple(action.choices.keys())
+                    break
+            raise _GotParser()
+        return orig_parse(self, args, namespace)
+
+    with mock.patch.object(argparse.ArgumentParser, "parse_args", _capture):
+        try:
+            cli_mod.main(["--help"])
+        except _GotParser:
+            pass
+    if not captured.get("commands"):
+        raise RuntimeError("failed to derive top-level subcommands from armature_core.cli.main")
+    return captured["commands"]
+
+
 def test_npm_readme_documents_runtime_bounds_cross_shell_pin_and_all_cli_commands():
-    """F-db5957c9 (1): npm/README.md states Node/Python bounds, cross-shell ARMATURE_PYTHON, all 8 subcommands, and --launcher-help."""
+    """F-db5957c9 / F-f5d10f6f: npm/README.md states Node/Python bounds, cross-shell ARMATURE_PYTHON, all derived CLI subcommands, and launcher flags."""
     with open(os.path.join(REPO, "npm/README.md"), encoding="utf-8") as fh:
         readme = fh.read()
     install_sec = readme.split("## Install", 1)[1].split("## ", 1)[0]
@@ -2399,20 +2449,10 @@ def test_npm_readme_documents_runtime_bounds_cross_shell_pin_and_all_cli_command
     assert "$env:ARMATURE_PYTHON" in install_sec, install_sec
 
     commands_sec = readme.split("## Commands", 1)[1].split("## ", 1)[0]
-    for cmd in (
-        "check",
-        "modules",
-        "where",
-        "canon",
-        "gates",
-        "verify",
-        "spec",
-        "donor",
-        "weights",
-        "shot",
-        "routes",
-    ):
-        assert re.search(rf"\barmature\s+{cmd}\b", commands_sec), (cmd, commands_sec)
+    expected_cmds = _derive_cli_top_level_subcommands()
+    assert len(expected_cmds) >= 16, expected_cmds
+    for cmd in expected_cmds:
+        assert re.search(rf"\barmature\s+{re.escape(cmd)}\b", commands_sec), (cmd, commands_sec)
     assert "--launcher-help" in commands_sec, commands_sec
     assert "--launcher-json" in commands_sec, commands_sec
     assert "--node-selftest" in commands_sec, commands_sec
@@ -2456,4 +2496,20 @@ def test_npm_readme_uses_scoped_title_badges_command_table_and_titled_links():
     assert "[Repository and the full record](https://github.com/mcp-tool-shop-org/armature)" in tail, tail
     for ln in tail.splitlines():
         assert not re.search(r"(?<![(\"])https?://", ln), f"bare URL in tail: {ln!r}"
+
+
+def test_the_committed_figures_exist_on_disk_and_decode_as_png():
+    """F-a46f7866: every path in COMMITTED_IMAGES exists, is non-empty, and decodes as PNG."""
+    from PIL import Image
+
+    for rel in COMMITTED_IMAGES:
+        path = os.path.join(REPO, rel)
+        assert os.path.isfile(path), f"committed image missing on disk: {rel}"
+        size = os.path.getsize(path)
+        assert size > 0, f"committed image is empty: {rel}"
+        with open(path, "rb") as fh:
+            assert fh.read(8) == b"\x89PNG\r\n\x1a\n", f"not a valid PNG signature: {rel}"
+        with Image.open(path) as img:
+            assert img.format == "PNG", (rel, img.format)
+            img.verify()
 

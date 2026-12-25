@@ -1,18 +1,18 @@
 # armature: how it works
 
-Mapped at 2026-12-24 from commit 2e2a590 by Atlas 1.29.0.
+Mapped at 2026-12-25 from commit 8a1bd2d by Atlas 1.29.0.
 
 ## What this is
 
-9 parts, mostly Python (387 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
+9 parts, mostly Python (395 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-23 (e42c360)
+## What changed since 2026-12-25 (d26bdb4)
 
-Nothing structural changed since 2026-12-23; 2 files added and 27 changed content.
+Nothing structural changed since 2026-12-25; 18 files changed content.
 
 ## What comes in
 
-1. **ci.** On a pull request touching 52 paths; on a push touching 52 paths; or by hand. Runs npm/bin/armature.mjs, tests/, tools/armature_core/cli.py and 3 more; checks tools/.
+1. **ci.** On a pull request touching 55 paths; on a push touching 55 paths; or by hand. Runs npm/bin/armature.mjs, tests/, tools/armature_core/cli.py and 3 more; checks tools/.
 2. **release.** When a release is published; or by hand. Runs tools/armature_core/cli.py and tests/; checks tools/.
 3. **pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`37 21 * * 1`), Monday at 21:37 UTC; or by hand. Runs no file this map can see.
@@ -61,12 +61,12 @@ ci writes nothing this map can see.
 ## What tends to change together
 
 - **tools/author_walk.py** and **tools/lift_solve.py** changed together in 16 of 20 commits, inside the tools part.
-- **tools/make_binding_sheet.py** and **tools/make_parts_sheet.py** changed together in 16 of 20 commits, inside the tools part.
 - **tools/build_camera_i2v_payload.py** and **tools/build_i2v_payload.py** changed together in 22 of 28 commits, inside the tools part.
+- **tools/make_binding_sheet.py** and **tools/make_parts_sheet.py** changed together in 16 of 21 commits, inside the tools part.
 - **tools/preview_walk.py** and **tools/render_performer.py** changed together in 16 of 22 commits, inside the tools part.
 - **tools/rig_bake.py** and **tools/rig_repair.py** changed together in 13 of 19 commits, inside the tools part.
 
-Window: 180 days; a pair counts from 10 shared commits, since 103 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do.
+Window: 180 days; a pair counts from 10 shared commits, since 105 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do.
 
 ## What no test touches
 
@@ -103,9 +103,9 @@ Beside the path, tools/armature_core/cli.py also calls tools/armature_core/parts
 ## What this map cannot see
 
 - 44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.
-- 114 writes and 62 reads use paths built at run time and are not named here.
+- 114 writes and 63 reads use paths built at run time and are not named here.
 - 1 write goes to places this repository does not track, so it is not listed as generated.
-- 103 writes and 187 reads go to a path their caller passes, not to this repository.
+- 103 writes and 189 reads go to a path their caller passes, not to this repository.
 - 4 writes and 2 reads go to the directory the command is run in, not to this repository.
 - 4 commands are built at run time and not followed.
 

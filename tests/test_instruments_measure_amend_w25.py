@@ -69,7 +69,7 @@ def _run(tool, argv, cwd, env=None):
     child_env = dict(os.environ, **(env or {}))
     return subprocess.run([sys.executable, os.path.join(TOOLS, tool)] + list(argv),
                           capture_output=True, text=True, cwd=str(cwd),
-                          encoding=_child_stdout_encoding(child_env), env=child_env)
+                          encoding=_child_stdout_encoding(child_env), env=child_env, timeout=120)
 
 
 def _halt(proc, prefix):

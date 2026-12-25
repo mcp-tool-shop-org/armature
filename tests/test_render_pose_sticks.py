@@ -187,6 +187,6 @@ def test_the_count_gate_survives_python_optimize(tmp_path):
     res = subprocess.run(
         [sys.executable, "-O", os.path.join(REPO, "tools", "render_pose_sticks.py"),
          f"--keypoints={kp}", f"--out={out}", "--strip=0"],
-        capture_output=True, text=True)
+        capture_output=True, text=True, timeout=120)
     assert res.returncode == 2, res.stdout + res.stderr
     assert "RENDER_STICKS_HALT " in res.stdout, res.stdout

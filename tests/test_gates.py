@@ -402,11 +402,14 @@ RECORDED_ANDON_CLASSES = [
     # family and their named andons split off as `GateFailure` subclasses (core-solvers, seam 1):
     # 32 -> 35, re-derived on the merged tree.
     "framing.PinnedCameraGate", "glb.GateAtlasUntouched", "glb.ReliftMismatch",
+    "glb_clip_scanner.GlbClipScannerError",
     "grasp.GateGrip", "landmarks.FacingGate", "lift_solve.SolveGate", "measure_weights.MeasureWeightGate",
     "mocap_quality_gate.GateMocapQuality", "multimorph_mocap.GateMultiMorphMocap",
     "parts.GatePartsAccounting",
     "parts.GatePartsDeterminism", "parts.GateRigidArrival", "resample.ResampleGate",
-    "route_gates.PairGate", "route_gates.RouteGate", "startframe.AlphaGate",
+    "route_gates.PairGate", "route_gates.RouteGate",
+    "so3_flow_and_inertializer.PmbankCodecError",
+    "startframe.AlphaGate",
     "startframe.BackdropGate", "startframe.StartFrameGate", "turnaround.TurnaroundAlphaGate",
     "turnaround.TurnaroundCropGate", "turnaround.TurnaroundGate", "walk.CadenceGate",
     "walk.GaitGate",
@@ -480,7 +483,7 @@ def test_the_andon_the_enumerator_used_to_skip_is_asked_the_class_wide_invariant
         [_sys.executable, "-c",
          "import sys; sys.path.insert(0, sys.argv[1]); "
          "import armature_core.blender_scene", TOOLS],
-        capture_output=True, text=True, encoding="utf-8", errors="replace")
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     assert proc.returncode != 0, (
         "blender_scene now imports under a plain CPython; re-derive this exclusion")
     assert "bpy" in proc.stderr, proc.stderr[-800:]
@@ -1296,8 +1299,11 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # v0.9.0 rig_audit + mocap_retarget: 871 -> 882 (+2 RigAuditError in rig_audit.py, +9 ArmatureError in mocap_retarget.py).
     # v0.10.0 Sprint 88+89 canon: 882 -> 930 (+48 across foot_head_stabilizer, mocap_quality_gate, wan22_local_driver, arachnid_mocap, review_desk).
     # v0.11.0 Sprint 90 multi-morphology mocap: 930 -> 958 (+28 GateMultiMorphMocap in multimorph_mocap).
-    assert total == 958, (
-        f"{total} family raises in armature_core; this pin asserts 958, MEASURED on merged tree. "
+    # v0.11.0 Sprint 91 + Stage A hardening: 958 -> 993 (+35 across garment_sim, glb_clip_scanner, self_collision_ik, gltf_multiclip_baker, so3_flow_and_inertializer, sprint86_pose_compiler, grasp, review_desk, wan22_local_driver).
+    # v0.11.0 Stage C defensive hardening: 993 -> 1038 (+45 across garment_sim, glb_clip_scanner, multimorph_mocap, review_desk, wan22_local_driver, cli).
+    # v0.11.0 Wave 14 feature-execute: 1038 -> 1077 (+39 across pmbank_inspect, glb_clip_scanner, so3_flow_and_inertializer, review_desk, cli).
+    assert total == 1077, (
+        f"{total} family raises in armature_core; this pin asserts 1077, MEASURED on merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 
@@ -1679,37 +1685,43 @@ def test_the_tree_wide_census_goes_red_on_a_tools_side_class_the_core_walk_canno
     must find it and report it; the core-only walk, reconstructed here, must not see it at
     all. If both saw it the comparison would be with itself.
     """
+    import shutil
+    import tempfile
+
     from armature_core.errors import ArmatureError
 
-    root = _pathlib.Path(__import__("tempfile").mkdtemp())
-    (root / "armature_core").mkdir()
-    (root / "armature_core" / "errors.py").write_text(
-        "class ArmatureError(RuntimeError):\n"
-        "    def __init__(self, message, evidence=None):\n"
-        "        super().__init__(message)\n"
-        "        self.evidence = evidence\n", encoding="utf-8")
-    (root / "make_synthetic_sheet.py").write_text(
-        "from armature_core.errors import ArmatureError\n"
-        "class ProbeNormalisingRefusal(ArmatureError):\n"
-        "    def __init__(self, message, evidence=None):\n"
-        "        super().__init__(message)\n"
-        "        self.evidence = evidence or {}\n", encoding="utf-8")
+    root = _pathlib.Path(tempfile.mkdtemp())
+    try:
+        (root / "armature_core").mkdir()
+        (root / "armature_core" / "errors.py").write_text(
+            "class ArmatureError(RuntimeError):\n"
+            "    def __init__(self, message, evidence=None):\n"
+            "        super().__init__(message)\n"
+            "        self.evidence = evidence\n", encoding="utf-8")
+        (root / "make_synthetic_sheet.py").write_text(
+            "from armature_core.errors import ArmatureError\n"
+            "class ProbeNormalisingRefusal(ArmatureError):\n"
+            "    def __init__(self, message, evidence=None):\n"
+            "        super().__init__(message)\n"
+            "        self.evidence = evidence or {}\n", encoding="utf-8")
 
-    defined = _family_classes_defined_under(root)
-    assert "make_synthetic_sheet.py" in defined, sorted(defined)
-    live, failed = _live_family_classes(root)
-    assert failed == {}, failed
-    cls = live["make_synthetic_sheet.py::ProbeNormalisingRefusal"]
-    assert cls("m").evidence == {}, "the probe class does not carry the defect"
-    assert "__init__" in vars(cls)
+        defined = _family_classes_defined_under(root)
+        assert "make_synthetic_sheet.py" in defined, sorted(defined)
+        live, failed = _live_family_classes(root)
+        assert failed == {}, failed
+        cls = live["make_synthetic_sheet.py::ProbeNormalisingRefusal"]
+        assert cls("m").evidence == {}, "the probe class does not carry the defect"
+        assert "__init__" in vars(cls)
 
-    # the CORE-ONLY walk, reconstructed: it globs one directory and cannot reach a tool.
-    core_only = sorted(p.name for p in (root / "armature_core").glob("*.py"))
-    assert core_only == ["errors.py"], core_only
-    assert not any(p.name == "make_synthetic_sheet.py"
-                   for p in (root / "armature_core").glob("*.py"))
-    # and the real base is the honest one, or the probe proves nothing about normalising
-    assert ArmatureError("m").evidence is None
+        # the CORE-ONLY walk, reconstructed: it globs one directory and cannot reach a tool.
+        core_only = sorted(p.name for p in (root / "armature_core").glob("*.py"))
+        assert core_only == ["errors.py"], core_only
+        assert not any(p.name == "make_synthetic_sheet.py"
+                       for p in (root / "armature_core").glob("*.py"))
+        # and the real base is the honest one, or the probe proves nothing about normalising
+        assert ArmatureError("m").evidence is None
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def test_the_evidence_a_family_class_stores_is_the_object_the_halt_line_reads():
@@ -2198,15 +2210,17 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
     # v0.10.0 Sprint 88+89 canon adds 5 core modules & 5 family classes
     # (FootHeadStabilizerError, GateMocapQuality, Wan22DriverError, GateArachnidMocap, ReviewDeskError).
     # v0.11.0 Sprint 90 multi-morphology mocap adds 1 core module & 1 family class (GateMultiMorphMocap).
+    # v0.11.0 Sprint 91 + Stage A hardening adds 5 core family classes across 5 core modules
+    # (GarmentSimError, GlbClipScannerError, MulticlipBakerError, PmbankCodecError, PoseCompilerError).
     assert measured == {
-        "names": 166,
-        "definitions": 173,
-        "modules": 102,
+        "names": 171,
+        "definitions": 178,
+        "modules": 107,
         "defined_more_than_once": {
             "ConventionError": 2, "DetectionGate": 2, "PayloadError": 5, "RenderGate": 2,
         },
-        "core_only_definitions": 74,
-        "core_only_modules": 33,
+        "core_only_definitions": 79,
+        "core_only_modules": 38,
     }, measured
     # WAVE-35 MERGE pin-fix: MEASURED on the merged tree (definitions minus core-only).
     assert measured["definitions"] - measured["core_only_definitions"] == 99

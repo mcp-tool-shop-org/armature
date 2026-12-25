@@ -9,6 +9,7 @@ clone and run — not a service, not a daemon. Every instrument is invoked as
 `python tools/<name>.py` (or `blender -b -P tools/<name>.py -- …`) against paths the
 operator types. The measured pieces also install: `armature_core` ships as
 `armature-studio` on PyPI and `@mcptoolshop/armature-studio` on npm (latest **0.11.0**).
+*(Manifest target `v0.11.0`, pending tag cut; latest cut and published git tag is `v0.10.0`.)*
 *The prior sentence read "not a published package"; that expired on 2026-08-15.*
 
 Generation itself runs on Comfy Cloud and is submitted only when the operator invokes it
@@ -26,15 +27,17 @@ exactly what they do.
 | `main` | Yes — the record is the product; `main` is the only supported state |
 
 `main` carries the current state of every instrument and the evidence behind it. There is
-no backport policy and no SLA; tagged releases exist (`v0.11.0` is current — see
-[CHANGELOG.md](CHANGELOG.md)) and `main` remains the only supported state.
+no backport policy and no SLA; tagged releases exist (`v0.11.0` is current in manifests,
+pending tag cut; `v0.10.0` is the latest cut git tag — see [CHANGELOG.md](CHANGELOG.md)) and
+`main` remains the only supported state.
 
 **Published packages.** `armature-studio` (PyPI) and `@mcptoolshop/armature-studio` (npm)
 are built and published by GitHub Actions from a tagged release, authenticated by **OIDC
 Trusted Publishing**: no long-lived registry token exists in this repository, in its secrets,
 or on any developer machine. npm provenance is attested only when the repository is public
 (`release.yml` branches on `github.event.repository.private`; this repository is public, so
-v0.11.0 carries provenance). A release is gated on the suite passing — including under `-O`,
+v0.11.0 carries provenance once tagged and published; `v0.10.0` is the latest published
+tag). A release is gated on the suite passing — including under `-O`,
 where a check written as `assert` would vanish — on the classifier gate (the Trove rows the
 artifact actually carries), and on the git tag, `pyproject.toml` and `npm/package.json`
 agreeing on the version.
@@ -60,7 +63,8 @@ Include:
 
 ## Threat model — measured, not asserted
 
-Every claim below was checked against the tree rather than assumed, on 2026-08-13. The
+Every claim below was checked against the tree rather than assumed (originally 2026-08-13;
+network-import claims re-verified 2026-12-25). The
 commands are given where a reader would want to re-run them.
 
 ### Data touched
@@ -91,7 +95,7 @@ commands are given where a reader would want to re-run them.
 
 ### Network egress
 
-**Zero third-party networking libraries (`requests`, `aiohttp`, `httpx`) are imported anywhere in `tools/`** — cloud-route egress runs strictly via native `curl` (`curl.exe` on Windows, `curl` on POSIX) over HTTPS when explicitly invoked by the operator. Two opt-in local studio modules (`tools/armature_core/review_desk.py` and `tools/armature_core/wan22_local_driver.py`) use Python stdlib HTTP bound to `127.0.0.1` by default when explicitly invoked.
+**Zero third-party networking libraries (`requests`, `aiohttp`, `httpx`) are imported anywhere in `tools/`** (`tests/test_packaging.py:34` carries one metadata-only exception, `import requests.utils` for `NETRC_FILES`, with zero network calls — matching `GOVERNANCE.md`) — cloud-route egress runs strictly via native `curl` (`curl.exe` on Windows, `curl` on POSIX) over HTTPS when explicitly invoked by the operator. Two opt-in local studio modules use Python stdlib HTTP bound to `127.0.0.1` by default when explicitly invoked: `tools/armature_core/review_desk.py` (`http.server` / `http` / `urllib.parse`, localhost review server) and `tools/armature_core/wan22_local_driver.py` (`urllib.request`, local ComfyUI HTTP client).
 
 Egress exists in exactly one shape, and it is worth naming precisely rather than claiming
 it away:
@@ -105,8 +109,9 @@ it away:
 
 `tools/build_routes_payload.py` dispatches to the builders and tools above and adds no separate
 network egress path. All four egress tools contact **only HTTPS endpoints or URLs the operator explicitly supplied**, with bounded
-connect and request timeouts (`--connect-timeout`, `--max-time`). Nothing in `armature_core` or
-the test suite makes a network call.
+connect and request timeouts (`--connect-timeout`, `--max-time`). Aside from the two opt-in
+`127.0.0.1` stdlib HTTP modules named above (`review_desk.py` and `wan22_local_driver.py`),
+nothing in `armature_core` or the test suite makes a network call.
 
 ### Other processes invoked
 
@@ -132,9 +137,9 @@ stages.
   gate raises a typed `ArmatureError` subclass carrying the measurement that fired it
   (`tools/armature_core/errors.py`), and **none of them is an `assert`** — an `assert` is
   deleted by `-O` or `PYTHONOPTIMIZE=1`, so the suite is run a second time under `-O` in CI
-  to prove the gates still raise. But an *unexpected* exception in a research script prints
-  a raw traceback, and there is no `--debug` flag gating that, because nothing here is an
-  installed command with a user-facing error contract.
+  to prove the gates still raise. Deliberate refusals use typed `ArmatureError` gates and the
+  exit `0`/`1`/`2` `<TOOL>_HALT` contract, while unexpected exceptions in research scripts
+  (and unhandled crashes) print a raw traceback with no `--debug` flag gating them.
 - **No `--allow-*` escape hatches, and that is the ruling, not an omission.** Where a tool
   performs an irreversible step, the gate lives *inside* that tool and raises — no shell
   chain separation, no skip flag. An opt-in override would be a regression against that

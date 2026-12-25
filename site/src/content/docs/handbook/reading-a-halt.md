@@ -6,7 +6,7 @@ sidebar:
 ---
 
 Every instrument under `tools/` is a script an operator runs, and the whole of what it says to that
-operator was standardized in the health run of 2026-09-03 to 09-06 and extended through v0.6.0.
+operator was standardized in the health run of 2026-09-03 to 09-06 and extended through v0.11.0.
 This page describes the contract on the rig, on a CI runner, and inside
 Blender's own interpreter; the suite holds every sentence of it as a census, so a tool that drifts
 from it fails a test by name.
@@ -41,8 +41,8 @@ keys:
 - `message` is the refusal's own prose, written for a person: what was measured (the value, the path,
   the frame, the file), which clause fired, and what to change (a flag, a file, a value).
 - `evidence.clause` is the machine-readable word a caller branches on. The clause vocabulary —
-  **1,306** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
-  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, v0.6.0, and v0.7.0–v0.8.0 `external_rig`/`creature_arc`) — is pinned by equality; an unregistered
+  **1,421** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
+  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, v0.6.0, and v0.7.0–v0.8.0 `external_rig`/`creature_arc` to 1,306, plus 12 Round-2 real-asset certification, 10 v0.9.0 `rig_audit`/`mocap_retarget`, 23 v0.10.0 Sprint 88+89 canon, 15 v0.11.0 Sprint 90 `multimorph_mocap`, 29 v0.11.0 Sprint 91 / Stage A hardening, 14 Stage C defensive-guard clauses, and 12 Wave 14 `clip-scan`/`pmbank` CLI clauses) — is pinned by equality; an unregistered
   clause fails the suite.
 - The record is strict JSON with the tool's prose left as prose; where the terminal's encoding cannot
   carry a character, that character falls back to a `\uXXXX` escape rather than the line failing to
@@ -66,7 +66,7 @@ non-empty `--out` one gate earlier and takes no flag.
 **A tool that waits** — an encode, a decode, a render, a download — prints a lowercase progress line
 to stderr before and after the wait, and per item where the work is countable:
 
-```
+```text
 stage_render frames 7/81  elapsed 12.3s  bound none
 fetch_run download 0/12  elapsed 0.0s  bound 660s -> outputs/E13/runs/A1
 ```
@@ -86,39 +86,29 @@ the path, the frame reached and the total) from an unreadable spec or asset
 
 ## `--help` and the installed CLI
 
-The installed `armature` CLI (`armature_core.cli`) exposes **16 top-level subcommands**, each
+The installed `armature` CLI (`armature_core.cli`) exposes **18 top-level subcommands**, each
 answering `--help`: `check`, `modules`, `where`, `gates`, `canon` (`resolve`, `coverage`, `check`,
 `spend`, `subjects`), `verify`, `spec` (`check`, `schema`), `donor check`, `weights` (`check`,
 `list`), `shot measure`, `routes` (`check-weight`, `profiles`, `rulings`, `attribution`), `review`
 (`--check`, `--export-md`, localhost serve), `arachnid` (`inspect`, `verify`), `mocap-gate`
-(`check`), `wan22` (`emit-graph`), and `multimorph-mocap` (`--inspect-pmbank`, `--pack-preset`,
-`--rig-glb`, `--track-video`, `--synthesize`, `--audit-glb`). Full flags, `--json` contracts, and
+(`check`), `wan22` (`emit-graph`), `multimorph-mocap` (`--inspect-pmbank`, `--pack-preset`,
+`--rig-glb`, `--track-video`, `--synthesize`, `--audit-glb`), `clip-scan` (`<glb> [--json]`),
+and `pmbank` (`inspect`, `verify`). Full flags, `--json` contracts, and
 npm launcher flags live
 on [CLI & workflow](../cli-and-workflow/).
 
-Under `tools/` (**80 scripts total**: **58** plain-CPython tools — 58/58 on `run_tool_main` — and
-**22** Blender-reaching tools comprising **21** top-level `bpy` scripts plus `stage_render.py`, which
-drives Blender lazily and also calls `run_tool_main`), all **54** argparse-based CPython instruments
-answer `python tools/<name>.py --help` with one sentence saying what it does and to whom, text on
-every flag that reaches an operator, `choices=` where a value set exists, the default named where a
-default matters, and an `--help` epilogue (`epilog=`) naming the route, gate, or refusal contract.
-On the spend and network boundary, `canon_gate` and the seven `canon_spend` payload builders sit
-beside `gate_saved_graph`, `build_submit_payload.py` (`Gate SUBMIT` / `Gate CEILING_BUDGET`, the one
-dry-run / ceiling-gated Comfy Cloud submitter), `build_uploads_payload.py` (`Gate UPLOAD`, the only
-other network writer in the repo, authoring the `--uploads` maps six builders require via `--dry-run`
-SHA-256 names or live `curl.exe` multipart upload), and `build_routes_payload.py` (`Gate ROUTES`,
-the `specs/routes.json` route catalog and dispatcher across all nine graph builders,
-`gate_saved_graph`, `fetch_run`, `build_submit_payload`, and `build_uploads_payload`). All 80 scripts under `tools/` — including the hand-parsed `--key=value` instruments (`stage_render`, `make_sheet`, `analyze_p3`, `rig_sheet_compose`, `sheet_compose`, and their Blender-side siblings) — serve `--help` / `-h` at exit 0, and each hand-parsed instrument also refuses an unknown token by name and prints its own flag set in the refusal.
-The 21 top-level `bpy` tools (and `stage_render.py` when rendering) run under `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py`
-on a top-level `bpy` script fails with `No module named 'bpy'`. The snapshot inventory is in
-[docs/tools.md](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/tools.md), generated
-from the docstrings.
+Under `tools/` (**80 scripts total**: **58** plain-CPython tools and **22** Blender-reaching tools):
+
+- **CPython tools (`58/58` on `run_tool_main`):** All **54** argparse-based CPython instruments answer `python tools/<name>.py --help` with one sentence saying what it does and to whom, text on every flag that reaches an operator, `choices=` where a value set exists, the default named where a default matters, and an `--help` epilogue (`epilog=`) naming the route, gate, or refusal contract.
+- **Spend and network boundary:** `canon_gate` and the seven `canon_spend` payload builders sit beside `gate_saved_graph`, `build_submit_payload.py` (`Gate SUBMIT` / `Gate CEILING_BUDGET`, the one dry-run / ceiling-gated Comfy Cloud submitter), `build_uploads_payload.py` (`Gate UPLOAD`, the only other network writer in the repo, authoring the `--uploads` maps six builders require via `--dry-run` SHA-256 names or live `curl.exe` multipart upload), and `build_routes_payload.py` (`Gate ROUTES`, the `specs/routes.json` route catalog and dispatcher across all nine graph builders, `gate_saved_graph`, `fetch_run`, `build_submit_payload`, and `build_uploads_payload`).
+- **Hand-parsed flags:** All 80 scripts under `tools/` — including the hand-parsed `--key=value` instruments (`stage_render`, `make_sheet`, `analyze_p3`, `rig_sheet_compose`, `sheet_compose`, and their Blender-side siblings) — serve `--help` / `-h` at exit 0, and each hand-parsed instrument also refuses an unknown token by name and prints its own flag set in the refusal.
+- **Blender `bpy` scripts (`21` top-level + `stage_render.py`):** The 21 top-level `bpy` tools (and `stage_render.py`, which drives Blender lazily and also calls `run_tool_main`) run under `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py` on a top-level `bpy` script fails with `No module named 'bpy'`. The snapshot inventory is in [docs/tools.md](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/tools.md), generated from the docstrings.
 
 ## Running the suite
 
 ```bash
 python -m pytest -q                  # from the repo root, on the repo venv — never a system Python
-python verify.py --pip-audit         # cross-platform (Linux/macOS/Windows): tests, -O leg, clean rooms, site build
+python verify.py --pip-audit         # tests, -O leg, clean rooms, site build
 pwsh -NoProfile -File .\verify.ps1   # Windows PowerShell 7.4+ equivalent
 ```
 
@@ -145,17 +135,17 @@ and `verify.ps1` (Windows PowerShell 7.4+) run the suite twice (once under `-O`,
 an optimiser flag can delete is not a gate), build and clean-room install the Python and npm packages,
 and audit and build the site:
 
-- `-Filter <expr>` passes `-k <expr>` to `pytest` in both the normal and `-O` legs and records
+- `--filter <expr>` / `-Filter <expr>` passes `-k <expr>` to `pytest` in both the normal and `-O` legs and records
   `overall: "PASS_PARTIAL"` rather than `"PASS"`.
-- `-Json` emits the verification receipt JSON object to stdout after writing
+- `--json` / `-Json` emits the verification receipt JSON object to stdout after writing
   `outputs/verify/<stamp>.json`.
-- `-PipAudit` runs the opt-in `pip-audit` advisory check at the start of the tests leg.
-- `-NoSite` / `-NoPackage` skip the site leg or packaging clean-room leg when iterating locally
+- `--pip-audit` / `-PipAudit` runs the opt-in `pip-audit` advisory check at the start of the tests leg.
+- `--no-site` / `-NoSite` and `--no-package` / `-NoPackage` skip the site leg or packaging clean-room leg when iterating locally
   (not a full verify).
 
-The live suite runs **8,615 passing tests** (`132` skipped, `83.23%` line coverage in Python `3.13` Linux CI;
-`1,117 passed, 8 skipped` under `-O`; previously 8,631 / 78 at v0.6.2, 8,602 at v0.6.0, 8,051 / 59 at v0.5.0,
-7,811 / 66 after Stage D, and 7,538 / 64 at v0.4.0).
+As of **v0.11.0**, the suite exceeds **8,800 tests** (historical CI baseline at **v0.8.0**: **8,615 passing tests**,
+`132` skipped, `83.23%` line coverage in Python `3.13` Linux CI; `1,117 passed, 8 skipped` under `-O`;
+previously 8,631 / 78 at v0.6.2, 8,602 at v0.6.0, 8,051 / 59 at v0.5.0, 7,811 / 66 after Stage D, and 7,538 / 64 at v0.4.0).
 
 Two things the suite holds that are easy to break from outside: every `<TOOL>_HALT` line must be
 strict JSON, and a tool's success token must be the one its halt token pairs with — a second all-caps

@@ -4,6 +4,8 @@
 [![PyPI](https://img.shields.io/pypi/v/armature-studio)](https://pypi.org/project/armature-studio/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/mcp-tool-shop-org/armature/blob/main/LICENSE)
 
+![Armature — GLB-authored previz for video-diffusion generation](https://raw.githubusercontent.com/mcp-tool-shop-org/armature/main/docs/assets/logo-wide.png)
+
 **You block the shot. The model shoots it.**
 
 Node launcher for [`armature-studio`](https://pypi.org/project/armature-studio/) — GLB-authored
@@ -53,6 +55,31 @@ $env:ARMATURE_PYTHON = '.venv\Scripts\python.exe'
 set "ARMATURE_PYTHON=.venv\Scripts\python.exe"
 ```
 
+## Sample output
+
+```text
+$ armature check
+module            status
+canon             ok
+route_gates       ok
+shotspec          ok
+review_desk       ok
+...
+
+$ armature --launcher-help
+armature — Node launcher for the armature-studio Python toolkit.
+
+usage: armature [--help] [--version] [--launcher-help]
+                [--launcher-json] [--node-selftest] <command> [args...]
+
+  Requires: Node >=18, Python >=3.11,<3.15 (3.11-3.14).
+
+  Commands (forwarded to armature-studio once installed):
+    check             import every module and report what resolved (--json)
+    review            MP4 Review Desk: check, export Markdown, or serve locally
+    multimorph-mocap  Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK
+```
+
 ## Why a launcher and not a port
 
 armature's measured pieces — the gates, the framing solves, the channel maths — are Python.
@@ -84,6 +111,13 @@ happens to have it.
 | `armature weights {check,list}` | Gate MEASURE_WEIGHT: verify measurement weights or list licence rulings |
 | `armature shot measure --frames <dir>` | Tier A shot diagnostics: camera error and masked identity |
 | `armature routes {check-weight,profiles,rulings,attribution}` | Inspect route_gates rulings, G1/hosted profiles, and attribution |
+| `armature review --desk <dir> [--check \| --export-md]` | MP4 Review Desk: check, export Markdown, or serve locally |
+| `armature arachnid` | Gate ARACHNID_MOCAP: inspect/verify ARACHNID_PMBANK_v1 |
+| `armature mocap-gate` | Gate MOCAP_QUALITY: audit raw SOMA77 .npz lifts |
+| `armature wan22` | Emit validated Split-Expert Wan 2.2 ComfyUI workflow JSON |
+| `armature multimorph-mocap` | Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK |
+| `armature clip-scan` | Gate CLIP_SCAN: deformed-mesh GLB self-collision & floor scanner |
+| `armature pmbank {inspect,verify}` | Gate PMBANK: unified inspector & verifier across all 7 .pmbank formats |
 
 Launcher-only flags (run directly in Node without forwarding to Python):
 

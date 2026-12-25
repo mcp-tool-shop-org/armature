@@ -16,7 +16,7 @@ const recoveryLinks = [
   {
     href: withBase('handbook/cli-and-workflow/'),
     label: 'CLI & workflow',
-    desc: 'All 11 installed CLI commands, npm launcher flags, and the staged GLB-to-footage pipeline.',
+    desc: 'All 18 installed CLI commands, npm launcher flags, and the staged GLB-to-footage pipeline.',
   },
   {
     href: withBase('handbook/reading-a-halt/'),
@@ -106,12 +106,12 @@ const description = 'Page not found.';
               href={item.href}
               target={isExternal ? '_blank' : undefined}
               rel={isExternal ? 'noreferrer' : undefined}
-              class="group rounded-2xl border border-edge bg-surface/60 p-5 transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+              class="group rounded-2xl border border-edge bg-surface/60 p-5 motion-safe:transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               <h2 class="flex items-center justify-between gap-2 text-base font-semibold text-heading">
                 <span>{item.label}</span>
                 {isExternal && (
-                  <span class="text-sm font-normal text-dim transition-colors group-hover:text-heading" aria-hidden="true">↗</span>
+                  <span class="text-sm font-normal text-dim motion-safe:transition-colors group-hover:text-heading" aria-hidden="true">↗</span>
                 )}
               </h2>
               <p class="mt-1 text-sm text-dim">{item.desc}</p>

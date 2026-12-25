@@ -218,7 +218,7 @@ def test_the_partial_andon_survives_python_optimize(tmp_path):
         "except CR.CompareError:\n"
         "    print('RAISED')\n"
     ) % (os.path.join(repo, "tools"), a, b)
-    out = subprocess.run([_sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    out = subprocess.run([_sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "RAISED" in out.stdout, out.stderr
 
 
@@ -391,7 +391,7 @@ def test_the_tool_can_answer_for_its_own_usage():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     res = subprocess.run(
         [sys.executable, os.path.join(root, "tools", "compare_runs.py"), "--help"],
-        capture_output=True, text=True)
+        capture_output=True, text=True, timeout=120)
     assert res.returncode == 0, res.stderr
     for flag in ("--a", "--b", "--out"):
         assert flag in res.stdout, res.stdout

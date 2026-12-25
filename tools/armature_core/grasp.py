@@ -1557,7 +1557,8 @@ def solve_medial_palm_alignment(
         sc_c = md_c + w_rad * td_c
         if best_coaxial is None or sc_c > best_coaxial[0]:
             best_coaxial = (sc_c, cand_psi, Rf_c, Rh_c, md_c, td_c)
-    assert best_coaxial is not None
+    if best_coaxial is None:
+        _fail("coaxial_wrist_candidate_missing", "no coaxial wrist orientation candidate was evaluated")
     _, psi, Rf, Rh, medial_dot, thumb_dot = best_coaxial
 
     # C^2-continuous zero-Y-twist swing assist via swing_twist_y(_shortest_arc):

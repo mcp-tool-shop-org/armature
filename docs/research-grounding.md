@@ -148,7 +148,7 @@ extrapolating one direction.** — Wan2.1 FLF2V 2025; Wang et al. 2024, *Framer*
 (arXiv:2410.18978); Wang et al. 2025, *KeyVID* (arXiv:2504.09656). *(unverified-groundedness.)*
 
 **F18. Long-form systems all decompose into shots or keyframe anchors plus assembly, never one
-continuous roll** — StreamingT2V re-anchors each chunk to the first; __KEEP_VIDEOMAINTAINERGPT__ plans
+continuous roll** — StreamingT2V re-anchors each chunk to the first; VideoDirectorGPT plans
 multi-scene before generating; MovieDreamer predicts keyframe anchors then renders; STAGE writes
 a shot-by-shot storyboard and generates between each shot's start/end pair. — Henschel et al.
 2024 (arXiv:2403.14773); Lin et al. 2023 (arXiv:2309.15091); Zhao et al. 2024

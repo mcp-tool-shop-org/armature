@@ -44,7 +44,7 @@ separate session, after the maintainer has seen the artifact.
 
 Every non-trivial change runs as a numbered experiment:
 
-```
+```text
 spec written BEFORE the work  →  report written AFTER  →  advisor ruling LAST
 ```
 

@@ -30,11 +30,13 @@ clean; zero ``bpy``, zero external workstation paths):
 from __future__ import annotations
 
 import copy
+import json
 import math
-from pathlib import Path
 import struct
-from typing import Any, Callable, Mapping, Sequence
 import zlib
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pygltflib
@@ -47,7 +49,6 @@ from . import glb_rig_compiler as GRC
 from . import gltf_multiclip_baker as GMB
 from . import so3_flow_and_inertializer as SFI
 from .errors import GateFailure
-
 
 HEADER_FMT = "<8sHHffI"
 HEADER_BYTES = 24  # struct.calcsize(HEADER_FMT) == 24
@@ -76,6 +77,7 @@ PRESET_NAMES: tuple[str, ...] = (
     "serpent_sidewind",
     "serpent_strike",
     "winged_stalk",
+    # Winged walk-to-air transition preset (mode_flags=1, flags=3, mixed walk/air flap-stride gait).
     "winged_wair",
     "winged_hover",
 )
@@ -108,6 +110,81 @@ def _require_existing_file(path: str | Path, role: str) -> Path:
             },
         )
     return p
+
+
+_GLB_LOAD_ERRORS = (
+    OSError,
+    struct.error,
+    ValueError,
+    KeyError,
+    IndexError,
+    TypeError,
+    AttributeError,
+    OverflowError,
+    json.JSONDecodeError,
+    UnicodeDecodeError,
+)
+
+
+def _load_gltf_checked(path: str | Path, label: str) -> pygltflib.GLTF2:
+    """Load a GLB/glTF file and convert buffers, wrapping malformed inputs into GateMultiMorphMocap."""
+    p = _require_existing_file(path, label)
+    try:
+        gltf = pygltflib.GLTF2().load(str(p))
+        if gltf is None:
+            raise ValueError("pygltflib returned None")
+        gltf.convert_buffers(pygltflib.BufferFormat.BINARYBLOB)
+    except _GLB_LOAD_ERRORS as exc:
+        raise GateMultiMorphMocap(
+            f"failed to load {label} GLB {p}: {exc}",
+            {
+                "gate": "MULTIMORPH_MOCAP",
+                "andon": "GateMultiMorphMocap",
+                "clause": "multimorph_invalid_rig_glb",
+                "role": label,
+                "path": p.as_posix(),
+                "error": str(exc),
+            },
+        ) from None
+    return gltf
+
+
+def _select_best_mesh_index(gltf: pygltflib.GLTF2, label: str = "glb") -> int:
+    """Select the mesh index with the highest POSITION count among meshes with valid primitives."""
+    meshes = gltf.meshes or []
+    accessors = gltf.accessors or []
+    valid_mis: list[int] = []
+    for mi, mesh in enumerate(meshes):
+        if mesh is None or not mesh.primitives:
+            continue
+        prim = mesh.primitives[0]
+        if prim is None or prim.attributes is None:
+            continue
+        pos_idx = prim.attributes.POSITION
+        if (
+            pos_idx is None
+            or isinstance(pos_idx, bool)
+            or not isinstance(pos_idx, int)
+            or pos_idx < 0
+            or pos_idx >= len(accessors)
+        ):
+            continue
+        valid_mis.append(mi)
+    if not valid_mis:
+        raise GateMultiMorphMocap(
+            f"{label} has no mesh primitive with a valid POSITION accessor",
+            {
+                "gate": "MULTIMORPH_MOCAP",
+                "andon": "GateMultiMorphMocap",
+                "clause": "multimorph_invalid_rig_glb",
+                "path": str(label),
+                "meshes": len(meshes),
+            },
+        )
+    return max(
+        valid_mis,
+        key=lambda mi: int(accessors[meshes[mi].primitives[0].attributes.POSITION].count or 0),
+    )
 
 
 def _validate_morphology(morphology: str) -> str:
@@ -652,6 +729,7 @@ def pack_preset_pmbank(preset_name: str) -> bytes:
             leg_phase=(0.00, 0.50),
             leg_duty=(0.62, 0.62),
         ),
+        # Winged walk-to-air transition (mode_flags=1, flags=3, mixed walk/air flap-stride gait).
         "winged_wair": lambda: pack_winged_biped_pmbank(
             nominal_speed_mps=0.90,
             cycle_freq_hz=1.10,
@@ -838,9 +916,9 @@ def track_creature_silhouette_kinematics(
     if len(s_clean) >= 15:
         s_clean = savgol_filter(s_clean, 7, 2)
     norm = float(np.dot(s_clean, s_clean))
-    min_lag = max(4, int(round(fps / 3.20)))
-    max_lag = min(n_f // 2, int(round(fps / 0.45)))
-    best_lag = max(1, int(round(fps / 1.10)))
+    min_lag = max(4, round(fps / 3.20))
+    max_lag = min(n_f // 2, round(fps / 0.45))
+    best_lag = max(1, round(fps / 1.10))
     ac_peak = 0.0
     if norm > 1e-10 and max_lag > min_lag:
         ac = np.correlate(s_clean, s_clean, mode="full")[n_f - 1 :] / norm
@@ -850,7 +928,7 @@ def track_creature_silhouette_kinematics(
         ac_peak = float(window[rel_idx])
 
     measured_freq_hz = fps / float(best_lag)
-    cycles_observed = max(1, int(round((n_f / fps) * measured_freq_hz)))
+    cycles_observed = max(1, round((n_f / fps) * measured_freq_hz))
 
     return {
         "video_path": str(vpath),
@@ -1113,10 +1191,7 @@ def _compute_geodesic_top4_skin_weights(
 
 def _prune_to_dominant_3d_shell_in_place(gltf: pygltflib.GLTF2, blob_ba: bytearray) -> int:
     """Keep strictly the dominant welded-3D connected shell (FACET-DOGFOOD-04 ghost-island prune)."""
-    best_mi = max(
-        range(len(gltf.meshes)),
-        key=lambda mi: gltf.accessors[gltf.meshes[mi].primitives[0].attributes.POSITION].count,
-    )
+    best_mi = _select_best_mesh_index(gltf, "serpent_src_glb")
     pr = gltf.meshes[best_mi].primitives[0]
     if pr.indices is None:
         return 0
@@ -1166,7 +1241,7 @@ def _prune_to_dominant_3d_shell_in_place(gltf: pygltflib.GLTF2, blob_ba: bytearr
         acc = gltf.accessors[acc_i]
         acc.bufferView = _write_new_bv(arr_c.tobytes(), 34962)
         acc.byteOffset = 0
-        acc.count = int(len(arr_c))
+        acc.count = len(arr_c)
         if attr_nm == "POSITION":
             acc.min = [float(x) for x in arr_c.min(axis=0)]
             acc.max = [float(x) for x in arr_c.max(axis=0)]
@@ -1181,7 +1256,7 @@ def _prune_to_dominant_3d_shell_in_place(gltf: pygltflib.GLTF2, blob_ba: bytearr
     i_acc.bufferView = _write_new_bv(flat_f.tobytes(), 34963)
     i_acc.byteOffset = 0
     i_acc.componentType = idx_comp
-    i_acc.count = int(len(flat_f))
+    i_acc.count = len(flat_f)
     i_acc.min = []
     i_acc.max = []
     while len(blob_ba) % 4 != 0:
@@ -1200,10 +1275,7 @@ def _read_mesh_world_vf(
     for ni, nd in enumerate(gltf.nodes):
         if nd.mesh is not None and nd.mesh not in mesh_node:
             mesh_node[nd.mesh] = ni
-    best_mi = max(
-        range(len(gltf.meshes)),
-        key=lambda mi: gltf.accessors[gltf.meshes[mi].primitives[0].attributes.POSITION].count,
-    )
+    best_mi = _select_best_mesh_index(gltf, "mesh_glb")
     pr = gltf.meshes[best_mi].primitives[0]
     W = world_mats[mesh_node[best_mi]] if best_mi in mesh_node else np.eye(4, dtype=np.float64)
     V = GRC._read_accessor(gltf, blob, pr.attributes.POSITION).astype(np.float64)
@@ -1272,9 +1344,9 @@ def auto_estimate_symmetry_yaw_deg(Vw: np.ndarray, morphology: str) -> float:
         score = float(np.median(d))
         span_x = float(np.percentile(rx, 98) - np.percentile(rx, 2))
         span_z = float(np.percentile(rz, 98) - np.percentile(rz, 2))
-        if morphology == "quadruped" and span_x > span_z:
-            score *= 2.5
-        elif morphology == "winged_beast" and span_z > span_x:
+        if (morphology == "quadruped" and span_x > span_z) or (
+            morphology == "winged_beast" and span_z > span_x
+        ):
             score *= 2.5
         if score < best_err:
             best_err = score
@@ -1303,15 +1375,12 @@ def _write_rigged_glb(
     """Serialize clean single-skin glTF 2.0 binary (.glb) preserving PBR textures & UVs."""
     if isinstance(src_glb_or_gltf, pygltflib.GLTF2):
         gltf = copy.deepcopy(src_glb_or_gltf)
+        gltf.convert_buffers(pygltflib.BufferFormat.BINARYBLOB)
     else:
-        gltf = pygltflib.GLTF2().load(str(src_glb_or_gltf))
-    gltf.convert_buffers(pygltflib.BufferFormat.BINARYBLOB)
+        gltf = _load_gltf_checked(src_glb_or_gltf, "src_glb")
     blob_ba = bytearray(gltf.binary_blob() or b"")
 
-    best_mi = max(
-        range(len(gltf.meshes)),
-        key=lambda mi: gltf.accessors[gltf.meshes[mi].primitives[0].attributes.POSITION].count,
-    )
+    best_mi = _select_best_mesh_index(gltf, str(src_glb_or_gltf))
     gltf.meshes = [gltf.meshes[best_mi]]
     pr = gltf.meshes[0].primitives[0]
 
@@ -1466,10 +1535,8 @@ def compile_quadruped_rig(
     target_height_m: float = 0.88,
 ) -> dict[str, Any]:
     """Compile a 25-joint geodesic quadruped rig with chest-locked shoulder pauldrons & 3-bone hindlimbs."""
-    src_p = _require_existing_file(src_glb, "src_glb")
     out_p = Path(out_glb)
-    gltf = pygltflib.GLTF2().load(str(src_p))
-    gltf.convert_buffers(pygltflib.BufferFormat.BINARYBLOB)
+    gltf = _load_gltf_checked(src_glb, "src_glb")
     _, Vw, F, Nw = _read_mesh_world_vf(gltf, gltf.binary_blob() or b"")
     yaw = auto_estimate_symmetry_yaw_deg(Vw, "quadruped") if yaw_deg is None else float(yaw_deg)
     V, N = align_and_scale_mesh_in_memory(
@@ -1697,7 +1764,7 @@ def _unbend_and_slenderize_serpent_mesh(
     c_dense = _extract_serpent_medial_centerline(V, F, n_nodes=n_dense)
     up_y = np.array([0.0, 1.0, 0.0], dtype=np.float64)
 
-    k_sk = max(4, int(round(skull_frac * (n_dense - 1))))
+    k_sk = max(4, round(skull_frac * (n_dense - 1)))
     skull_chord = c_dense[k_sk] - c_dense[0]
     R_skull = _rot_from_two_axes(skull_chord, up_y)
 
@@ -1815,10 +1882,8 @@ def compile_serpent_rig(
     target_arc_len_m: float = 3.60,
 ) -> dict[str, Any]:
     """Prune ghost islands, unbend via rigid-skull Bishop tube, and compile a 33-joint serpent rig."""
-    src_p = _require_existing_file(src_glb, "src_glb")
     out_p = Path(out_glb)
-    gltf = pygltflib.GLTF2().load(str(src_p))
-    gltf.convert_buffers(pygltflib.BufferFormat.BINARYBLOB)
+    gltf = _load_gltf_checked(src_glb, "src_glb")
     blob_ba = bytearray(gltf.binary_blob() or b"")
     pruned_f = _prune_to_dominant_3d_shell_in_place(gltf, blob_ba)
     _, Vw, F, Nw = _read_mesh_world_vf(gltf, gltf.binary_blob() or b"")
@@ -1887,10 +1952,8 @@ def compile_winged_biped_rig(
     max_pivot_to_surface_m: float = 0.14,
 ) -> dict[str, Any]:
     """Compile a 31-joint geodesic winged-biped rig with 5-bone spline tail & 4-strut dorsal wings."""
-    src_p = _require_existing_file(src_glb, "src_glb")
     out_p = Path(out_glb)
-    gltf = pygltflib.GLTF2().load(str(src_p))
-    gltf.convert_buffers(pygltflib.BufferFormat.BINARYBLOB)
+    gltf = _load_gltf_checked(src_glb, "src_glb")
     _, Vw, F, Nw = _read_mesh_world_vf(gltf, gltf.binary_blob() or b"")
     yaw = auto_estimate_symmetry_yaw_deg(Vw, "winged_beast") if yaw_deg is None else float(yaw_deg)
     V, N = align_and_scale_mesh_in_memory(
@@ -2354,12 +2417,33 @@ def _world_rots_to_local_quats(
 def _load_bind_skeleton(
     glb_path: str | Path,
 ) -> tuple[pygltflib.GLTF2, list[int], list[str], list[int | None], list[np.ndarray]]:
-    p = _require_existing_file(glb_path, "rigged_glb")
-    gltf = pygltflib.GLTF2().load(str(p))
-    gltf.convert_buffers(pygltflib.BufferFormat.BINARYBLOB)
+    gltf = _load_gltf_checked(glb_path, "rigged_glb")
+    if not gltf.skins or gltf.skins[0] is None or not (gltf.skins[0].joints):
+        raise GateMultiMorphMocap(
+            f"rigged_glb {glb_path} contains no skin with joints",
+            {
+                "gate": "MULTIMORPH_MOCAP",
+                "andon": "GateMultiMorphMocap",
+                "clause": "multimorph_invalid_rig_glb",
+                "path": Path(glb_path).as_posix(),
+                "skins": len(gltf.skins or []),
+            },
+        )
     sk = gltf.skins[0]
     j_nodes = [int(n) for n in sk.joints]
-    j_names = [gltf.nodes[n].name for n in j_nodes]
+    nodes = gltf.nodes or []
+    if any(n < 0 or n >= len(nodes) for n in j_nodes):
+        raise GateMultiMorphMocap(
+            f"rigged_glb {glb_path} contains out-of-range skin joint node indices",
+            {
+                "gate": "MULTIMORPH_MOCAP",
+                "andon": "GateMultiMorphMocap",
+                "clause": "multimorph_invalid_rig_glb",
+                "path": Path(glb_path).as_posix(),
+                "node_count": len(nodes),
+            },
+        )
+    j_names = [nodes[n].name for n in j_nodes]
     parent_node, world_mats = GRC._compute_gltf_world_matrices(gltf)
     nid_to_ji = {nid: i for i, nid in enumerate(j_nodes)}
     parents = [nid_to_ji.get(parent_node.get(nid)) for nid in j_nodes]
@@ -2412,9 +2496,9 @@ def synthesize_quadruped_multiclip(
         phases = spec["limb_phase"]
         duties = spec["duty_factor"]
 
-        n_cycles = max(2, int(math.ceil(min_duration_s * freq)))
+        n_cycles = max(2, math.ceil(min_duration_s * freq))
         T_total = n_cycles / freq
-        n_frames = int(round(T_total * fps)) + 1
+        n_frames = round(T_total * fps) + 1
 
         if gait_id == 0:
             stride_len = 0.50
@@ -2659,8 +2743,8 @@ def synthesize_serpent_multiclip(
         alpha = float(spec["head_env_alpha"])
         dphi_hv = float(spec["phase_offset_hv_rad"])
 
-        n_cycles = max(2, int(math.ceil(min_duration_s * freq)))
-        n_frames = int(round((n_cycles / freq) * fps)) + 1
+        n_cycles = max(2, math.ceil(min_duration_s * freq))
+        n_frames = round((n_cycles / freq) * fps) + 1
 
         psi_max = float(hh[0, 1])
         psi_h2 = float(hh[1, 1])
@@ -2814,10 +2898,10 @@ def synthesize_winged_biped_multiclip(
         squash_m = float(spec["impact_squash_m"])
 
         base_freq = s_freq if mode in (0, 1) else w_freq
-        n_cycles = max(2, int(math.ceil(min_duration_s * base_freq)))
+        n_cycles = max(2, math.ceil(min_duration_s * base_freq))
         T_total = n_cycles / base_freq
-        n_frames = int(round(T_total * fps)) + 1
-        wing_cycles = max(2, int(round(T_total * w_freq)))
+        n_frames = round(T_total * fps) + 1
+        wing_cycles = max(2, round(T_total * w_freq))
 
         R_w = np.tile(np.eye(3, dtype=np.float64), (n_frames, n_j, 1, 1))
         trans_pelvis = np.zeros((n_frames, 3), dtype=np.float64)
@@ -3144,8 +3228,7 @@ def audit_multiclip_deformed_mesh(
 ) -> dict[str, Any]:
     """Evaluate posed LBS meshes across every animation clip and gate triangle-edge stretch & floor clearance."""
     p = _require_existing_file(glb_path, "mocap_glb")
-    gltf = pygltflib.GLTF2().load(str(p))
-    gltf.convert_buffers(pygltflib.BufferFormat.BINARYBLOB)
+    gltf = _load_gltf_checked(p, "mocap_glb")
     blob = gltf.binary_blob() or b""
 
     if not gltf.meshes or not gltf.skins or not gltf.animations:
@@ -3162,10 +3245,7 @@ def audit_multiclip_deformed_mesh(
             },
         )
 
-    best_mi = max(
-        range(len(gltf.meshes)),
-        key=lambda mi: gltf.accessors[gltf.meshes[mi].primitives[0].attributes.POSITION].count,
-    )
+    best_mi = _select_best_mesh_index(gltf, p.as_posix())
     pr = gltf.meshes[best_mi].primitives[0]
     if pr.attributes.JOINTS_0 is None or pr.attributes.WEIGHTS_0 is None:
         raise GateMultiMorphMocap(
@@ -3180,20 +3260,39 @@ def audit_multiclip_deformed_mesh(
             },
         )
 
-    V = GRC._read_accessor(gltf, blob, pr.attributes.POSITION).astype(np.float64)
-    if pr.indices is not None:
-        F = GRC._read_accessor(gltf, blob, pr.indices).astype(np.int64).reshape(-1, 3)
-    else:
-        F = np.arange(len(V), dtype=np.int64).reshape(-1, 3)
-    J0 = GRC._read_accessor(gltf, blob, pr.attributes.JOINTS_0).astype(np.int64)
-    W0 = GRC._read_accessor(gltf, blob, pr.attributes.WEIGHTS_0).astype(np.float64)
+    try:
+        V = GRC._read_accessor(gltf, blob, pr.attributes.POSITION).astype(np.float64)
+        if pr.indices is not None:
+            F = GRC._read_accessor(gltf, blob, pr.indices).astype(np.int64).reshape(-1, 3)
+        else:
+            F = np.arange(len(V), dtype=np.int64).reshape(-1, 3)
+        J0 = GRC._read_accessor(gltf, blob, pr.attributes.JOINTS_0).astype(np.int64)
+        W0 = GRC._read_accessor(gltf, blob, pr.attributes.WEIGHTS_0).astype(np.float64)
 
-    sk = gltf.skins[0]
-    j_nodes = [int(n) for n in sk.joints]
-    j_names = [gltf.nodes[n].name or f"joint_{i}" for i, n in enumerate(j_nodes)]
-    n_j = len(j_nodes)
-    ibm_flat = GRC._read_accessor(gltf, blob, sk.inverseBindMatrices).astype(np.float64)
-    IBMs = np.array([ibm_flat[i].reshape((4, 4), order="F") for i in range(n_j)], dtype=np.float64)
+        sk = gltf.skins[0]
+        if sk is None or sk.joints is None or sk.inverseBindMatrices is None:
+            raise ValueError("skin 0 lacks joints or inverseBindMatrices")
+        j_nodes = [int(n) for n in sk.joints]
+        if not j_nodes:
+            raise ValueError("skin 0 lacks joints or inverseBindMatrices")
+        nodes = gltf.nodes or []
+        if any(n < 0 or n >= len(nodes) for n in j_nodes):
+            raise ValueError("skin joint node index out of range")
+        j_names = [nodes[n].name or f"joint_{i}" for i, n in enumerate(j_nodes)]
+        n_j = len(j_nodes)
+        ibm_flat = GRC._read_accessor(gltf, blob, sk.inverseBindMatrices).astype(np.float64)
+        IBMs = np.array([ibm_flat[i].reshape((4, 4), order="F") for i in range(n_j)], dtype=np.float64)
+    except _GLB_LOAD_ERRORS as exc:
+        raise GateMultiMorphMocap(
+            f"GLB {p} contains malformed mesh or skin buffers: {exc}",
+            {
+                "gate": "MULTIMORPH_MOCAP",
+                "andon": "GateMultiMorphMocap",
+                "clause": "multimorph_invalid_rig_glb",
+                "path": p.as_posix(),
+                "error": str(exc),
+            },
+        ) from None
 
     # Unique non-degenerate triangle edges
     raw_u = np.concatenate([F[:, 0], F[:, 1], F[:, 2]])
@@ -3374,7 +3473,7 @@ def audit_multiclip_deformed_mesh(
     return {
         "glb_path": p.as_posix(),
         "vertices": int(n_v),
-        "edges_checked": int(len(e_u)),
+        "edges_checked": len(e_u),
         "tail_edges_checked": int(np.sum(tail_e_mask)),
         "max_edge_stretch_limit": float(max_edge_stretch),
         "min_floor_y_limit": float(min_floor_y),

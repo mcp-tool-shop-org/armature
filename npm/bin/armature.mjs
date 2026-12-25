@@ -43,6 +43,8 @@ const CLI_SUBCOMMANDS = [
   ["mocap-gate", "Gate MOCAP_QUALITY: audit raw SOMA77 .npz lifts"],
   ["wan22", "emit validated Split-Expert Wan 2.2 ComfyUI workflow JSON"],
   ["multimorph-mocap", "Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK"],
+  ["clip-scan", "Gate CLIP_SCAN: scan GLB clips for self-clip & floor"],
+  ["pmbank", "Gate PMBANK: inspect or verify any studio .pmbank file"],
 ];
 
 /**
@@ -129,6 +131,10 @@ function hasLauncherHelpFlag(args) {
 
 function hasLauncherJsonFlag(args) {
   return argvBeforeDoubleDash(args).includes("--launcher-json");
+}
+
+function hasNodeSelftestFlag(args) {
+  return argvBeforeDoubleDash(args).includes("--node-selftest");
 }
 
 function hasHelpFlag(args) {
@@ -616,12 +622,13 @@ function reportSignal(signal) {
  * one source of truth.
  */
 function printLauncherHelp(opts = {}) {
+  const padW = Math.max(...CLI_SUBCOMMANDS.map(([n]) => n.length)) + 2;
   const cmdRows = CLI_SUBCOMMANDS.map(
-    ([name, desc]) => `    ${name.padEnd(16)} ${desc}\n`
+    ([name, desc]) => `    ${name.padEnd(padW)}${desc}\n`
   ).join("");
   const subcommandNote = opts.subcommand
     ? `\n  Note: \`armature ${opts.subcommand} --help\` needs the Python toolkit installed\n` +
-      `  (\`pip install ${PYPI}\`) to display subcommand-specific flags.\n`
+      `  (\`python -m pip install ${PYPI}\`) to display subcommand-specific flags.\n`
     : "";
   process.stdout.write(
     `armature — Node launcher for the ${PYPI} Python toolkit.\n\n` +
@@ -633,7 +640,7 @@ function printLauncherHelp(opts = {}) {
       `  Commands (forwarded to ${PYPI} once installed):\n` +
       cmdRows +
       `\n` +
-      `  Install the toolkit:   pip install ${PYPI}\n` +
+      `  Install the toolkit:   python -m pip install ${PYPI}\n` +
       `  Pin an interpreter:\n` +
       `    POSIX (sh/zsh):      export ARMATURE_PYTHON=.venv/bin/python\n` +
       `    PowerShell:          $env:ARMATURE_PYTHON = '.venv\\Scripts\\python.exe'\n` +
@@ -682,7 +689,7 @@ const argv = process.argv.slice(2);
 
 // A self-test that does not need Python present: it proves this file parses, resolves its
 // candidate list and reports honestly. `npm test` runs it in CI where Python may be absent.
-if (argv[0] === "--node-selftest") {
+if (hasNodeSelftestFlag(argv)) {
   const list = candidates();
   if (!Array.isArray(list) || list.length === 0) {
     process.stderr.write("selftest: no interpreter candidates\n");

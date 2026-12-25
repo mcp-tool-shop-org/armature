@@ -1275,6 +1275,7 @@ def test_shotdiag_camera_nan_correspondences_float_frames_resolution_and_measure
          "--frames", str(tmp_path / "no_frames"), "--static",
          "--out", str(tmp_path / "out_shot.json")],
         capture_output=True, text=True, env=env, cwd=repo,
+        timeout=120,
     )
     assert proc_missing.returncode == 2
     assert "Traceback" not in proc_missing.stderr
@@ -1312,6 +1313,7 @@ def test_shotdiag_camera_nan_correspondences_float_frames_resolution_and_measure
          "--dinov2-weights", str(banned_weights),
          "--out", str(tmp_path / "out_mw.json")],
         capture_output=True, text=True, env=env, cwd=repo,
+        timeout=120,
     )
     assert proc_mw.returncode == 2
     mw_halts = [ln for ln in proc_mw.stdout.splitlines() if ln.startswith("MEASURE_SHOT_HALT ")]

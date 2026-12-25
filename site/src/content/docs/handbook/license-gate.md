@@ -212,6 +212,17 @@ in the licence map's fetched documents. Fully-local routes state that nothing le
 **A route without its disclosure note is not complete.** The first application rides the E13
 spec in the repo.
 
+**Local Split-Expert `Wan 2.2 A14B` (`armature wan22 emit-graph`).** This dry-run emitter targets
+a loopback ComfyUI instance (`http://127.0.0.1:8188`) only — **nothing leaves the rig** (no
+partner API, no upload, no cloud telemetry, no external watermark service). The base
+`Wan 2.2 T2V-A14B` and `I2V-A14B` weights are **Apache 2.0** (commercially clean; the model cards
+disclaim rights over generated outputs). The paired **`lightx2v` 4-step speed-LoRAs**
+(`Wan2.2-Lightning`) are also **Apache 2.0** (retrieved 2026-08-10 in `docs/license-map.md`), so
+they are *commercially clean* — they are flagged `EXCLUDED` in `route_gates` strictly on
+**methodology grounds**, because a 4-step / `CFG=1.0` distilled trajectory confounds a
+control-strength curve. Passing `--allow lightx2v` to `armature verify` is therefore a live
+methodology waiver, never a licence bypass, and cannot waive any `BANNED` or `UNVERIFIED` row.
+
 ## What is unverified is recorded rather than assumed
 
 Each blocks the thing that depends on it:

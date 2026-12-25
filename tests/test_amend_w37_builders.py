@@ -431,7 +431,7 @@ def test_routes_submit_injects_seeds_and_preserves_gates(tmp_path, capsys):
         f"--admission={adm_path}", f"--record={rec_path}",
         f"--ledger={tmp_path / 'led.json'}",
         "--arm=A1", "--frame=832,480,81", "--dry-run",
-    ], capture_output=True, text=True, check=False, env=env)
+    ], capture_output=True, text=True, check=False, env=env, timeout=120)
     assert proc.returncode == 0, (proc.stdout, proc.stderr)
     sub_ok = load_ok_payload(proc.stdout, "SUBMIT_COMFY_CLOUD_OK")
     assert sub_ok["dry_run"] is True and sub_ok["arm"] == "A1"

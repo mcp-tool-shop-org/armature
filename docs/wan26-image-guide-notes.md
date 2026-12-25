@@ -2,17 +2,18 @@
 
 **Provenance.** Retrieved by the maintainer on 2026-08-12 as a Markdown export
 (`Wan 2.6-Image Creation Guide.md`) of the official Wan 2.6 image documentation on
-DingTalk (`alidocs.dingtalk.com`) — the same document family as the still-unfetched
-official **video** prompt guide. This is the **image** sibling: text-to-image plus
-image-edit guidance. The export path that produced this file is the first working route
-into that family; the video sibling remains the open admin-shelf item.
+DingTalk (`alidocs.dingtalk.com`) — the same document family as the official
+**video** prompt guide, whose English translation landed the same day (2026-08-12) in
+[`docs/wan-video-prompt-guide-notes.md`](wan-video-prompt-guide-notes.md). This is the
+**image** sibling: text-to-image plus image-edit guidance.
 
-**Scope and admission.** Wan 2.6 is a newer family than the 2.2 tiers our routes run,
-and **no Wan 2.6 variant has a licence-map row**. The family-splits law applies: nothing
-here is admission. Before any armature generation on 2.6 (it is live on Comfy Cloud —
-a `wan2.6-i2v` line item billed on this account in July, pre-armature): licence/terms
-row per the exact variant, and partner output-ownership terms before the first credit.
-These notes are knowledge, not a route.
+**Scope and admission.** Wan 2.6 is a newer family than the 2.2 tiers our routes run.
+The Wan 2.6/2.7 partner tier (`wan2.6-i2v`, `wan2.6-r2v`, `wan2.7-r2v`, `wan2.7-t2v`,
+`wan2.7-videoedit`) is recorded as **`CONDITIONAL ACCEPTED` (2026-08-12)** in
+[`docs/license-map.md`](license-map.md), subject to mandatory per-route disclosure
+([`docs/engineering-rules.md#per-route-disclosure`](engineering-rules.md#per-route-disclosure))
+covering data-exposure and AI-disclosure obligations. Prompt guidance below remains
+advisory knowledge rather than a measured route until tested on the exact tier before spend.
 
 ## Text-to-image (part 1 of the export)
 
@@ -69,6 +70,8 @@ a licence row, and the maintainer's word before anything runs)
 
 ## What this document is not
 
-Not the video prompt guide (the admin shelf item stays open — the video sibling lives
-in the same DingTalk space this export came from), not a licence, and not a measured
-armature result. Wan 2.1 video-prompt notes: `docs/wan21-prompt-guide-notes.md`.
+Not the video prompt guide (whose official-docs translation landed in
+[`docs/wan-video-prompt-guide-notes.md`](wan-video-prompt-guide-notes.md) on 2026-08-12),
+not a licence, and not a measured armature result. Primary video-prompt notes:
+[`docs/wan-video-prompt-guide-notes.md`](wan-video-prompt-guide-notes.md) (secondary
+vocabulary reference: [`docs/wan21-prompt-guide-notes.md`](wan21-prompt-guide-notes.md)).

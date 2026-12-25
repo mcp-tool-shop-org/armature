@@ -5,13 +5,14 @@ interface Props {
   title: string;
   description: string;
   noindex?: boolean;
+  enhanceCopy?: boolean;
 }
 
-const { title, description, noindex = false } = Astro.props;
+const { title, description, noindex = false, enhanceCopy = false } = Astro.props;
 const baseUrl = withBase();
 const pageUrl = Astro.site ? new URL(baseUrl, Astro.site).href : baseUrl;
 const ogImage = Astro.site ? new URL(withBase('og-card.png'), Astro.site).href : withBase('og-card.png');
-const ogImageAlt = 'armature — Image-to-video, with a GLB instead of an image. The model shoots it.';
+const ogImageAlt = 'armature — Image-to-video with a GLB instead of an image. You block the shot. The model shoots it.';
 ---
 
 {noindex && <meta name="robots" content="noindex" />}
@@ -19,12 +20,15 @@ const ogImageAlt = 'armature — Image-to-video, with a GLB instead of an image.
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content={ogImageAlt} />
+{!noindex && <link rel="canonical" href={pageUrl} />}
 {!noindex && <meta property="og:url" content={pageUrl} />}
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={ogImage} />
 <meta name="twitter:image:alt" content={ogImageAlt} />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
 <link rel="sitemap" href={withBase('sitemap-index.xml')} />
 <link rel="icon" href={withBase('favicon.ico')} sizes="16x16 32x32 48x48 64x64" />
 <link rel="icon" type="image/png" sizes="32x32" href={withBase('favicon-32.png')} />
@@ -61,64 +65,230 @@ const ogImageAlt = 'armature — Image-to-video, with a GLB instead of an image.
       });
     });
 
-    const enhancePreviewCopy = () => {
-      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') return;
-      const cards = document.querySelectorAll('main > section:first-of-type .grid > div');
-      if (!cards.length) return;
-      const main = document.getElementById('main');
-      if (!main) return;
+    let pendingPointerDetails = null;
+    const clearPendingPointer = () => {
+      pendingPointerDetails = null;
+    };
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.button !== 0) return;
+        const target = event.target;
+        pendingPointerDetails =
+          target instanceof Element ? target.closest('header details[open]') : null;
+      },
+      true,
+    );
+    document.addEventListener(
+      'pointerup',
+      () => {
+        window.setTimeout(clearPendingPointer, 0);
+      },
+      true,
+    );
+    document.addEventListener('pointercancel', clearPendingPointer, true);
+    document.addEventListener('contextmenu', clearPendingPointer, true);
+    window.addEventListener('blur', clearPendingPointer);
 
-      const live = document.createElement('p');
-      live.className = 'sr-only';
-      live.setAttribute('role', 'status');
-      live.setAttribute('aria-live', 'polite');
-      live.setAttribute('aria-atomic', 'true');
-      main.appendChild(live);
+    document.addEventListener('focusin', (event) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      document.querySelectorAll('header details[open]').forEach((details) => {
+        if (!details.contains(target)) {
+          details.open = false;
+        }
+      });
+    });
 
-      cards.forEach((card) => {
-        const labelEl = card.querySelector('p:first-child');
-        const codeEl = card.querySelector('p code');
-        if (!labelEl || !codeEl || card.querySelector('.copy-snippet-btn')) return;
-        const cmd = (codeEl.textContent || '').trim();
-        if (!cmd) return;
+    document.addEventListener('focusout', (event) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      const nextFocus = event.relatedTarget;
+      document.querySelectorAll('header details[open]').forEach((details) => {
+        if (!details.contains(target)) return;
+        if (nextFocus instanceof Node && details.contains(nextFocus)) return;
+        if (pendingPointerDetails === details) return;
+        window.setTimeout(() => {
+          if (!details.open) return;
+          if (pendingPointerDetails === details) return;
+          if (details.contains(document.activeElement)) return;
+          details.open = false;
+        }, 0);
+      });
+    });
+  })();
+</script>
+{enhanceCopy && (
+  <script is:inline>
+    (() => {
+      const hasClipboardApi = Boolean(
+        navigator.clipboard && typeof navigator.clipboard.writeText === 'function',
+      );
+      const hasLegacyCopy =
+        typeof document.queryCommandSupported === 'function' &&
+        document.queryCommandSupported('copy');
+      const canCopy = hasClipboardApi || hasLegacyCopy;
+      if (canCopy) {
+        document.documentElement.classList.add('has-copy-btn');
+      }
 
-        const row = document.createElement('div');
-        row.className = 'snippet-card-header';
-        labelEl.parentNode.insertBefore(row, labelEl);
-        row.appendChild(labelEl);
+      const writeClipboard = async (text) => {
+        if (hasClipboardApi) {
+          await navigator.clipboard.writeText(text);
+          return;
+        }
+        const previousFocus = document.activeElement;
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.pointerEvents = 'none';
+        document.body.appendChild(textarea);
+        textarea.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } finally {
+          textarea.remove();
+          if (previousFocus instanceof HTMLElement) {
+            previousFocus.focus({ preventScroll: true });
+          }
+        }
+        if (!ok) {
+          throw new Error('execCommand copy returned false');
+        }
+      };
 
+      let liveTimer = 0;
+      let liveToggle = false;
+      const announceLive = (live, message) => {
+        window.clearTimeout(liveTimer);
+        live.textContent = '';
+        liveToggle = !liveToggle;
+        const suffix = liveToggle ? '' : '\u200B';
+        liveTimer = window.setTimeout(() => {
+          live.textContent = `${message}${suffix}`;
+        }, 0);
+      };
+
+      const makeCopyButton = (cmd, live, ariaLabel, announcementLabel = 'command') => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'copy-snippet-btn';
         btn.textContent = 'Copy';
-        btn.setAttribute('aria-label', `Copy command: ${cmd}`);
+        btn.setAttribute('aria-label', ariaLabel);
+        const copiedAriaLabel = announcementLabel ? `Copied ${announcementLabel}` : 'Copied';
         let resetTimer = 0;
 
         btn.addEventListener('click', async () => {
           try {
-            await navigator.clipboard.writeText(cmd);
+            await writeClipboard(cmd);
             btn.textContent = 'Copied';
             btn.setAttribute('data-copied', 'true');
-            live.textContent = `Copied ${cmd} to clipboard.`;
+            btn.removeAttribute('data-copy-error');
+            btn.setAttribute('aria-label', copiedAriaLabel);
+            announceLive(live, `Copied ${announcementLabel} to clipboard.`);
             window.clearTimeout(resetTimer);
             resetTimer = window.setTimeout(() => {
               btn.textContent = 'Copy';
               btn.removeAttribute('data-copied');
+              btn.removeAttribute('data-copy-error');
+              btn.setAttribute('aria-label', ariaLabel);
             }, 2000);
           } catch {
+            btn.textContent = 'Failed';
             btn.removeAttribute('data-copied');
-            live.textContent = 'Copy failed; select the command text directly.';
+            btn.setAttribute('data-copy-error', 'true');
+            btn.setAttribute('aria-label', 'Copy failed');
+            announceLive(live, 'Copy failed; select the command text directly.');
+            window.clearTimeout(resetTimer);
+            resetTimer = window.setTimeout(() => {
+              btn.textContent = 'Copy';
+              btn.removeAttribute('data-copy-error');
+              btn.setAttribute('aria-label', ariaLabel);
+            }, 2500);
           }
         });
 
-        row.appendChild(btn);
-      });
-    };
+        return btn;
+      };
 
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', enhancePreviewCopy, { once: true });
-    } else {
-      enhancePreviewCopy();
-    }
-  })();
-</script>
+      const enhancePreviewCopy = () => {
+        if (!canCopy) return;
+        const main = document.getElementById('main');
+        if (!main) {
+          document.documentElement.classList.remove('has-copy-btn');
+          return;
+        }
+
+        const heroExplicit = main.querySelectorAll('[data-snippet-card]');
+        const heroCards = heroExplicit.length
+          ? heroExplicit
+          : main.querySelectorAll('section:first-of-type .grid > div');
+        const quickstartCards = main.querySelectorAll('[data-quickstart-card]');
+
+        let enhancedHeroCount = 0;
+        let enhancedQuickstartCount = 0;
+
+        const live = document.createElement('p');
+        live.className = 'sr-only';
+        live.setAttribute('role', 'status');
+        live.setAttribute('aria-live', 'polite');
+        live.setAttribute('aria-atomic', 'true');
+
+        heroCards.forEach((card) => {
+          const labelEl = card.querySelector('p:first-child');
+          const codeEl = card.querySelector('p code');
+          if (!labelEl || !codeEl || card.querySelector('.copy-snippet-btn')) return;
+          const cmd = (codeEl.textContent || '').trim();
+          if (!cmd) return;
+          const labelText = (labelEl.textContent || '').trim();
+          const announcementLabel = labelText || 'command';
+
+          const row = document.createElement('div');
+          row.className = 'snippet-card-header';
+          labelEl.parentNode.insertBefore(row, labelEl);
+          row.appendChild(labelEl);
+          row.appendChild(makeCopyButton(cmd, live, `Copy command: ${cmd}`, announcementLabel));
+          enhancedHeroCount += 1;
+        });
+
+        quickstartCards.forEach((card) => {
+          const labelEl = card.querySelector('p:first-child');
+          const codeEl = card.querySelector('pre code');
+          if (!labelEl || !codeEl || card.querySelector('.copy-snippet-btn')) return;
+          const cmd = (codeEl.textContent || '').trim();
+          if (!cmd) return;
+          const titleEl = card.querySelector('h3');
+          const titleText = titleEl ? titleEl.textContent.trim() : '';
+          const label = titleText ? `Copy ${titleText} command` : 'Copy command';
+          const announcementLabel = titleText ? `${titleText} command` : 'command';
+
+          const row = document.createElement('div');
+          row.className = 'snippet-card-header';
+          labelEl.parentNode.insertBefore(row, labelEl);
+          row.appendChild(labelEl);
+          row.appendChild(makeCopyButton(cmd, live, label, announcementLabel));
+          enhancedQuickstartCount += 1;
+        });
+
+        if (enhancedHeroCount === 0) {
+          document.documentElement.classList.remove('has-copy-btn');
+          console.warn(
+            'armature site: no Hero snippet cards matched copy enhancement selector; theme DOM may have changed.',
+          );
+        }
+        if (enhancedHeroCount > 0 || enhancedQuickstartCount > 0) {
+          main.appendChild(live);
+        }
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', enhancePreviewCopy, { once: true });
+      } else {
+        enhancePreviewCopy();
+      }
+    })();
+  </script>
+)}

@@ -795,7 +795,7 @@ def test_g5_still_passes_against_the_retrieved_convention():
 
 
 _O_PROBE = textwrap.dedent("""
-    import json, os, sys, tempfile
+    import json, os, shutil, sys, tempfile
     sys.path.insert(0, sys.argv[1])
     import numpy as np
     from armature_core import canon, gates, rig_gates, shotspec
@@ -847,28 +847,38 @@ _O_PROBE = textwrap.dedent("""
             raw["camera"][key] = bad
             probe("spec_%s_%s" % (key, label),
                   lambda raw=raw: shotspec.normalise_spec(raw))
-    spec = shotspec.normalise_spec(json.loads(json.dumps(SPEC)))
-    spec["camera"]["lens_mm"] = float("nan")
-    probe("dump_spec_nan",
-          lambda: shotspec.dump_spec(spec, os.path.join(tempfile.mkdtemp(), "s.json")))
+    _tmp_dirs = []
+    def _mkd():
+        d = tempfile.mkdtemp()
+        _tmp_dirs.append(d)
+        return d
 
-    DOC = {"schema": 1,
-           "surfaces": [{"id": "torso",
-                         "occupant": {"kind": "prompt", "phrase": "black plate",
-                                      "ratified": True}}],
-           "legal_clauses": [{"id": "c1", "phrase": "cinematic", "class": "style"}]}
+    try:
+        spec = shotspec.normalise_spec(json.loads(json.dumps(SPEC)))
+        spec["camera"]["lens_mm"] = float("nan")
+        probe("dump_spec_nan",
+              lambda: shotspec.dump_spec(spec, os.path.join(_mkd(), "s.json")))
 
-    def write(doc):
-        p = os.path.join(tempfile.mkdtemp(), "surfaces.json")
-        open(p, "w", encoding="utf-8").write(json.dumps(doc))
-        return p
+        DOC = {"schema": 1,
+               "surfaces": [{"id": "torso",
+                             "occupant": {"kind": "prompt", "phrase": "black plate",
+                                          "ratified": True}}],
+               "legal_clauses": [{"id": "c1", "phrase": "cinematic", "class": "style"}]}
 
-    d1 = json.loads(json.dumps(DOC))
-    d1["blocked_additions"] = [{"id": "b1", "text": "halo"}]
-    probe("canon_blocked_addition", lambda: canon.load(write(d1)))
-    d2 = json.loads(json.dumps(DOC))
-    d2["surfaces"][0]["occupant"]["forbidden"] = "gauntlet"
-    probe("canon_forbidden_string", lambda: canon.load(write(d2)))
+        def write(doc):
+            p = os.path.join(_mkd(), "surfaces.json")
+            open(p, "w", encoding="utf-8").write(json.dumps(doc))
+            return p
+
+        d1 = json.loads(json.dumps(DOC))
+        d1["blocked_additions"] = [{"id": "b1", "text": "halo"}]
+        probe("canon_blocked_addition", lambda: canon.load(write(d1)))
+        d2 = json.loads(json.dumps(DOC))
+        d2["surfaces"][0]["occupant"]["forbidden"] = "gauntlet"
+        probe("canon_forbidden_string", lambda: canon.load(write(d2)))
+    finally:
+        for _d in _tmp_dirs:
+            shutil.rmtree(_d, ignore_errors=True)
 
     # The SUCCESS direction rides the same probe: a refusal sweep in which everything
     # refuses proves nothing about whether the gates can also pass.
@@ -888,7 +898,7 @@ def _run_o_probe(tmp_path, *, flag=False, env_var=False):
         env["PYTHONOPTIMIZE"] = "1"
     else:
         env.pop("PYTHONOPTIMIZE", None)
-    res = subprocess.run(argv, capture_output=True, text=True, env=env, cwd=str(tmp_path))
+    res = subprocess.run(argv, capture_output=True, text=True, env=env, cwd=str(tmp_path), timeout=120)
     assert res.returncode == 0, res.stderr
     return json.loads(res.stdout.strip().splitlines()[-1])
 

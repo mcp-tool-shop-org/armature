@@ -5,8 +5,17 @@ D onward are **provisional by construction** — each is shaped by what the phas
 measures. A provisional phase may be re-cut; it may not be *skipped* silently, and a phase
 that gets re-cut records why in this file.
 
-This file exists to prevent drift. It is the answer to "what are we building, in what order,
-and how do we know when to stop." Read it at the start of every session here.
+> [!NOTE]
+> **Historical snapshot notice (updated 2026-12-25):** The founding phase narrative below records
+> the initial day-zero plan. For current repository status (experiment arcs E01–E14, 80 top-level
+> `tools/*.py` instruments, 59 `tools/armature_core/*.py` modules, and releases through `v0.10.0`
+> with `v0.11.0` manifest target), read [CHANGELOG.md](../CHANGELOG.md) and
+> [audit-first-arc.md](audit-first-arc.md).
+
+This file exists to prevent drift. It is the historical record of "what are we building, in
+what order, and how do we know when to stop" — active sessions should start with
+[CHANGELOG.md](../CHANGELOG.md) and [docs/engineering-rules.md](engineering-rules.md) for
+current status and enforced invariants.
 
 ---
 
@@ -77,13 +86,15 @@ so and stop — a negative result there is a full success and saves the rest of 
 
 ## Phase detail
 
-### Phase A — Foundation (advisor, no GPU, no credits) — IN PROGRESS
+### Phase A — Foundation (advisor, no GPU, no credits) — COMPLETE (historical snapshot)
 
 Repo footing under the repo-first rule (repo exists, origin correct, `main`, scaffold pushed),
 the discipline file, this roadmap, the study-swarm's research grounding, the first license map,
-and the E01 spec. **No code beyond scaffold.**
+and the E01 spec. *(Historical Phase A constraint: **No code beyond scaffold** during Phase A
+itself — since superseded by Phases B–G, E01–E14, and releases through `v0.10.0`, with
+`v0.11.0` as the current manifest target.)*
 
-### Phase B — The exporter (local, zero credits)
+### Phase B — The exporter (local, zero credits) — DONE (E01 accepted; see [E01-ruling.md](experiments/E01-ruling.md))
 
 **E01 — the control-sequence exporter.** Given a GLB and a shot spec, render per-frame control
 channels from a staged scene in headless Blender, plus a manifest that makes the run
@@ -96,7 +107,7 @@ experiment. Frame dimensions and counts must be generator-legal. Tests ride the 
 
 **Zero generation in Phase B.** No credits are spent until the exporter's output is trusted.
 
-### Phase C — First contact (cloud, bounded credits) — THE HINGE
+### Phase C — First contact (cloud, bounded credits) — THE HINGE — DONE (E02 closed; see [E02-closing-ruling.md](experiments/E02-closing-ruling.md))
 
 **E02** does two things in one session, in this order:
 
@@ -110,14 +121,14 @@ experiment. Frame dimensions and counts must be generator-legal. Tests ride the 
 
 R02 is where the maintainer rules on the thesis itself.
 
-### Phase D — Control (E03, E04)
+### Phase D — Control (E03, E04) — RE-CUT (2026-08-11; see [THE RE-CUT](#the-re-cut--recorded-2026-08-11-after-the-audit-per-this-files-own-header) and [audit-first-arc.md](audit-first-arc.md))
 
 Which control signal, at what strength. Arms vary one thing. Both failure directions must be
 observed and named: too weak (structure and identity drift) and too strong (motion goes stiff,
 the render's own artifacts print through). A strength curve with only one end observed is half
 a result.
 
-### Phase E — Identity (E05, E06)
+### Phase E — Identity (E05, E06) — RE-CUT (2026-08-11; E05 withdrawn un-run, E06 ran reference-onto-schematic; E11–E14 probed image/composed/LoRA routes)
 
 How many reference views, arranged how — the studio's turnaround output is the natural input
 and this is where its value is measured. E06 (per-character LoRA) runs only if E05 leaves a gap
@@ -126,12 +137,12 @@ worth the training cost.
 **Standing rule:** identity is judged by the maintainer. Diagnostics may inform; they may not
 gate.
 
-### Phase F — Continuity (E07, E08)
+### Phase F — Continuity (E07, E08) — OPEN / PARTIALLY RE-CUT (E07 rigged skeleton and E08 authored walk closed; multi-shot continuity and extension drift remain open)
 
 Whether the same character survives across separate generations, and where a single shot's
 coherence ends. E07's artifact is a **cut**, judged as a cut.
 
-### Phase G — Ship (P01, P02, F01)
+### Phase G — Ship (P01, P02, F01) — IN PROGRESS (P01/P02 shipped through `v0.10.0` with `v0.11.0` manifest target; F01 remains open until a real project shot is accepted)
 
 The tool surface, then shipcheck, then the full treatment, then a real shot in a real game.
 
@@ -160,11 +171,25 @@ Named in advance so they can be caught by name. Any session may call one; the ma
 These are deliberately unanswered here. They are architecture decisions that empirical evidence
 should settle, not the advisor's taste:
 
-- Which control channels E01 emits first, and their exact format conventions.
+- Which control channels E01 emits first, and their exact format conventions. *(Closed by
+  [E01-control-sequence-exporter.md](experiments/E01-control-sequence-exporter.md) and
+  [E01-ruling.md](experiments/E01-ruling.md); generator legality enforced via
+  [engineering-rules.md#generator-legal-frames](engineering-rules.md#generator-legal-frames).)*
 - Which generation route E02 probes (open-weights on cloud GPU vs partner API) — gated by the
-  license map, not by convenience.
-- Whether the shot or the cut is the tool's output unit.
-- Whether reference views or a trained adapter is the identity mechanism.
+  license map, not by convenience. *(Closed by [license-map.md](license-map.md),
+  [E09-calibration-ruling.md](experiments/E09-calibration-ruling.md), and
+  [engineering-rules.md#licence-gate](engineering-rules.md#licence-gate); Wan 2.x Apache-2.0
+  is the default route.)*
+- Whether the shot or the cut is the tool's output unit. *(Settled as single staged shots in
+  [E02-closing-ruling.md](experiments/E02-closing-ruling.md) and
+  [engineering-rules.md#scope-and-posture](engineering-rules.md#scope-and-posture); multi-shot
+  assembly stays outside the core editor fence, with composed routing probed in
+  [E13-closing-ruling.md](experiments/E13-closing-ruling.md).)*
+- Whether reference views or a trained adapter is the identity mechanism. *(Still open after
+  re-cut: see [E06-closing-ruling.md](experiments/E06-closing-ruling.md),
+  [E11-closing-ruling.md](experiments/E11-closing-ruling.md), and
+  [E14-closing-ruling.md](experiments/E14-closing-ruling.md); visual judgement rule in
+  [engineering-rules.md#diagnostics-versus-gates](engineering-rules.md#diagnostics-versus-gates).)*
 
 **Nothing above is a prediction.** Where this file states a number or a mechanism later, it
 carries the measurement that produced it or it is marked provisional.

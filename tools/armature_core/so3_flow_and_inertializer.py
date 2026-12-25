@@ -27,6 +27,15 @@ import numpy as np
 from scipy.linalg import expm
 from scipy.signal import butter, savgol_filter, sosfiltfilt
 
+from .errors import GateFailure
+
+
+class PmbankCodecError(GateFailure):
+    """Binary ``.pmbank`` framing, schema, or CRC32 refusal (Gate PMBANK)."""
+
+    gate = "PMBANK"
+
+
 GRAVITY_STD_MPS2 = 9.80665
 
 
@@ -1359,8 +1368,28 @@ def pack_sprint86_pmbank(
         ],
         dtype="<f2",
     )
-    assert base_19.nbytes == 38
-    assert harm_f16.nbytes == 1360
+    if base_19.nbytes != 38:
+        raise PmbankCodecError(
+            f"base_19 block must be 38 bytes, got {base_19.nbytes}",
+            {
+                "gate": "PMBANK",
+                "andon": "PmbankCodecError",
+                "clause": "pmbank_base_block_size",
+                "actual_bytes": int(base_19.nbytes),
+                "expected_bytes": 38,
+            },
+        )
+    if harm_f16.nbytes != 1360:
+        raise PmbankCodecError(
+            f"harmonic block must be 1360 bytes, got {harm_f16.nbytes}",
+            {
+                "gate": "PMBANK",
+                "andon": "PmbankCodecError",
+                "clause": "pmbank_harmonic_block_size",
+                "actual_bytes": int(harm_f16.nbytes),
+                "expected_bytes": 1360,
+            },
+        )
 
     body = bytearray(base_19.tobytes() + harm_f16.tobytes())
     flags = 0x0001
@@ -1379,17 +1408,56 @@ def pack_sprint86_pmbank(
             deltas_bytes.extend(
                 compile_character_preset_fp16(p_nm, preset_map_v86[p_nm], L_leg_m=baseline.L_leg, export_fps=60.0)
             )
-        assert len(deltas_bytes) == 170
+        if len(deltas_bytes) != 170:
+            raise PmbankCodecError(
+                f"preset deltas block must be 170 bytes, got {len(deltas_bytes)}",
+                {
+                    "gate": "PMBANK",
+                    "andon": "PmbankCodecError",
+                    "clause": "pmbank_deltas_block_size",
+                    "actual_bytes": int(len(deltas_bytes)),
+                    "expected_bytes": 170,
+                },
+            )
         body.extend(deltas_bytes)
 
     total_len = 16 + len(body)
-    assert total_len in (PMBK_V86_CORE_BYTES, PMBK_V86_EXTENDED_BYTES)
+    if total_len not in (PMBK_V86_CORE_BYTES, PMBK_V86_EXTENDED_BYTES):
+        raise PmbankCodecError(
+            f"v0x0086 .pmbank total length {total_len} not in ({PMBK_V86_CORE_BYTES}, {PMBK_V86_EXTENDED_BYTES})",
+            {
+                "gate": "PMBANK",
+                "andon": "PmbankCodecError",
+                "clause": "pmbank_v86_total_length",
+                "total_len": int(total_len),
+                "allowed_lengths": [PMBK_V86_CORE_BYTES, PMBK_V86_EXTENDED_BYTES],
+            },
+        )
     crc32 = zlib.crc32(bytes(body)) & 0xFFFFFFFF
     hdr = struct.pack("<4sHHBBHI", PMBK_V86_MAGIC, PMBK_V86_VERSION, flags, 40, 8, total_len, crc32)
     payload = hdr + bytes(body)
-    assert len(payload) == total_len
-    if extended:
-        assert len(payload) == 1584 and (len(payload) % 16 == 0)
+    if len(payload) != total_len:
+        raise PmbankCodecError(
+            f"v0x0086 .pmbank payload length {len(payload)} != declared {total_len}",
+            {
+                "gate": "PMBANK",
+                "andon": "PmbankCodecError",
+                "clause": "pmbank_v86_payload_length",
+                "payload_len": int(len(payload)),
+                "total_len": int(total_len),
+            },
+        )
+    if extended and (len(payload) != 1584 or (len(payload) % 16 != 0)):
+        raise PmbankCodecError(
+            f"extended v0x0086 .pmbank must be 1584 bytes (16-byte aligned), got {len(payload)}",
+            {
+                "gate": "PMBANK",
+                "andon": "PmbankCodecError",
+                "clause": "pmbank_v86_extended_alignment",
+                "payload_len": int(len(payload)),
+                "expected_len": 1584,
+            },
+        )
     return payload
 
 
@@ -1611,10 +1679,28 @@ def pack_modular_pmbank_v2(
     body.extend(chain_blk.tobytes())  # Block 3: C * 32 B
     body.extend(harm_bytes)           # Block 4: align16(34 * N_ch)
     body.extend(p_arr.tobytes())      # Block 5: P * 48 B
-    assert len(body) % 16 == 0
+    if len(body) % 16 != 0:
+        raise PmbankCodecError(
+            f".pmbank v2 body length {len(body)} is not 16-byte aligned",
+            {
+                "gate": "PMBANK",
+                "andon": "PmbankCodecError",
+                "clause": "pmbank_v2_body_alignment",
+                "body_len": int(len(body)),
+            },
+        )
 
     total_bytes = 32 + len(body)
-    assert total_bytes % 16 == 0
+    if total_bytes % 16 != 0:
+        raise PmbankCodecError(
+            f".pmbank v2 total length {total_bytes} is not 16-byte aligned",
+            {
+                "gate": "PMBANK",
+                "andon": "PmbankCodecError",
+                "clause": "pmbank_v2_total_alignment",
+                "total_bytes": int(total_bytes),
+            },
+        )
     crc32 = zlib.crc32(bytes(body)) & 0xFFFFFFFF
     schema_hash = 0x504D424B_30303837
     hdr = struct.pack(
@@ -1633,7 +1719,17 @@ def pack_modular_pmbank_v2(
         crc32,
         schema_hash,
     )
-    assert len(hdr) == 32
+    if len(hdr) != 32:
+        raise PmbankCodecError(
+            f".pmbank v2 header length must be 32 bytes, got {len(hdr)}",
+            {
+                "gate": "PMBANK",
+                "andon": "PmbankCodecError",
+                "clause": "pmbank_v2_header_size",
+                "header_len": int(len(hdr)),
+                "expected_len": 32,
+            },
+        )
     return hdr + bytes(body)
 
 
@@ -1651,6 +1747,10 @@ def unpack_modular_pmbank_v2(buf: bytes) -> dict[str, Any]:
         raise ValueError(f".pmbank v2 CRC32 mismatch: expected {crc_stored:#010x}, got {crc_calc:#010x}")
     off = 32 + 48 + m_cnt * 32 + c_cnt * 32
     harm_raw_len = 34 * n_ch
+    if off + harm_raw_len > len(buf):
+        raise ValueError(
+            f".pmbank v2 harmonic block [{off}:{off + harm_raw_len}] exceeds buffer length {len(buf)}"
+        )
     harm = np.frombuffer(buf[off : off + harm_raw_len], dtype="<f2").reshape(n_ch, 17).astype(np.float64)
     return {
         "version": ver,

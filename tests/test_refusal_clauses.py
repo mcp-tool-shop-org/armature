@@ -263,6 +263,7 @@ RECORDED_POPULATION = frozenset({
     # BRANCH-LOCAL: four sibling domains move this pin in the same wave; the coordinator
     # re-measures on the merged tree and never sums.
     "AnalyzeP3Error", "CastSheetError", "HoleSurveyError", "OverlaySheetError",
+    "GarmentSimError", "GateGrip", "GlbClipScannerError", "MulticlipBakerError", "PmbankCodecError",
     "BandCountError", "ImportEmpty",
     "BoneHeatSubjectError", "ProbeArgError", "ReliftError", "RigCharacterError",
     "RigPartsError", "RigRepairSubjectError", "RigSheetSubjectError",    # WAVE 25 (instruments-measure) — MEASURED in this worktree, not carried. FIVE classes
@@ -326,7 +327,7 @@ RECORDED_POPULATION = frozenset({
     #     `build_t2v_payload.py`). Builders posted the raise deltas, not a POLICED delta;
     #     six sites is unambiguously more than one, so it is recorded here and the seam asks
     #     them to confirm. If it does not land, this assertion names it by name.
-    "ABClipError", "ResampleArgError", "SeedRegistrationError", "SpendCeiling",
+    "ABClipError", "ResampleArgError",
     "ArcDidNotSurvive",
     "MeasureWeightGate", "ShotDiagError", "ClipMeasureError",
     # v0.10.0 Sprint 88+89 canon: five new core family classes, each with >= 2 raise sites.
@@ -466,8 +467,6 @@ RECORDED_POPULATION = frozenset({
     # `pytest.raises` on either class in this suite therefore has to name which refusal it
     # is pinning, and this census is what found them.
     "G5ConventionConformance", "GateNNames",
-    "ReviewClipError", "SheetPopulationError", "ShotsetSheetError",
-    "ZoomSheetError",
     # Joined 2026-09-04 (wave 12, instruments-measure). `SheetInputError`
     # (`make_e08_sheet`) crossed from one raise site to two when the sheet's
     # `cv2.imwrite` return was checked — `cv2.imwrite` returns a BOOL on failure and
@@ -691,7 +690,8 @@ def test_the_policed_population_is_derived_from_the_tree_and_has_not_grown_silen
     # v0.9.0 rig_audit: 140 -> 141 (RigAuditError has two refusal sites in rig_audit.py).
     # v0.10.0 Sprint 88+89 canon: 141 -> 146 (+5 new core classes, each with >= 2 raise sites).
     # v0.11.0 Sprint 90 multi-morphology mocap: 146 -> 147 (+1 GateMultiMorphMocap).
-    assert len(POLICED) == 147, sorted(POLICED)
+    # v0.11.0 Sprint 91 + Stage A hardening: 147 -> 152 (+5: GarmentSimError, GateGrip, GlbClipScannerError, MulticlipBakerError, PmbankCodecError).
+    assert len(POLICED) == 152, sorted(POLICED)
     assert POLICED == set(RECORDED_POPULATION), {
         "appeared": sorted(POLICED - RECORDED_POPULATION),
         "vanished": sorted(RECORDED_POPULATION - POLICED),
@@ -1103,7 +1103,8 @@ def test_every_family_class_under_tools_is_policed_one_site_or_named_as_raised_b
     # v0.9.0 rig_audit: 159 -> 160 (RigAuditError).
     # v0.10.0 Sprint 88+89 canon: 160 -> 165 (+5 new core family classes).
     # v0.11.0 Sprint 90 multi-morphology mocap: 165 -> 166 (+1 GateMultiMorphMocap).
-    assert len(defined) == 166, len(defined)
+    # v0.11.0 Sprint 91 + Stage A hardening: 166 -> 171 (+5: GarmentSimError, GlbClipScannerError, MulticlipBakerError, PmbankCodecError, PoseCompilerError).
+    assert len(defined) == 171, len(defined)
 
     zero = {n for n in defined if not RAISE_SITES.get(n)}
     one = {n for n in defined if len(RAISE_SITES.get(n, ())) == 1}
@@ -3037,6 +3038,34 @@ RECORDED_CLAUSES = sorted(RECORDED_CLAUSES + [
     'serialized_clip_missing', 'serialized_linear_keys', 'serialized_time_mismatch',
     'wan22_comfy_error', 'wan22_ffmpeg_missing', 'wan22_invalid_frame_spec',
     'wan22_invalid_mode', 'wan22_missing_start_image',
+    # v0.11.0 Sprint 91 + Stage A hardening adds twenty-nine measured refusal clause words.
+    'baker_accessor_unaligned', 'baker_clip_too_few_frames', 'baker_glb_header_invalid',
+    'baker_ibm_residual_exceeded', 'baker_joint_count_mismatch',
+    'baker_quaternion_hemisphere_flip', 'baker_quaternion_norm_drift',
+    'baker_timestamps_not_increasing', 'garment_insufficient_coat_vertices',
+    'garment_invalid_ring_count', 'pmbank_base_block_size', 'pmbank_deltas_block_size',
+    'pmbank_harmonic_block_size', 'pmbank_v2_body_alignment', 'pmbank_v2_header_size',
+    'pmbank_v2_total_alignment', 'pmbank_v86_extended_alignment',
+    'pmbank_v86_payload_length', 'pmbank_v86_total_length',
+    'pose_compiler_frame_count_mismatch', 'review_invalid_payload',
+    'review_non_loopback_host', 'scanner_empty_animation_clip',
+    'scanner_invalid_animation_index', 'scanner_missing_ibm', 'scanner_missing_skin',
+    'scanner_no_part_triangles', 'scanner_no_skinned_meshes', 'wan22_invalid_url_scheme',
+    # v0.11.0 Stage C defensive GLB/HTTP/review hardening adds fourteen measured refusal clause words.
+    'garment_empty_animation', 'garment_invalid_chain_count',
+    'garment_missing_required_joint', 'garment_missing_skin',
+    'review_bind_failed', 'review_invalid_port',
+    'scanner_glb_missing', 'scanner_invalid_animation',
+    'scanner_invalid_glb', 'scanner_invalid_ibm',
+    'wan22_empty_frames', 'wan22_ffmpeg_failed',
+    'wan22_invalid_output', 'wan22_output_path_traversal',
+    # v0.11.0 Wave 14 feature-execute adds twelve measured refusal clause words.
+    'clip_floor_violation', 'clip_intersection_violation',
+    'pmbank_byte_len', 'pmbank_crc_mismatch',
+    'pmbank_file_missing', 'pmbank_file_unreadable',
+    'pmbank_header_invalid', 'pmbank_non_finite',
+    'pmbank_truncated', 'pmbank_unknown_magic',
+    'scanner_invalid_threshold', 'scanner_no_animations',
 ])
 
 #: MEASURED 2026-09-05: the clause words no fixture under `tests/` names. A

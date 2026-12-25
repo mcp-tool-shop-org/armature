@@ -67,7 +67,8 @@ def test_glb_fuzz_corpus(tmp_path):
         struct.pack("<III", 0x46546C67, 2, 16) + b"\x00\x00\x00\x00",
         struct.pack("<III", 0x46546C67, 2, 22) + struct.pack("<II", 0xFFFFFFFF, 0x4E4F534A) + b"{}",
         T.build_valid_glb([]),
-        T.build_valid_glb({"a": float("nan")}) if False else (
+        # Raw GLB JSON chunk containing non-standard NaN token (json.dumps rejects allow_nan=False).
+        (
             struct.pack("<III", 0x46546C67, 2, 32)
             + struct.pack("<II", 12, 0x4E4F534A)
             + b'{"a": NaN}  '
@@ -126,7 +127,9 @@ def test_shotspec_and_canon_regression_and_corpus(tmp_path):
             "frames": {"count": 5, "fps": 16},
             "channels": ["depth"],
         })
-    assert spec_exc.value.evidence["clause"] == "spec_version_unsupported"
+    assert spec_exc.value.evidence["clause"] == "spec_version_unsupported", (
+        spec_exc.value.evidence
+    )
 
     # 2. canon boolean schema regression (int(True) == 1 in Python)
     p_schema = tmp_path / "bool_schema.json"
@@ -136,7 +139,7 @@ def test_shotspec_and_canon_regression_and_corpus(tmp_path):
     )
     with pytest.raises(GateCanon) as sch_exc:
         canon.load(str(p_schema))
-    assert sch_exc.value.evidence["clause"] == "schema"
+    assert sch_exc.value.evidence["clause"] == "schema", sch_exc.value.evidence
 
     # 3. canon unhashable / non-string surface id regression (used to crash cover() with TypeError)
     for bad_id in (["unhashable"], None, "", 123, {"k": "v"}):
@@ -147,7 +150,9 @@ def test_shotspec_and_canon_regression_and_corpus(tmp_path):
         )
         with pytest.raises(GateCanon) as sid_exc:
             canon.load(str(p_surf))
-        assert sid_exc.value.evidence["clause"] == "surface_needs_id"
+        assert sid_exc.value.evidence["clause"] == "surface_needs_id", (
+            f"{bad_id!r}: {sid_exc.value.evidence}"
+        )
 
     # 4. canon non-string prompt regression (used to crash cover() with AttributeError)
     p_ok = tmp_path / "ok_canon.json"
@@ -163,7 +168,9 @@ def test_shotspec_and_canon_regression_and_corpus(tmp_path):
     for bad_prompt in (123, ["black plate"], {"text": "black plate"}):
         with pytest.raises(GateCanon) as p_exc:
             canon.cover(doc, bad_prompt)
-        assert p_exc.value.evidence["clause"] == "missing_prompt"
+        assert p_exc.value.evidence["clause"] == "missing_prompt", (
+            f"{bad_prompt!r}: {p_exc.value.evidence}"
+        )
 
     # Corpus sweep across shotspec, canon, route_gates, and cli
     d = str(tmp_path)
@@ -185,12 +192,193 @@ def test_shotspec_and_canon_regression_and_corpus(tmp_path):
         T.fuzz_cli(text)
 
 
+def test_glb_clip_scanner_and_pmbank_fuzz_corpus(tmp_path):
+    """Malformed GLB scanner inputs and binary .pmbank payloads refuse cleanly without crashes."""
+    d = str(tmp_path)
+    glb_corpus = [
+        b"",
+        b"not-a-glb",
+        struct.pack("<III", 0x46546C67, 2, 12),
+        T.build_valid_glb({"asset": {"version": "2.0"}}),
+        T.build_valid_glb({"asset": {"version": "2.0"}, "skins": [], "meshes": [], "nodes": []}),
+        T.build_valid_glb(
+            {
+                "asset": {"version": "2.0"},
+                "skins": [{"joints": [0], "inverseBindMatrices": 0}],
+                "nodes": [{"name": "hips"}],
+                "accessors": [{"bufferView": 0, "componentType": 5126, "count": 1, "type": "MAT4"}],
+                "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 4}],
+                "buffers": [{"byteLength": 4}],
+            },
+            b"\x00\x00\x00\x00",
+        ),
+    ]
+    for payload in glb_corpus:
+        T.fuzz_glb_clip_scanner(payload, d)
+
+    # Malformed, truncated, bad-CRC, and valid-CRC NaN/Inf/out-of-range binary .pmbank blobs
+    def _with_tail_crc(body: bytes) -> bytes:
+        return body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF)
+
+    quad_bad_crc = b"QUADB01\x00" + (b"\x00" * (1280 - 8))
+    serp_bad_crc = b"SERPB01\x00" + (b"\x00" * (1184 - 8))
+    wing_bad_crc = b"WINGB01\x00" + (b"\x00" * (1408 - 8))
+    arach_bad_crc = b"PMBA8V1\x00" + (b"\x00" * (1052 - 8))
+    # Valid-CRC NaN/Inf/out-of-range payloads for every Sprint 88-90 .pmbank morphology
+    arach_nan = _with_tail_crc(
+        b"PMBA8V1\x00"
+        + struct.pack("<6f", float("nan"), 1.0, 1.0, 1.0, 0.1, 0.9)
+        + (b"\x00" * (1052 - 36))
+    )
+    quad_nan = _with_tail_crc(
+        struct.pack("<8sHHffI", b"QUADB01\x00", 1, 2, float("nan"), float("inf"), 1)
+        + (b"\x00" * (1280 - 28))
+    )
+    quad_bad_schema = _with_tail_crc(
+        struct.pack("<8sHHffI", b"QUADB01\x00", 99, 2, 1.5, 1.2, 1)
+        + (b"\x00" * (1280 - 28))
+    )
+    serp_nan = _with_tail_crc(
+        struct.pack("<8sHHffI", b"SERPB01\x00", 1, 3, float("nan"), float("-inf"), 1)
+        + (b"\x00" * (1184 - 28))
+    )
+    serp_bad_schema = _with_tail_crc(
+        struct.pack("<8sHHffI", b"SERPB01\x00", 7, 3, 0.8, 0.9, 1)
+        + (b"\x00" * (1184 - 28))
+    )
+    wing_nan = _with_tail_crc(
+        struct.pack("<8sHHffI", b"WINGB01\x00", 1, 4, float("inf"), float("nan"), 1)
+        + (b"\x00" * (1408 - 28))
+    )
+    wing_bad_schema = _with_tail_crc(
+        struct.pack("<8sHHffI", b"WINGB01\x00", 42, 4, 2.0, 1.0, 1)
+        + (b"\x00" * (1408 - 28))
+    )
+    pmbk_v86_bad = b"PMBK" + (b"\x00" * (1584 - 4))
+    # Valid-CRC v0x0086 1,584 B payload with NaN/Inf FP16 entries (0x7e00 = NaN, 0x7c00 = +Inf)
+    pmbk_v86_body = struct.pack("<2H", 0x7E00, 0x7C00) + (b"\x00" * (1584 - 16 - 4))
+    pmbk_v86_nan = (
+        struct.pack(
+            "<4sHHBBHI",
+            b"PMBK",
+            0x0086,
+            0x0003,
+            40,
+            8,
+            1584,
+            zlib.crc32(pmbk_v86_body) & 0xFFFFFFFF,
+        )
+        + pmbk_v86_body
+    )
+    # Valid-CRC v2 (0x0087) 336 B payload with NaN FP16 harmonics and out-of-range channel count
+    pmbk_v2_body = (b"\x00" * 176) + (struct.pack("<H", 0x7E00) * 40) + (b"\x00" * 48)
+    pmbk_v2_crc = zlib.crc32(pmbk_v2_body) & 0xFFFFFFFF
+    pmbk_v2_nan = (
+        struct.pack(
+            "<4sHHBBBBBBHIIQ",
+            b"PMBK",
+            0x0087,
+            1,
+            1,
+            2,
+            2,
+            2,
+            8,
+            1,
+            0,
+            32 + len(pmbk_v2_body),
+            pmbk_v2_crc,
+            0x504D424B_30303837,
+        )
+        + pmbk_v2_body
+    )
+    pmbk_v2_oor = (
+        struct.pack(
+            "<4sHHBBBBBBHIIQ",
+            b"PMBK",
+            0x0087,
+            1,
+            1,
+            2,
+            2,
+            255,
+            8,
+            1,
+            0,
+            32 + len(pmbk_v2_body),
+            pmbk_v2_crc,
+            0x504D424B_30303837,
+        )
+        + pmbk_v2_body
+    )
+    pmbank_corpus = [
+        b"",
+        b"PMBA8V1\x00short",
+        b"QUADB01\x00short",
+        quad_bad_crc,
+        serp_bad_crc,
+        wing_bad_crc,
+        arach_bad_crc,
+        arach_nan,
+        quad_nan,
+        quad_bad_schema,
+        serp_nan,
+        serp_bad_schema,
+        wing_nan,
+        wing_bad_schema,
+        pmbk_v86_bad,
+        pmbk_v86_nan,
+        pmbk_v2_nan,
+        pmbk_v2_oor,
+    ]
+    for blob in pmbank_corpus:
+        T.fuzz_pmbank(blob)
+
+
 def test_deterministic_prng_fuzz_sweep(tmp_path):
-    """Run deterministic pseudo-random byte vectors through all 8 pure-CPU fuzz targets."""
+    """Run deterministic pseudo-random byte vectors through all 10 pure-CPU fuzz targets."""
     rng = random.Random(20261208)
     d = str(tmp_path)
     for _ in range(300):
-        size = rng.randint(1, 256)
+        size = rng.randint(1, 2048)
         payload = rng.randbytes(size)
         fdp = T.ByteConsumer(payload)
         T.dispatch_fuzz_input(fdp, d)
+
+    # Full-size prefixed valid-magic / valid-CRC PRNG mutation sweep across all .pmbank formats
+    tail_crc_specs = (
+        (b"PMBA8V1\x00", 1052),
+        (b"SERPB01\x00", 1184),
+        (b"QUADB01\x00", 1280),
+        (b"WINGB01\x00", 1408),
+    )
+    for magic, total_len in tail_crc_specs:
+        for _ in range(16):
+            body = magic + rng.randbytes(total_len - len(magic) - 4)
+            T.fuzz_pmbank(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))
+    for _ in range(16):
+        body = rng.randbytes(1584 - 16)
+        hdr = struct.pack(
+            "<4sHHBBHI", b"PMBK", 0x0086, 0x0003, 40, 8, 1584, zlib.crc32(body) & 0xFFFFFFFF
+        )
+        T.fuzz_pmbank(hdr + body)
+    # Valid-header / valid-CRC32 PRNG mutation sweep for modular v2 (0x0087, 32 B hdr + 304 B body)
+    for _ in range(16):
+        body = rng.randbytes(304)
+        hdr = struct.pack(
+            "<4sHHBBBBBBHIIQ",
+            b"PMBK",
+            0x0087,
+            1,
+            1,
+            2,
+            2,
+            2,
+            8,
+            1,
+            0,
+            32 + len(body),
+            zlib.crc32(body) & 0xFFFFFFFF,
+            0x504D424B_30303837,
+        )
+        T.fuzz_pmbank(hdr + body)

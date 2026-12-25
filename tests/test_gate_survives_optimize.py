@@ -440,3 +440,47 @@ def test_the_pruned_fixtures_directory_carries_no_python_for_the_prune_to_hide()
     assert planted == [], (
         f"`tests/fixtures/` now carries Python that `_asserts_in_test_helpers` prunes: "
         f"{planted}; either drop the prune or move these under a scanned directory")
+
+
+def _asserts_in_fuzz_modules(root=None):
+    """`(relpath, lineno)` for every bare `assert` statement in `fuzz/*.py` (F-3bc58dac).
+
+    Modules under `fuzz/` are imported directly under Atheris or via
+    `importlib.util.spec_from_file_location` in `test_fuzz_corpus.py`, so pytest never
+    rewrites assertions in them; under `python -O`, bare `assert`s are silently stripped.
+    """
+    import ast
+
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    here = os.path.join(repo, "fuzz") if root is None else str(root)
+    found, scanned = [], []
+    for walk_root, dirs, files in os.walk(here):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        for fn in sorted(files):
+            if not fn.endswith(".py"):
+                continue
+            path = os.path.join(walk_root, fn)
+            rel = os.path.relpath(path, here).replace(os.sep, "/")
+            scanned.append(rel)
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            found += [(rel, n.lineno) for n in ast.walk(tree) if isinstance(n, ast.Assert)]
+    return found, scanned
+
+
+def test_no_module_under_fuzz_checks_anything_with_assert():
+    """F-3bc58dac: `fuzz/*.py` is never assertion-rewritten by pytest, so bare asserts vanish under `-O`."""
+    found, scanned = _asserts_in_fuzz_modules()
+    assert scanned, "the walk found no fuzz modules; it is not scanning fuzz/"
+    assert not found, (
+        f"assert statements in non-rewritten fuzz/ modules: {found}. `-O` deletes these "
+        f"and `ci.yml`'s -O leg would silently drop them. Raise explicitly instead."
+    )
+
+
+def test_the_fuzz_walk_would_catch_one(tmp_path):
+    """Red-direction operand for `_asserts_in_fuzz_modules`."""
+    (tmp_path / "targets.py").write_text("def check(x):\n    assert x\n", encoding="utf-8")
+    found, scanned = _asserts_in_fuzz_modules(tmp_path)
+    assert ("targets.py", 2) in found, found
+    assert "targets.py" in scanned, scanned

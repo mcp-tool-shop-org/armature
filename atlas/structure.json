@@ -168,11 +168,11 @@
           "path": ".github/actions/sheet-fonts/action.yml"
         },
         {
-          "hash": "4105fb99e7be52cfc58f03d6dede7423d30b87388f8e187014d55319d8565769",
+          "hash": "9457ab8b691cd297ac1eedd57b890128a95694a6b7946b6791f6436dc90dcb39",
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "54fc2524049c01239ef1f5d8f5d4b7491ccc9ebf8c970878d2619d312beaaa6c",
+          "hash": "58ffd814479bfbb2d7c1b081d4911e82508d3d7a7b098f1cd1a8c425e9916683",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -218,7 +218,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "5f97b4b4e3dea74327dfa90eebefef87883e8a4142ebfe5af86c8e513c1c464d",
+          "hash": "47e2ca3e3a430e11da616e711d0c83387266f594235e440b743a87f7548bb49e",
           "path": "docs/ROADMAP.md"
         },
         {
@@ -226,11 +226,11 @@
           "path": "docs/assets/E02-identity-sheet.png"
         },
         {
-          "hash": "4ccac30c33c884cd4c81e4bd9ac2c193f035e16292b112f8452ee48d179f614f",
+          "hash": "b467b325fb8693f036e4265a2bafe31322228964d8c86094554c0fd237ada83d",
           "path": "docs/assets/logo-wide.png"
         },
         {
-          "hash": "051dc9fab50f5e0b2002a015a543d243bc86d6dddf2ae0d67629079277387c33",
+          "hash": "a2b6a52b9240ac33ad694d42478fb41d45cd8f8a731cb514757f4c3050f77927",
           "path": "docs/assets/mark-figure.png"
         },
         {
@@ -238,15 +238,15 @@
           "path": "docs/audit-first-arc.md"
         },
         {
-          "hash": "0391dcdb26c822e31fad4e5992c1e0100d6db63fbb0718720108c2af7acd5bbc",
+          "hash": "8abdd70ca4bb390574f8cba12b67219992b0255483c7db9b62f9e60cfe5c0006",
           "path": "docs/closed-form-two-handed-grasp.md"
         },
         {
-          "hash": "e070bf1bc4342b0c8e50fca0127f3d31c36ba2ecb1dda4656d1ae1e84e575b16",
+          "hash": "50db1aa91cdd377a469fb8b0e0bee3a6b7662f136f4d6cf260011a5e929ef0aa",
           "path": "docs/comfy-consult-brief-01.md"
         },
         {
-          "hash": "df8d1b1e80b2683f12995ff55ef7b15f5b3b68ca84b9d905e85abbb5f44812cb",
+          "hash": "12b8caa9983554a3964e5a3cf2aad9b2845e4cf201f244beea1d357ea71677ff",
           "path": "docs/engineering-rules.md"
         },
         {
@@ -554,11 +554,15 @@
           "path": "docs/experiments/E14-report.md"
         },
         {
-          "hash": "cd7753b3766074c4d5220c4cd0f5cc17da53f387345e36d6aa677b35c4366650",
+          "hash": "1b4617f3f52d5a2f84f280e0b03bdfac4790ff0950bd8bd942d53fa7a52a32a4",
+          "path": "docs/facet-handoff.md"
+        },
+        {
+          "hash": "2e999b9acaf786b22fccddd124595a037f291ffc071fd436993e0f805bcf1d87",
           "path": "docs/index/armature.db"
         },
         {
-          "hash": "b8cd21429ee365b5808a096c8e0b2bf561beae845fc0ea8bcc8c013338840f0b",
+          "hash": "c24c868577fcc7af98393be28a5dcef7b4221d0ba4e1c29fc73ce7db4b9e6bba",
           "path": "docs/index/armature.db.cert.json"
         },
         {
@@ -566,19 +570,27 @@
           "path": "docs/index/conventions.json"
         },
         {
-          "hash": "011e52f11d8e1d77181812bb05c97eb2fa5cf000e02e290479390201edebbb6b",
+          "hash": "1e1d93446aecb6d9fc0be72d16a152ec438b675cdcff5eb0177524412d77a9fc",
           "path": "docs/license-map.md"
         },
         {
-          "hash": "23a1591bff1341ad1a19a05e6c4266dda684fc21a22c04605db5fbe6106b0bd9",
+          "hash": "07defd3e4553d275c7e32ccbce583d3684c631e0e23bed6a4dc6ca24fc2f5757",
+          "path": "docs/local-wan22-and-review-desk.md"
+        },
+        {
+          "hash": "824cc20d4bcf1e97e7b0ef0dd3fd5bff5b57fe24f9e80b789b9b441ff18bde8b",
+          "path": "docs/pmbank-zero-clip-quickstart.md"
+        },
+        {
+          "hash": "5a4c42bed25f7f41a75de3655298a1208062b0aed101f395f054139d649f7f24",
           "path": "docs/publishing.md"
         },
         {
-          "hash": "0614a9f0b61e39f7ed1615c32df50261c0f09dfc2188de071221d3b8960c60b9",
+          "hash": "e55a0fc035c9737fd76aaab1167384e823a6ecb8351af282d7330107f92cdb23",
           "path": "docs/random-routes.md"
         },
         {
-          "hash": "5139cb88d799f886df9cd38b8057e67d6eb348d171497a54f1c6131384cbb651",
+          "hash": "f33499553b7b4060e4541caa5be5655dfe8cd9cb5b087873a4fbe8a023bd288b",
           "path": "docs/research-grounding-e08.md"
         },
         {
@@ -590,11 +602,11 @@
           "path": "docs/research-grounding-verification-gates.md"
         },
         {
-          "hash": "f63c24bec9718b8793b1e34df5b2ac0121847e1df842dff459fd227bce993f52",
+          "hash": "174c7b3308c8815c7e31377c44e55100f22ea5f84ad0b057504493df0d7db3af",
           "path": "docs/research-grounding.md"
         },
         {
-          "hash": "30838ad66593bda25475bc4a3a75e6b2e7a91facb6dec80f110728db55d8498d",
+          "hash": "47a58a9c3a9aa3c5d41fc0e8b60059e40323d7bcbe6014e2a6940309cad9ed64",
           "path": "docs/tools.md"
         },
         {
@@ -602,15 +614,15 @@
           "path": "docs/video-provider-field-notes.md"
         },
         {
-          "hash": "bb66570187ff5740b83b8258659c350ff6f17aa3b01c1ab28071080402992c0a",
+          "hash": "d32c1fe2595a49ebb87fc1b778e387de468e918f71740535169da4d732aaca54",
           "path": "docs/wan-video-prompt-guide-notes.md"
         },
         {
-          "hash": "8f251041defc8d8b507ec01169581f9e01e19472730a154fce7f05bae507cb20",
+          "hash": "5f2eaa6459a40403d80d149778ace733bfc02e9e5990f8d358fcf2440f6b0231",
           "path": "docs/wan21-prompt-guide-notes.md"
         },
         {
-          "hash": "9f989d4214769cb91bedb671a24e2418dff50fe9a8c7873abb4a7027d137ea26",
+          "hash": "e0502896666d1c89525e5027d0d94253426f0bf3adce35f4f3da431687be8c63",
           "path": "docs/wan26-image-guide-notes.md"
         }
       ],
@@ -652,7 +664,9 @@
             "fuzz_cli",
             "fuzz_framing_and_resample",
             "fuzz_glb",
+            "fuzz_glb_clip_scanner",
             "fuzz_openpose_and_channels",
+            "fuzz_pmbank",
             "fuzz_png",
             "fuzz_route_gates",
             "fuzz_shotspec"
@@ -661,132 +675,155 @@
             {
               "in": "_safe_json_loads",
               "kind": "except",
-              "line": 81
+              "line": 85
             },
             {
               "in": "fuzz_glb",
               "kind": "except",
-              "line": 93
+              "line": 97
             },
             {
               "in": "fuzz_png",
               "kind": "except",
-              "line": 104
+              "line": 108
+            },
+            {
+              "in": "fuzz_png",
+              "kind": "raise",
+              "line": 124
             },
             {
               "in": "fuzz_png",
               "kind": "except",
-              "line": 120
+              "line": 127
             },
             {
               "in": "fuzz_shotspec",
               "kind": "except",
-              "line": 132
+              "line": 139
             },
             {
               "in": "fuzz_shotspec",
               "kind": "except",
-              "line": 140
+              "line": 147
             },
             {
               "in": "fuzz_canon",
               "kind": "except",
-              "line": 153
+              "line": 160
             },
             {
               "in": "fuzz_route_gates",
               "kind": "except",
-              "line": 164
+              "line": 171
             },
             {
               "in": "fuzz_route_gates",
               "kind": "except",
-              "line": 172
+              "line": 179
             },
             {
               "in": "fuzz_route_gates",
               "kind": "except",
-              "line": 177
+              "line": 184
             },
             {
               "in": "fuzz_framing_and_resample",
               "kind": "except",
-              "line": 188
+              "line": 195
             },
             {
               "in": "fuzz_framing_and_resample",
               "kind": "except",
-              "line": 192
+              "line": 199
             },
             {
               "in": "fuzz_framing_and_resample",
               "kind": "except",
-              "line": 206
+              "line": 213
             },
             {
               "in": "fuzz_framing_and_resample",
               "kind": "except",
-              "line": 215
+              "line": 222
             },
             {
               "in": "fuzz_framing_and_resample",
               "kind": "except",
-              "line": 223
+              "line": 230
             },
             {
               "in": "fuzz_framing_and_resample",
               "kind": "except",
-              "line": 227
+              "line": 234
             },
             {
               "in": "fuzz_openpose_and_channels",
               "kind": "except",
-              "line": 241
+              "line": 248
             },
             {
               "in": "fuzz_openpose_and_channels",
               "kind": "except",
-              "line": 250
+              "line": 257
             },
             {
               "in": "fuzz_cli",
               "kind": "except",
-              "line": 258
+              "line": 265
             },
             {
               "in": "fuzz_cli",
               "kind": "except",
-              "line": 263
+              "line": 270
+            },
+            {
+              "in": "fuzz_glb_clip_scanner",
+              "kind": "except",
+              "line": 284
+            },
+            {
+              "in": "fuzz_pmbank",
+              "kind": "except",
+              "line": 298
             }
           ],
-          "hash": "1cd4ce33115c508bb7cf8332ec328a11700574a633fedf82b663a6bf9ac6a4a7",
+          "hash": "f4c226984c615003ebd46275fc8b783295b738e76b8a8e02d7134628be2f7003",
           "importOrder": [
             "tools/armature_core/__init__.py",
+            "tools/armature_core/arachnid_mocap.py",
             "tools/armature_core/canon.py",
             "tools/armature_core/channels.py",
             "tools/armature_core/cli.py",
             "tools/armature_core/framing.py",
             "tools/armature_core/glb.py",
+            "tools/armature_core/glb_clip_scanner.py",
+            "tools/armature_core/multimorph_mocap.py",
             "tools/armature_core/openpose.py",
             "tools/armature_core/pngio.py",
             "tools/armature_core/resample.py",
             "tools/armature_core/route_gates.py",
             "tools/armature_core/shotspec.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
             "tools/armature_core/errors.py"
           ],
           "importsFiles": [
             "tools/armature_core/__init__.py",
+            "tools/armature_core/arachnid_mocap.py",
             "tools/armature_core/canon.py",
             "tools/armature_core/channels.py",
             "tools/armature_core/cli.py",
             "tools/armature_core/errors.py",
             "tools/armature_core/framing.py",
             "tools/armature_core/glb.py",
+            "tools/armature_core/glb_clip_scanner.py",
+            "tools/armature_core/multimorph_mocap.py",
             "tools/armature_core/openpose.py",
             "tools/armature_core/pngio.py",
             "tools/armature_core/resample.py",
             "tools/armature_core/route_gates.py",
-            "tools/armature_core/shotspec.py"
+            "tools/armature_core/shotspec.py",
+            "tools/armature_core/so3_flow_and_inertializer.py"
           ],
           "path": "fuzz/targets.py"
         }
@@ -803,10 +840,10 @@
           "where": [
             "caller"
           ],
-          "writes": 5
+          "writes": 6
         }
       ],
-      "outsideWrites": 5,
+      "outsideWrites": 6,
       "role": "test",
       "testRunners": [
         "pytest"
@@ -829,7 +866,7 @@
           "path": "npm/LICENSE"
         },
         {
-          "hash": "ea1e0998bfaae8a0d036c738aa53a08cd342a8013662fa5400bf6a8ba4c64cc9",
+          "hash": "399d3bdf28b1bba4c5b355c5a84cf1b10cf2ad4a74436be85ae212ff8e71b7aa",
           "path": "npm/README.md"
         },
         {
@@ -839,48 +876,48 @@
             {
               "in": "inspectPinnedPath",
               "kind": "catch",
-              "line": 113
+              "line": 115
             },
             {
               "in": "launcherVersion",
               "kind": "catch",
-              "line": 145
+              "line": 151
             },
             {
               "kind": "throw",
-              "line": 846
+              "line": 853
             },
             {
               "kind": "throw",
-              "line": 852
+              "line": 859
             },
             {
               "kind": "throw",
-              "line": 855
+              "line": 862
             },
             {
               "kind": "throw",
-              "line": 861
+              "line": 868
             },
             {
               "kind": "throw",
-              "line": 866
+              "line": 873
             },
             {
               "kind": "throw",
-              "line": 874
+              "line": 881
             },
             {
               "kind": "catch",
-              "line": 879
+              "line": 886
             },
             {
               "in": "onSig",
               "kind": "catch",
-              "line": 1084
+              "line": 1091
             }
           ],
-          "hash": "fad33f3a782320bce5fd4f07779229017ffb609909aa77d208630a02e7387b39",
+          "hash": "68e899805080266151fb687867091cd035dadae1f3b87337347148f0c25c92f9",
           "path": "npm/bin/armature.mjs",
           "sequences": []
         },
@@ -911,7 +948,7 @@
       "unresolvedSites": 0
     },
     {
-      "dynamicReads": 1,
+      "dynamicReads": 2,
       "dynamicSpawns": 0,
       "dynamicSpawnsInTests": 0,
       "dynamicWrites": 0,
@@ -923,7 +960,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "8ed8435402644bb6d1703d4c5a15a87e7ec2a90b6e117cbeb1c9eb3b8833cd00",
+          "hash": "eda83939fc58bf02d42fcfd6f8eedbba57abaf81351bd50006ff5f157ba22f1d",
           "path": "CHANGELOG.md"
         },
         {
@@ -931,11 +968,11 @@
           "path": "CODE_OF_CONDUCT.md"
         },
         {
-          "hash": "a8d352088da4e4115c962f39c8dc65b09739b36b6d25f7d1bf2ab91fb7bbcf28",
+          "hash": "ea6985437246426beb2c943c1fd83b8ba0f4b52c273dee74680d31be34146f82",
           "path": "CONTRIBUTING.md"
         },
         {
-          "hash": "c5fb7aa66d3007fcebc06930e2b6a5ad7daf7d8a157a20612522052c106c65df",
+          "hash": "873737efb033f97f7159e1a2c0c44e4b2612456851d20aaa336ded121af03fc8",
           "path": "GOVERNANCE.md"
         },
         {
@@ -943,43 +980,43 @@
           "path": "LICENSE"
         },
         {
-          "hash": "6a19ad97023070b965480898d64475879a3aa494ff2d7313c2e2d252611c6786",
+          "hash": "c9aa462e4964a5e5642676b61b68b81c3d8a70030ddc77f76652f2c341318935",
           "path": "MANIFEST.in"
         },
         {
-          "hash": "ba2134c3f0f2aab1478a37d222637d302ed0f05e6e54ea924569bcfdda75c11f",
+          "hash": "615c89852d6917a63a4eb629971e6f5ba6804f7149496c4955dca19af04b0eff",
           "path": "README.es.md"
         },
         {
-          "hash": "c4d8333a048b4ca37c02e3fd776613094867b6beafd67b56135676c0691ac88a",
+          "hash": "107a8781319f69d23b8f91484a7c75f09c2ab77b5c6fe973a36d4de7035660f6",
           "path": "README.fr.md"
         },
         {
-          "hash": "c715883aa97227ae29f57e2f714649f7ec7c553681c950311b3632178d256588",
+          "hash": "fe0906cb8d5ecaffd15f7e9e140ec0bb27ceb8ad235c2b7e6841fd29e0684f6b",
           "path": "README.hi.md"
         },
         {
-          "hash": "fa1a5a370a985768913c31cd94376bb2b3ffe84887870f7df97f2d788ae47f2b",
+          "hash": "f449ad5e5d9cf5ad163a415d4ba5f991353187a0e43ceb6aff9ef509dff272dc",
           "path": "README.it.md"
         },
         {
-          "hash": "3392035266d5ce738698611811c59e4310ead5f37784f078c3646465b1a01b3d",
+          "hash": "61aba876f8725a4ae07dbc75fb78be3ba406774bc42d53656d7c7373669d1363",
           "path": "README.ja.md"
         },
         {
-          "hash": "50d927f09ea1c2aa91a2b46e6524c06ef650419686406df85cfc8087b6e34c9b",
+          "hash": "db66db4ae7dabb609b3400afa3bfe00f336bb6ca83af5839be6781197132cd4a",
           "path": "README.md"
         },
         {
-          "hash": "9587a853154a42840778c3b358a263cc6b36ea35dd979522ff02b3e886bd51cc",
+          "hash": "c88cc938e5b876a1f21229cd12ea9f68d92c9427ba0ea0a484ae00117e023e80",
           "path": "README.pt-BR.md"
         },
         {
-          "hash": "38d64ff9d9eb184a9834fabc3d7fb45805e5585a5aa9bb4b75220eaa03ef6ad2",
+          "hash": "dd3dcec4de4447b09e769f2a938c11098a2aec93020d07f89f5f6f9c61d7ef62",
           "path": "README.pypi.md"
         },
         {
-          "hash": "af80c3d80e6d5bb12106d8c31b1717932e439b8178c1e801c034798610f3fd13",
+          "hash": "da2262c86982a30896fa24e9269c6258c10c069b693c43932a1883432c9bf29f",
           "path": "README.zh.md"
         },
         {
@@ -987,19 +1024,19 @@
           "path": "SCORECARD.md"
         },
         {
-          "hash": "941a51b46294be7f70cecef385911049e129906e892b7f25a97128d78c5b7fd8",
+          "hash": "a51db9856672a1f866962680ec959d2b3f232d1dc9e8074da1500615c9e4bb27",
           "path": "SECURITY.md"
         },
         {
-          "hash": "d1754f9f76c561b7327d86e9cd304499a6e01161a5c284a78c52851be558b070",
+          "hash": "e8f9288342584dc9a7f3aa5c56ac75c0de9a490ca162ca0608212e176bef3126",
           "path": "SHIP_GATE.md"
         },
         {
-          "hash": "f4b2cf0bff1de89c5e267eb8c7fe589e5e5a8a0a3f818606fccb565baf7fba02",
+          "hash": "c97c745351a0ce058cc9a162f084ea364709323f340c68577ae77ef222e210d0",
           "path": "pyproject.toml"
         },
         {
-          "hash": "4e5731c4d19fa7f3da10b81e46c9c1471f2756cbf8630da0918644c173905f42",
+          "hash": "0cbc22e3d3f9ed2043748c7fbe76f99954a61a35eff2b00150620737346e2113",
           "path": "verify.ps1"
         },
         {
@@ -1008,31 +1045,91 @@
           ],
           "failurePaths": [
             {
+              "in": "_run_cmd_split",
+              "kind": "except",
+              "line": 166
+            },
+            {
               "in": "_run_leg",
               "kind": "except",
-              "line": 102
+              "line": 209
+            },
+            {
+              "in": "_check_python_modules",
+              "kind": "except",
+              "line": 260
+            },
+            {
+              "in": "_check_python_modules",
+              "kind": "except",
+              "line": 266
+            },
+            {
+              "in": "_package_pins_satisfied",
+              "kind": "except",
+              "line": 340
+            },
+            {
+              "in": "_package_pins_satisfied",
+              "kind": "except",
+              "line": 346
+            },
+            {
+              "in": "_parse_json_stdout",
+              "kind": "except",
+              "line": 465
             },
             {
               "in": "_leg_package",
               "kind": "except",
-              "line": 285
+              "line": 588
             },
             {
               "in": "_leg_package",
               "kind": "except",
-              "line": 309
+              "line": 768
+            },
+            {
+              "in": "_leg_package",
+              "kind": "except",
+              "line": 875
+            },
+            {
+              "in": "_probe_version",
+              "kind": "except",
+              "line": 930
+            },
+            {
+              "in": "_collect_pinned_report",
+              "kind": "except",
+              "line": 993
+            },
+            {
+              "in": "_collect_font_report",
+              "kind": "except",
+              "line": 1040
+            },
+            {
+              "in": "_write_receipt",
+              "kind": "except",
+              "line": 1118
+            },
+            {
+              "in": "_write_receipt",
+              "kind": "raise",
+              "line": 1121
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 487
+              "line": 1254
             },
             {
               "kind": "raise",
-              "line": 514
+              "line": 1350
             }
           ],
-          "hash": "800b6adf1890315bbb4d63b5ddd3d8333acdbfd903ef5a6ce260bbee1e634976",
+          "hash": "6abbbfb0b43531001350f62a38476e9ac4a0b2dead23d48a796dcd3728ad2faa",
           "path": "verify.py"
         }
       ],
@@ -1058,7 +1155,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "e97d587c977d43c786a5b25bf4166732755cc96690178c65d29af0ca4c693962",
+          "hash": "70e91e7d11f8ae3119a377acb0f24b07b91479ad4511d6ac5e962c1b3073c85f",
           "importNames": [
             {
               "form": "import",
@@ -1122,35 +1219,39 @@
           "path": "site/package.json"
         },
         {
-          "hash": "ac790ab4d04df281404b2403c573371d3605381b3eb94e0b1fcce463cd830935",
+          "hash": "16841efab3615efa389ed151fd443e3c6aca3a8e25e09a1e44f736ed936bbd06",
           "path": "site/public/apple-touch-icon.png"
         },
         {
-          "hash": "b5697d952540c2e417d74cfc8f15f21c856f1f3eba6adbf4c0c82a124ac58a9b",
+          "hash": "15d6592da538daa8cfded4bb3d3507a74875b7042f4dbeca218fd5c266277cfb",
+          "path": "site/public/favicon-192.png"
+        },
+        {
+          "hash": "4c74ad065f2c6b6eb04bbe0344a0d37b515d2622754517b8cd845514c8df9c7e",
           "path": "site/public/favicon-32.png"
         },
         {
-          "hash": "538b1b61b0ece5d7b12dbf1ac357371ec1017929498b29a3bde0457047514593",
+          "hash": "9b90dbaf8fd9ca78b520f9ac260ac70c02aa40b282fd6595d8f3d2c4400aa7c9",
           "path": "site/public/favicon-512.png"
         },
         {
-          "hash": "7b16058d261b08778d37d7f939d678d61c51d685c817d3268804adfcefdbebbe",
+          "hash": "9b0ea1aa8f6a631f13df213164bb9c84c39c0e5e768fefc706043be17d9a00e5",
           "path": "site/public/favicon-64.png"
         },
         {
-          "hash": "d854ed86bba1f4d9ca086133cb7c4179dbe3b96401e3b5781d0df8959b7a2eb5",
+          "hash": "2f56da7975f2ed75498c813dc3398dcf8488cd6dfec7e852f686308f63f5b47f",
+          "path": "site/public/favicon-maskable-512.png"
+        },
+        {
+          "hash": "38926f99197694ed1803fd5d70861e85d9406afa0115ea297e2b2deb3bd3ef95",
           "path": "site/public/favicon.ico"
         },
         {
-          "hash": "f2f8109f4ba72ac76969a40bb3777789d30bea387a034effe3c748f3f710a422",
+          "hash": "53a70745e469bbe31b29ae617000ad4941c784661fb03244402b2d47c62d5508",
           "path": "site/public/favicon.svg"
         },
         {
-          "hash": "aa5beb5340fbc68723fc95bbc85d5bcf49b72d7f365f181acd3c0d9a6181991d",
-          "path": "site/public/logo-wide.png"
-        },
-        {
-          "hash": "f7dca55872a0c93dc046d55a7c7b6ca72bbfaa97422099cc395164a594bbee6f",
+          "hash": "e55c79cf39f3f43a3caae44a85915fe000e26cf46b5cc0e4a565cfea96dc3784",
           "path": "site/public/og-card.png"
         },
         {
@@ -1158,11 +1259,11 @@
           "path": "site/public/robots.txt"
         },
         {
-          "hash": "a1cc39aba2c10f168beed26da9d07b21402214754e2c18bf83fdfa9325bef8e8",
+          "hash": "e715f0b343a798a7da4d33a590b562caa2246e315faa11052c0bf0923c6040b9",
           "path": "site/public/site.webmanifest"
         },
         {
-          "hash": "0bedfc8c665045b646c454c1b5a2c22a8286a2e1a7ea73e4f15de63d58bcc34c",
+          "hash": "270c69e5eca3f7b9166183f4a155297d52d0801153bc6f5f419c42dbc29edae5",
           "importsFiles": [
             "site/src/site-config.ts"
           ],
@@ -1220,27 +1321,27 @@
           "path": "site/src/content.config.ts"
         },
         {
-          "hash": "1159f106ea9579027059f5885b1528dbbd0a8987ca6064a5714492a70cd8f662",
+          "hash": "fa748821317c10804e0c3702aef31cf41e5ff9ede281395dca29b001503e9ad4",
           "path": "site/src/content/docs/handbook/cli-and-workflow.md"
         },
         {
-          "hash": "270dd7dcf601efdfea6acef8f6982a4fbb53b422589ede1b9bb31f132f637779",
+          "hash": "37504dbf47eb226e0627f72e3e4aeb149a1e1e5e882cf368f12293e66367f207",
           "path": "site/src/content/docs/handbook/index.md"
         },
         {
-          "hash": "3e3efa9b38a7e693e43ae89b4cc5fd57f3e497c5782f41a265cb398a4d0a486b",
+          "hash": "74d83dc7811b7b7597e0cbc0b05ef0f5810b787395e1610a57379fe00021fdbe",
           "path": "site/src/content/docs/handbook/license-gate.md"
         },
         {
-          "hash": "294731342f95c6f9810969a59903d1bc66c8a28d1bd979132d0f86f576c72f31",
+          "hash": "a1ebe755a394d4b2eb686dcd60c6b5b680bbec86e5af953f5fc08f5cf7206b37",
           "path": "site/src/content/docs/handbook/method.md"
         },
         {
-          "hash": "34233fcff8afcc6f59121e7b836d9944879668791ee4291b50193dc0d1be2d53",
+          "hash": "ea4e5898f1a183933201cb506521c3e31e0efd2976da9ae5a5b9d295899d7d6e",
           "path": "site/src/content/docs/handbook/reading-a-halt.md"
         },
         {
-          "hash": "204f961e7eacdd42a3bd4e1676657bd4724fb6b99ad954659ea39bdb0d6905b4",
+          "hash": "70fbcf6cf9455e8695f5631625605f9efc8187f1e0cb4685183f5a1651fd825d",
           "path": "site/src/content/docs/handbook/roadmap.md"
         },
         {
@@ -1252,7 +1353,7 @@
           "path": "site/src/content/i18n/en.json"
         },
         {
-          "hash": "e50f3b9a81556101818bd77623aabf1bd26a9c8182311e1d70b40ef027ca93d0",
+          "hash": "da4842b0ca545eee5c0f0d48efe8d113de2a7f55fe076d70c0f24d08ae98d0e0",
           "importNames": [
             {
               "form": "import",
@@ -1286,7 +1387,7 @@
           "path": "site/src/pages/404.astro"
         },
         {
-          "hash": "5310e9716391b80a2b0ae0182bafbcd2dc5096718193a0b020fd3445609889f3",
+          "hash": "16fd03cf92b1fa8effe1d45f21702fe791a67b9714cb65df6a546ae713ea9273",
           "importNames": [
             {
               "form": "import",
@@ -1371,7 +1472,7 @@
           "exports": [
             "withBase"
           ],
-          "hash": "dca0fab40adc3b9057cd6b24f83cd6c30cbcbe48764f738c783ca014a89db2f5",
+          "hash": "c0c335923a531e02485b97a4eae43be0da2e1a4af52b6993d586b7ae9e7ebdf9",
           "importNames": [
             {
               "form": "import",
@@ -1396,11 +1497,11 @@
           "path": "site/src/site-config.ts"
         },
         {
-          "hash": "768780b86a4d652d20b87a726552301e507e473f8fbc723791b8ac31454adcf8",
+          "hash": "9d8dadcdb6541d4b701bab00fbae245fa525dc70192e41c60b1f56c5644c19af",
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "030fcee8b07e44292ba4997056133da19262740a48d425c210d75ac33f62a358",
+          "hash": "8d7a13413dba1c3d359ed3823f2b30b9884f59a3d8f4766e964598e39b87711e",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -1558,7 +1659,7 @@
             "visible_functions",
             "walk_scope"
           ],
-          "hash": "e794d89670616756f2b9e95b9627d4a2e0179ffcc062d165e0c8e203390da092",
+          "hash": "5ebfabf04ebfedd90ba457889d99f525a235ed7a49823ed843893f163222d8cb",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/errors.py"
@@ -1734,7 +1835,7 @@
             "upload_record_branch",
             "upload_record_paths"
           ],
-          "hash": "c0145a0de34a595c16603994ba5625cd243ab11aba570ec99c6d220359e6a0db",
+          "hash": "885488f5317c9522e6a0f092985c8cf32714328b45baa174ae7a48ad26c787f8",
           "importOrder": [
             "tools/sheet_compose.py",
             "tools/render_turnaround.py",
@@ -1754,7 +1855,7 @@
             {
               "calls": [
                 {
-                  "line": 174,
+                  "line": 180,
                   "name": "SC",
                   "passed": true,
                   "target": {
@@ -1762,21 +1863,21 @@
                   }
                 },
                 {
-                  "line": 178,
+                  "line": 184,
                   "name": "clear_font_index",
                   "target": {
                     "file": "tools/sheet_compose.py"
                   }
                 },
                 {
-                  "line": 179,
+                  "line": 185,
                   "name": "resolve_font_path",
                   "target": {
                     "file": "tools/sheet_compose.py"
                   }
                 },
                 {
-                  "line": 186,
+                  "line": 192,
                   "name": "SC",
                   "passed": true,
                   "target": {
@@ -1784,7 +1885,7 @@
                   }
                 },
                 {
-                  "line": 187,
+                  "line": 193,
                   "name": "clear_font_index",
                   "target": {
                     "file": "tools/sheet_compose.py"
@@ -1799,7 +1900,7 @@
             {
               "calls": [
                 {
-                  "line": 174,
+                  "line": 180,
                   "name": "SC",
                   "passed": true,
                   "target": {
@@ -1808,7 +1909,7 @@
                   "via": "_permitted_face_present"
                 },
                 {
-                  "line": 178,
+                  "line": 184,
                   "name": "clear_font_index",
                   "target": {
                     "file": "tools/sheet_compose.py"
@@ -1816,7 +1917,7 @@
                   "via": "_permitted_face_present"
                 },
                 {
-                  "line": 179,
+                  "line": 185,
                   "name": "resolve_font_path",
                   "target": {
                     "file": "tools/sheet_compose.py"
@@ -1824,7 +1925,7 @@
                   "via": "_permitted_face_present"
                 },
                 {
-                  "line": 186,
+                  "line": 192,
                   "name": "SC",
                   "passed": true,
                   "target": {
@@ -1833,7 +1934,7 @@
                   "via": "_permitted_face_present"
                 },
                 {
-                  "line": 187,
+                  "line": 193,
                   "name": "clear_font_index",
                   "target": {
                     "file": "tools/sheet_compose.py"
@@ -1849,7 +1950,7 @@
             {
               "calls": [
                 {
-                  "line": 215,
+                  "line": 221,
                   "name": "splitlines",
                   "target": null
                 }
@@ -1862,7 +1963,7 @@
             {
               "calls": [
                 {
-                  "line": 614,
+                  "line": 620,
                   "name": "blender_stubbed",
                   "target": {
                     "file": "tests/blender_stub.py"
@@ -1877,7 +1978,7 @@
             {
               "calls": [
                 {
-                  "line": 614,
+                  "line": 620,
                   "name": "blender_stubbed",
                   "target": {
                     "file": "tests/blender_stub.py"
@@ -1893,7 +1994,7 @@
             {
               "calls": [
                 {
-                  "line": 738,
+                  "line": 744,
                   "name": "setattr",
                   "target": null
                 }
@@ -1906,14 +2007,14 @@
             {
               "calls": [
                 {
-                  "line": 765,
+                  "line": 771,
                   "name": "_font",
                   "target": {
                     "file": "tools/sheet_compose.py"
                   }
                 },
                 {
-                  "line": 738,
+                  "line": 744,
                   "name": "setattr",
                   "target": null,
                   "via": "install_sheet_font_fallback"
@@ -1927,7 +2028,7 @@
             {
               "calls": [
                 {
-                  "line": 782,
+                  "line": 788,
                   "name": "_font",
                   "target": {
                     "file": "tools/sheet_compose.py"
@@ -1942,7 +2043,7 @@
             {
               "calls": [
                 {
-                  "line": 808,
+                  "line": 821,
                   "name": "addinivalue_line",
                   "target": null
                 }
@@ -1955,7 +2056,7 @@
             {
               "calls": [
                 {
-                  "line": 812,
+                  "line": 825,
                   "name": "addoption",
                   "target": null
                 }
@@ -1968,7 +2069,7 @@
             {
               "calls": [
                 {
-                  "line": 879,
+                  "line": 899,
                   "name": "getoption",
                   "target": null
                 }
@@ -2168,7 +2269,7 @@
             "test_the_readback_can_tell_the_plate_from_the_hidden_rgb",
             "test_the_shared_law_is_one_implementation"
           ],
-          "hash": "ad16f4158e0fb9b6df8e9bbce8ee4f575f484e8846d7c227e7f74176d41b7213",
+          "hash": "8506079e27fab5530cee2ff1afcba4c2ac26cb028fc40be2214916e7887c5ab8",
           "importOrder": [
             "tools/composite_reference.py",
             "tools/encode_control.py",
@@ -2206,6 +2307,45 @@
         },
         {
           "exports": [
+            "test_baker_refusal_clauses_fire_on_invalid_clips",
+            "test_baker_remaining_refusal_clauses",
+            "test_garment_and_scanner_remaining_refusal_clauses",
+            "test_pmbank_codec_all_nine_refusal_clauses",
+            "test_pose_compiler_frame_count_mismatch_refusal",
+            "test_review_desk_and_wan22_security_refusal_clauses",
+            "test_s91_stage_a_clause_table_matches_core_ast",
+            "test_scanner_and_garment_refusal_clauses",
+            "test_stage_c_defensive_refusal_clauses_all_fourteen"
+          ],
+          "hash": "7847ab3298a5aee5bde8914bc2f2ff95cd6fae87e40f9eadf1f3f350462e3d27",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/garment_sim.py",
+            "tools/armature_core/glb_clip_scanner.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/review_desk.py",
+            "tools/armature_core/wan22_local_driver.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
+            "tools/armature_core/sprint86_pose_compiler.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/garment_sim.py",
+            "tools/armature_core/glb_clip_scanner.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/review_desk.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
+            "tools/armature_core/sprint86_pose_compiler.py",
+            "tools/armature_core/wan22_local_driver.py"
+          ],
+          "path": "tests/test_amend_s91_refusal_clauses.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
             "direct_returns",
             "halt_prefix",
             "test_a_bare_images_list_is_counted_at_its_real_arity",
@@ -2236,7 +2376,7 @@
             "test_the_return_walk_does_not_descend_into_a_nested_def",
             "test_the_success_census_goes_RED_on_a_tool_that_prints_the_wrong_prefix"
           ],
-          "hash": "8c43ddff7fb5b8a3c7ce52aae74ffcd0ca26b1e7931644e85b844f0b557f41b0",
+          "hash": "fe185919125c041eed81b7e3d82a36640d95b5d9ab10abc3266b95f0e1146913",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/build_assembly_payload.py",
@@ -2327,7 +2467,7 @@
             "test_the_unreadable_node_refusal_reaches_the_halt_contract",
             "test_verify_refuses_a_conditional_component_the_record_does_not_credit"
           ],
-          "hash": "1606940c80c6def4768a18379221b2aee07fa7ce9716624e40698dfd51a07aef",
+          "hash": "2f1b68872489c30d2cff54a240ee6e9e210c7b41f82a711f230bc6c180d2c739",
           "importsFiles": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -4772,7 +4912,7 @@
             "test_the_unambiguous_save_still_passes_and_n_links_counts_what_the_file_declares",
             "test_the_unmapped_node_clause_is_named_in_both_planners"
           ],
-          "hash": "e9713c3bd06c3ebaa64c63187e3b89b7ca95368744f18ebb2f860b7dfa40bbfa",
+          "hash": "faaa3e489266529431740db73328c0eefb8605683a8dd4650fa1f21a5acaf44d",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/route_gates.py",
@@ -5570,7 +5710,7 @@
             "test_two_receipts_AGREEING_on_attribution_still_pass",
             "test_two_receipts_disagreeing_on_ATTRIBUTION_refuse_rather_than_union"
           ],
-          "hash": "e8ca9f80ceed1d4221a0433bdd1dd4439026a18cbfaca9dac9540e07a0a1c085",
+          "hash": "0efc94d0bdaf12abcea563380df42207fb49521380b4c361abc72a35c2159d57",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/route_gates.py",
@@ -5756,7 +5896,7 @@
             "test_envelope_metadata_beside_the_nodes_is_skipped_as_the_walk_skips_it_not_reported_absent",
             "test_the_halt_line_an_operator_reads_on_the_lost_class_operand_names_the_andon"
           ],
-          "hash": "90e41d971b27b367ebd3a7610706dcc84e26f68e147e6db8f5ddc560c074176a",
+          "hash": "20f8bdb3954daad015bf45cad7925770133eefc454636704cb43b325a8b94458",
           "importOrder": [
             "tests/conftest.py",
             "tools/gate_saved_graph.py",
@@ -5789,7 +5929,7 @@
             "test_the_population_is_the_nine_builders_the_finding_names",
             "test_the_tie_clause_fires_on_every_builder_record_against_a_different_graph"
           ],
-          "hash": "ce67e4b0b4aafb60e7b87b53e269d5f11d1b01ba787503dc79e0fb7cbb2a5888",
+          "hash": "5899a5fd6d9760a955b270af842b8bbc4b2ed0b1286abfc9616cc266fad97795",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/route_gates.py",
@@ -5967,7 +6107,7 @@
             "test_this_runs_OWN_tokened_clip_is_tolerated_and_recorded_as_run_bound",
             "test_with_no_local_path_the_record_says_DECLARED_not_measured"
           ],
-          "hash": "ad1cda22dd539b41e50ffb76148d9545a185d435181b1892a9920d8111753c15",
+          "hash": "5bf628b809dc2c6e74409d2e93aa5fbba9029faacaa2df05e87b31b4b1ea9d1a",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -6086,7 +6226,7 @@
             "test_the_wrapper_key_comment_states_what_the_loader_does",
             "test_two_graph_declarations_refuse_in_every_reader"
           ],
-          "hash": "88d89468ec7cfbf553b4b0fb321a148d32bc3c3ca4433be91007614b088e2b6f",
+          "hash": "ff25a881a122f727717b975671e5e4af22b3b421795ca72e1ef7004f82e705ad",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/canon.py",
@@ -6235,7 +6375,7 @@
             "test_the_two_layers_share_one_table_and_one_raise",
             "test_the_unmutated_fixture_still_reaches_admission_the_direction_not_bounded"
           ],
-          "hash": "5b79dbcbd7afc1753f2cdf3d1c130255f0e1c81fc6b912374ccb5d3fa7923c5f",
+          "hash": "a32ccc1ee48edaac69db9068fc45fb0fb2f7d7df961d162471bdfe887f146091",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -6534,7 +6674,7 @@
             "test_the_watermark_line_is_read_off_the_payload_not_off_a_literal",
             "test_two_runs_are_distinguishable_in_a_scrollback"
           ],
-          "hash": "257430fb54316fe15f915e30322a46181b464906aa26bffe39dbd5af68f1c797",
+          "hash": "6be1cf63e03fdbfe686328dd29c0766912825865f8820b4fc9c7d527e4a0906a",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -6800,7 +6940,7 @@
             "test_saved_admission_ok_is_pretty_ascii_safe",
             "test_spend_builders_group_build_flags_without_second_canon_group"
           ],
-          "hash": "bff1fda62217b8ea62fa064587ee9e76d5a1f5243c75ea3a94cea6c4c8c15074",
+          "hash": "defa516ef6c9989c58bb709120bc1d0b847f5a8a88a2ad0f62da4f218f76ccb0",
           "importOrder": [
             "tools/build_assembly_payload.py",
             "tools/build_payload.py",
@@ -6998,7 +7138,7 @@
             "test_wait_flag_default_off_in_help",
             "test_wait_reverted_red"
           ],
-          "hash": "a929c9bbad6bf2f335ab751dc366000c234245bb955aa8d48075902b27ec8d1a",
+          "hash": "d78c4bab2962578856f8df9f9012d8db2bac85bfa5021cdf85e3b9d07f6a47c1",
           "importOrder": [
             "tests/conftest.py",
             "tools/build_assembly_payload.py",
@@ -7400,7 +7540,14 @@
             "test_overhead_tracker_distiller_and_short_video_gate",
             "test_six_gate_radial_claw_ik_synthesis_and_negative_gate_refusals"
           ],
-          "hash": "e6c5e04644c7027bfffdaa53a368b6ecfa5a7d5b0292d3982eeae3aee84dd7f9",
+          "hash": "b55ac760ce6ee4bd62714aaf6eba8d279be79a3a260a9628776ae7389ea8c395",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/arachnid_mocap.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/errors.py",
+            "tests/conftest.py"
+          ],
           "importsFiles": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -8826,7 +8973,7 @@
             "w1_path",
             "w1_record"
           ],
-          "hash": "cdefb74061caf077cef6111587908cdad0434cab69c125b7768561f882af1443",
+          "hash": "7420c14fd503e4e1cf4487a4a133127f6509b96b0807841d53caac9ef65b0961",
           "importOrder": [
             "tests/conftest.py",
             "tools/build_camera_i2v_payload.py",
@@ -8899,7 +9046,7 @@
             "test_wiring_clip_vision_refuses_the_graph",
             "test_without_the_table_entry_gate_l_goes_indeterminate_and_raises"
           ],
-          "hash": "85937d8aca5da9767e3af546fb1fad00cc8ba7b3895ae2ff17aa8540e6e111e3",
+          "hash": "478cdc43d31531164d85eb0143126fb3de1e628eda2495b61795586703ae6517",
           "importOrder": [
             "tests/conftest.py",
             "tools/build_i2v_payload.py",
@@ -9301,7 +9448,7 @@
             "test_the_record_check_goes_red_when_the_record_line_is_deleted",
             "test_the_spend_builder_set_is_the_seven_the_finding_names"
           ],
-          "hash": "1e1e81f2da4252ba2bf9094cd67f78f946b48015b002511f1f9942a3e84346d3",
+          "hash": "b4e856e3d722251ab98403dc64dab22eab5e9a4925b87318ee9a0ac012c09662",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/canon.py",
@@ -10679,7 +10826,7 @@
             "uses_refs",
             "workflow_files"
           ],
-          "hash": "15e5ad0b343d309a5871c9b97f46c65ed584a8ed45cf7774b2075b232b1e5f8f",
+          "hash": "16367010a00c2316b04efebef35da70868343702062d4c6521dc1e2b50c5809d",
           "importsFiles": [
             "tests/conftest.py",
             "tests/test_packaging.py"
@@ -14243,7 +14390,7 @@
             {
               "calls": [
                 {
-                  "line": 4855,
+                  "line": 4856,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14259,7 +14406,7 @@
             {
               "calls": [
                 {
-                  "line": 4855,
+                  "line": 4856,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14276,7 +14423,7 @@
             {
               "calls": [
                 {
-                  "line": 4855,
+                  "line": 4856,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14293,7 +14440,7 @@
             {
               "calls": [
                 {
-                  "line": 4855,
+                  "line": 4856,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14310,7 +14457,7 @@
             {
               "calls": [
                 {
-                  "line": 4855,
+                  "line": 4856,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14327,7 +14474,7 @@
             {
               "calls": [
                 {
-                  "line": 4937,
+                  "line": 4938,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14355,7 +14502,7 @@
             {
               "calls": [
                 {
-                  "line": 4956,
+                  "line": 4957,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14371,7 +14518,7 @@
             {
               "calls": [
                 {
-                  "line": 4961,
+                  "line": 4962,
                   "name": "splitlines",
                   "target": null
                 }
@@ -14384,7 +14531,7 @@
             {
               "calls": [
                 {
-                  "line": 4956,
+                  "line": 4957,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14401,7 +14548,7 @@
             {
               "calls": [
                 {
-                  "line": 4956,
+                  "line": 4957,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14410,7 +14557,7 @@
                   "via": "_run_gate"
                 },
                 {
-                  "line": 4961,
+                  "line": 4962,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14424,7 +14571,7 @@
             {
               "calls": [
                 {
-                  "line": 4956,
+                  "line": 4957,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14433,7 +14580,7 @@
                   "via": "_run_gate"
                 },
                 {
-                  "line": 4961,
+                  "line": 4962,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14447,7 +14594,7 @@
             {
               "calls": [
                 {
-                  "line": 4956,
+                  "line": 4957,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14456,7 +14603,7 @@
                   "via": "_run_gate"
                 },
                 {
-                  "line": 4961,
+                  "line": 4962,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14470,7 +14617,7 @@
             {
               "calls": [
                 {
-                  "line": 5053,
+                  "line": 5054,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14478,7 +14625,7 @@
                   }
                 },
                 {
-                  "line": 4961,
+                  "line": 4962,
                   "name": "splitlines",
                   "target": null,
                   "via": "_halt_record"
@@ -14492,7 +14639,7 @@
             {
               "calls": [
                 {
-                  "line": 5086,
+                  "line": 5087,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14508,7 +14655,7 @@
             {
               "calls": [
                 {
-                  "line": 5086,
+                  "line": 5087,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14525,7 +14672,7 @@
             {
               "calls": [
                 {
-                  "line": 5187,
+                  "line": 5188,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14541,7 +14688,7 @@
             {
               "calls": [
                 {
-                  "line": 5192,
+                  "line": 5193,
                   "name": "splitlines",
                   "target": null
                 }
@@ -14554,7 +14701,7 @@
             {
               "calls": [
                 {
-                  "line": 5207,
+                  "line": 5208,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14562,7 +14709,7 @@
                   }
                 },
                 {
-                  "line": 5192,
+                  "line": 5193,
                   "name": "splitlines",
                   "target": null,
                   "via": "_probe_halt_record"
@@ -14576,7 +14723,7 @@
             {
               "calls": [
                 {
-                  "line": 5228,
+                  "line": 5229,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14584,7 +14731,7 @@
                   }
                 },
                 {
-                  "line": 5192,
+                  "line": 5193,
                   "name": "splitlines",
                   "target": null,
                   "via": "_probe_halt_record"
@@ -14598,7 +14745,7 @@
             {
               "calls": [
                 {
-                  "line": 5297,
+                  "line": 5298,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14614,7 +14761,7 @@
             {
               "calls": [
                 {
-                  "line": 5323,
+                  "line": 5324,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -14653,7 +14800,7 @@
             {
               "calls": [
                 {
-                  "line": 5365,
+                  "line": 5366,
                   "name": "splitlines",
                   "target": null
                 }
@@ -14681,7 +14828,7 @@
                   "via": "_indent"
                 },
                 {
-                  "line": 5365,
+                  "line": 5366,
                   "name": "splitlines",
                   "target": null,
                   "via": "_action_names_its_artifacts"
@@ -14695,7 +14842,7 @@
             {
               "calls": [
                 {
-                  "line": 5365,
+                  "line": 5366,
                   "name": "splitlines",
                   "target": null,
                   "via": "_action_names_its_artifacts"
@@ -15130,12 +15277,12 @@
             {
               "calls": [
                 {
-                  "line": 5909,
+                  "line": 5910,
                   "name": "setattr",
                   "target": null
                 },
                 {
-                  "line": 5909,
+                  "line": 5910,
                   "name": "SELF",
                   "passed": true,
                   "target": {
@@ -15242,6 +15389,40 @@
         },
         {
           "exports": [
+            "test_subprocess_cli_arachnid_inspect_verify_and_halt",
+            "test_subprocess_cli_clip_scan_valid_and_halt",
+            "test_subprocess_cli_mocap_gate_check_clean_and_glitch_halt",
+            "test_subprocess_cli_multimorph_mocap_pack_inspect_and_halt",
+            "test_subprocess_cli_pmbank_inspect_verify_and_halt",
+            "test_subprocess_cli_review_check_export_md_and_halt",
+            "test_subprocess_cli_wan22_emit_graph_and_halt"
+          ],
+          "hash": "25e0d038a5fca1e3a6959b2ef1e5db9084ab4713cbef81d2a2da1fdd92bc2ca0",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/arachnid_mocap.py",
+            "tools/armature_core/multimorph_mocap.py",
+            "tools/armature_core/review_desk.py",
+            "tests/conftest.py",
+            "tests/test_glb_clip_scanner.py",
+            "tests/test_mocap_quality_gate.py",
+            "tools/armature_core/pmbank_inspect.py"
+          ],
+          "importsFiles": [
+            "tests/conftest.py",
+            "tests/test_glb_clip_scanner.py",
+            "tests/test_mocap_quality_gate.py",
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/arachnid_mocap.py",
+            "tools/armature_core/multimorph_mocap.py",
+            "tools/armature_core/pmbank_inspect.py",
+            "tools/armature_core/review_desk.py"
+          ],
+          "path": "tests/test_cli_v011_subcommands.py",
+          "pytestStyle": true
+        },
+        {
+          "exports": [
             "test_a_band_that_selects_no_pixel_is_refused_rather_than_reported_as_nan",
             "test_a_length_mismatch_raises_rather_than_comparing_a_prefix",
             "test_a_mismatched_pair_is_refused_by_the_band_split_too",
@@ -15301,6 +15482,41 @@
         },
         {
           "exports": [
+            "test_c2_upper_envelope_box_qp_never_dips_below_lower_bound",
+            "test_cubic_hermite_push_is_c1_and_localized",
+            "test_swing_twist_continuous_unwrapping_across_180_branch_cut",
+            "test_synthetic_garment_sim_radial_grid_purify_verlet_and_zero_clip",
+            "test_synthetic_self_collision_ik_twist_dp_outer_shell_bracer_wrist_and_roundtrip",
+            "test_warden_v10_parallel_twist_dp_swivel_outer_shell_ckdtree_and_coat_yield",
+            "test_warden_v11_wrist_cone_bracer_purification_relaxed_hands_clavicle_and_roundtrip_gate"
+          ],
+          "hash": "be104ff155805968f70a7c32519c23cb78ba69e9d19a47d9017f2538942c258c",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/garment_sim.py",
+            "tools/armature_core/glb_clip_scanner.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/self_collision_ik.py",
+            "tools/armature_core/sprint86_pose_compiler.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/garment_sim.py",
+            "tools/armature_core/glb_clip_scanner.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/self_collision_ik.py",
+            "tools/armature_core/sprint86_pose_compiler.py"
+          ],
+          "path": "tests/test_collision_aware_glb.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
             "test_every_committed_shot_spec_loads",
             "test_every_committed_shot_spec_pins_its_assets_bytes",
             "test_no_committed_shot_spec_carries_a_gates_row",
@@ -15343,7 +15559,7 @@
             "test_the_shape_refusal_still_carries_the_mismatch_in_its_evidence",
             "test_the_tool_can_answer_for_its_own_usage"
           ],
-          "hash": "e6d39bec5f1f82b432a6e197d2ddcc4f41f78469b30921fb2333b61df58b25d0",
+          "hash": "f2491f615fc69ab4eeabebca5b4540df5932bb99363a8dcfce09a38d834705e7",
           "importsFiles": [
             "tests/conftest.py",
             "tools/compare_runs.py"
@@ -15396,7 +15612,7 @@
             "test_the_population_pin_and_the_one_evidence_judge_count_the_same_sites",
             "test_the_two_dual_based_andons_are_both_kinds_of_refusal_at_once"
           ],
-          "hash": "74214011db1b95232216e9935bcf589fef538f88c27945fc4091dd2ffc029e7a",
+          "hash": "fe64306d523a01b3c0cabc7035bafb016ea24723ad1c2c65dfdfaf0df57a8b07",
           "importOrder": [
             "tests/conftest.py",
             "tests/blender_stub.py",
@@ -16424,7 +16640,7 @@
             "test_real_stream_lines_parse_to_their_own_numbers",
             "test_the_dimension_pattern_needs_a_delimiter_on_both_sides"
           ],
-          "hash": "dbe85b37bc5f01c1eddb48ec79e388e5297cc853b919356bc01f0f174910aa92",
+          "hash": "1600dd54f90da8c04ab58fc50d9f13d4ea67b5402a4448e3ca847eec21599d8b",
           "importsFiles": [
             "tools/extract_clip_frames.py"
           ],
@@ -16754,11 +16970,12 @@
           "exports": [
             "test_atheris_harness_parses_and_uses_pure_cpu_targets",
             "test_deterministic_prng_fuzz_sweep",
+            "test_glb_clip_scanner_and_pmbank_fuzz_corpus",
             "test_glb_fuzz_corpus",
             "test_png_fuzz_corpus",
             "test_shotspec_and_canon_regression_and_corpus"
           ],
-          "hash": "1153ff67ac68efe8196f5991a157a4eb34f43de6cb6c2dc2ebe973bdb952f1de",
+          "hash": "b91c0d9f5b38b19e17660dda00cbc0c3a5f8dc994c9691802a5b95ad5335e4a8",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/canon.py",
@@ -16818,7 +17035,7 @@
             "test_the_frame_delta_diagnostic_is_zero_on_a_still_sequence",
             "write_frames"
           ],
-          "hash": "80c1c1ad36eb181e8ac0e140506eb77932e582443af92092a3ddf2bfe0916e8d",
+          "hash": "2314d8f9830730457e98f201fbb395fb8c43e985949a9b2ea3eb286a7779caff",
           "importOrder": [
             "tests/conftest.py",
             "tools/gate_b_frames.py",
@@ -17358,6 +17575,8 @@
             "test_g1_raises_under_optimization",
             "test_gates_ROUTE_and_PAIR_survive_optimization",
             "test_no_helper_under_tests_checks_anything_with_assert",
+            "test_no_module_under_fuzz_checks_anything_with_assert",
+            "test_the_fuzz_walk_would_catch_one",
             "test_the_helper_walk_would_catch_one",
             "test_the_optimization_actually_took_effect",
             "test_the_pruned_fixtures_directory_carries_no_python_for_the_prune_to_hide",
@@ -17365,9 +17584,12 @@
             "test_the_start_frame_andons_all_survive_optimization",
             "test_the_startframe_optimization_actually_took_effect"
           ],
-          "hash": "3dff4fdc6c8e879017485fbfe2ae5d1617143caffae13d7262df140985a3d68c",
+          "hash": "337356a9431e40428b86ddb5c4444c865cfc987de95ab834b395fcb5edd01361",
           "importsFiles": [
             "tests/conftest.py"
+          ],
+          "names": [
+            "fuzz/targets.py"
           ],
           "path": "tests/test_gate_survives_optimize.py",
           "pytestStyle": true,
@@ -17439,7 +17661,7 @@
             "test_wan_fun_control_profile_exists_and_binds_the_same_constraints",
             "test_wan_fun_control_rejects_the_same_near_misses_as_vace"
           ],
-          "hash": "88744eb43d33a3a90d4b0c69f57b1cff503cc3571f8c4100cb616d159239ccf6",
+          "hash": "3c2d43073ffc811996f0a4805a3a5aec49f117da88a9a52d63722383056680b9",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -17508,6 +17730,24 @@
             "tools/armature_core/glb.py"
           ],
           "path": "tests/test_glb.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "test_adjacent_parts_and_bind_seam_creases_are_excluded",
+            "test_classify_joint_to_part_multi_morphology",
+            "test_classify_joint_to_part_right_side_token_boundaries",
+            "test_exact_triangle_pairs_intersect_and_serialized_glb_roundtrip",
+            "test_hierarchical_quaternion_lbs_uint32_uint16_nonadjacent_vs_clear",
+            "test_malformed_unskinned_and_animationless_glb_refusals"
+          ],
+          "hash": "b94b942a766ddace55c65f0cd881180f870bd14c73c7ccfef1c1718cee1aae26",
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/glb_clip_scanner.py"
+          ],
+          "path": "tests/test_glb_clip_scanner.py",
           "pytestStyle": true,
           "testFramework": "pytest"
         },
@@ -20248,7 +20488,7 @@
             "test_the_thesis_sheet_refuses_a_meta_path_that_is_not_there",
             "test_the_two_halves_partition_the_mask"
           ],
-          "hash": "166eae87c906d38147b8479cca0d5b91d398b84ebf128d170c332c76ee4e6a6b",
+          "hash": "7860bb6c066c4f7781dbed9a753690fe57f51b044714bd09269db752fb22485c",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/errors.py",
@@ -20855,7 +21095,7 @@
             "test_three_frames_still_measure",
             "test_two_two_frame_records_are_refused_with_the_frame_count_in_the_evidence"
           ],
-          "hash": "fd38c258b8d19004dd5ac3431a871af932710cd98d7f37267afc8d946fce631f",
+          "hash": "bb06d83de003856f7720cdb3b806146e7898248f1d48f4dd22fab801cc3c0f67",
           "importsFiles": [
             "tests/blender_stub.py",
             "tests/test_instrument_write_ordering.py",
@@ -21525,7 +21765,7 @@
             "test_the_walk_finds_a_paste_a_typed_family_list_could_not",
             "tree_under"
           ],
-          "hash": "d9bd7079d3f56d69684eef41c44039cbb3f305426e9b63902882e0c83cd505ea",
+          "hash": "d3ddadf83091680123b86b3a5820c60957991c22f3342611265425279839c513",
           "importsFiles": [
             "tests/_census_nodes.py",
             "tests/blender_stub.py",
@@ -21994,7 +22234,7 @@
             "test_the_timeline_refusal_quotes_a_shift_that_depends_on_the_RATE",
             "test_the_two_documents_that_state_the_authoring_rate_cannot_drift"
           ],
-          "hash": "9042c1d9a1eb8c857882bbc3c777742be38de16fccae946b8db40e7f9b5c96df",
+          "hash": "82f843d2697a5dfb186fa355b367051524bd8bc9cbbe865852aad8a62a997308",
           "importOrder": [
             "tests/conftest.py",
             "tools/make_ab_clip.py",
@@ -22089,7 +22329,7 @@
             "test_the_two_control_classes_declare_their_gate_id",
             "test_the_two_sentence_shaped_clauses_are_words_now_and_the_sentence_survives"
           ],
-          "hash": "fa1f829179b0844bfe1c7ea10e426e40f8069bf6995a4172c6a51cf1d717d49e",
+          "hash": "f7910202774890d4898e4e50fd0d6a62012a0c5d1ae635a59fc0f5aed34dcb1c",
           "importOrder": [
             "tests/blender_stub.py",
             "tools/encode_control.py",
@@ -22181,7 +22421,7 @@
             "test_the_two_frame_size_flags_name_the_route_their_defaults_came_from",
             "test_the_write_refusal_quotes_the_frame_count_the_operator_watched_go_by"
           ],
-          "hash": "3aa1706fd4fbdefec33c2c47b65ae283e16347fcccfa2f490cc342580ba4641a",
+          "hash": "84aee9dbbe0787767eb066b01e1419167343eaab38cc21b62168c05df6d55be6",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/encode_control.py",
@@ -23979,7 +24219,7 @@
             "test_the_sidecar_records_the_number_and_the_file",
             "test_trailing_and_empty_entries_are_tolerated"
           ],
-          "hash": "db9f229fac374813dc68a295ef8f407544cc5116ddde870422d0acd5f684019c",
+          "hash": "0068cd8e969cd16be4abbc9432aeb187f623dc110b9ace1d1a662e8331b913a9",
           "importsFiles": [
             "tests/conftest.py",
             "tools/make_crop_strip.py"
@@ -24080,12 +24320,14 @@
             "test_the_orbit_length_in_the_label_is_the_runs_own",
             "test_the_tile_labelled_f001_is_cut_from_00001_png"
           ],
-          "hash": "26c3278f197a858d9e14354f1faa9e3ffd8303db2c972ec38109c90eb63a15b5",
+          "hash": "00b78d73b7c68525da2f5576829bad7086a2992dfb74713bfcc0f71e6fb1b067",
           "importOrder": [
             "tools/make_identity_sheet.py",
+            "tools/armature_core/errors.py",
             "tools/make_gate0_sheet.py"
           ],
           "importsFiles": [
+            "tools/armature_core/errors.py",
             "tools/make_gate0_sheet.py",
             "tools/make_identity_sheet.py"
           ],
@@ -24191,7 +24433,7 @@
             "test_the_name_carries_the_rate_that_was_actually_used",
             "test_the_out_andon_survives_python_optimize"
           ],
-          "hash": "4792031d7c62f7405e611dfe0feb74b9ec0a2cedaceb74476d68c9ec0a527874",
+          "hash": "ace93012b2e9919dccce291f5c6bc206820131b161a534e984eb1f53ef12cc05",
           "importsFiles": [
             "tests/conftest.py",
             "tools/make_review_clip.py"
@@ -24301,7 +24543,7 @@
             "test_the_same_two_arms_under_distinct_labels_still_reach_the_pairing_gate",
             "test_two_distinctly_labelled_good_arms_still_build"
           ],
-          "hash": "c309c48fccd1063708baca8f86bbb5f31b91c7e355222fc3c3abe27fe8be190f",
+          "hash": "5c00fa8c18e6f5fed1d8e6b345b40e39f3af564a309cdb0c4a884642b8b7b9a0",
           "importOrder": [
             "tools/make_thesis_sheet.py",
             "tools/sheet_compose.py",
@@ -24398,7 +24640,7 @@
             "test_the_segmentation_and_hemisphere_clauses_survive_python_optimize",
             "test_the_sensor_sits_on_the_longer_axis_which_is_the_whole_auto_convention"
           ],
-          "hash": "b2dfd1be2a44c8d69e25e9dfaf54dd83153cd4cfa42cf7009055bba1f96ac375",
+          "hash": "9f4611a87f006493eb8fc6c0beb0c0a09eb2d22f1395573ac2198878d4e823b7",
           "importOrder": [
             "tools/measure_arm.py",
             "tools/armature_core/__init__.py",
@@ -24480,7 +24722,7 @@
             "test_two_runs_naming_different_frames_are_refused_before_any_pair",
             "test_two_runs_naming_the_same_frames_still_measure"
           ],
-          "hash": "1b81954583fefa1997cc90e084910a7af0d2b58e38f54c77ece745f0e28d344a",
+          "hash": "74ddc67952f295a2d6b227e53604fed97bdd6262d3d61c4d4fb3e3f79dbf1b68",
           "importsFiles": [
             "tools/measure_floor.py"
           ],
@@ -24498,7 +24740,7 @@
             "test_a_short_render_against_a_longer_ground_truth_raises",
             "test_the_gate_survives_python_optimize"
           ],
-          "hash": "d52fb218dcf4320dad559d009374d62fe9a6e4e2a6fb20f9a5caf1b353bfb0fc",
+          "hash": "bd62efa7b241064b677877ad6363c10fcfaf294b2767b9efca16a328a639a99f",
           "importsFiles": [
             "tools/measure_lift.py"
           ],
@@ -24691,13 +24933,13 @@
             "test_silhouette_video_tracker_all_three_morphologies_and_refusals",
             "test_winged_biped_double_wall_dc_tail_compile_synthesize_audit_and_gates"
           ],
-          "hash": "c7e16716cb160b92e3cb6ac0d79eefe74973ca09be9fb1fb3faef8c579b8247d",
+          "hash": "31b5f9fd9ce730dbd7e0eb6d158a572f559eba1e678fdb65b21c3faaa9580c44",
           "importOrder": [
-            "tests/conftest.py",
             "tools/armature_core/__init__.py",
             "tools/armature_core/cli.py",
             "tools/armature_core/multimorph_mocap.py",
-            "tools/armature_core/errors.py"
+            "tools/armature_core/errors.py",
+            "tests/conftest.py"
           ],
           "importsFiles": [
             "tests/conftest.py",
@@ -24838,6 +25080,7 @@
             "test_the_behavioural_check_can_see_a_teardown_that_does_nothing",
             "test_the_census_goes_RED_on_a_member_without_the_convention",
             "test_the_committed_figures_are_not_ignored",
+            "test_the_committed_figures_exist_on_disk_and_decode_as_png",
             "test_the_container_backstop_is_measured_against_git_itself",
             "test_the_container_census_reads_both_sources_and_is_not_empty",
             "test_the_container_check_goes_red_on_the_list_this_repo_had",
@@ -24864,7 +25107,7 @@
             "test_todays_tree_still_reads_the_way_the_measurement_recorded_it",
             "third_party_roots"
           ],
-          "hash": "302f8f2aa5985a4e4ab41389746a60452561cf899e6068c6c5674db40e48ec02",
+          "hash": "22e607436f9cdd78ecf7875703b194b7614b28b5b0c32da25e0e712f0978800a",
           "importsFiles": [
             "tests/_census_nodes.py",
             "tests/conftest.py",
@@ -25107,7 +25350,7 @@
             {
               "calls": [
                 {
-                  "line": 513,
+                  "line": 512,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25123,7 +25366,7 @@
             {
               "calls": [
                 {
-                  "line": 513,
+                  "line": 512,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25140,7 +25383,7 @@
             {
               "calls": [
                 {
-                  "line": 556,
+                  "line": 555,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25156,7 +25399,7 @@
             {
               "calls": [
                 {
-                  "line": 629,
+                  "line": 628,
                   "name": "_function_local_dependencies",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -25171,7 +25414,7 @@
             {
               "calls": [
                 {
-                  "line": 644,
+                  "line": 643,
                   "name": "_function_local_dependencies",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -25192,6 +25435,15 @@
                   "target": {
                     "file": "tests/conftest.py"
                   }
+                },
+                {
+                  "branch": "proc.returncode != 0",
+                  "line": 703,
+                  "name": "REPO",
+                  "passed": true,
+                  "target": {
+                    "file": "tests/conftest.py"
+                  }
                 }
               ],
               "exported": true,
@@ -25202,7 +25454,7 @@
             {
               "calls": [
                 {
-                  "line": 948,
+                  "line": 961,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25218,7 +25470,7 @@
             {
               "calls": [
                 {
-                  "line": 1130,
+                  "line": 1143,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25234,7 +25486,7 @@
             {
               "calls": [
                 {
-                  "line": 1174,
+                  "line": 1187,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25242,7 +25494,7 @@
                   }
                 },
                 {
-                  "line": 1180,
+                  "line": 1193,
                   "name": "setattr",
                   "target": null
                 }
@@ -25255,7 +25507,7 @@
             {
               "calls": [
                 {
-                  "line": 1190,
+                  "line": 1203,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25271,7 +25523,7 @@
             {
               "calls": [
                 {
-                  "line": 1260,
+                  "line": 1273,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25287,7 +25539,7 @@
             {
               "calls": [
                 {
-                  "line": 1260,
+                  "line": 1273,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25304,7 +25556,7 @@
             {
               "calls": [
                 {
-                  "line": 1260,
+                  "line": 1273,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25321,7 +25573,7 @@
             {
               "calls": [
                 {
-                  "line": 1260,
+                  "line": 1273,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25338,7 +25590,7 @@
             {
               "calls": [
                 {
-                  "line": 1260,
+                  "line": 1273,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25355,7 +25607,7 @@
             {
               "calls": [
                 {
-                  "line": 1389,
+                  "line": 1402,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25371,7 +25623,7 @@
             {
               "calls": [
                 {
-                  "line": 1452,
+                  "line": 1465,
                   "name": "ref_saved",
                   "target": {
                     "file": "tests/test_gate_saved_graph.py"
@@ -25386,7 +25638,7 @@
             {
               "calls": [
                 {
-                  "line": 1534,
+                  "line": 1547,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25402,7 +25654,7 @@
             {
               "calls": [
                 {
-                  "line": 1578,
+                  "line": 1591,
                   "name": "read_text",
                   "target": null,
                   "via": "returns"
@@ -25416,7 +25668,7 @@
             {
               "calls": [
                 {
-                  "line": 1642,
+                  "line": 1655,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25432,7 +25684,7 @@
             {
               "calls": [
                 {
-                  "line": 1642,
+                  "line": 1655,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25466,7 +25718,7 @@
             {
               "calls": [
                 {
-                  "line": 1704,
+                  "line": 1717,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25482,7 +25734,7 @@
             {
               "calls": [
                 {
-                  "line": 1704,
+                  "line": 1717,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25499,7 +25751,7 @@
             {
               "calls": [
                 {
-                  "line": 1704,
+                  "line": 1717,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25516,7 +25768,7 @@
             {
               "calls": [
                 {
-                  "line": 1845,
+                  "line": 1858,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25532,7 +25784,7 @@
             {
               "calls": [
                 {
-                  "line": 1908,
+                  "line": 1921,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25548,7 +25800,7 @@
             {
               "calls": [
                 {
-                  "line": 1924,
+                  "line": 1938,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25564,7 +25816,7 @@
             {
               "calls": [
                 {
-                  "line": 1908,
+                  "line": 1921,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25581,12 +25833,12 @@
             {
               "calls": [
                 {
-                  "line": 2009,
+                  "line": 2023,
                   "name": "setattr",
                   "target": null
                 },
                 {
-                  "line": 1908,
+                  "line": 1921,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25603,12 +25855,12 @@
             {
               "calls": [
                 {
-                  "line": 2029,
+                  "line": 2043,
                   "name": "setattr",
                   "target": null
                 },
                 {
-                  "line": 1908,
+                  "line": 1921,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25625,7 +25877,7 @@
             {
               "calls": [
                 {
-                  "line": 2317,
+                  "line": 2331,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25641,7 +25893,7 @@
             {
               "calls": [
                 {
-                  "line": 2317,
+                  "line": 2331,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25658,7 +25910,7 @@
             {
               "calls": [
                 {
-                  "line": 2385,
+                  "line": 2399,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25674,7 +25926,23 @@
             {
               "calls": [
                 {
-                  "line": 2393,
+                  "line": 2411,
+                  "name": "REPO",
+                  "passed": true,
+                  "target": {
+                    "file": "tests/conftest.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_derive_cli_top_level_subcommands"
+            },
+            {
+              "calls": [
+                {
+                  "line": 2443,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25690,7 +25958,7 @@
             {
               "calls": [
                 {
-                  "line": 2423,
+                  "line": 2463,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25706,7 +25974,7 @@
             {
               "calls": [
                 {
-                  "line": 2441,
+                  "line": 2481,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25718,6 +25986,22 @@
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "test_npm_readme_uses_scoped_title_badges_command_table_and_titled_links"
+            },
+            {
+              "calls": [
+                {
+                  "line": 2506,
+                  "name": "REPO",
+                  "passed": true,
+                  "target": {
+                    "file": "tests/conftest.py"
+                  }
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "test_the_committed_figures_exist_on_disk_and_decode_as_png"
             }
           ],
           "spawns": [
@@ -25736,6 +26020,7 @@
             "tests/test_aapose_convention.py",
             "tests/test_alpha_law.py",
             "tests/test_amend_inventory.py",
+            "tests/test_amend_s91_refusal_clauses.py",
             "tests/test_amend_w10_builders.py",
             "tests/test_amend_w12_core_gates.py",
             "tests/test_amend_w12_core_solvers.py",
@@ -25795,8 +26080,10 @@
             "tests/test_check_relift.py",
             "tests/test_ci_workflows.py",
             "tests/test_cli.py",
+            "tests/test_cli_v011_subcommands.py",
             "tests/test_clipcompare.py",
             "tests/test_clipstats.py",
+            "tests/test_collision_aware_glb.py",
             "tests/test_committed_shot_specs.py",
             "tests/test_compare_runs.py",
             "tests/test_composite_reference.py",
@@ -25832,6 +26119,7 @@
             "tests/test_gate_survives_optimize.py",
             "tests/test_gates.py",
             "tests/test_glb.py",
+            "tests/test_glb_clip_scanner.py",
             "tests/test_grasp.py",
             "tests/test_grasp_gltf.py",
             "tests/test_instrument_argv_smoke.py",
@@ -25981,10 +26269,12 @@
             "tools/armature_core/external_rig.py",
             "tools/armature_core/foot_head_stabilizer.py",
             "tools/armature_core/framing.py",
+            "tools/armature_core/garment_sim.py",
             "tools/armature_core/gate_gait_naturalness.py",
             "tools/armature_core/gate_smoothness_sparc_ldlj.py",
             "tools/armature_core/gates.py",
             "tools/armature_core/glb.py",
+            "tools/armature_core/glb_clip_scanner.py",
             "tools/armature_core/glb_rig_compiler.py",
             "tools/armature_core/gltf_multiclip_baker.py",
             "tools/armature_core/grasp.py",
@@ -26000,6 +26290,7 @@
             "tools/armature_core/multimorph_mocap.py",
             "tools/armature_core/openpose.py",
             "tools/armature_core/parts.py",
+            "tools/armature_core/pmbank_inspect.py",
             "tools/armature_core/pngio.py",
             "tools/armature_core/pose_check.py",
             "tools/armature_core/posearc.py",
@@ -26010,6 +26301,7 @@
             "tools/armature_core/rig_audit.py",
             "tools/armature_core/rig_gates.py",
             "tools/armature_core/route_gates.py",
+            "tools/armature_core/self_collision_ik.py",
             "tools/armature_core/shotdiag.py",
             "tools/armature_core/shotspec.py",
             "tools/armature_core/sitelist.py",
@@ -26408,7 +26700,7 @@
             "test_gate_exits_nonzero_on_severe_stretch",
             "test_rigid_arm_zero_stretch_all_poses"
           ],
-          "hash": "a2a4384c54c5521ddc9209f7db231d6d371732f063d543c0a97242d521aa7d34",
+          "hash": "2c92d2e4f696d53f37added513a540c99ddf630a48a27f41d8ffbe7c88372d47",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/pose_check.py"
@@ -26647,7 +26939,7 @@
             "test_the_policed_population_is_large_enough_for_the_census_to_mean_something",
             "test_two_policed_classes_do_not_descend_from_the_repo_root_error"
           ],
-          "hash": "332cfb77e122a149e5db38f3e894df7f2a888c7c31b783849224ac54c6aabe19",
+          "hash": "50f098370653f9ef06b2d5d4370f51c6c84e83be460df0fbd889e21c2a6ba4a0",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/make_ab_clip.py",
@@ -26689,7 +26981,7 @@
             "test_the_count_gate_survives_python_optimize",
             "test_the_gates_population_is_the_one_its_five_consumers_derive"
           ],
-          "hash": "825787138574ca99b4f0b9da5c1b7e69a73f62e7042ac0bcd7c7e198791704ee",
+          "hash": "802929acd1ff4fe17e87616691d2156ba1d3a9c03d43b1e59113c51eb283410a",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -27572,7 +27864,13 @@
             "test_review_desk_catalog_atomic_ledger_exports_and_refusals",
             "test_review_desk_live_localhost_http_range_post_and_security"
           ],
-          "hash": "538b5ca2a6dd5b0a2703a16319d84cd727d2ed70f1c04dbc5456b61412f9d78b",
+          "hash": "f088a9ebd1f7ab0e4121f562c81cb2bdc0160edbe0a009526f783af79619cb92",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/review_desk.py",
+            "tests/conftest.py"
+          ],
           "importsFiles": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -27592,7 +27890,7 @@
             "test_tier_classification_all_four_tiers",
             "test_unmatched_side_and_max_influences_gap"
           ],
-          "hash": "622f9d9f384d03edb2c3fc63138ee9bd607c8cfb96fe75d97eb64580836af9c8",
+          "hash": "11fbbe63c1790e3046d325073e00621a98c69bfa85a2a8bb18c7a6bc5941af18",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/rig_audit.py",
@@ -28045,7 +28343,7 @@
             "test_the_two_walks_are_literally_the_same_function",
             "test_the_widened_walk_sees_a_flag_the_old_one_could_not_and_the_old_one_is_shown_blind"
           ],
-          "hash": "051e77174556bb31f280497ec28850de2530dbfb5ef6a54093fe6b74b37f266b",
+          "hash": "eafa1d915ffc5b366acdc4bbdb67e5835382d3072b2b4b5ed8300a62edfea58a",
           "importOrder": [
             "tests/_census_nodes.py",
             "tests/conftest.py",
@@ -28155,7 +28453,7 @@
             "test_the_three_wave_ten_builders_are_policed_where_their_parsers_actually_live",
             "test_two_empty_populations_raise_the_pairing_gate_not_an_indexerror"
           ],
-          "hash": "a0f1106360a0994594ac445ba0a66f94d0e43aafbe416aeaee96e153e443e272",
+          "hash": "9b0e6aa3f69f1cf8753e76287f8f5b71ebb20b3916d9c43a133a75f42dad5316",
           "importOrder": [
             "tests/_census_nodes.py",
             "tools/make_gate0_sheet.py",
@@ -28235,7 +28533,7 @@
             "test_shotdiag_camera_nan_correspondences_float_frames_resolution_and_measure_shot_halt",
             "test_shotdiag_camera_validates_k_sigma_mask_dims_index_map_and_io"
           ],
-          "hash": "894f85ce437cdcd23886b4c0c927c1af33358973845a0de9a9674ec0ca41f0c7",
+          "hash": "3b36c3e28ee122f12818468e3ea626868f514fcca1fcb6e4c83b7a306b3f9192",
           "importsFiles": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -28380,7 +28678,7 @@
             "test_the_skip_helpers_embed_the_armature_levers",
             "test_the_skip_lever_census_goes_red_on_a_silent_reason"
           ],
-          "hash": "90f66859aa6cb1005dbc996013e1fd6908c939185a7e2bbac89fd09a8acf4485",
+          "hash": "e6af3aea522f4725d03cf68f48b3e104887df5efac8eb66d0d3b95e913104da0",
           "importsFiles": [
             "tests/conftest.py"
           ],
@@ -29123,13 +29421,15 @@
         },
         {
           "exports": [
+            "test_every_subprocess_run_in_tests_has_a_timeout",
+            "test_subprocess_timeout_census_catches_unbounded_call",
             "test_verify_py_filter_and_skips_report_pass_partial",
             "test_verify_py_help_exits_zero",
             "test_verify_py_preflight_refuses_missing_interpreter_or_node",
             "test_verify_py_refuses_opt_pass_count_mismatch",
             "test_verify_py_stubbed_four_legs_pass_and_write_receipt"
           ],
-          "hash": "04bf07b3dd99c845919c90e9ec960cfe2ae99481f3205207c9c6a286a6c3e324",
+          "hash": "0a59faed70987651ab79ad786fe3ea43f5e93f572f90e47fdc763bfb57480998",
           "importsFiles": [
             "verify.py"
           ],
@@ -29215,7 +29515,7 @@
             "test_verify_runs_the_package_from_a_clean_install_the_way_ci_does",
             "test_verify_selects_its_artifacts_by_a_derived_name_not_a_glob"
           ],
-          "hash": "c929a3c416f8281813d757690d2e0b178b79dddd9441ebf688783461fc8b3afa",
+          "hash": "93a9ee33d777a9aab4f7c964826ba0a270f14922d3c03dfefe73d85877535082",
           "importsFiles": [
             "tests/conftest.py",
             "tests/test_ci_workflows.py"
@@ -29249,14 +29549,16 @@
         },
         {
           "exports": [
+            "test_all_derived_top_level_cli_subcommands_help_and_halt_wrap",
             "test_armature_check_help_epilog_and_armature_index_options",
             "test_armature_cli_halt_contract_wraps_at_78_cols",
             "test_armature_index_halt_contract_wraps_at_78_cols",
             "test_canon_gate_and_gate_saved_graph_help_wrap_and_carry_halt_contract",
             "test_canon_subjects_and_resolve_wrap_long_reason_lines",
+            "test_conftest_marker_cache_and_fast_suite_tiering",
             "test_dynamic_column_widths_align_long_identifiers"
           ],
-          "hash": "091c72bfe1544a065f529314998830cc417937bd1c3ed33d300e175da8cec403",
+          "hash": "9f21326f52e1ae10a24f6e118c4211dfb535ccf065666018f92ed092f4648bd0",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_index.py",
@@ -29318,7 +29620,7 @@
             "test_saved_graph_help_clean_refusal_prose_cp1252_and_gate_b_skipped",
             "test_verify_maps_g1_profile_family_and_family_rules_lists_known"
           ],
-          "hash": "e84bd53e72c421c6a5f60340d9ac6fe92ae1bb89a57320f684848fe2b40df94f",
+          "hash": "b2a9ae6062a932e82db40f48114a836a465b3a5f7dfd445fbaed464c4c959a84",
           "importOrder": [
             "tests/conftest.py",
             "tools/canon_gate.py",
@@ -29636,7 +29938,7 @@
             "test_submit_records_spend_in_ledger_before_poll_history_times_out",
             "test_video_tools_abspath_paths_and_guard_ffprobe_and_sources"
           ],
-          "hash": "4e1a11b840d94cf0064a1b9b093c6f3906ac65b16e0a8c08bb1ff9e8a6816c49",
+          "hash": "291614d80954489bc43c35bbdafa1027341bae487086d026abf4a225e94758bf",
           "importOrder": [
             "tools/analyze_p3.py",
             "tools/build_animate_payload.py",
@@ -29730,7 +30032,7 @@
             "test_resample_motion_functional_densify_and_decimate",
             "test_stage_b_additional_manifest_and_motion_refusal_clauses"
           ],
-          "hash": "53f26942a546e7b6ce9a1667874261d47620ab10611e487f0a087b178c3a7a49",
+          "hash": "3ec105267137e2a7bf91bf75b64408f41ec1bfcb9eed7f239fa7101322c4f81f",
           "importOrder": [
             "tests/conftest.py",
             "tests/blender_stub.py",
@@ -30125,7 +30427,13 @@
             "test_http_json_and_encode_frames_to_mp4",
             "test_split_expert_driver_mock_http_t2v_i2v_10s_and_error_handling"
           ],
-          "hash": "4dfe46826edc7228ab2f70c8469994d1fcd586a342bc93b2f814d47f23a1e211",
+          "hash": "9698d2e76a9fb9bc24f79ab2ae1040632a99047471b64bb17d36bf79799ac7ad",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/cli.py",
+            "tools/armature_core/wan22_local_driver.py",
+            "tests/conftest.py"
+          ],
           "importsFiles": [
             "tests/conftest.py",
             "tools/armature_core/__init__.py",
@@ -30539,7 +30847,7 @@
               "line": 991
             }
           ],
-          "hash": "d2e2fda0eff50aae36d4e2fd4422c038fe622e8734261776f21f86e83cefdea4",
+          "hash": "43265dc5e1f85af9a628f3a95641584afb90592e9f7b0b3cd70c257be27e17cd",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/gltf_multiclip_baker.py",
@@ -31400,117 +31708,142 @@
           ],
           "failurePaths": [
             {
+              "in": "_printable",
+              "kind": "except",
+              "line": 105
+            },
+            {
+              "in": "_printable",
+              "kind": "except",
+              "line": 109
+            },
+            {
+              "in": "_emit_halt_stdlib",
+              "kind": "except",
+              "line": 143
+            },
+            {
+              "in": "_emit_halt_stdlib",
+              "kind": "except",
+              "line": 148
+            },
+            {
+              "in": "_halt",
+              "kind": "except",
+              "line": 157
+            },
+            {
               "in": "_run_subcommand",
               "kind": "except",
-              "line": 67
+              "line": 167
             },
             {
               "in": "_run_subcommand",
               "kind": "raise",
-              "line": 68
+              "line": 168
             },
             {
               "in": "_run_subcommand",
               "kind": "except",
-              "line": 69
+              "line": 169
             },
             {
               "in": "_cmd_canon_resolve",
               "kind": "raise",
-              "line": 95
+              "line": 195
             },
             {
               "in": "_cmd_canon_check",
               "kind": "raise",
-              "line": 153
+              "line": 253
             },
             {
               "in": "_cmd_canon_check",
               "kind": "raise",
-              "line": 163
+              "line": 263
             },
             {
               "in": "_cmd_canon_spend",
               "kind": "raise",
-              "line": 189
+              "line": 289
             },
             {
               "in": "_parse_frame",
               "kind": "except",
-              "line": 294
+              "line": 394
             },
             {
               "in": "_parse_frame",
               "kind": "raise",
-              "line": 297
+              "line": 397
             },
             {
               "in": "_reject_non_finite_json",
               "kind": "raise",
-              "line": 306
+              "line": 406
             },
             {
               "in": "_parse_attribution_json",
               "kind": "except",
-              "line": 350
+              "line": 450
             },
             {
               "in": "_parse_attribution_json",
               "kind": "raise",
-              "line": 351
+              "line": 451
             },
             {
               "in": "_parse_attribution_json",
               "kind": "raise",
-              "line": 360
+              "line": 460
             },
             {
               "in": "_cmd_verify",
               "kind": "raise",
-              "line": 372
+              "line": 472
             },
             {
               "in": "_cmd_verify",
               "kind": "except",
-              "line": 386
+              "line": 486
             },
             {
               "in": "_cmd_verify",
               "kind": "raise",
-              "line": 387
+              "line": 487
             },
             {
               "in": "_version",
               "kind": "except",
-              "line": 1169
+              "line": 1321
             },
             {
               "in": "_gates_carried",
               "kind": "except",
-              "line": 1189
+              "line": 1341
             },
             {
               "in": "_gates_carried",
               "kind": "except",
-              "line": 1198
+              "line": 1350
             },
             {
               "in": "_function_local_dependencies",
               "kind": "except",
-              "line": 1299
+              "line": 1450
             },
             {
               "in": "_resolvable",
               "kind": "except",
-              "line": 1317
+              "line": 1468
             },
             {
               "in": "_probe",
               "kind": "except",
-              "line": 1362
+              "line": 1513
             }
           ],
-          "hash": "69f3f91974a42f2ce577cdf1b9779ee914b01c707bc6e7b12c22f02d655deb35",
+          "hash": "7d888fb5df685d889792aa0218d890ae194292f5f3cd98f71d9ee301ddb49a4a",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/arachnid_mocap.py",
@@ -31519,10 +31852,12 @@
             "tools/armature_core/donor_gate.py",
             "tools/armature_core/errors.py",
             "tools/armature_core/gates.py",
+            "tools/armature_core/glb_clip_scanner.py",
             "tools/armature_core/measure_weights.py",
             "tools/armature_core/mocap_quality_gate.py",
             "tools/armature_core/multimorph_mocap.py",
             "tools/armature_core/parts.py",
+            "tools/armature_core/pmbank_inspect.py",
             "tools/armature_core/review_desk.py",
             "tools/armature_core/route_gates.py",
             "tools/armature_core/shotdiag.py",
@@ -31534,7 +31869,49 @@
             {
               "calls": [
                 {
-                  "line": 60,
+                  "line": 112,
+                  "name": "GateFailure",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  }
+                },
+                {
+                  "line": 114,
+                  "name": "ArmatureError",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_emit_halt_stdlib"
+            },
+            {
+              "calls": [
+                {
+                  "line": 112,
+                  "name": "GateFailure",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
+                },
+                {
+                  "line": 114,
+                  "name": "ArmatureError",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
+                },
+                {
+                  "line": 160,
                   "name": "emit_halt",
                   "target": {
                     "file": "tools/armature_core/parts.py"
@@ -31549,7 +31926,25 @@
             {
               "calls": [
                 {
-                  "line": 60,
+                  "line": 112,
+                  "name": "GateFailure",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
+                },
+                {
+                  "line": 114,
+                  "name": "ArmatureError",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
+                },
+                {
+                  "line": 160,
                   "name": "emit_halt",
                   "target": {
                     "file": "tools/armature_core/parts.py"
@@ -31565,7 +31960,7 @@
             {
               "calls": [
                 {
-                  "line": 82,
+                  "line": 182,
                   "name": "load_census",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31580,7 +31975,7 @@
             {
               "calls": [
                 {
-                  "line": 82,
+                  "line": 182,
                   "name": "load_census",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31588,7 +31983,7 @@
                   "via": "_load_census"
                 },
                 {
-                  "line": 91,
+                  "line": 191,
                   "name": "gate_census_table",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31596,21 +31991,21 @@
                 },
                 {
                   "branch": "rec is None",
-                  "line": 95,
+                  "line": 195,
                   "name": "GateCanon",
                   "target": {
                     "file": "tools/armature_core/errors.py"
                   }
                 },
                 {
-                  "line": 117,
+                  "line": 217,
                   "name": "resolve",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 118,
+                  "line": 218,
                   "name": "coverage",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31625,14 +32020,14 @@
             {
               "calls": [
                 {
-                  "line": 137,
+                  "line": 237,
                   "name": "load",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 138,
+                  "line": 238,
                   "name": "coverage",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31648,7 +32043,7 @@
               "calls": [
                 {
                   "branch": "args.subject and args.canon",
-                  "line": 153,
+                  "line": 253,
                   "name": "GateCanon",
                   "target": {
                     "file": "tools/armature_core/errors.py"
@@ -31656,7 +32051,7 @@
                 },
                 {
                   "branch": "not args.subject and not args.canon",
-                  "line": 82,
+                  "line": 182,
                   "name": "load_census",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31665,7 +32060,7 @@
                 },
                 {
                   "branch": "not args.subject and not args.canon",
-                  "line": 162,
+                  "line": 262,
                   "name": "gate_census_table",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31673,28 +32068,28 @@
                 },
                 {
                   "branch": "not args.subject and not args.canon",
-                  "line": 163,
+                  "line": 263,
                   "name": "GateCanon",
                   "target": {
                     "file": "tools/armature_core/errors.py"
                   }
                 },
                 {
-                  "line": 169,
+                  "line": 269,
                   "name": "load",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 171,
+                  "line": 271,
                   "name": "resolve",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 173,
+                  "line": 273,
                   "name": "cover",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31710,14 +32105,14 @@
               "calls": [
                 {
                   "branch": "args.canon_prompt is not None and args.canon_prompt != args…",
-                  "line": 189,
+                  "line": 289,
                   "name": "GateCanon",
                   "target": {
                     "file": "tools/armature_core/errors.py"
                   }
                 },
                 {
-                  "line": 82,
+                  "line": 182,
                   "name": "load_census",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31725,7 +32120,7 @@
                   "via": "_load_census"
                 },
                 {
-                  "line": 196,
+                  "line": 296,
                   "name": "gate_write",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31740,7 +32135,7 @@
             {
               "calls": [
                 {
-                  "line": 82,
+                  "line": 182,
                   "name": "load_census",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31748,7 +32143,7 @@
                   "via": "_load_census"
                 },
                 {
-                  "line": 215,
+                  "line": 315,
                   "name": "gate_census_table",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31763,7 +32158,7 @@
             {
               "calls": [
                 {
-                  "line": 1207,
+                  "line": 1359,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31780,7 +32175,7 @@
             {
               "calls": [
                 {
-                  "line": 1207,
+                  "line": 1359,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -31798,7 +32193,7 @@
               "calls": [
                 {
                   "branch": "parsed is None",
-                  "line": 297,
+                  "line": 397,
                   "name": "RouteGate",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
@@ -31813,7 +32208,7 @@
             {
               "calls": [
                 {
-                  "line": 351,
+                  "line": 451,
                   "name": "RouteGate",
                   "target": null
                 }
@@ -31827,14 +32222,14 @@
               "calls": [
                 {
                   "branch": "args.attribution is not None and args.attribution_file is n…",
-                  "line": 372,
+                  "line": 472,
                   "name": "RouteGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 379,
+                  "line": 479,
                   "name": "load_graph",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31842,7 +32237,7 @@
                 },
                 {
                   "branch": "parsed is None",
-                  "line": 297,
+                  "line": 397,
                   "name": "RouteGate",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
@@ -31850,20 +32245,20 @@
                   "via": "_parse_frame"
                 },
                 {
-                  "line": 387,
+                  "line": 487,
                   "name": "RouteGate",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 351,
+                  "line": 451,
                   "name": "RouteGate",
                   "target": null,
                   "via": "_parse_attribution_json"
                 },
                 {
-                  "line": 394,
+                  "line": 494,
                   "name": "route_gates",
                   "passed": true,
                   "target": {
@@ -31871,7 +32266,7 @@
                   }
                 },
                 {
-                  "line": 400,
+                  "line": 500,
                   "name": "verify",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31886,21 +32281,21 @@
             {
               "calls": [
                 {
-                  "line": 423,
+                  "line": 523,
                   "name": "load_spec",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 439,
+                  "line": 539,
                   "name": "g1_generator_legality",
                   "target": {
                     "file": "tools/armature_core/gates.py"
                   }
                 },
                 {
-                  "line": 448,
+                  "line": 548,
                   "name": "resolve_asset",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31915,14 +32310,14 @@
             {
               "calls": [
                 {
-                  "line": 508,
+                  "line": 608,
                   "name": "parse_ruling_json",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 509,
+                  "line": 609,
                   "name": "gate_measurement_weight",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31937,7 +32332,7 @@
             {
               "calls": [
                 {
-                  "line": 533,
+                  "line": 633,
                   "name": "list_weights_catalog",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31952,14 +32347,14 @@
             {
               "calls": [
                 {
-                  "line": 586,
+                  "line": 686,
                   "name": "prepare_shot_diagnostics",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 603,
+                  "line": 703,
                   "name": "write_shot_record",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -31974,12 +32369,12 @@
             {
               "calls": [
                 {
-                  "line": 618,
+                  "line": 718,
                   "name": "licence_advisory_after",
                   "target": null
                 },
                 {
-                  "line": 619,
+                  "line": 719,
                   "name": "licence_age_days",
                   "target": null
                 }
@@ -31992,33 +32387,33 @@
             {
               "calls": [
                 {
-                  "line": 633,
+                  "line": 733,
                   "name": "_today",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 634,
+                  "line": 734,
                   "name": "rulings_for",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 618,
+                  "line": 718,
                   "name": "licence_advisory_after",
                   "target": null,
                   "via": "_annotate_route_hits"
                 },
                 {
-                  "line": 619,
+                  "line": 719,
                   "name": "licence_age_days",
                   "target": null,
                   "via": "_annotate_route_hits"
                 },
                 {
-                  "line": 634,
+                  "line": 734,
                   "name": "route_gates",
                   "passed": true,
                   "target": {
@@ -32026,14 +32421,14 @@
                   }
                 },
                 {
-                  "line": 636,
+                  "line": 736,
                   "name": "rulings_for_class",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 636,
+                  "line": 736,
                   "name": "route_gates",
                   "passed": true,
                   "target": {
@@ -32041,14 +32436,14 @@
                   }
                 },
                 {
-                  "line": 640,
+                  "line": 740,
                   "name": "gated_families_of",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 642,
+                  "line": 742,
                   "name": "unclassified_gated_families_of",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32063,7 +32458,7 @@
             {
               "calls": [
                 {
-                  "line": 780,
+                  "line": 880,
                   "name": "rulings_catalog",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32078,21 +32473,21 @@
             {
               "calls": [
                 {
-                  "line": 830,
+                  "line": 930,
                   "name": "load_graph",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 831,
+                  "line": 931,
                   "name": "conditional_component_keys",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 832,
+                  "line": 932,
                   "name": "attribution_entry_for",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32107,7 +32502,7 @@
             {
               "calls": [
                 {
-                  "line": 858,
+                  "line": 958,
                   "name": "check_donor_clip",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32123,7 +32518,7 @@
               "calls": [
                 {
                   "branch": "args.check",
-                  "line": 876,
+                  "line": 977,
                   "name": "validate_catalog",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32131,14 +32526,14 @@
                 },
                 {
                   "branch": "args.export_md",
-                  "line": 884,
+                  "line": 985,
                   "name": "export_ledger_markdown",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 911,
+                  "line": 1012,
                   "name": "start_review_desk",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32153,7 +32548,7 @@
             {
               "calls": [
                 {
-                  "line": 930,
+                  "line": 1033,
                   "name": "inspect_arachnid_pmbank",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32168,14 +32563,14 @@
             {
               "calls": [
                 {
-                  "line": 949,
+                  "line": 1052,
                   "name": "audit_soma77_mocap_quality",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 958,
+                  "line": 1061,
                   "name": "gate_mocap_quality",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32190,7 +32585,7 @@
             {
               "calls": [
                 {
-                  "line": 983,
+                  "line": 1087,
                   "name": "emit_split_expert_bundle",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32205,7 +32600,7 @@
             {
               "calls": [
                 {
-                  "line": 1023,
+                  "line": 1127,
                   "name": "run_multimorph_cli_action",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
@@ -32220,7 +32615,37 @@
             {
               "calls": [
                 {
-                  "line": 1207,
+                  "line": 1154,
+                  "name": "gate_clip_scan",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_cmd_clip_scan"
+            },
+            {
+              "calls": [
+                {
+                  "line": 1177,
+                  "name": "inspect_pmbank",
+                  "target": {
+                    "file": "tools/armature_core/__init__.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_cmd_pmbank"
+            },
+            {
+              "calls": [
+                {
+                  "line": 1359,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
@@ -32236,21 +32661,21 @@
             {
               "calls": [
                 {
-                  "line": 1483,
+                  "line": 1634,
                   "name": "add_spend_flags",
                   "target": {
                     "file": "tools/armature_core/__init__.py"
                   }
                 },
                 {
-                  "line": 1519,
+                  "line": 1668,
                   "name": "known_hosted_tiers",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
                   }
                 },
                 {
-                  "line": 1522,
+                  "line": 1671,
                   "name": "items",
                   "target": {
                     "file": "tools/armature_core/route_gates.py"
@@ -32258,13 +32683,33 @@
                 },
                 {
                   "branch": "a.cmd == \"modules\"",
-                  "line": 1207,
+                  "line": 1359,
                   "name": "GateFailure",
                   "passed": true,
                   "target": {
                     "file": "tools/armature_core/errors.py"
                   },
                   "via": "_gates_carried"
+                },
+                {
+                  "branch": "a.cmd == \"canon\"",
+                  "line": 112,
+                  "name": "GateFailure",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
+                },
+                {
+                  "branch": "a.cmd == \"canon\"",
+                  "line": 114,
+                  "name": "ArmatureError",
+                  "passed": true,
+                  "target": {
+                    "file": "tools/armature_core/errors.py"
+                  },
+                  "via": "_emit_halt_stdlib"
                 },
                 {
                   "branch": "a.cmd == \"canon\"",
@@ -32294,7 +32739,7 @@
                       "via": "halt_ascii_standins"
                     }
                   ],
-                  "line": 60,
+                  "line": 160,
                   "name": "emit_halt",
                   "target": {
                     "file": "tools/armature_core/parts.py"
@@ -32728,20 +33173,20 @@
             {
               "in": "_bind_reexports",
               "kind": "except",
-              "line": 361
+              "line": 363
             },
             {
               "in": "refresh_gate_by_id",
               "kind": "except",
-              "line": 405
+              "line": 407
             },
             {
               "in": "__getattr__",
               "kind": "raise",
-              "line": 418
+              "line": 420
             }
           ],
-          "hash": "e55cd09bc6b335a9178b73aeed76e7b5b6e24653aaf5d54df10df5a262531965",
+          "hash": "cee2982745db1f2c8060539959e181af269d57b11e3bdc9e1046cf3821babe9f",
           "path": "tools/armature_core/errors.py",
           "sequences": []
         },
@@ -33332,6 +33777,71 @@
               "name": "load_pinned_camera"
             }
           ]
+        },
+        {
+          "exports": [
+            "apply_targeted_coat_flap_inward_yield",
+            "attach_vrmc_springbone_extension",
+            "compile_radial_coat_grid",
+            "enforce_zero_clip_coat_over_legs",
+            "purify_coat_and_buckle_weights",
+            "simulate_verlet_coat_grid"
+          ],
+          "failurePaths": [
+            {
+              "in": "compile_radial_coat_grid",
+              "kind": "raise",
+              "line": 90
+            },
+            {
+              "in": "compile_radial_coat_grid",
+              "kind": "raise",
+              "line": 101
+            },
+            {
+              "in": "compile_radial_coat_grid",
+              "kind": "raise",
+              "line": 112
+            },
+            {
+              "in": "compile_radial_coat_grid",
+              "kind": "raise",
+              "line": 125
+            },
+            {
+              "in": "compile_radial_coat_grid",
+              "kind": "raise",
+              "line": 176
+            },
+            {
+              "in": "enforce_zero_clip_coat_over_legs",
+              "kind": "raise",
+              "line": 1240
+            },
+            {
+              "in": "enforce_zero_clip_coat_over_legs",
+              "kind": "raise",
+              "line": 1302
+            }
+          ],
+          "hash": "89af4381b0c17a11e6b3107942914d0115dee67573d846cd3488db67900f3963",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/glb_clip_scanner.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/self_collision_ik.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/glb_clip_scanner.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/self_collision_ik.py",
+            "tools/armature_core/so3_flow_and_inertializer.py"
+          ],
+          "path": "tools/armature_core/garment_sim.py"
         },
         {
           "exports": [
@@ -34187,6 +34697,198 @@
         },
         {
           "exports": [
+            "are_parts_anatomically_adjacent",
+            "classify_joint_to_part",
+            "exact_triangle_pairs_intersect",
+            "gate_clip_scan",
+            "prepare_glb_scanner_context",
+            "scan_all_clips",
+            "scan_clip_intersections"
+          ],
+          "failurePaths": [
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 371
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 383
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "except",
+              "line": 385
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 386
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 398
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "except",
+              "line": 410
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 411
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 422
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 434
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 456
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "except",
+              "line": 468
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 469
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 481
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "except",
+              "line": 509
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 510
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 536
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 548
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 567
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 583
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 593
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 607
+            },
+            {
+              "in": "prepare_glb_scanner_context",
+              "kind": "raise",
+              "line": 694
+            },
+            {
+              "in": "scan_clip_intersections",
+              "kind": "raise",
+              "line": 769
+            },
+            {
+              "in": "scan_clip_intersections",
+              "kind": "except",
+              "line": 781
+            },
+            {
+              "in": "scan_clip_intersections",
+              "kind": "raise",
+              "line": 782
+            },
+            {
+              "in": "scan_clip_intersections",
+              "kind": "raise",
+              "line": 795
+            },
+            {
+              "in": "scan_clip_intersections",
+              "kind": "raise",
+              "line": 807
+            },
+            {
+              "in": "scan_all_clips",
+              "kind": "raise",
+              "line": 1014
+            },
+            {
+              "in": "gate_clip_scan",
+              "kind": "raise",
+              "line": 1043
+            },
+            {
+              "in": "gate_clip_scan",
+              "kind": "raise",
+              "line": 1058
+            },
+            {
+              "in": "gate_clip_scan",
+              "kind": "raise",
+              "line": 1069
+            },
+            {
+              "in": "gate_clip_scan",
+              "kind": "raise",
+              "line": 1113
+            },
+            {
+              "in": "gate_clip_scan",
+              "kind": "raise",
+              "line": 1133
+            }
+          ],
+          "hash": "3c1fb9f28574e5df1d6bc68434d4e0398df89337917ac73ca20c1c9d117b93db",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/glb_rig_compiler.py",
+            "tools/armature_core/self_collision_ik.py",
+            "tools/armature_core/errors.py"
+          ],
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
+            "tools/armature_core/glb_rig_compiler.py",
+            "tools/armature_core/self_collision_ik.py"
+          ],
+          "path": "tools/armature_core/glb_clip_scanner.py"
+        },
+        {
+          "exports": [
             "calibrate_anatomical_neutral_glb",
             "compile_arachnid_8leg_glb",
             "compile_biped_boots_bracers_and_toes_glb",
@@ -34213,9 +34915,59 @@
             "prepare_canonical_identity_rig_glb",
             "world_poses_to_local_trs"
           ],
-          "hash": "1d856fad0372049931bb89b671332ea4650c275485565bd69086816ef00e614b",
+          "failurePaths": [
+            {
+              "in": "prepare_canonical_identity_rig_glb",
+              "kind": "raise",
+              "line": 1159
+            },
+            {
+              "in": "add_f32_accessor",
+              "kind": "raise",
+              "line": 1258
+            },
+            {
+              "in": "bake_multiclip_glb",
+              "kind": "raise",
+              "line": 1299
+            },
+            {
+              "in": "bake_multiclip_glb",
+              "kind": "raise",
+              "line": 1311
+            },
+            {
+              "in": "bake_multiclip_glb",
+              "kind": "raise",
+              "line": 1327
+            },
+            {
+              "in": "bake_multiclip_glb",
+              "kind": "raise",
+              "line": 1379
+            },
+            {
+              "in": "bake_multiclip_glb",
+              "kind": "raise",
+              "line": 1391
+            },
+            {
+              "in": "bake_multiclip_glb",
+              "kind": "raise",
+              "line": 1421
+            }
+          ],
+          "hash": "d7cd8f4cfa56e27a2b62e37e96bcc3cdcf9cf45bd94acd5829d5472701beddd5",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/glb_rig_compiler.py",
+            "tools/armature_core/grasp.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
+            "tools/armature_core/errors.py"
+          ],
           "importsFiles": [
             "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
             "tools/armature_core/glb_rig_compiler.py",
             "tools/armature_core/grasp.py",
             "tools/armature_core/so3_flow_and_inertializer.py"
@@ -34262,25 +35014,25 @@
             {
               "in": "cost",
               "kind": "except",
-              "line": 1774
+              "line": 1775
             },
             {
               "in": "solve_with_obliquity",
               "kind": "except",
-              "line": 1967
+              "line": 1968
             },
             {
               "in": "solve_with_obliquity",
               "kind": "except",
-              "line": 1984
+              "line": 1985
             },
             {
               "in": "verify_grip_and_wrist_gates",
               "kind": "raise",
-              "line": 2609
+              "line": 2610
             }
           ],
-          "hash": "28030f9d923ef1a94de91eadad012a9ee870aa7e214f4b0605110266f530c584",
+          "hash": "2b8e7526dfb6491f740b7f6d8a1c904eca27e2369f24a9e77f81f5bfc4cdab68",
           "importsFiles": [
             "tools/armature_core/errors.py"
           ],
@@ -35369,145 +36121,200 @@
             {
               "in": "_require_existing_file",
               "kind": "raise",
-              "line": 100
+              "line": 102
+            },
+            {
+              "in": "_load_gltf_checked",
+              "kind": "raise",
+              "line": 135
+            },
+            {
+              "in": "_load_gltf_checked",
+              "kind": "except",
+              "line": 137
+            },
+            {
+              "in": "_load_gltf_checked",
+              "kind": "raise",
+              "line": 138
+            },
+            {
+              "in": "_select_best_mesh_index",
+              "kind": "raise",
+              "line": 174
             },
             {
               "in": "_validate_morphology",
               "kind": "raise",
-              "line": 116
+              "line": 193
             },
             {
               "in": "_pack_with_crc",
               "kind": "raise",
-              "line": 134
+              "line": 211
             },
             {
               "in": "_verify_and_strip_crc",
               "kind": "raise",
-              "line": 157
+              "line": 234
             },
             {
               "in": "_verify_and_strip_crc",
               "kind": "raise",
-              "line": 169
+              "line": 246
             },
             {
               "in": "_verify_and_strip_crc",
               "kind": "raise",
-              "line": 183
+              "line": 260
             },
             {
               "in": "_verify_and_strip_crc",
               "kind": "raise",
-              "line": 196
+              "line": 273
             },
             {
               "in": "inspect_multimorph_pmbank",
               "kind": "raise",
-              "line": 528
+              "line": 605
             },
             {
               "in": "inspect_multimorph_pmbank",
               "kind": "raise",
-              "line": 542
+              "line": 619
             },
             {
               "in": "pack_preset_pmbank",
               "kind": "raise",
-              "line": 680
+              "line": 758
             },
             {
               "in": "track_creature_silhouette_kinematics",
               "kind": "raise",
-              "line": 711
+              "line": 789
             },
             {
               "in": "track_creature_silhouette_kinematics",
               "kind": "raise",
-              "line": 731
+              "line": 809
             },
             {
               "in": "track_creature_silhouette_kinematics",
               "kind": "raise",
-              "line": 824
+              "line": 902
             },
             {
               "in": "compile_winged_biped_rig",
               "kind": "raise",
-              "line": 2071
+              "line": 2134
+            },
+            {
+              "in": "_load_bind_skeleton",
+              "kind": "raise",
+              "line": 2422
+            },
+            {
+              "in": "_load_bind_skeleton",
+              "kind": "raise",
+              "line": 2436
             },
             {
               "in": "synthesize_quadruped_multiclip",
               "kind": "raise",
-              "line": 2574
+              "line": 2658
             },
             {
               "in": "synthesize_winged_biped_multiclip",
               "kind": "raise",
-              "line": 3054
+              "line": 3138
             },
             {
               "in": "audit_multiclip_deformed_mesh",
               "kind": "raise",
-              "line": 3152
+              "line": 3235
             },
             {
               "in": "audit_multiclip_deformed_mesh",
               "kind": "raise",
-              "line": 3171
+              "line": 3251
             },
             {
               "in": "audit_multiclip_deformed_mesh",
               "kind": "raise",
-              "line": 3337
+              "line": 3274
             },
             {
               "in": "audit_multiclip_deformed_mesh",
               "kind": "raise",
-              "line": 3352
+              "line": 3277
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "raise",
+              "line": 3280
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "except",
+              "line": 3285
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "raise",
+              "line": 3286
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "raise",
+              "line": 3436
+            },
+            {
+              "in": "audit_multiclip_deformed_mesh",
+              "kind": "raise",
+              "line": 3451
             },
             {
               "in": "parse_pmbank_bindings",
               "kind": "raise",
-              "line": 3392
+              "line": 3491
             },
             {
               "in": "parse_pmbank_bindings",
               "kind": "raise",
-              "line": 3404
+              "line": 3503
             },
             {
               "in": "parse_pmbank_bindings",
               "kind": "raise",
-              "line": 3417
+              "line": 3516
             },
             {
               "in": "run_multimorph_cli_action",
               "kind": "raise",
-              "line": 3460
+              "line": 3559
             },
             {
               "in": "run_multimorph_cli_action",
               "kind": "raise",
-              "line": 3486
+              "line": 3585
             },
             {
               "in": "run_multimorph_cli_action",
               "kind": "raise",
-              "line": 3508
+              "line": 3607
             },
             {
               "in": "run_multimorph_cli_action",
               "kind": "raise",
-              "line": 3529
+              "line": 3628
             },
             {
               "in": "run_multimorph_cli_action",
               "kind": "raise",
-              "line": 3569
+              "line": 3668
             }
           ],
-          "hash": "c219d9017a4b9cef38b1182e4167ea5119b24f6c19402424b7b25fe5722a35b1",
+          "hash": "4c83d2374c9499e06a8f887b1248813f2db9c86062b9ccbdff9c3fecb9ee2da4",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/glb_rig_compiler.py",
@@ -36036,6 +36843,198 @@
               "name": "run_tool_main"
             }
           ]
+        },
+        {
+          "exports": [
+            "inspect_pmbank",
+            "unpack_facial_pmbank",
+            "verify_pmbank"
+          ],
+          "failurePaths": [
+            {
+              "in": "unpack_facial_pmbank",
+              "kind": "raise",
+              "line": 41
+            },
+            {
+              "in": "unpack_facial_pmbank",
+              "kind": "raise",
+              "line": 52
+            },
+            {
+              "in": "unpack_facial_pmbank",
+              "kind": "raise",
+              "line": 67
+            },
+            {
+              "in": "unpack_facial_pmbank",
+              "kind": "raise",
+              "line": 80
+            },
+            {
+              "in": "unpack_facial_pmbank",
+              "kind": "raise",
+              "line": 94
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 123
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "except",
+              "line": 137
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 140
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 151
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 161
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 179
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 213
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 230
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "except",
+              "line": 244
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 247
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 258
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 268
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 279
+            },
+            {
+              "in": "_inspect_pmbk",
+              "kind": "raise",
+              "line": 311
+            },
+            {
+              "in": "_inspect_multimorph",
+              "kind": "except",
+              "line": 326
+            },
+            {
+              "in": "_inspect_multimorph",
+              "kind": "raise",
+              "line": 329
+            },
+            {
+              "in": "_inspect_multimorph",
+              "kind": "raise",
+              "line": 340
+            },
+            {
+              "in": "_inspect_multimorph",
+              "kind": "raise",
+              "line": 350
+            },
+            {
+              "in": "_inspect_multimorph",
+              "kind": "raise",
+              "line": 363
+            },
+            {
+              "in": "_inspect_multimorph",
+              "kind": "raise",
+              "line": 375
+            },
+            {
+              "in": "inspect_pmbank",
+              "kind": "raise",
+              "line": 406
+            },
+            {
+              "in": "inspect_pmbank",
+              "kind": "except",
+              "line": 417
+            },
+            {
+              "in": "inspect_pmbank",
+              "kind": "raise",
+              "line": 418
+            },
+            {
+              "in": "inspect_pmbank",
+              "kind": "raise",
+              "line": 431
+            },
+            {
+              "in": "inspect_pmbank",
+              "kind": "except",
+              "line": 449
+            },
+            {
+              "in": "inspect_pmbank",
+              "kind": "raise",
+              "line": 452
+            },
+            {
+              "in": "inspect_pmbank",
+              "kind": "raise",
+              "line": 463
+            },
+            {
+              "in": "inspect_pmbank",
+              "kind": "raise",
+              "line": 474
+            },
+            {
+              "in": "inspect_pmbank",
+              "kind": "raise",
+              "line": 484
+            },
+            {
+              "in": "inspect_pmbank",
+              "kind": "raise",
+              "line": 522
+            }
+          ],
+          "hash": "8ebe6d938e5815c30ef5d183c74e5108d6f097cd202403cece5bf16f9b65b98d",
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/arachnid_mocap.py",
+            "tools/armature_core/multimorph_mocap.py",
+            "tools/armature_core/so3_flow_and_inertializer.py"
+          ],
+          "path": "tools/armature_core/pmbank_inspect.py"
         },
         {
           "exports": [
@@ -36732,92 +37731,227 @@
           ],
           "failurePaths": [
             {
+              "in": "_validate_clip_id",
+              "kind": "raise",
+              "line": 84
+            },
+            {
+              "in": "_validate_clip_id",
+              "kind": "raise",
+              "line": 94
+            },
+            {
               "in": "_resolve_contained_media",
               "kind": "raise",
-              "line": 71
+              "line": 160
             },
             {
               "in": "load_catalog",
               "kind": "except",
-              "line": 90
+              "line": 179
             },
             {
               "in": "load_catalog",
               "kind": "raise",
-              "line": 91
+              "line": 180
             },
             {
               "in": "load_catalog",
               "kind": "raise",
-              "line": 102
+              "line": 191
             },
             {
               "in": "load_ledger",
               "kind": "except",
-              "line": 121
+              "line": 210
             },
             {
               "in": "load_ledger",
               "kind": "raise",
-              "line": 122
+              "line": 211
             },
             {
               "in": "load_ledger",
               "kind": "raise",
-              "line": 133
+              "line": 222
             },
             {
               "in": "validate_catalog",
               "kind": "raise",
-              "line": 149
+              "line": 238
             },
             {
               "in": "validate_catalog",
               "kind": "raise",
-              "line": 166
+              "line": 255
             },
             {
               "in": "validate_catalog",
               "kind": "raise",
-              "line": 177
+              "line": 266
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 221
+              "line": 310
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 232
+              "line": 321
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 333
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 346
+            },
+            {
+              "in": "save_review",
+              "kind": "except",
+              "line": 358
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 359
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 375
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 386
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 397
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 410
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 422
+            },
+            {
+              "in": "save_review",
+              "kind": "except",
+              "line": 493
             },
             {
               "in": "export_ledger_markdown",
               "kind": "raise",
-              "line": 301
+              "line": 513
             },
             {
               "in": "export_ledger_csv",
               "kind": "raise",
-              "line": 349
+              "line": 576
+            },
+            {
+              "in": "_send_bytes",
+              "kind": "except",
+              "line": 1743
+            },
+            {
+              "in": "_serve_media_range",
+              "kind": "except",
+              "line": 1800
+            },
+            {
+              "in": "_serve_media_range",
+              "kind": "except",
+              "line": 1815
             },
             {
               "in": "do_GET",
               "kind": "except",
-              "line": 858
+              "line": 1832
+            },
+            {
+              "in": "do_GET",
+              "kind": "except",
+              "line": 1843
+            },
+            {
+              "in": "do_GET",
+              "kind": "except",
+              "line": 1857
+            },
+            {
+              "in": "do_GET",
+              "kind": "except",
+              "line": 1871
+            },
+            {
+              "in": "do_GET",
+              "kind": "except",
+              "line": 1885
+            },
+            {
+              "in": "do_GET",
+              "kind": "except",
+              "line": 1897
             },
             {
               "in": "do_POST",
               "kind": "except",
-              "line": 878
+              "line": 1940
+            },
+            {
+              "in": "do_POST",
+              "kind": "except",
+              "line": 1967
+            },
+            {
+              "in": "do_POST",
+              "kind": "except",
+              "line": 1974
+            },
+            {
+              "in": "do_POST",
+              "kind": "except",
+              "line": 1996
             },
             {
               "in": "start_review_desk",
               "kind": "raise",
-              "line": 905
+              "line": 2025
+            },
+            {
+              "in": "start_review_desk",
+              "kind": "raise",
+              "line": 2035
+            },
+            {
+              "in": "start_review_desk",
+              "kind": "raise",
+              "line": 2048
+            },
+            {
+              "in": "start_review_desk",
+              "kind": "except",
+              "line": 2062
+            },
+            {
+              "in": "start_review_desk",
+              "kind": "raise",
+              "line": 2063
             }
           ],
-          "hash": "0d3bee5cd6dc230ec8ef12f8ee518e2e4253a8e4b92b621dc6750a12f7645f34",
+          "hash": "91d14f4093a806f00cfe29881b0f0a789af6cda54270e2d54b78995ee15d0875",
           "importsFiles": [
             "tools/armature_core/errors.py"
           ],
@@ -38222,6 +39356,98 @@
         },
         {
           "exports": [
+            "apply_bind_relative_finger_cascade_v11",
+            "apply_scapulohumeral_clavicle_follow_v11",
+            "apply_smooth_3d_wrist_clearance_ik",
+            "apply_zero_skate_3rocker_sole_yaw_alignment",
+            "audit_self_penetration_and_elbow_twist",
+            "audit_v10_gates",
+            "audit_v11_serialized_glb_roundtrip",
+            "build_anatomical_wrist_bases_v11",
+            "build_outer_shell_clearance_cache",
+            "compile_parallel_arm_twist_bones",
+            "compute_relaxed_standing_hand_v11",
+            "cubic_hermite_push_magnitude",
+            "decompose_anatomical_wrist_cone_v11",
+            "drive_parallel_arm_twist_leaves",
+            "evaluate_outer_shell_mesh_clearance",
+            "expand_clip_for_appended_leaves",
+            "extract_bind_elbow_hinge_axes",
+            "fit_torso_and_gear_capsules_from_glb",
+            "measure_bind_sole_yaws",
+            "purify_bracer_and_pauldron_weights_v11",
+            "relocate_wrist_pivots_to_bracer_cuff_mouth",
+            "segment_to_segment_closest_points",
+            "solve_anatomical_arm_ik",
+            "solve_anatomical_leg_ik_world_foot",
+            "solve_c2_upper_envelope_box_qp",
+            "solve_coupled_bimanual_sword_v11",
+            "solve_single_arm_swivel_dp"
+          ],
+          "failurePaths": [
+            {
+              "in": "_read_mesh_positions_joints",
+              "kind": "except",
+              "line": 129
+            },
+            {
+              "in": "_read_mesh_triangles",
+              "kind": "except",
+              "line": 165
+            },
+            {
+              "in": "_read_mesh_triangles",
+              "kind": "except",
+              "line": 171
+            },
+            {
+              "in": "_fail_v11",
+              "kind": "raise",
+              "line": 1985
+            },
+            {
+              "in": "_reconstruct_clip_world_poses_from_serialized_glb",
+              "kind": "except",
+              "line": 3445
+            },
+            {
+              "in": "_rd_acc",
+              "kind": "except",
+              "line": 3455
+            },
+            {
+              "in": "audit_v11_serialized_glb_roundtrip",
+              "kind": "raise",
+              "line": 3616
+            },
+            {
+              "in": "audit_v11_serialized_glb_roundtrip",
+              "kind": "except",
+              "line": 3618
+            },
+            {
+              "in": "audit_v11_serialized_glb_roundtrip",
+              "kind": "except",
+              "line": 3626
+            },
+            {
+              "in": "audit_v11_serialized_glb_roundtrip",
+              "kind": "except",
+              "line": 3659
+            }
+          ],
+          "hash": "cd0975c39d44712445d0453f60bbd6a88999d013a572b2df52cf72934cf24f7a",
+          "importsFiles": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/glb_rig_compiler.py",
+            "tools/armature_core/grasp.py",
+            "tools/armature_core/mocap_glb_retarget.py",
+            "tools/armature_core/so3_flow_and_inertializer.py"
+          ],
+          "path": "tools/armature_core/self_collision_ik.py"
+        },
+        {
+          "exports": [
             "blender_to_opencv_pose",
             "build_shot_record",
             "build_shot_summary",
@@ -39056,75 +40282,128 @@
             {
               "in": "pack_sprint86_pmbank",
               "kind": "raise",
-              "line": 1334
+              "line": 1343
+            },
+            {
+              "in": "pack_sprint86_pmbank",
+              "kind": "raise",
+              "line": 1372
+            },
+            {
+              "in": "pack_sprint86_pmbank",
+              "kind": "raise",
+              "line": 1383
+            },
+            {
+              "in": "pack_sprint86_pmbank",
+              "kind": "raise",
+              "line": 1412
+            },
+            {
+              "in": "pack_sprint86_pmbank",
+              "kind": "raise",
+              "line": 1426
+            },
+            {
+              "in": "pack_sprint86_pmbank",
+              "kind": "raise",
+              "line": 1440
+            },
+            {
+              "in": "pack_sprint86_pmbank",
+              "kind": "raise",
+              "line": 1451
             },
             {
               "in": "unpack_sprint86_pmbank",
               "kind": "raise",
-              "line": 1399
+              "line": 1467
             },
             {
               "in": "unpack_sprint86_pmbank",
               "kind": "raise",
-              "line": 1402
+              "line": 1470
             },
             {
               "in": "unpack_sprint86_pmbank",
               "kind": "raise",
-              "line": 1405
+              "line": 1473
             },
             {
               "in": "compile_character_preset_fp16",
               "kind": "raise",
-              "line": 1538
+              "line": 1606
             },
             {
               "in": "compile_character_preset_fp16",
               "kind": "raise",
-              "line": 1545
+              "line": 1613
             },
             {
               "in": "compile_character_preset_fp16",
               "kind": "raise",
-              "line": 1551
+              "line": 1619
             },
             {
               "in": "compile_character_preset_fp16",
               "kind": "raise",
-              "line": 1555
+              "line": 1623
             },
             {
               "in": "compile_character_preset_fp16",
               "kind": "raise",
-              "line": 1564
+              "line": 1632
             },
             {
               "in": "pack_modular_pmbank_v2",
               "kind": "raise",
-              "line": 1585
+              "line": 1653
             },
             {
               "in": "pack_modular_pmbank_v2",
               "kind": "raise",
-              "line": 1588
+              "line": 1656
+            },
+            {
+              "in": "pack_modular_pmbank_v2",
+              "kind": "raise",
+              "line": 1683
+            },
+            {
+              "in": "pack_modular_pmbank_v2",
+              "kind": "raise",
+              "line": 1695
+            },
+            {
+              "in": "pack_modular_pmbank_v2",
+              "kind": "raise",
+              "line": 1723
             },
             {
               "in": "unpack_modular_pmbank_v2",
               "kind": "raise",
-              "line": 1643
+              "line": 1739
             },
             {
               "in": "unpack_modular_pmbank_v2",
               "kind": "raise",
-              "line": 1648
+              "line": 1744
             },
             {
               "in": "unpack_modular_pmbank_v2",
               "kind": "raise",
-              "line": 1651
+              "line": 1747
+            },
+            {
+              "in": "unpack_modular_pmbank_v2",
+              "kind": "raise",
+              "line": 1751
             }
           ],
-          "hash": "f6744ecf6de19677a59c486e42abbc85e7277be87b754c5b21707936988adb1a",
+          "hash": "3bb5509aacff110c9e84ac6c0e649ad6537bb8e83384299578797cfddd0886d4",
+          "importsFiles": [
+            "tools/armature_core/errors.py"
+          ],
           "path": "tools/armature_core/so3_flow_and_inertializer.py"
         },
         {
@@ -39138,22 +40417,17 @@
             {
               "in": "_roll_for_vertical_depression",
               "kind": "raise",
-              "line": 77
+              "line": 82
             },
             {
               "in": "_roll_for_vertical_depression",
               "kind": "raise",
-              "line": 80
+              "line": 85
             },
             {
               "in": "_rotation_for_vertical_depression",
               "kind": "raise",
-              "line": 98
-            },
-            {
-              "in": "_rotation_for_vertical_depression",
-              "kind": "raise",
-              "line": 101
+              "line": 103
             },
             {
               "in": "_rotation_for_vertical_depression",
@@ -39161,14 +40435,33 @@
               "line": 106
             },
             {
+              "in": "_rotation_for_vertical_depression",
+              "kind": "raise",
+              "line": 111
+            },
+            {
               "in": "generate_biped_clip_120hz",
               "kind": "except",
-              "line": 1437
+              "line": 1442
+            },
+            {
+              "in": "generate_biped_clip_120hz",
+              "kind": "raise",
+              "line": 1520
             }
           ],
-          "hash": "a11018744d466741c4414cb8feb8177e1841b783e0ca452326dfb0a0c1025729",
+          "hash": "e821adf40254f2a28250e2b47edeab74caeaba6549b185fe101adbcae95e1bd3",
+          "importOrder": [
+            "tools/armature_core/__init__.py",
+            "tools/armature_core/glb_rig_compiler.py",
+            "tools/armature_core/gltf_multiclip_baker.py",
+            "tools/armature_core/grasp.py",
+            "tools/armature_core/so3_flow_and_inertializer.py",
+            "tools/armature_core/errors.py"
+          ],
           "importsFiles": [
             "tools/armature_core/__init__.py",
+            "tools/armature_core/errors.py",
             "tools/armature_core/glb_rig_compiler.py",
             "tools/armature_core/gltf_multiclip_baker.py",
             "tools/armature_core/grasp.py",
@@ -39805,65 +41098,225 @@
             {
               "in": "validate_wan22_frame_spec",
               "kind": "raise",
-              "line": 101
+              "line": 104
             },
             {
               "in": "emit_split_expert_bundle",
               "kind": "raise",
-              "line": 471
+              "line": 474
             },
             {
               "in": "emit_split_expert_bundle",
               "kind": "raise",
-              "line": 489
+              "line": 492
+            },
+            {
+              "in": "http_json",
+              "kind": "raise",
+              "line": 650
+            },
+            {
+              "in": "http_json",
+              "kind": "except",
+              "line": 669
+            },
+            {
+              "in": "http_json",
+              "kind": "raise",
+              "line": 670
+            },
+            {
+              "in": "http_json",
+              "kind": "except",
+              "line": 682
+            },
+            {
+              "in": "http_json",
+              "kind": "raise",
+              "line": 683
+            },
+            {
+              "in": "http_json",
+              "kind": "except",
+              "line": 694
+            },
+            {
+              "in": "http_json",
+              "kind": "raise",
+              "line": 695
             },
             {
               "in": "wait_for_comfy",
               "kind": "except",
-              "line": 684
+              "line": 770
             },
             {
               "in": "wait_for_comfy",
               "kind": "raise",
-              "line": 688
+              "line": 785
             },
             {
               "in": "run_prompt",
               "kind": "raise",
-              "line": 716
+              "line": 817
+            },
+            {
+              "in": "run_prompt",
+              "kind": "except",
+              "line": 839
             },
             {
               "in": "run_prompt",
               "kind": "raise",
-              "line": 734
+              "line": 876
+            },
+            {
+              "in": "run_prompt",
+              "kind": "raise",
+              "line": 900
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 920
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 934
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 945
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 958
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 968
+            },
+            {
+              "in": "extract_outputs",
+              "kind": "raise",
+              "line": 981
             },
             {
               "in": "run_split_t2v",
               "kind": "raise",
-              "line": 808
+              "line": 1047
+            },
+            {
+              "in": "run_split_t2v",
+              "kind": "except",
+              "line": 1085
+            },
+            {
+              "in": "run_split_t2v",
+              "kind": "raise",
+              "line": 1087
+            },
+            {
+              "in": "run_split_t2v",
+              "kind": "except",
+              "line": 1093
+            },
+            {
+              "in": "run_split_t2v",
+              "kind": "raise",
+              "line": 1095
             },
             {
               "in": "run_split_i2v",
               "kind": "raise",
-              "line": 902
+              "line": 1152
+            },
+            {
+              "in": "run_split_i2v",
+              "kind": "except",
+              "line": 1194
+            },
+            {
+              "in": "run_split_i2v",
+              "kind": "raise",
+              "line": 1196
+            },
+            {
+              "in": "run_split_i2v",
+              "kind": "except",
+              "line": 1202
+            },
+            {
+              "in": "run_split_i2v",
+              "kind": "raise",
+              "line": 1204
             },
             {
               "in": "encode_frames_to_mp4",
               "kind": "raise",
-              "line": 959
+              "line": 1218
+            },
+            {
+              "in": "encode_frames_to_mp4",
+              "kind": "raise",
+              "line": 1228
+            },
+            {
+              "in": "encode_frames_to_mp4",
+              "kind": "except",
+              "line": 1272
+            },
+            {
+              "in": "encode_frames_to_mp4",
+              "kind": "raise",
+              "line": 1280
+            },
+            {
+              "in": "encode_frames_to_mp4",
+              "kind": "except",
+              "line": 1291
+            },
+            {
+              "in": "encode_frames_to_mp4",
+              "kind": "raise",
+              "line": 1292
             },
             {
               "in": "run_wan22_generation",
               "kind": "raise",
-              "line": 1034
+              "line": 1333
             },
             {
               "in": "run_wan22_generation",
               "kind": "raise",
-              "line": 1111
+              "line": 1345
+            },
+            {
+              "in": "run_wan22_generation",
+              "kind": "raise",
+              "line": 1396
+            },
+            {
+              "in": "run_wan22_generation",
+              "kind": "raise",
+              "line": 1437
+            },
+            {
+              "in": "run_wan22_generation",
+              "kind": "raise",
+              "line": 1479
+            },
+            {
+              "in": "run_wan22_generation",
+              "kind": "raise",
+              "line": 1520
             }
           ],
-          "hash": "19d1057dc25cc2f576bcd9eee56ea1b565ee46cc4c52365c3ab442a697f231d6",
+          "hash": "f3f3815d965465cef0c69157fcfed42a711af7d9611d10b1aa78ca3de0e0e576",
           "importsFiles": [
             "tools/armature_core/errors.py"
           ],
@@ -45076,7 +46529,7 @@
               "line": 532
             }
           ],
-          "hash": "7576476d0ffbd4d7f448e4fffe119d3356549f9170b2274708876a7718f96880",
+          "hash": "f62a3aec67cdcb65032f9e91cc6938b7b2446149e7cff53ad2ce719de8632da6",
           "importOrder": [
             "tools/rig_character.py",
             "tools/armature_core/__init__.py",
@@ -51933,11 +53386,11 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 183,
+          "reads": 185,
           "where": [
             "caller"
           ],
-          "writes": 97
+          "writes": 96
         },
         {
           "reads": 2,
@@ -51947,13 +53400,13 @@
           "writes": 4
         }
       ],
-      "outsideReads": 185,
-      "outsideWrites": 101,
+      "outsideReads": 187,
+      "outsideWrites": 100,
       "role": "code",
       "testRunners": [
         "pytest"
       ],
-      "testedBy": 227,
+      "testedBy": 231,
       "unresolvedNamed": [
         {
           "path": "tools/armature_core/cli.py",
@@ -52261,12 +53714,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 241
+          "files": 245
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 140
+          "files": 144
         },
         {
           "boundary": "fuzz",
@@ -52439,7 +53892,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 241,
+          "files": 245,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests"
@@ -52447,7 +53900,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 241,
+          "files": 245,
           "job": "python-tests",
           "runner": "pytest",
           "step": "run tests with coverage"
@@ -52502,8 +53955,11 @@
             "docs/comfy-consult-brief-01.md",
             "docs/engineering-rules.md",
             "docs/experiments/**",
+            "docs/facet-handoff.md",
             "docs/index/**",
             "docs/license-map.md",
+            "docs/local-wan22-and-review-desk.md",
+            "docs/pmbank-zero-clip-quickstart.md",
             "docs/publishing.md",
             "docs/random-routes.md",
             "docs/research-grounding-e08.md",
@@ -52559,8 +54015,11 @@
             "docs/comfy-consult-brief-01.md",
             "docs/engineering-rules.md",
             "docs/experiments/**",
+            "docs/facet-handoff.md",
             "docs/index/**",
             "docs/license-map.md",
+            "docs/local-wan22-and-review-desk.md",
+            "docs/pmbank-zero-clip-quickstart.md",
             "docs/publishing.md",
             "docs/random-routes.md",
             "docs/research-grounding-e08.md",
@@ -53030,12 +54489,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 241
+          "files": 245
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 140
+          "files": 144
         },
         {
           "boundary": "fuzz",
@@ -53095,14 +54554,14 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 241,
+          "files": 245,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite"
         },
         {
           "config": "pyproject.toml",
-          "files": 241,
+          "files": 245,
           "job": "verify",
           "runner": "pytest",
           "step": "Suite under -O"
@@ -53255,7 +54714,7 @@
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 31
+          "files": 34
         }
       ],
       "readers": [],
@@ -53315,8 +54774,8 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "2e2a5901e341375a5a7a218ce9bb190697bed85e",
-    "tracked": 591
+    "commit": "8a1bd2da70f961d5a864ec16fde8decf0b0338c0",
+    "tracked": 603
   },
   "landings": [
     {
@@ -53410,6 +54869,17 @@
     {
       "readers": [
         {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": ".github/actions/clean-room/sbom_emit.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "tests/test_amend_w16_core_solvers.py",
           "call": "literal",
           "confidence": "ast",
@@ -53468,6 +54938,11 @@
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
         }
       ],
       "target": ".github/actions/sheet-fonts/action.yml",
@@ -53516,6 +54991,11 @@
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
         }
       ],
       "target": ".github/workflows/ci.yml",
@@ -53902,6 +55382,17 @@
         }
       ],
       "target": "docs/audit-first-arc.md",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "docs/index/armature.db.cert.json",
+          "call": "literal",
+          "confidence": "text"
+        }
+      ],
+      "target": "docs/closed-form-two-handed-grasp.md",
       "writers": []
     },
     {
@@ -54822,6 +56313,17 @@
     {
       "readers": [
         {
+          "by": "docs/index/armature.db.cert.json",
+          "call": "literal",
+          "confidence": "text"
+        }
+      ],
+      "target": "docs/facet-handoff.md",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "docs/index/conventions.json",
           "call": "literal",
           "confidence": "text"
@@ -54898,6 +56400,28 @@
         }
       ],
       "target": "docs/license-map.md",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "docs/index/armature.db.cert.json",
+          "call": "literal",
+          "confidence": "text"
+        }
+      ],
+      "target": "docs/local-wan22-and-review-desk.md",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "docs/index/armature.db.cert.json",
+          "call": "literal",
+          "confidence": "text"
+        }
+      ],
+      "target": "docs/pmbank-zero-clip-quickstart.md",
       "writers": []
     },
     {
@@ -55098,6 +56622,11 @@
           "call": "read_text",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "verify.py",
+          "call": "read_text",
+          "confidence": "ast"
         }
       ],
       "target": "npm/package.json",
@@ -55188,18 +56717,6 @@
         }
       ],
       "target": "site/public/favicon-32.png",
-      "writers": []
-    },
-    {
-      "readers": [
-        {
-          "by": "tests/test_packaging.py",
-          "call": "literal",
-          "confidence": "ast",
-          "fromTests": true
-        }
-      ],
-      "target": "site/public/logo-wide.png",
       "writers": []
     },
     {
@@ -56055,6 +57572,95 @@
     {
       "readers": [
         {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_amend_w12_core_gates.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_amend_w12_core_solvers.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_amend_w16_core_solvers.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_w_core_gates_stage_d.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "tests/test_amend_w22_builders.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_amend_w3_andons.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_amend_w6_andons.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_assembly.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_cascade.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "tests/test_amend_w26_suite.py",
           "call": "literal",
           "confidence": "ast",
@@ -56065,9 +57671,114 @@
           "call": "open",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
         }
       ],
       "target": "tests/test_ci_workflows.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_w_core_gates_stage_d.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "tests/test_collision_aware_glb.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_donor_gate.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_gate_s.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_gate_survives_optimize.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_instruments_amend_w18.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_instruments_amend_w18_optics.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_instruments_measure_amend_w12.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_instruments_measure_amend_w14.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_instruments_measure_amend_w18.py",
       "writers": []
     },
     {
@@ -56077,6 +57788,11 @@
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
         }
       ],
       "target": "tests/test_lift_solve.py",
@@ -56116,6 +57832,28 @@
         }
       ],
       "target": "tests/test_packaging.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_resample.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
+        }
+      ],
+      "target": "tests/test_turnaround.py",
       "writers": []
     },
     {
@@ -57584,6 +59322,11 @@
           "by": "tools/rig_sheet_compose.py",
           "call": "literal",
           "confidence": "ast"
+        },
+        {
+          "by": "verify.py",
+          "call": "literal",
+          "confidence": "ast"
         }
       ],
       "target": "tools/sheet_compose.py",
@@ -57798,6 +59541,6 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 261,
+  "testFiles": 265,
   "unassigned": []
 }

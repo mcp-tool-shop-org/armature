@@ -758,7 +758,7 @@ def test_every_command_line_tool_builds_its_parser_in_a_real_process(module):
         capture_output=True, text=True, encoding="utf-8", errors="replace",
         env=dict(os.environ, PYTHONPATH=os.pathsep.join(
             [tools_path] + ([inherited] if inherited else []))),
-        cwd=os.path.join(REPO, "tools"))
+        cwd=os.path.join(REPO, "tools"), timeout=120)
     assert proc.returncode == 0, (
         f"tools/{module}.py --help exited {proc.returncode}:\n{proc.stdout}\n{proc.stderr}")
     assert "usage" in proc.stdout.lower(), proc.stdout[:400]

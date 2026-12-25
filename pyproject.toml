@@ -58,6 +58,11 @@ readme = "README.pypi.md"
 #   3.14  the rig's venv, through verify.ps1's four legs; no runner runs it
 # Raising this bound is the same deliberate edit `npm@^11.5.1` and `trove-classifiers<2027`
 # already are.
+# Jan 2027 rollover procedure for `trove-classifiers>=2026.6.1.19,<2027` (intentional
+# CalVer-year ceiling): bump `.github/actions/clean-room/action.yml`, `verify.ps1`,
+# `verify.py`, and `tests/test_verify_script.py` together, then run a `release.yml`
+# rehearsal (`workflow_dispatch -f rehearse=true`) in Jan 2027 so all pinned copies and
+# the rehearsal receipt move in one deliberate change.
 requires-python = ">=3.11,<3.15"
 # PEP 639, and not the `{ file = "LICENSE" }` table this carried until 2026-09-04. Measured
 # from one `python -m build` on this tree: the table raised
@@ -118,8 +123,8 @@ classifiers = [
 # `importlib.metadata` on the repo venv (<repo>/.venv, Python 3.14.5) that is false
 # for every row: numpy 2.5.2 against a `>=1.24` floor, pillow 12.3.0 against `>=10.0`,
 # matplotlib 3.11.1 against `>=3.7`. CI pins matplotlib==3.11.2 and
-# opencv-python-headless==5.0.0.93 (ci.yml, release.yml), so three of the four floors name
-# versions neither the rig nor CI has ever run. A resolver may legitimately install numpy
+# opencv-python-headless==5.0.0.93 (ci.yml, release.yml), so at least three of the six
+# runtime floors name versions neither the rig nor CI has ever run. A resolver may legitimately install numpy
 # 1.24 / pillow 10.0 / matplotlib 3.7 here, and no job in this repository has.
 #
 # THE OPENCV DISTRIBUTION SPLIT, recorded rather than implied. Three distributions provide
@@ -150,7 +155,7 @@ dependencies = [
 # this suite, nothing installed it and nothing checked it: measured 2026-09-04, no `pip
 # install` of `.[dev]` exists anywhere under `.github/**` or in `verify.ps1`, and a wheel
 # built from this tree carried `Requires-Dist: pytest>=8.0; extra == "dev"` and nothing else
-# for the extra. So an installer of `armature-studio[dev]` got pytest plus the four runtime
+# for the extra. So an installer of `armature-studio[dev]` got pytest plus the six runtime
 # deps at their FLOORS: an opencv that is not the version the aapose golden frames were
 # measured against, reading as a code regression rather than a toolchain one — and no
 # `build`, which is what makes the two tests that pin the published sdist's contents SKIP,
@@ -198,7 +203,7 @@ dev = [
     "pip-audit>=2.7,<3",
     # WAVE 35/CI: hosted CPython ships setuptools 79.0.1 (PYSEC-2026-3447, fix 83).
     # The audit step installs this before pip-audit; the suite-dependency census
-    # requires the same specifier here. Ceiling so release day cannot pick up 84.
+    # requires the same specifier here. Ceiling so release day cannot pick up 85.
     "setuptools>=83.0.0,<85",
 ]
 # Optional bundled FFmpeg binary for control encoding (0.6.0 ships v7.1 on Windows/macOS).
@@ -218,7 +223,7 @@ armature = "armature_core.cli:main"
 # WHAT THE SDIST CARRIES — DECIDED, LANDED, AND PINNED. `armature_studio-<version>.tar.gz`
 # ships the `tools/armature_core/*.py` package modules plus any `tools/armature_core/canon/*.json`
 # data declared in `[tool.setuptools.package-data]`, the root documents (`LICENSE`, `MANIFEST.in`,
-# `PKG-INFO`, `README.md`, `README.pypi.md`, `pyproject.toml`, `setup.cfg`), and setuptools'
+# `PKG-INFO`, `README.md`, `README.pypi.md`, `pyproject.toml`), and setuptools'
 # generated sdist metadata (`tools/armature_studio.egg-info/SOURCES.txt`, etc.) — and ZERO test
 # files. The archive ships no tests at all.
 #
@@ -231,7 +236,10 @@ armature = "armature_core.cli:main"
 # that reads as self-verifying and cannot collect is a false record.
 #
 # THE DECISION, and where it lives. `MANIFEST.in` in this tree prunes `tests`, `fuzz`, `specs`,
-# `docs`, `site`, `npm`, `outputs`, `scratch`, and `atlas`, excludes any stale checked-out
+# `docs`, `site`, `npm`, `outputs`, `scratch`, and `atlas`, excludes the repo-only scripts and
+# governance/translation docs (`verify.py`, `verify.ps1`, `CODE_OF_CONDUCT.md`, `GOVERNANCE.md`,
+# `SCORECARD.md`, `SHIP_GATE.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, and the
+# seven `README.*.md` translations), excludes any stale checked-out
 # `tools/armature_studio.egg-info` directory (`recursive-exclude`), and globally excludes
 # `*.py[cod]` and `__pycache__`; meanwhile `[tool.setuptools.package-data]` includes
 # `canon/*.json` under `armature_core`. The sdist ships the package and the root documents,

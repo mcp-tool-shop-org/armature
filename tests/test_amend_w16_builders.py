@@ -216,7 +216,7 @@ def test_the_empty_registration_halt_leaves_the_process_at_the_gate_exit_code(tm
         [sys.executable, os.path.join(TOOLS, "build_t2v_payload.py"),
          "--seeds=" + _reg(tmp_path, {"seeds": []}), "--out=" + str(out),
          "--subject=PERFORMER", "--no-canon"],
-        capture_output=True, text=True, cwd=os.path.dirname(TOOLS))
+        capture_output=True, text=True, cwd=os.path.dirname(TOOLS), timeout=120)
     assert proc.returncode == 2, proc.stdout + proc.stderr
     line = [ln for ln in proc.stdout.splitlines() if ln.startswith("BUILD_T2V_HALT ")]
     assert line, proc.stdout
@@ -609,7 +609,7 @@ def test_the_non_numeric_frame_leaves_the_process_at_the_gate_exit_code(tmp_path
     proc = subprocess.run(
         [sys.executable, os.path.join(TOOLS, "gate_saved_graph.py"), *args,
          "--frame=832,480,eighty"],
-        capture_output=True, text=True, cwd=os.path.dirname(TOOLS))
+        capture_output=True, text=True, cwd=os.path.dirname(TOOLS), timeout=120)
     assert proc.returncode == 2, proc.stdout + proc.stderr
     line = [ln for ln in proc.stdout.splitlines()
             if ln.startswith("SAVED_ADMISSION_HALT ")]

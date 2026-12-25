@@ -40,6 +40,7 @@ def _run_tool(script_name, *args, env=None):
         errors="replace",
         cwd=REPO,
         env=run_env,
+        timeout=120,
     )
 
 
@@ -197,6 +198,61 @@ def test_canon_gate_and_gate_saved_graph_help_wrap_and_carry_halt_contract():
 # ---------------------------------------------------------------------------
 
 
+_NON_HALT_SIGNPOSTS = frozenset({"modules", "where", "gates"})
+
+
+def _capture_root_cli_parser():
+    import argparse
+    from unittest import mock
+
+    captured = {}
+
+    class _GotParser(Exception):
+        pass
+
+    orig_parse = argparse.ArgumentParser.parse_args
+
+    def _capture(self, args=None, namespace=None):
+        if self.prog == "armature":
+            captured["parser"] = self
+            raise _GotParser()
+        return orig_parse(self, args, namespace)
+
+    with mock.patch.object(argparse.ArgumentParser, "parse_args", _capture):
+        try:
+            cli.main(["--help"])
+        except _GotParser:
+            pass
+    if "parser" not in captured:
+        raise RuntimeError("failed to capture root parser from armature_core.cli.main")
+    return captured["parser"]
+
+
+def _all_cli_subcommand_paths():
+    """Recursively derive every top-level and nested CLI subcommand path tuple."""
+    import argparse
+
+    root = _capture_root_cli_parser()
+    paths = []
+
+    def _walk(parser, prefix=()):
+        for action in parser._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                for name, subparser in action.choices.items():
+                    path = (*prefix, name)
+                    paths.append(path)
+                    _walk(subparser, path)
+
+    _walk(root)
+    if not paths:
+        raise RuntimeError("failed to derive subcommand paths from armature_core.cli.main")
+    return tuple(paths)
+
+
+def _top_level_cli_subcommands():
+    return tuple(path[0] for path in _all_cli_subcommand_paths() if len(path) == 1)
+
+
 @pytest.mark.parametrize(
     "argv",
     [
@@ -213,6 +269,18 @@ def test_canon_gate_and_gate_saved_graph_help_wrap_and_carry_halt_contract():
         ["spec", "check", "--help"],
         ["donor", "--help"],
         ["donor", "check", "--help"],
+        ["weights", "--help"],
+        ["shot", "--help"],
+        ["routes", "--help"],
+        ["review", "--help"],
+        ["arachnid", "--help"],
+        ["arachnid", "inspect", "--help"],
+        ["arachnid", "verify", "--help"],
+        ["mocap-gate", "--help"],
+        ["mocap-gate", "check", "--help"],
+        ["wan22", "--help"],
+        ["wan22", "emit-graph", "--help"],
+        ["multimorph-mocap", "--help"],
     ],
 )
 def test_armature_cli_halt_contract_wraps_at_78_cols(argv, capsys):
@@ -225,6 +293,60 @@ def test_armature_cli_halt_contract_wraps_at_78_cols(argv, capsys):
     if argv == ["--help"]:
         assert "Rendering scripts run inside Blender, from the repo:\n" in out
         assert cli.REPO + "\n\nHalt contract:" in out
+
+
+def test_all_derived_top_level_cli_subcommands_help_and_halt_wrap(capsys):
+    """F-973a396b / F-069640c0: derive all top-level and nested CLI subcommands so none
+    bypass the Stage D --help and Halt contract <= 78-col (<= 80-col) wrapping guard."""
+    all_paths = _all_cli_subcommand_paths()
+    top_commands = tuple(p[0] for p in all_paths if len(p) == 1)
+    for required in ("review", "arachnid", "mocap-gate", "wan22", "multimorph-mocap"):
+        assert required in top_commands, top_commands
+    for required_nested in (
+        ("wan22", "emit-graph"),
+        ("arachnid", "inspect"),
+        ("arachnid", "verify"),
+        ("mocap-gate", "check"),
+    ):
+        assert required_nested in all_paths, all_paths
+    for path in all_paths:
+        out = _cli_help([*path, "--help"], capsys)
+        if len(path) == 1 and path[0] in _NON_HALT_SIGNPOSTS:
+            assert "Halt contract:" not in out, (path, out)
+            continue
+        halt_idx = out.index("Halt contract:")
+        halt_lines = out[halt_idx:].strip("\n").splitlines()
+        assert len(halt_lines) >= 2, f"Halt contract not wrapped for {path}: {halt_lines!r}"
+        assert all(len(ln) <= 78 for ln in halt_lines), (path, halt_lines)
+
+
+def test_conftest_marker_cache_and_fast_suite_tiering():
+    """F-cf556053 / F-5b04c627: per-module marker cache and fast-suite tiering."""
+    import conftest as CF
+
+    assert hasattr(CF._module_marker_names, "cache_info")
+    tests_dir = os.path.dirname(os.path.abspath(__file__))
+
+    collision_path = os.path.join(tests_dir, "test_collision_aware_glb.py")
+    CF._module_marker_names.cache_clear()
+    m1 = CF._module_marker_names(collision_path)
+    m2 = CF._module_marker_names(collision_path)
+    assert m1 is m2
+    assert CF._module_marker_names.cache_info().hits >= 1
+    assert "fast" in m1 and "full" in m1
+    assert "subprocess" not in m1
+
+    # Heavy subprocess and amend modules land in full only, not fast.
+    stage_d_marks = CF._module_marker_names(os.path.abspath(__file__))
+    assert "subprocess" in stage_d_marks
+    assert "full" in stage_d_marks
+    assert "fast" not in stage_d_marks
+
+    amend_builders = os.path.join(tests_dir, "test_amend_w22_builders.py")
+    if os.path.isfile(amend_builders):
+        ab_marks = CF._module_marker_names(amend_builders)
+        assert {"amend", "paid", "full"} <= ab_marks
+        assert "fast" not in ab_marks
 
 
 def test_armature_index_halt_contract_wraps_at_78_cols(capsys):

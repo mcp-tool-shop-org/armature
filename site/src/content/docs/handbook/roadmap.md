@@ -29,13 +29,14 @@ a name for the failure this prevents: tools that get built and never filled.
 
 At **v0.11.0**, armature is **built** by the first bar's own terms — public, hard gates green
 (`shipcheck audit` exit 0), published to PyPI and npm from v0.2.1 onward, 14 experiments closed,
-and 55 `SURFACE` core modules covering rig grading, LBS pose checking, closed-form five-finger
+and 59 `SURFACE` core modules (58 pure CPython + `blender_scene`; 60 total in `armature_core` including `cli.py`) covering rig grading, LBS pose checking, closed-form five-finger
 cylindrical weapon grasp, humanoid 3-rocker reverse-foot IK & vestibulo-ocular head stabilization,
 Gate `MOCAP_QUALITY` + multi-cycle ensemble distillation, Split-Expert local `Wan 2.2 A14B` workflow
 building, 8-leg arachnid mocap (`1,052 B` `ARACHNID_PMBANK_v1` + 6-gate radial claw IK),
 multi-morphology quadruped/serpent/winged-biped mocap (`1,280 B` / `1,184 B` / `1,408 B` `.pmbank` +
 geodesic dual-contouring rig compilers + 60 Hz Hard-IK synthesizers under Gate `MULTIMORPH_MOCAP`),
-localhost MP4
+garment simulation (`garment_sim`), deformed-mesh clip scanning (`glb_clip_scanner`),
+self-collision IK (`self_collision_ik`), localhost MP4
 Review Desk, C2 `SO(3)` flow / `1,584 B` `.pmbank` procedural math, and hybrid UE5 / `SOMA77`
 video-lift retargeting. **`filled` remains open**, and this page keeps saying so out loud.
 
@@ -58,7 +59,7 @@ rig (E07) → **the first authored performance of a real character (E08)**.
 
 **Fourteen experiments have closed** (E01–E14, with E05 withdrawn un-run on a falsified premise),
 and the toolkit has progressed from **v0.1.0** (2026-08-13, the first marked state of the record,
-cut at twelve closed experiments before E13 and E14 closed later the same day) through **v0.6.0**.
+cut at twelve closed experiments before E13 and E14 closed later the same day) through **v0.11.0**.
 The phase letters below map loosely onto what actually
 ran: foundation, the exporter and first contact (A–C) held; control (D) became the control
 arc and the **driven route**, proven at shot level and parked for AI-animation buildout;
@@ -127,7 +128,7 @@ Named in advance so they can be caught **by name**. Any session may call one; th
 
 The founding day-one questions (initial exporter control channels, first probe route, shot-as-unit,
 and reference stack vs adapter) were answered across E01–E14. What remains open in `README.md` at
-v0.8.0 is concrete and evidence-gated:
+v0.11.0 is concrete and evidence-gated:
 
 - **`filled` (the second bar of done)** — an accepted armature-produced shot used in a real film,
   cutscene, or game project.
@@ -145,35 +146,22 @@ carries the measurement that produced it, or it is marked provisional.
 
 ## Where publishing sits
 
-Publishing reached its first milestone on 2026-08-13: **v0.1.0**, a GitHub release marking a
-state of the record — twelve experiments, three routes, the laws, with translations landed
-before the tag because a tag is immutable. **v0.2.1 (2026-08-15) was the first that installs** —
-`armature_core` on PyPI as `armature-studio` and on npm as `@mcptoolshop/armature-studio`, published
-from the tag by OIDC; **v0.3.0 (2026-08-18)** put a gate in front of the money; **v0.4.0 (2026-09-06)**
-closed a 28-wave health run — 832 findings fixed, one halt contract for every instrument, a suite of
-7,538 tests; and **v0.5.0 (2026-09-07)** landed Stage D visual polish plus the feature pass — the
-sanctioned dry-run / ceiling-gated submitter (`tools/build_submit_payload.py`), installed CLI
-commands (`check`, `modules`, `where`, `gates`, `canon`, `verify`, `spec check`, `donor check`), and
-8,051 passing tests (59 skipped) at the v0.5.0 tag. Subsequent post-v0.5.0 work added owned asset
-upload (`tools/build_uploads_payload.py`, `Gate UPLOAD`) and route catalog / dispatch
-(`tools/build_routes_payload.py`, `Gate ROUTES`), Tier A camera and `Gate MEASURE_WEIGHT`-gated
-DINOv2 shot diagnostics (`shotdiag`, `tools/measure_shot.py`, `measure_weights`), structured
-`CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), licence-gate hardening, and
-**v0.6.0 (2026-12-04)** — 16 health waves (207 findings fixed) plus 15 Law-8 capabilities across the
-11-subcommand CLI (`weights`, `shot`, `routes`, `spec schema`), `--launcher-json`, vectorized
-`framing.project_points`, glTF 2.0 `CUBICSPLINE` animation evaluation, and multi-route dailies,
-growing the live suite to **8,602 passing tests** (identical under `-O`); **v0.6.1 (2026-12-08)**
-added OpenSSF Scorecard, Best Practices (`#17830`), and Python/Atheris `fuzz/` regression harnesses;
-and **v0.6.2 (2026-12-19)** adds cross-platform `curl` resolution, stdlib `verify.py`,
-`CODE_OF_CONDUCT.md` / `GOVERNANCE.md` (OSPS Baseline L1–L3 evidence map), the `80%` Python `3.13`
-coverage ratchet (`83.01%` measured across `tools/`), and automated front-door version parity
-(`8,631 passed, 78 skipped`); **v0.7.0 (2026-12-19)** adds external multi-limb GLB rig ingestion
-(`armature_core.external_rig`) and C1 creature motion arcs (`armature_core.creature_arc`); and
-**v0.8.0 (2026-12-20)** extends both across exotic subtypes (`arachnid`, `serpentine`, `multi_arm`,
-`tentacled`), `30`-phalange / face / morph inspection, `socket_asset` ships and wearables,
-`bin_sha256_mismatch` + `0x20` JSON padding guards, and four exotic/ship C1 presets
-(`8,615 passed / 132 skipped` in Python `3.13` Linux CI, `83.23%` line coverage; `1,117 passed / 8 skipped` under `-O`). *(This section read
-"nothing ships to a package registry" until v0.2.1; re-measured against the registries and release
-list.)* The details, including a
-load-bearing constraint about which workflow filename the release path authenticates, are in
-[docs/publishing.md](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/publishing.md).
+Publishing reached its first milestone on 2026-08-13 and moved to PyPI and npm OIDC publishing at `v0.2.1`. *(This section read "nothing ships to a package registry" until v0.2.1; re-measured against the registries and release list.)*
+
+| Version | Date | Milestone |
+|---|---|---|
+| **v0.1.0** | 2026-08-13 | First GitHub release marking a state of the record — twelve experiments, three routes, the laws, with translations landed before the immutable tag. |
+| **v0.2.1** | 2026-08-15 | First installable release: `armature_core` on PyPI (`armature-studio`) and npm (`@mcptoolshop/armature-studio`), published from the tag via OIDC. |
+| **v0.3.0** | 2026-08-18 | Put Gate `CANON` in front of the money before spend payload directories are created. |
+| **v0.4.0** | 2026-09-06 | Closed a 28-wave health run — 832 findings fixed, one halt contract for every instrument, and a suite of 7,538 tests. |
+| **v0.5.0** | 2026-09-07 | Stage D visual polish plus the feature pass: sanctioned dry-run / ceiling-gated submitter (`tools/build_submit_payload.py`), installed CLI commands (`check`, `modules`, `where`, `gates`, `canon`, `verify`, `spec check`, `donor check`), and 8,051 passing tests (59 skipped) at the tag. |
+| **v0.6.0** | 2026-12-04 | Post-v0.5.0 `Gate UPLOAD` (`tools/build_uploads_payload.py`), `Gate ROUTES` (`tools/build_routes_payload.py`), Tier A camera and `Gate MEASURE_WEIGHT`-gated DINOv2 shot diagnostics (`shotdiag`, `tools/measure_shot.py`, `measure_weights`), structured `CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), licence-gate hardening, 16 health waves (207 findings fixed), and 15 Law-8 capabilities across the 11-subcommand CLI (`weights`, `shot`, `routes`, `spec schema`), `--launcher-json`, vectorized `framing.project_points`, glTF 2.0 `CUBICSPLINE` animation, and multi-route dailies (**8,602 passing tests**, identical under `-O`). |
+| **v0.6.1** | 2026-12-08 | Added OpenSSF Scorecard, Best Practices (`#17830`), and Python/Atheris `fuzz/` regression harnesses. |
+| **v0.6.2** | 2026-12-19 | Added cross-platform `curl` resolution, stdlib `verify.py`, `CODE_OF_CONDUCT.md` / `GOVERNANCE.md` (OSPS Baseline L1–L3 evidence map), the `80%` Python `3.13` coverage ratchet (`83.01%` measured across `tools/`), and automated front-door version parity (`8,631 passed, 78 skipped`). |
+| **v0.7.0** | 2026-12-19 | Added external multi-limb GLB rig ingestion (`armature_core.external_rig`) and C1 creature motion arcs (`armature_core.creature_arc`). |
+| **v0.8.0** | 2026-12-20 | Extended both across exotic subtypes (`arachnid`, `serpentine`, `multi_arm`, `tentacled`), `30`-phalange / face / morph inspection, `socket_asset` ships and wearables, `bin_sha256_mismatch` + `0x20` JSON padding guards, and four exotic/ship C1 presets (`8,615 passed / 132 skipped` in Python `3.13` Linux CI, `83.23%` line coverage; `1,117 passed / 8 skipped` under `-O`). |
+| **v0.9.0** | 2026-12-22 | Added `rig_audit`, `pose_check`, closed-form five-finger cylindrical weapon grasp (`grasp`, `grasp_gltf`, `Gate GRASP`), C2 `SO(3)` flow / `1,584 B` `.pmbank` procedural math, and hybrid UE5 / `SOMA77` video-lift retargeting. |
+| **v0.10.0** | 2026-12-23 | Added humanoid 3-rocker reverse-foot IK and vestibulo-ocular head stabilization (`foot_head_stabilizer`), `Gate MOCAP_QUALITY` + multi-cycle ensemble distillation (`mocap_quality_gate`), pure-stdlib Split-Expert local `Wan 2.2 A14B` workflow building (`wan22_local_driver`), 8-leg arachnid mocap + `ARACHNID_PMBANK_v1` (`1,052 B`, `arachnid_mocap`), and the localhost MP4 Review Desk (`review_desk`). |
+| **v0.11.0** | 2026-12-25 | Added quadruped (`1,280 B`), serpentine (`1,184 B`), and winged-biped (`1,408 B`) `.pmbank` codecs, silhouette video kinematics tracking, geodesic dual-contouring rig compilers (`FACET-DOGFOOD-04..07`), 60 Hz Hard-IK multi-clip synthesizers + deformed-mesh LBS auditing (`multimorph_mocap`, `Gate MULTIMORPH_MOCAP`), plus `garment_sim`, `glb_clip_scanner` (`armature clip-scan`), `pmbank_inspect` (`armature pmbank`), and `self_collision_ik` (skirt/Verlet drape, deformed-mesh clip scanning, unified 7-format `.pmbank` verification, parallel-leaf arm twist / rigid armor purification / HEMA wrist IK), expanding the installed CLI to **18 subcommands** over **59 `SURFACE` modules** (58 pure CPython + `blender_scene`; 60 total in `armature_core`, **8,819 tests**). |
+
+The details — including a load-bearing constraint about which workflow filename the release path authenticates — are in [docs/publishing.md](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/publishing.md).

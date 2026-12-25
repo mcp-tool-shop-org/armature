@@ -54,10 +54,17 @@ main > section:first-of-type p code {
 /* Reserve button row height and trailing space before DOMContentLoaded enhancement
  * so inserting .copy-snippet-btn causes zero post-paint layout shift.
  */
-main > section:first-of-type .grid > div > p:first-child {
+main > section:first-of-type .grid > div:has(p code) > p:first-child,
+main [data-snippet-card] > p:first-child,
+main [data-quickstart-card] > p:first-child {
   display: flex;
   align-items: center;
   min-height: 1.75rem;
+}
+
+html.has-copy-btn main > section:first-of-type .grid > div:has(p code) > p:first-child,
+html.has-copy-btn main [data-snippet-card] > p:first-child,
+html.has-copy-btn main [data-quickstart-card] > p:first-child {
   padding-right: 5rem;
 }
 
@@ -106,7 +113,39 @@ main > section:first-of-type .grid > div > p:first-child {
   color: var(--color-accent);
 }
 
+.copy-snippet-btn[data-copy-error='true'] {
+  border-color: #d97706;
+  background-color: color-mix(in srgb, #d97706 14%, var(--color-surface-raised));
+  color: var(--color-heading);
+}
+
 .copy-snippet-btn:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+.site-footer-link {
+  border-radius: 0.25rem;
+  color: var(--color-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+  transition: color 150ms ease;
+}
+
+.site-footer-link:hover {
+  color: var(--color-heading);
+}
+
+.site-footer-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  color: var(--color-heading);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-snippet-btn,
+  .site-footer-link,
+  .transition-colors {
+    transition: none;
+  }
 }

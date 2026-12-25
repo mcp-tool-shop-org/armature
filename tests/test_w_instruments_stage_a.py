@@ -916,6 +916,7 @@ def test_measure_lift_accepts_argv_and_uses_run_tool_main(tmp_path):
          f"--manifest={tmp_path / 'man'}", f"--model={tmp_path / 'mod'}",
          f"--out={tmp_path / 'o'}", "--fps=0"],
         capture_output=True, text=True, check=False,
+        timeout=120,
     )
     assert proc.returncode == 2
     halt_line = [ln for ln in proc.stdout.splitlines() if ln.startswith("MEASURE_LIFT_HALT ")][0]

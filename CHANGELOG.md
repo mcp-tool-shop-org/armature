@@ -13,16 +13,17 @@ installs.
 
 ## [Unreleased]
 
-## [0.11.0] - 2026-12-23
+## [0.11.0] - 2026-12-25
 
-**Multi-morphology procedural mocap (`QUADRUPED_PMBANK_v1` `1,280 B`, `SERPENT_PMBANK_v1` `1,184 B`, `WINGED_BIPED_PMBANK_v1` `1,408 B`), silhouette video kinematics tracker, geodesic dual-contouring rig compilers (`FACET-DOGFOOD-04..07`), 60 Hz Hard-IK multi-clip synthesizers & deformed-mesh LBS auditor (`Gate MULTIMORPH_MOCAP`), and `armature multimorph-mocap` CLI.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target).
+**Multi-morphology procedural mocap (`QUADRUPED_PMBANK_v1` `1,280 B`, `SERPENT_PMBANK_v1` `1,184 B`, `WINGED_BIPED_PMBANK_v1` `1,408 B`), silhouette video kinematics tracker, geodesic dual-contouring rig compilers (`FACET-DOGFOOD-04..07`), 60 Hz Hard-IK multi-clip synthesizers & deformed-mesh LBS auditor (`Gate MULTIMORPH_MOCAP`), Sprint 91 all-parts GLB collision scanner + purified 24-bone coat drape + rigid bracer/pauldron HEMA IK, and `armature multimorph-mocap` CLI.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target). `v0.10.0` is the latest cut git tag; `v0.11.0` is the current manifest target pending tag cut.
 
 ### Added
 - **Multi-morphology `.pmbank` codecs & presets (`tools/armature_core/multimorph_mocap.py`, `tests/test_multimorph_mocap.py`):** Adds three IEEE CRC32-verified binary locomotion codecs — `QUADRUPED_PMBANK_v1` (`1,280 B`, `QUADB01\x00`), `SERPENT_PMBANK_v1` (`1,184 B`, `SERPB01\x00`), and `WINGED_BIPED_PMBANK_v1` (`1,408 B`, `WINGB01\x00`) — plus magic auto-detection (`inspect_multimorph_pmbank`) and nine procedural presets (`quadruped_{walk,trot,sprint}`, `serpent_{slither,sidewind,strike}`, `winged_{stalk,wair,hover}`).
 - **Permissive video silhouette kinematics tracker (`tools/armature_core/multimorph_mocap.py`):** Adds `track_creature_silhouette_kinematics(video_path, morphology)` extracting cadence, body travel, undulation, and wing-stroke kinematics from monocular creature clips with a `>= 0.80` silhouette lock gate and lazy `_cv2()` loading preserving `lazy_third_party_roots()`.
 - **Geodesic dual-contouring rig compilers (`tools/armature_core/multimorph_mocap.py`):** Adds `_build_surface_geodesic_graph` with signed back-to-back normal dual-contouring solid-wall pairing (`r <= 9 mm`, `dot(V_v - V_u, N_u) < -0.0004`, `dot(V_u - V_v, N_v) < -0.0004`, `dot(N_u, N_v) < -0.25`), Log-Sum-Exp geodesic softmax, UV-seam welding, and Laplacian diffusion (`FACET-DOGFOOD-04..07`) powering `compile_quadruped_rig` (25 joints, rigid pauldron core lock, 3-bone digitigrade hindlimb), `compile_serpent_rig` (33 joints, dominant 3D shell pruning, rigid-skull Bishop-tube unbending), and `compile_winged_biped_rig` (31 joints, coronal foot-plane Z alignment, `<= 0.14 m` pivot-to-surface gate, 5-station medial-centerline `tail_0..4` spline, 4-strut dorsal wings, flat-ankle pivot).
 - **60 Hz Hard-IK multi-clip synthesizers & deformed-mesh LBS auditor (`tools/armature_core/multimorph_mocap.py`, `tools/armature_core/errors.py`):** Adds `synthesize_quadruped_multiclip`, `synthesize_serpent_multiclip`, `synthesize_winged_biped_multiclip` (`<= 162 deg` interior limb extension gate, `0.0 mm` stance FK foot lock), and `audit_multiclip_deformed_mesh(glb_path, max_edge_stretch=8.0, min_floor_y=-0.05)` under `GateMultiMorphMocap` (`MULTIMORPH_MOCAP`, re-exported in `errors.py`).
-- **Installed CLI expanded to 16 subcommands (`tools/armature_core/cli.py`, `npm/bin/armature.mjs`):** Adds `armature multimorph-mocap` (`--inspect-pmbank`, `--pack-preset`, `--rig-glb`, `--track-video`, `--synthesize`, `--audit-glb`, `--json`) under the `<PREFIX>_OK` / `<PREFIX>_HALT` contract, and registers all 55 `SURFACE` modules (`54` CPython + `blender_scene`).
+- **Sprint 91 collision-aware GLB scanner, coat drape & HEMA IK (`tools/armature_core/glb_clip_scanner.py`, `tools/armature_core/garment_sim.py`, `tools/armature_core/self_collision_ik.py`, `tests/test_glb_clip_scanner.py`, `tests/test_collision_aware_glb.py`):** Adds all-parts deformed-mesh GLB triangle intersection scanner (`glb_clip_scanner`), purified 24-bone coat/buckle/crease drape solver plus `enforce_zero_clip_coat_over_legs` (`garment_sim`), and `100%` rigid bracer/pauldron coupled `SO(3)xR^3` HEMA wrist-cone IK (`self_collision_ik`) landed in `c1abd15` (`+6,328` insertions across 5 files).
+- **Installed CLI expanded to 18 subcommands (`tools/armature_core/cli.py`, `tools/armature_core/pmbank_inspect.py`, `npm/bin/armature.mjs`):** Adds `armature multimorph-mocap` (`--inspect-pmbank`, `--pack-preset`, `--rig-glb`, `--track-video`, `--synthesize`, `--audit-glb`, `--json`), `armature clip-scan` (`<glb> [--json]`, `CLIP_SCAN_HALT`), and `armature pmbank` (`inspect`, `verify`, `PMBANK_HALT` across all 7 `.pmbank` formats) under the `<PREFIX>_OK` / `<PREFIX>_HALT` contract, targeting 59 `SURFACE` modules (`58` CPython + `blender_scene`, `60` total in `armature_core` including `cli.py`; registering `garment_sim`, `glb_clip_scanner`, `pmbank_inspect`, and `self_collision_ik` alongside the 55 modules from `#53`).
 
 ## [0.10.0] - 2026-12-23
 
@@ -92,7 +93,7 @@ installs.
 - **Fuzzing & input-validation hardening:** Added Python/Atheris fuzz targets (`fuzz/fuzz_armature.py`, `fuzz/targets.py`) and regression corpus tests (`tests/test_fuzz_corpus.py`), plus bounded/validated canon and shotspec inputs (`tools/armature_core/canon.py`, `tools/armature_core/shotspec.py`) (`#39`).
 - **CI & packaging hygiene:** Added `fuzz/**` and `CONTRIBUTING.md` to `.github/workflows/ci.yml` path filters, excluded `fuzz` from sdist packaging in `MANIFEST.in`, refreshed the `atlas/` repository map, and enabled pip Dependabot updates in `.github/dependabot.yml` (`#37`, `#39`).
 
-## [0.6.0] — 2026-12-04
+## [0.6.0] - 2026-12-04
 
 **Campaign #6 dogfood-swarm health pass (Stages A–D: 207 findings fixed) + Law 8 feature pass (15 capabilities), folding post-v0.5.0 shot diagnostics, gated weights, and route dispatch.** Not 1.0.0: `filled` remains open (`SHIP_GATE.md` keeps the `v0.x` target). Suite on the rig: **8,602 passed**, identical under `-O`.
 
@@ -201,7 +202,7 @@ installs.
     section (`2026-11-11`) for DINOv2, OpenCV 5.x, MapAnything-Apache (Tier B, not built),
     and the `MEASUREMENT_WEIGHTS` exclusions.
 
-## [0.5.0] — 2026-09-07
+## [0.5.0] - 2026-09-07
 
 **Stage D + feature pass on top of the health run.** Not 1.0.0: `filled` is still open (no maintainer-accepted shot used in a real project). SHIP_GATE keeps the v0.x target.
 
@@ -225,7 +226,7 @@ installs.
 - Suite on CI `2aa5dc2`: python-tests 3.11 and 3.13 both green including `-O` and both
   clean rooms.
 
-## [0.4.0] — 2026-09-06
+## [0.4.0] - 2026-09-06
 
 **The health run: 832 findings fixed across three stages, and a suite that grew from 1,359 tests to 7,538.**
 A dogfood swarm ran 28 waves over four days — ten audit and ten amend waves for defects and safety (Stage A),
@@ -375,7 +376,7 @@ approved finding with a test that was seen red first. The suite grew from 1359 t
   an exit code, and accepts `--fps N`.
 - `ci.yml` also triggers on `README.pypi.md` and `LICENSE` (they ride the sdist).
 
-## [0.3.0] — 2026-08-18
+## [0.3.0] - 2026-08-18
 
 **A spend that cannot name its subject creates nothing, and the index verifies itself.**
 
@@ -430,7 +431,7 @@ was cut and never released, and **nothing was ever published under the old names
 - `.github/workflows/publish.yml` → **`.github/workflows/release.yml`**, matching the
   registered Trusted Publisher's workflow filename exactly.
 
-## [0.2.0] — 2026-08-15 (tagged, never released)
+## [0.2.0] - 2026-08-15 (tagged, never released)
 
 **The record becomes an installable toolkit.** Until now a version here marked a state of the
 record and nothing more — `SHIP_GATE.md` said so plainly, because there was no manifest and
@@ -469,7 +470,7 @@ nothing was published. There is now.
 - README, handbook and landing surfaces carry install instructions; `SHIP_GATE.md`'s
   no-manifest skip is retired by the manifest existing.
 
-## [0.1.1] — 2026-08-13
+## [0.1.1] - 2026-08-13
 
 A patch-scale state of the record, cut the same day as v0.1.0: the fourteenth experiment
 closed and the free route's LoRA scene-lever priced live.
@@ -526,7 +527,7 @@ closed and the free route's LoRA scene-lever priced live.
   and the winner's caveats. Suite at the close-merge: **1183 passed, 13 skipped** on the
   rig.
 
-## [0.1.0] — 2026-08-13
+## [0.1.0] - 2026-08-13
 
 The first marked state of the record. Founded 2026-08-10; twelve experiments closed and a
 thirteenth dispatched by 2026-08-13.
