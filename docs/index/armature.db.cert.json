@@ -1,9 +1,9 @@
 {
   "corpus": {
     "files": 94,
-    "id": "4334d8699adde63fe5ca3ffbdd519bc2eb5106b9bb7dc0b19613134fb56399ad",
+    "id": "33c113bc4817584db62906d6c96c68afa423e7d44d92e01868ac585315250f72",
     "manifest": {
-      "README.md": "d2c4a56d401f2e6f5eec2cac0aa7f193921e613c507f266e729351d0a8671495",
+      "README.md": "ea1d3dacf6392465c5c8492c2d789c5e2003b59bd11340b7414ad8fd30f5b345",
       "docs/ROADMAP.md": "829f807e2c1d02c3204e46f2a849f743da997c8d4021afedc01afa3fe9ebe517",
       "docs/audit-first-arc.md": "f9ca16180fcb909fb0806ff67d6ed6e8da8c545579cb7e8d53f128b14fe2177e",
       "docs/closed-form-two-handed-grasp.md": "8abdd70ca4bb390574f8cba12b67219992b0255483c7db9b62f9e60cfe5c0006",
@@ -86,7 +86,7 @@
       "docs/experiments/E14-predictions.md": "fd6f8d93f065e0b78ec3ba48b627850741484790f94d0ff41c11afc4f18f78b1",
       "docs/experiments/E14-report.md": "bc2840eeeca1a074f92926ac5ca601bf356bce941d138a599bb20cdb279556aa",
       "docs/license-map.md": "358d516032192d179a12d870373789c28950a2a06783b654bf1dbafb0b69bce1",
-      "docs/publishing.md": "1448e0a91fbca3727496bf283232b690e3c29e4872d9e5f6726ff9697be90fbb",
+      "docs/publishing.md": "82d1d3944b0f3da0f5dc0e7ab30ef0bb1f3cb167197748a96e30e5f7227e68e6",
       "docs/random-routes.md": "e55a0fc035c9737fd76aaab1167384e823a6ecb8351af282d7330107f92cdb23",
       "docs/research-grounding-e08.md": "5139cb88d799f886df9cd38b8057e67d6eb348d171497a54f1c6131384cbb651",
       "docs/research-grounding-movement-library.md": "58b4c303abd74035c150f04fab23ba214669fdb2405526d6eb3aa61bd80fee94",
@@ -100,9 +100,9 @@
     }
   },
   "db": {
-    "bytes": 2805760,
+    "bytes": 2813952,
     "path": "armature.db",
-    "sha256": "95293880a1fcb9a94d7191127e27a25b7efebf857f958fb1458ba320ef0f19f6"
+    "sha256": "81113667c6ba3ce33b63e268bb1da4ac54b7495709e9c3e3b0ce50aa27e3b82d"
   },
   "repo": "armature",
   "schema": "record-index-certificate/1",
@@ -113,7 +113,7 @@
     "==============================================================================",
     "",
     "[leg 1] determinism - two builds from an unchanged record",
-    "  BYTE-IDENTICAL   2805760 bytes, both builds",
+    "  BYTE-IDENTICAL   2813952 bytes, both builds",
     "",
     "[corpus] ruling documents discovered by the sorted glob",
     "  E01-ruling.md                                  arc E01                2 rows",
@@ -162,11 +162,11 @@
     "  laws            20 rows   dangling 0",
     "  experiments     14 rows   dangling 0",
     "  handoffs         0 rows   dangling 0",
-    "  artifacts      438 rows   dangling 0",
+    "  artifacts      441 rows   dangling 0",
     "  phenomena        0 rows   dangling 0",
     "  decisions        0 rows   dangling 0",
-    "  fts           1384 rows   dangling 0",
-    "  total checked 519, dangling 0",
+    "  fts           1387 rows   dangling 0",
+    "  total checked 522, dangling 0",
     "",
     "[leg 4] the seeded question set - target within the top 3",
     "  is the character arm admissible    rank 1   docs/experiments/E01-ruling.md · Ruling 1",
@@ -192,7 +192,7 @@
     "",
     "[vocabulary] what each declared vocabulary did not recognise",
     "             REPORT ONLY - this section never fails the run",
-    "  artifact kinds         recognised  1428   unrecognised    0",
+    "  artifact kinds         recognised  1444   unrecognised    0",
     "  law paid_for_by        recognised     0   unrecognised    0",
     "  ruling headers         recognised    90   unrecognised   38",
     "      not recognised: ## 1. CORRECTION — \"lossless by construction\" is withdra, ## 3. Gate C — the observation is the maintainer's, not , ## 3. My third falsified premise, and the pattern is now, ## 4. The finding that changes the roadmap: the pose cha, ## 5. Accepted without change, and worth keeping, ## 6. The blindness corroboration — produced by my own e, ## 7. And I did it again — second cross-session contamin, ## 8. Awaiting the maintainer  (+30 more occurrence(s))",
@@ -206,7 +206,7 @@
     ""
   ],
   "verb": "build_and_certify",
-  "verified_utc": "2026-12-25T10:01:27Z",
+  "verified_utc": "2026-12-25T10:18:56Z",
   "verify_exit_code": 0,
   "written_by": "record_index.certificate"
 }

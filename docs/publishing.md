@@ -54,7 +54,7 @@ skips (1) tests the workflow on a tree the rig never verified.
 - **OIDC rejection after a workflow rename, branch dispatch, or environment mismatch:** PyPI
   Trusted Publishing validates the exact repository, owner, workflow filename
   (`.github/workflows/release.yml`), and environment. Never rename `release.yml` or dispatch
-  from a non-tag branch without updating the PyPI publisher configuration first; `release.yml`
+  from a non-tag branch without updating the PyPI OIDC registration first; `release.yml`
   runs its tag/ref, visibility, and pre-release shell checks first so invalid dispatches fail
   within seconds.
 - **Pulling back a bad release (registry immutability):**

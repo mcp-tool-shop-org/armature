@@ -3051,6 +3051,14 @@ RECORDED_CLAUSES = sorted(RECORDED_CLAUSES + [
     'review_non_loopback_host', 'scanner_empty_animation_clip',
     'scanner_invalid_animation_index', 'scanner_missing_ibm', 'scanner_missing_skin',
     'scanner_no_part_triangles', 'scanner_no_skinned_meshes', 'wan22_invalid_url_scheme',
+    # v0.11.0 Stage C defensive GLB/HTTP/review hardening adds fourteen measured refusal clause words.
+    'garment_empty_animation', 'garment_invalid_chain_count',
+    'garment_missing_required_joint', 'garment_missing_skin',
+    'review_bind_failed', 'review_invalid_port',
+    'scanner_glb_missing', 'scanner_invalid_animation',
+    'scanner_invalid_glb', 'scanner_invalid_ibm',
+    'wan22_empty_frames', 'wan22_ffmpeg_failed',
+    'wan22_invalid_output', 'wan22_output_path_traversal',
 ])
 
 #: MEASURED 2026-09-05: the clause words no fixture under `tests/` names. A

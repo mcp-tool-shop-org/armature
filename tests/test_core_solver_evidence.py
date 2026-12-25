@@ -342,7 +342,7 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
         # first gate raise — `gate_census_table`'s `_refuse`, six clauses through one site.
         # RE-DERIVED with `==` in this worktree against `e8263a3`; BRANCH-LOCAL.
         "canon_census": 1,
-        "measure_weights": 16, "mocap_quality_gate": 10, "multimorph_mocap": 28,
+        "measure_weights": 16, "mocap_quality_gate": 10, "multimorph_mocap": 33,
         "self_collision_ik": 1,
     }, with_gates
     # WAVE-10 MERGE (coordinator, 2026-09-04): core-gates' branch moved rig_gates 12 -> 15 and
@@ -395,7 +395,8 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
     # v0.10.0 Sprint 88+89 canon: 300 -> 319 (+10 GateMocapQuality in mocap_quality_gate, +9 GateArachnidMocap in arachnid_mocap).
     # v0.11.0 Sprint 90 multi-morphology mocap: 319 -> 347 (+28 GateMultiMorphMocap in multimorph_mocap).
     # v0.11.0 Sprint 91 + Stage A hardening: 347 -> 348 (+1 GateGrip in self_collision_ik._fail_v11).
-    assert sum(with_gates.values()) == 348
+    # v0.11.0 Stage C defensive GLB/accessor guards: 348 -> 353 (+5 GateMultiMorphMocap in multimorph_mocap).
+    assert sum(with_gates.values()) == 353
 
 
 def test_the_exemptions_are_real_members_and_outside_this_domain():

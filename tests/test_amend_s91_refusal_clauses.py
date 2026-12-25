@@ -546,3 +546,112 @@ def test_pose_compiler_frame_count_mismatch_refusal(monkeypatch) -> None:
     with pytest.raises(SPC.PoseCompilerError) as exc_fc:
         SPC.generate_biped_clip_120hz(cal, "idle", n_frames_60hz=10)
     assert exc_fc.value.evidence["clause"] == "pose_compiler_frame_count_mismatch"
+
+
+def test_stage_c_defensive_refusal_clauses_all_fourteen(tmp_path: Path, monkeypatch) -> None:
+    """Runtime negative controls exercising all 14 Stage C defensive refusal clauses."""
+    import sys
+
+    # 1. garment_empty_animation
+    dummy_grid = SimpleNamespace(n_chains=8, n_rings=3, coat_joint_indices=(), hips_joint_index=0)
+    with pytest.raises(garment_sim.GarmentSimError) as exc_ge:
+        garment_sim.enforce_zero_clip_coat_over_legs(np.zeros((0, 2, 4, 4)), {}, {}, {}, dummy_grid)
+    assert exc_ge.value.evidence["clause"] == "garment_empty_animation"
+
+    # 2. garment_invalid_chain_count
+    with pytest.raises(garment_sim.GarmentSimError) as exc_gc:
+        garment_sim.compile_radial_coat_grid(pygltflib.GLTF2(), {}, {}, n_chains=2)
+    assert exc_gc.value.evidence["clause"] == "garment_invalid_chain_count"
+
+    # 3. garment_missing_skin
+    with pytest.raises(garment_sim.GarmentSimError) as exc_gs:
+        garment_sim.compile_radial_coat_grid(pygltflib.GLTF2(), {}, {})
+    assert exc_gs.value.evidence["clause"] == "garment_missing_skin"
+
+    # 4. garment_missing_required_joint
+    g_skin_only = pygltflib.GLTF2(skins=[pygltflib.Skin(joints=[0])])
+    with pytest.raises(garment_sim.GarmentSimError) as exc_gj:
+        garment_sim.compile_radial_coat_grid(g_skin_only, {"joint_names": ["spine"]}, {})
+    assert exc_gj.value.evidence["clause"] == "garment_missing_required_joint"
+
+    # 5. scanner_glb_missing
+    with pytest.raises(glb_clip_scanner.GlbClipScannerError) as exc_sm:
+        glb_clip_scanner.prepare_glb_scanner_context(tmp_path / "missing_stage_c.glb")
+    assert exc_sm.value.evidence["clause"] == "scanner_glb_missing"
+
+    # 6. scanner_invalid_glb
+    bad_glb = tmp_path / "corrupt_stage_c.glb"
+    bad_glb.write_bytes(b"NOT_GLTF_BINARY")
+    with pytest.raises(glb_clip_scanner.GlbClipScannerError) as exc_sg:
+        glb_clip_scanner.prepare_glb_scanner_context(bad_glb)
+    assert exc_sg.value.evidence["clause"] == "scanner_invalid_glb"
+
+    # 7. scanner_invalid_ibm (IBM count mismatch against skin joints)
+    g_bad_ibm = _minimal_skinned_gltf()
+    g_bad_ibm.skins[0].joints = [0]
+    p_bad_ibm = tmp_path / "bad_ibm.glb"
+    g_bad_ibm.save_binary(str(p_bad_ibm))
+    with pytest.raises(glb_clip_scanner.GlbClipScannerError) as exc_si:
+        glb_clip_scanner.prepare_glb_scanner_context(p_bad_ibm)
+    assert exc_si.value.evidence["clause"] == "scanner_invalid_ibm"
+
+    # 8. scanner_invalid_animation (reconstructed pose tensor joint dimension mismatch)
+    verts = np.array([[0.0, 0.50, 0.0], [0.05, 0.50, 0.0], [0.0, 0.55, 0.02]], dtype=np.float32)
+    idx = np.array([0, 1, 2], dtype=np.uint16)
+    g_anim = _minimal_skinned_mesh_gltf(
+        joints=[("hips", [0.0, 0.95, 0.0], None), ("thigh_l", [0.1, 0.85, 0.0], None)],
+        verts=verts,
+        indices=idx,
+        j0=np.array([[1, 0, 0, 0]] * 3, dtype=np.uint8),
+        w0=np.array([[1.0, 0.0, 0.0, 0.0]] * 3, dtype=np.float32),
+    )
+    p_anim = tmp_path / "anim_mismatch.glb"
+    g_anim.save_binary(str(p_anim))
+    ctx = glb_clip_scanner.prepare_glb_scanner_context(p_anim)
+    ctx["gltf"].animations = [pygltflib.Animation(name="bad_shape", samplers=[], channels=[])]
+    with monkeypatch.context() as mp:
+        mp.setattr(
+            glb_clip_scanner.SCI,
+            "_reconstruct_clip_world_poses_from_serialized_glb",
+            lambda _g, _i: ("bad_shape", np.zeros((2, 99, 4, 4), dtype=np.float64), {}),
+        )
+        with pytest.raises(glb_clip_scanner.GlbClipScannerError) as exc_sa:
+            glb_clip_scanner.scan_clip_intersections(ctx, 0)
+    assert exc_sa.value.evidence["clause"] == "scanner_invalid_animation"
+
+    # 9. review_invalid_port
+    with pytest.raises(review_desk.ReviewDeskError) as exc_rp:
+        review_desk.start_review_desk(tmp_path, port=70000, serve_forever=False)
+    assert exc_rp.value.evidence["clause"] == "review_invalid_port"
+
+    # 10. review_bind_failed
+    def _fail_bind(*_a, **_kw):
+        raise OSError("address already in use")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(review_desk, "ThreadingHTTPServer", _fail_bind)
+        with pytest.raises(review_desk.ReviewDeskError) as exc_rb:
+            review_desk.start_review_desk(tmp_path, host="127.0.0.1", port=8792, serve_forever=False)
+    assert exc_rb.value.evidence["clause"] == "review_bind_failed"
+
+    # 11. wan22_invalid_output
+    with pytest.raises(wan22_local_driver.Wan22DriverError) as exc_wo:
+        wan22_local_driver.extract_outputs({"1": {"images": [{"filename": ""}]}}, "images", tmp_path)
+    assert exc_wo.value.evidence["clause"] == "wan22_invalid_output"
+
+    # 12. wan22_output_path_traversal
+    with pytest.raises(wan22_local_driver.Wan22DriverError) as exc_wt:
+        wan22_local_driver.extract_outputs({"1": {"images": [{"filename": "../escape.png"}]}}, "images", tmp_path)
+    assert exc_wt.value.evidence["clause"] == "wan22_output_path_traversal"
+
+    # 13. wan22_empty_frames
+    with pytest.raises(wan22_local_driver.Wan22DriverError) as exc_we:
+        wan22_local_driver.encode_frames_to_mp4([], tmp_path / "empty.mp4", ffmpeg_bin=sys.executable)
+    assert exc_we.value.evidence["clause"] == "wan22_empty_frames"
+
+    # 14. wan22_ffmpeg_failed
+    dummy_png = tmp_path / "f0.png"
+    dummy_png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    with pytest.raises(wan22_local_driver.Wan22DriverError) as exc_wf:
+        wan22_local_driver.encode_frames_to_mp4([dummy_png], tmp_path / "fail.mp4", ffmpeg_bin=sys.executable)
+    assert exc_wf.value.evidence["clause"] == "wan22_ffmpeg_failed"
