@@ -15430,7 +15430,7 @@
             "test_warden_v10_parallel_twist_dp_swivel_outer_shell_ckdtree_and_coat_yield",
             "test_warden_v11_wrist_cone_bracer_purification_relaxed_hands_clavicle_and_roundtrip_gate"
           ],
-          "hash": "69594b0a53fa2ce81153428fe84735c61a983a2ae69ac82c2a4581b0fe0b6511",
+          "hash": "2a5f3fa532260898882a7bbf5a1129c68901ed9380b92bbf2e33a81e17b941c0",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/garment_sim.py",
@@ -54395,7 +54395,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "77c08e96c83fe3498c66eb74a04938b86cbf635a",
+    "commit": "c40ee5f82ed32193ccd5f8ab9956365d4cbc749f",
     "tracked": 597
   },
   "landings": [

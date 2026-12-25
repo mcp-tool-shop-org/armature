@@ -22,19 +22,12 @@ WARDEN_GLB_ENV = "ARMATURE_WARDEN_GLB"
 _WARDEN_ENV_VAL = os.environ.get(WARDEN_GLB_ENV, "").strip()
 WARDEN_GLB: Path | None = Path(_WARDEN_ENV_VAL) if _WARDEN_ENV_VAL else None
 
-_SKIP_WARDEN_REASON = (
-    f"{WARDEN_GLB_ENV}={_WARDEN_ENV_VAL!r} does not exist or is not a file; "
-    f"fix or unset {WARDEN_GLB_ENV}"
-    if _WARDEN_ENV_VAL
-    else (
-        "Optional hero GLB fixture not provided; set ARMATURE_WARDEN_GLB to a local hero GLB "
-        "path to run the optional real-asset stress extra"
-    )
-)
-
 _SKIP_NO_WARDEN = pytest.mark.skipif(
     WARDEN_GLB is None or not WARDEN_GLB.is_file(),
-    reason=_SKIP_WARDEN_REASON,
+    reason=(
+        f"Optional hero GLB fixture missing (ARMATURE_WARDEN_GLB={_WARDEN_ENV_VAL or '<unset>'}); "
+        "set ARMATURE_WARDEN_GLB to a valid local hero GLB file path"
+    ),
 )
 
 
