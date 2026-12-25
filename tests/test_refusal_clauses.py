@@ -263,6 +263,7 @@ RECORDED_POPULATION = frozenset({
     # BRANCH-LOCAL: four sibling domains move this pin in the same wave; the coordinator
     # re-measures on the merged tree and never sums.
     "AnalyzeP3Error", "CastSheetError", "HoleSurveyError", "OverlaySheetError",
+    "GarmentSimError", "GateGrip", "GlbClipScannerError", "MulticlipBakerError", "PmbankCodecError",
     "BandCountError", "ImportEmpty",
     "BoneHeatSubjectError", "ProbeArgError", "ReliftError", "RigCharacterError",
     "RigPartsError", "RigRepairSubjectError", "RigSheetSubjectError",    # WAVE 25 (instruments-measure) — MEASURED in this worktree, not carried. FIVE classes
@@ -691,7 +692,8 @@ def test_the_policed_population_is_derived_from_the_tree_and_has_not_grown_silen
     # v0.9.0 rig_audit: 140 -> 141 (RigAuditError has two refusal sites in rig_audit.py).
     # v0.10.0 Sprint 88+89 canon: 141 -> 146 (+5 new core classes, each with >= 2 raise sites).
     # v0.11.0 Sprint 90 multi-morphology mocap: 146 -> 147 (+1 GateMultiMorphMocap).
-    assert len(POLICED) == 147, sorted(POLICED)
+    # v0.11.0 Sprint 91 + Stage A hardening: 147 -> 152 (+5: GarmentSimError, GateGrip, GlbClipScannerError, MulticlipBakerError, PmbankCodecError).
+    assert len(POLICED) == 152, sorted(POLICED)
     assert POLICED == set(RECORDED_POPULATION), {
         "appeared": sorted(POLICED - RECORDED_POPULATION),
         "vanished": sorted(RECORDED_POPULATION - POLICED),
@@ -1103,7 +1105,8 @@ def test_every_family_class_under_tools_is_policed_one_site_or_named_as_raised_b
     # v0.9.0 rig_audit: 159 -> 160 (RigAuditError).
     # v0.10.0 Sprint 88+89 canon: 160 -> 165 (+5 new core family classes).
     # v0.11.0 Sprint 90 multi-morphology mocap: 165 -> 166 (+1 GateMultiMorphMocap).
-    assert len(defined) == 166, len(defined)
+    # v0.11.0 Sprint 91 + Stage A hardening: 166 -> 171 (+5: GarmentSimError, GlbClipScannerError, MulticlipBakerError, PmbankCodecError, PoseCompilerError).
+    assert len(defined) == 171, len(defined)
 
     zero = {n for n in defined if not RAISE_SITES.get(n)}
     one = {n for n in defined if len(RAISE_SITES.get(n, ())) == 1}
@@ -3037,6 +3040,19 @@ RECORDED_CLAUSES = sorted(RECORDED_CLAUSES + [
     'serialized_clip_missing', 'serialized_linear_keys', 'serialized_time_mismatch',
     'wan22_comfy_error', 'wan22_ffmpeg_missing', 'wan22_invalid_frame_spec',
     'wan22_invalid_mode', 'wan22_missing_start_image',
+    # v0.11.0 Sprint 91 + Stage A hardening adds twenty-nine measured refusal clause words.
+    'baker_accessor_unaligned', 'baker_clip_too_few_frames', 'baker_glb_header_invalid',
+    'baker_ibm_residual_exceeded', 'baker_joint_count_mismatch',
+    'baker_quaternion_hemisphere_flip', 'baker_quaternion_norm_drift',
+    'baker_timestamps_not_increasing', 'garment_insufficient_coat_vertices',
+    'garment_invalid_ring_count', 'pmbank_base_block_size', 'pmbank_deltas_block_size',
+    'pmbank_harmonic_block_size', 'pmbank_v2_body_alignment', 'pmbank_v2_header_size',
+    'pmbank_v2_total_alignment', 'pmbank_v86_extended_alignment',
+    'pmbank_v86_payload_length', 'pmbank_v86_total_length',
+    'pose_compiler_frame_count_mismatch', 'review_invalid_payload',
+    'review_non_loopback_host', 'scanner_empty_animation_clip',
+    'scanner_invalid_animation_index', 'scanner_missing_ibm', 'scanner_missing_skin',
+    'scanner_no_part_triangles', 'scanner_no_skinned_meshes', 'wan22_invalid_url_scheme',
 ])
 
 #: MEASURED 2026-09-05: the clause words no fixture under `tests/` names. A

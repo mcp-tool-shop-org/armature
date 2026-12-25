@@ -67,46 +67,60 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 2,
+      "added": 6,
       "assigned": 0,
-      "changed": 27,
+      "changed": 85,
       "moved": 0,
-      "parts": 5,
+      "parts": 7,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "landing",
+        "sentence": ".github/actions/sheet-fonts/action.yml is now also read by verify.py.",
+        "subjects": [
+          ".github/actions/sheet-fonts/action.yml",
+          "verify.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": ".github/workflows/ci.yml is now also read by verify.py.",
+        "subjects": [
+          ".github/workflows/ci.yml",
+          "verify.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "docs/closed-form-two-handed-grasp.md is now read by docs/index/armature.db.cert.json.",
+        "subjects": [
+          "docs/closed-form-two-handed-grasp.md",
+          "docs/index/armature.db.cert.json"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 1 more new writer or reader of a place.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-23; 2 files added and 27 changed content.",
+        "sentence": "6 files added and 85 changed content, across 7 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "e42c3609eb1c81dd5aeba55a0b92ed60bb101c73",
-      "generatedAt": "2026-12-23T21:10:02.950Z"
+      "commit": "2e2a5901e341375a5a7a218ce9bb190697bed85e",
+      "generatedAt": "2026-12-24T03:02:35.997Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
       "a": "tools/author_walk.py",
       "b": "tools/lift_solve.py",
-      "either": 20,
-      "partLabels": [
-        "tools",
-        "tools"
-      ],
-      "parts": [
-        "tools",
-        "tools"
-      ],
-      "relation": "inside",
-      "shared": 16
-    },
-    {
-      "a": "tools/make_binding_sheet.py",
-      "b": "tools/make_parts_sheet.py",
       "either": 20,
       "partLabels": [
         "tools",
@@ -133,6 +147,21 @@
       ],
       "relation": "inside",
       "shared": 22
+    },
+    {
+      "a": "tools/make_binding_sheet.py",
+      "b": "tools/make_parts_sheet.py",
+      "either": 21,
+      "partLabels": [
+        "tools",
+        "tools"
+      ],
+      "parts": [
+        "tools",
+        "tools"
+      ],
+      "relation": "inside",
+      "shared": 16
     },
     {
       "a": "tools/preview_walk.py",
@@ -166,12 +195,12 @@
     }
   ],
   "changesTogetherNote": [
-    "Window: 180 days; a pair counts from 10 shared commits, since 103 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
+    "Window: 180 days; a pair counts from 10 shared commits, since 105 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "2e2a5901e341375a5a7a218ce9bb190697bed85e",
+  "commit": "35913a6982b748c4b49b9e2b0c3d26d384a74394",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (387 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "9 parts, mostly Python (393 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -198,12 +227,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 241
+          "files": 244
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 140
+          "files": 143
         },
         {
           "boundary": "fuzz",
@@ -248,12 +277,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 241
+          "files": 244
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 140
+          "files": 143
         },
         {
           "boundary": "fuzz",
@@ -415,12 +444,12 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-24T03:02:35.997Z",
+  "generatedAt": "2026-12-25T08:33:25.688Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
-    "114 writes and 62 reads use paths built at run time and are not named here.",
+    "113 writes and 62 reads use paths built at run time and are not named here.",
     "1 write goes to places this repository does not track, so it is not listed as generated.",
-    "103 writes and 187 reads go to a path their caller passes, not to this repository.",
+    "104 writes and 188 reads go to a path their caller passes, not to this repository.",
     "4 writes and 2 reads go to the directory the command is run in, not to this repository.",
     "4 commands are built at run time and not followed."
   ],
@@ -676,16 +705,16 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 261,
+  "testFiles": 264,
   "testedBy": {
     "npm": 1,
-    "tools": 227
+    "tools": 230
   },
   "testedByScript": [
     "npm"
   ],
   "testedCodeParts": 2,
-  "unnamedWrites": 114,
+  "unnamedWrites": 113,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],

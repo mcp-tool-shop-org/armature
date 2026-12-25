@@ -1296,8 +1296,9 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # v0.9.0 rig_audit + mocap_retarget: 871 -> 882 (+2 RigAuditError in rig_audit.py, +9 ArmatureError in mocap_retarget.py).
     # v0.10.0 Sprint 88+89 canon: 882 -> 930 (+48 across foot_head_stabilizer, mocap_quality_gate, wan22_local_driver, arachnid_mocap, review_desk).
     # v0.11.0 Sprint 90 multi-morphology mocap: 930 -> 958 (+28 GateMultiMorphMocap in multimorph_mocap).
-    assert total == 958, (
-        f"{total} family raises in armature_core; this pin asserts 958, MEASURED on merged tree. "
+    # v0.11.0 Sprint 91 + Stage A hardening: 958 -> 993 (+35 across garment_sim, glb_clip_scanner, self_collision_ik, gltf_multiclip_baker, so3_flow_and_inertializer, sprint86_pose_compiler, grasp, review_desk, wan22_local_driver).
+    assert total == 993, (
+        f"{total} family raises in armature_core; this pin asserts 993, MEASURED on merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 
@@ -2198,15 +2199,17 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
     # v0.10.0 Sprint 88+89 canon adds 5 core modules & 5 family classes
     # (FootHeadStabilizerError, GateMocapQuality, Wan22DriverError, GateArachnidMocap, ReviewDeskError).
     # v0.11.0 Sprint 90 multi-morphology mocap adds 1 core module & 1 family class (GateMultiMorphMocap).
+    # v0.11.0 Sprint 91 + Stage A hardening adds 5 core family classes across 5 core modules
+    # (GarmentSimError, GlbClipScannerError, MulticlipBakerError, PmbankCodecError, PoseCompilerError).
     assert measured == {
-        "names": 166,
-        "definitions": 173,
-        "modules": 102,
+        "names": 171,
+        "definitions": 178,
+        "modules": 107,
         "defined_more_than_once": {
             "ConventionError": 2, "DetectionGate": 2, "PayloadError": 5, "RenderGate": 2,
         },
-        "core_only_definitions": 74,
-        "core_only_modules": 33,
+        "core_only_definitions": 79,
+        "core_only_modules": 38,
     }, measured
     # WAVE-35 MERGE pin-fix: MEASURED on the merged tree (definitions minus core-only).
     assert measured["definitions"] - measured["core_only_definitions"] == 99

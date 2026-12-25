@@ -41,8 +41,8 @@ keys:
 - `message` is the refusal's own prose, written for a person: what was measured (the value, the path,
   the frame, the file), which clause fired, and what to change (a flag, a file, a value).
 - `evidence.clause` is the machine-readable word a caller branches on. The clause vocabulary —
-  **1,366** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
-  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, v0.6.0, and v0.7.0–v0.8.0 `external_rig`/`creature_arc` to 1,306, plus 12 Round-2 real-asset certification, 10 v0.9.0 `rig_audit`/`mocap_retarget`, 23 v0.10.0 Sprint 88+89 canon, and 15 v0.11.0 Sprint 90 `multimorph_mocap` clauses) — is pinned by equality; an unregistered
+  **1,395** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
+  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, v0.6.0, and v0.7.0–v0.8.0 `external_rig`/`creature_arc` to 1,306, plus 12 Round-2 real-asset certification, 10 v0.9.0 `rig_audit`/`mocap_retarget`, 23 v0.10.0 Sprint 88+89 canon, 15 v0.11.0 Sprint 90 `multimorph_mocap`, and 29 v0.11.0 Sprint 91 / Stage A hardening clauses) — is pinned by equality; an unregistered
   clause fails the suite.
 - The record is strict JSON with the tool's prose left as prose; where the terminal's encoding cannot
   carry a character, that character falls back to a `\uXXXX` escape rather than the line failing to

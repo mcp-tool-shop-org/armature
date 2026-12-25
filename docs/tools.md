@@ -98,7 +98,7 @@ The halt contract every one of these follows — exit codes, the `<TOOL>_HALT` l
 
 ## Core package modules (`tools/armature_core/*.py`, 59 modules)
 
-Excluding `__init__.py`, `tools/armature_core/` contains **59 modules**: **55 registered in `cli.SURFACE`** (54 CPython + `blender_scene`, the only module importing `bpy`) and **4 unregistered** (`cli`, plus Sprint 91 modules `garment_sim`, `glb_clip_scanner`, and `self_collision_ik`).
+Excluding `__init__.py`, `tools/armature_core/` contains **59 modules**: **58 registered in `cli.SURFACE`** (57 CPython + `blender_scene`, the only module importing `bpy`) and **1 unregistered** (`cli`, the CLI entrypoint itself).
 
 | module | `cli.SURFACE` | summary |
 |---|---|---|
@@ -119,12 +119,12 @@ Excluding `__init__.py`, `tools/armature_core/` contains **59 modules**: **55 re
 | `external_rig` | yes | inspect and adapt external multi-limb rigged GLBs without `bpy` |
 | `foot_head_stabilizer` | yes | humanoid 3-rocker reverse-foot solver and vestibulo-ocular head stabilizer |
 | `framing` | yes | camera framing and projection, perspective and orthographic — Gate `PIN` |
-| `garment_sim` | unregistered | Pure-CPython 24-bone radial garment skirt compiler and 120 Hz cross-linked Verlet coat solver (Sprint 91) |
+| `garment_sim` | yes | Pure-CPython 24-bone radial garment skirt compiler and 120 Hz cross-linked Verlet coat solver (Sprint 91) |
 | `gate_gait_naturalness` | yes | 21-clause kinematic gait-naturalness and dual-order BARS auditor |
 | `gate_smoothness_sparc_ldlj` | yes | SPARC/LDLJ gait smoothness and licence checks |
 | `gates` | yes | pure predicates that RAISE; no `bpy`, no I/O — gates: `G1`, `G2`, `G4`, `G5`, `G6`, `R`, `B`, `S` |
 | `glb` | yes | GLB reading helpers — gates: `ATLAS`, `RELIFT` |
-| `glb_clip_scanner` | unregistered | Morphology-agnostic all-parts deformed triangle-triangle & floor intersection scanner for GLBs (Sprint 91) |
+| `glb_clip_scanner` | yes | Morphology-agnostic all-parts deformed triangle-triangle & floor intersection scanner for GLBs (Sprint 91) |
 | `glb_rig_compiler` | yes | pure-Python GLB rig and mesh-graph compiler |
 | `gltf_multiclip_baker` | yes | canonical rig preparation and 60 Hz multi-clip GLB baking |
 | `grasp` | yes | double-wall five-finger binding and bounded two-handed IK — Gate `GRASP` |
@@ -150,7 +150,7 @@ Excluding `__init__.py`, `tools/armature_core/` contains **59 modules**: **55 re
 | `rig_audit` | yes | character GLB rig readiness grader and multi-backend comparison |
 | `rig_gates` | yes | rig and skeleton gates: `N`, `P`, `D` |
 | `route_gates` | yes | graph-level gates: `ROUTE`, `PAIR` |
-| `self_collision_ik` | unregistered | Pure-CPython parallel-leaf arm twist rigging and Bishop-frame coupled 2H swivel DP (Sprint 91) |
+| `self_collision_ik` | yes | Pure-CPython parallel-leaf arm twist rigging and Bishop-frame coupled 2H swivel DP — Gate `GRASP` (Sprint 91) |
 | `shotdiag` | yes | shot diagnostics: Tier A camera error and masked identity |
 | `shotspec` | yes | the shot-spec contract: schema, load, resolve, hash |
 | `sitelist` | yes | the registered site list, as data |

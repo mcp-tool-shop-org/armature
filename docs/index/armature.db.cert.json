@@ -1,9 +1,9 @@
 {
   "corpus": {
     "files": 94,
-    "id": "aa00e38ecc03d62f6e4b0c1266dc4dfca2330ee952501e1dd0cd1407fb511096",
+    "id": "727a83ec91f062e97d376fa7c1b0575939699629054890a3ad2c0dc445b8eaae",
     "manifest": {
-      "README.md": "50d927f09ea1c2aa91a2b46e6524c06ef650419686406df85cfc8087b6e34c9b",
+      "README.md": "d2c4a56d401f2e6f5eec2cac0aa7f193921e613c507f266e729351d0a8671495",
       "docs/ROADMAP.md": "0ecb0c94693762b241cd027e8ee036ab8228926de05284e844ba4a28867ea4e1",
       "docs/audit-first-arc.md": "f9ca16180fcb909fb0806ff67d6ed6e8da8c545579cb7e8d53f128b14fe2177e",
       "docs/closed-form-two-handed-grasp.md": "0391dcdb26c822e31fad4e5992c1e0100d6db63fbb0718720108c2af7acd5bbc",
@@ -92,7 +92,7 @@
       "docs/research-grounding-movement-library.md": "58b4c303abd74035c150f04fab23ba214669fdb2405526d6eb3aa61bd80fee94",
       "docs/research-grounding-verification-gates.md": "6cdc57bbfd65ae452300453190f5a9d85384ebb8930dd681feb3a47663c6b829",
       "docs/research-grounding.md": "f63c24bec9718b8793b1e34df5b2ac0121847e1df842dff459fd227bce993f52",
-      "docs/tools.md": "a859239f1200ab760425ae8a5206fd5cf410dc5e15ae9afd5228007ac58f716a",
+      "docs/tools.md": "1504c102c3f4267a8d457210765983985624deda93b22e9bec6a35a8b7782415",
       "docs/video-provider-field-notes.md": "335af1de6a7fd23fa1234c09b318509aefbc0e6254d74ed27d5b1456e42db862",
       "docs/wan-video-prompt-guide-notes.md": "bb66570187ff5740b83b8258659c350ff6f17aa3b01c1ab28071080402992c0a",
       "docs/wan21-prompt-guide-notes.md": "8f251041defc8d8b507ec01169581f9e01e19472730a154fce7f05bae507cb20",
@@ -102,7 +102,7 @@
   "db": {
     "bytes": 2772992,
     "path": "armature.db",
-    "sha256": "885de4aca77dc0940e207adf0d81c6f33b93c738a7f166441068f42a704b790b"
+    "sha256": "8bd7b074dff768eab6f98c6ba5f809ec2749f0f9ad3f09d73e497ffdb2ae33ca"
   },
   "repo": "armature",
   "schema": "record-index-certificate/1",
@@ -206,7 +206,7 @@
     ""
   ],
   "verb": "build_and_certify",
-  "verified_utc": "2026-12-25T08:12:15Z",
+  "verified_utc": "2026-12-25T08:26:35Z",
   "verify_exit_code": 0,
   "written_by": "record_index.certificate"
 }
