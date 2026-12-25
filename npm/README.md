@@ -4,6 +4,8 @@
 [![PyPI](https://img.shields.io/pypi/v/armature-studio)](https://pypi.org/project/armature-studio/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/mcp-tool-shop-org/armature/blob/main/LICENSE)
 
+![Armature — GLB-authored previz for video-diffusion generation](https://raw.githubusercontent.com/mcp-tool-shop-org/armature/main/docs/assets/logo-wide.png)
+
 **You block the shot. The model shoots it.**
 
 Node launcher for [`armature-studio`](https://pypi.org/project/armature-studio/) — GLB-authored
@@ -51,6 +53,31 @@ $env:ARMATURE_PYTHON = '.venv\Scripts\python.exe'
 ```bat
 :: Windows cmd.exe
 set "ARMATURE_PYTHON=.venv\Scripts\python.exe"
+```
+
+## Sample output
+
+```text
+$ armature check
+module            status
+canon             ok
+route_gates       ok
+shotspec          ok
+review_desk       ok
+...
+
+$ armature --launcher-help
+armature — Node launcher for the armature-studio Python toolkit.
+
+usage: armature [--help] [--version] [--launcher-help]
+                [--launcher-json] [--node-selftest] <command> [args...]
+
+  Requires: Node >=18, Python >=3.11,<3.15 (3.11-3.14).
+
+  Commands (forwarded to armature-studio once installed):
+    check             import every module and report what resolved (--json)
+    review            MP4 Review Desk: check, export Markdown, or serve locally
+    multimorph-mocap  Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK
 ```
 
 ## Why a launcher and not a port

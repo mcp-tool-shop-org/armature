@@ -620,8 +620,9 @@ function reportSignal(signal) {
  * one source of truth.
  */
 function printLauncherHelp(opts = {}) {
+  const padW = Math.max(...CLI_SUBCOMMANDS.map(([n]) => n.length)) + 2;
   const cmdRows = CLI_SUBCOMMANDS.map(
-    ([name, desc]) => `    ${name.padEnd(16)} ${desc}\n`
+    ([name, desc]) => `    ${name.padEnd(padW)}${desc}\n`
   ).join("");
   const subcommandNote = opts.subcommand
     ? `\n  Note: \`armature ${opts.subcommand} --help\` needs the Python toolkit installed\n` +
