@@ -1723,6 +1723,33 @@ def build_review_handler(
         def log_message(self, format: str, *args: Any) -> None:
             return
 
+        def _drain_bounded_body(self) -> None:
+            if getattr(self, "_body_consumed", False):
+                return
+            self._body_consumed = True
+            if getattr(self, "command", "") != "POST" or not hasattr(self, "headers"):
+                return
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+            except (TypeError, ValueError):
+                return
+            if n <= 0 or n > MAX_REVIEW_BODY_BYTES:
+                return
+            conn = getattr(self, "connection", None)
+            prev_timeout = conn.gettimeout() if conn is not None else None
+            try:
+                if conn is not None:
+                    conn.settimeout(0.25)
+                self.rfile.read(n)
+            except OSError:
+                pass
+            finally:
+                if conn is not None:
+                    try:
+                        conn.settimeout(prev_timeout)
+                    except OSError:
+                        pass
+
         def _send_bytes(
             self,
             body: bytes,
@@ -1730,6 +1757,8 @@ def build_review_handler(
             status: int = 200,
             extra_headers: dict[str, str] | None = None,
         ) -> None:
+            if status >= 400:
+                self._drain_bounded_body()
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
@@ -1740,7 +1769,8 @@ def build_review_handler(
             self.end_headers()
             try:
                 self.wfile.write(body)
-            except (BrokenPipeError, ConnectionResetError):
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 return
 
         def _send_json_error(self, message: str, status: int) -> None:
@@ -1983,6 +2013,7 @@ def build_review_handler(
                         status=413,
                     )
                     return
+                self._body_consumed = True
                 raw = self.rfile.read(n) if n > 0 else b"{}"
                 if n > 0 and len(raw) != n:
                     self._send_json_error(
