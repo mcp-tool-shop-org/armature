@@ -406,7 +406,9 @@ RECORDED_ANDON_CLASSES = [
     "grasp.GateGrip", "landmarks.FacingGate", "lift_solve.SolveGate", "measure_weights.MeasureWeightGate",
     "mocap_quality_gate.GateMocapQuality", "multimorph_mocap.GateMultiMorphMocap",
     "parts.GatePartsAccounting",
-    "parts.GatePartsDeterminism", "parts.GateRigidArrival", "resample.ResampleGate",
+    "parts.GatePartsDeterminism", "parts.GateRigidArrival",
+    "procedural.GateProceduralMocap",
+    "resample.ResampleGate",
     "route_gates.PairGate", "route_gates.RouteGate",
     "so3_flow_and_inertializer.PmbankCodecError",
     "startframe.AlphaGate",
@@ -1302,8 +1304,9 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # v0.11.0 Sprint 91 + Stage A hardening: 958 -> 993 (+35 across garment_sim, glb_clip_scanner, self_collision_ik, gltf_multiclip_baker, so3_flow_and_inertializer, sprint86_pose_compiler, grasp, review_desk, wan22_local_driver).
     # v0.11.0 Stage C defensive hardening: 993 -> 1038 (+45 across garment_sim, glb_clip_scanner, multimorph_mocap, review_desk, wan22_local_driver, cli).
     # v0.11.0 Wave 14 feature-execute: 1038 -> 1077 (+39 across pmbank_inspect, glb_clip_scanner, so3_flow_and_inertializer, review_desk, cli).
-    assert total == 1077, (
-        f"{total} family raises in armature_core; this pin asserts 1077, MEASURED on merged tree. "
+    # v0.12.0 Arc 0+1 procedural mocap: 1077 -> 1121 (+44 GateProceduralMocap in procedural.py).
+    assert total == 1121, (
+        f"{total} family raises in armature_core; this pin asserts 1121, MEASURED on merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 
@@ -2212,15 +2215,16 @@ def test_the_recorded_family_measurement_is_the_one_the_helpers_return():
     # v0.11.0 Sprint 90 multi-morphology mocap adds 1 core module & 1 family class (GateMultiMorphMocap).
     # v0.11.0 Sprint 91 + Stage A hardening adds 5 core family classes across 5 core modules
     # (GarmentSimError, GlbClipScannerError, MulticlipBakerError, PmbankCodecError, PoseCompilerError).
+    # v0.12.0 Arc 0+1 procedural mocap adds 1 core module & 1 family class (GateProceduralMocap).
     assert measured == {
-        "names": 171,
-        "definitions": 178,
-        "modules": 107,
+        "names": 172,
+        "definitions": 179,
+        "modules": 108,
         "defined_more_than_once": {
             "ConventionError": 2, "DetectionGate": 2, "PayloadError": 5, "RenderGate": 2,
         },
-        "core_only_definitions": 79,
-        "core_only_modules": 38,
+        "core_only_definitions": 80,
+        "core_only_modules": 39,
     }, measured
     # WAVE-35 MERGE pin-fix: MEASURED on the merged tree (definitions minus core-only).
     assert measured["definitions"] - measured["core_only_definitions"] == 99

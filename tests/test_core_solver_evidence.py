@@ -345,6 +345,7 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
         "glb_clip_scanner": 27,
         "measure_weights": 16, "mocap_quality_gate": 10, "multimorph_mocap": 33,
         "pmbank_inspect": 30,
+        "procedural": 44,
         "self_collision_ik": 1,
         "so3_flow_and_inertializer": 9,
     }, with_gates
@@ -400,7 +401,8 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
     # v0.11.0 Sprint 91 + Stage A hardening: 347 -> 348 (+1 GateGrip in self_collision_ik._fail_v11).
     # v0.11.0 Stage C defensive GLB/accessor guards: 348 -> 353 (+5 GateMultiMorphMocap in multimorph_mocap).
     # v0.11.0 Wave 14 feature-execute: 353 -> 419 (+27 glb_clip_scanner, +30 pmbank_inspect, +9 so3_flow_and_inertializer).
-    assert sum(with_gates.values()) == 419
+    # v0.12.0 Arc 0+1 procedural mocap: 419 -> 463 (+44 procedural).
+    assert sum(with_gates.values()) == 463
 
 
 def test_the_exemptions_are_real_members_and_outside_this_domain():

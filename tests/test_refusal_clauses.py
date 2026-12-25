@@ -493,6 +493,8 @@ RECORDED_POPULATION = frozenset({
     "GraspError",
     # v0.9.0 rig_audit: RigAuditError carries two refusal sites (invalid_max_influences, empty_paths).
     "RigAuditError",
+    # v0.12.0 Arc 0+1 procedural mocap: GateProceduralMocap carries license, track, spec, mutation, and GLB clauses.
+    "GateProceduralMocap",
 })
 
 #: Re-derived 2026-09-04 and EMPTY. There is no class this census excuses: a class raised
@@ -691,7 +693,8 @@ def test_the_policed_population_is_derived_from_the_tree_and_has_not_grown_silen
     # v0.10.0 Sprint 88+89 canon: 141 -> 146 (+5 new core classes, each with >= 2 raise sites).
     # v0.11.0 Sprint 90 multi-morphology mocap: 146 -> 147 (+1 GateMultiMorphMocap).
     # v0.11.0 Sprint 91 + Stage A hardening: 147 -> 152 (+5: GarmentSimError, GateGrip, GlbClipScannerError, MulticlipBakerError, PmbankCodecError).
-    assert len(POLICED) == 152, sorted(POLICED)
+    # v0.12.0 Arc 0+1 procedural mocap: 152 -> 153 (+1 GateProceduralMocap).
+    assert len(POLICED) == 153, sorted(POLICED)
     assert POLICED == set(RECORDED_POPULATION), {
         "appeared": sorted(POLICED - RECORDED_POPULATION),
         "vanished": sorted(RECORDED_POPULATION - POLICED),
@@ -1104,7 +1107,8 @@ def test_every_family_class_under_tools_is_policed_one_site_or_named_as_raised_b
     # v0.10.0 Sprint 88+89 canon: 160 -> 165 (+5 new core family classes).
     # v0.11.0 Sprint 90 multi-morphology mocap: 165 -> 166 (+1 GateMultiMorphMocap).
     # v0.11.0 Sprint 91 + Stage A hardening: 166 -> 171 (+5: GarmentSimError, GlbClipScannerError, MulticlipBakerError, PmbankCodecError, PoseCompilerError).
-    assert len(defined) == 171, len(defined)
+    # v0.12.0 Arc 0+1 procedural mocap: 171 -> 172 (+1 GateProceduralMocap).
+    assert len(defined) == 172, len(defined)
 
     zero = {n for n in defined if not RAISE_SITES.get(n)}
     one = {n for n in defined if len(RAISE_SITES.get(n, ())) == 1}
@@ -3066,6 +3070,12 @@ RECORDED_CLAUSES = sorted(RECORDED_CLAUSES + [
     'pmbank_header_invalid', 'pmbank_non_finite',
     'pmbank_truncated', 'pmbank_unknown_magic',
     'scanner_invalid_threshold', 'scanner_no_animations',
+    # v0.12.0 Arc 0+1 procedural mocap adds ten measured refusal clause words.
+    'mocap_anny_online_download_blocked', 'mocap_banned_body_or_weights',
+    'mocap_missing_license_receipt', 'mocap_noncommercial_detector',
+    'mocap_noncommercial_training_data', 'mocap_unverified_checkpoint_terms',
+    'proc_glb_inject_error', 'proc_invalid_mutation',
+    'proc_invalid_spec', 'proc_invalid_track',
 ])
 
 #: MEASURED 2026-09-05: the clause words no fixture under `tests/` names. A

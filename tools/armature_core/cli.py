@@ -1189,6 +1189,107 @@ def _cmd_pmbank(args):
     })
 
 
+def _load_track_any(path_str: str, fps: float = 60.0):
+    from . import procedural as PM
+
+    if str(path_str).lower().endswith(".glb"):
+        return PM.track_from_glb(path_str, fps=fps)
+    return PM.track_from_npz(path_str)
+
+
+def _cmd_procedural(args):
+    from . import procedural as PM
+
+    subcmd = args.proc_cmd
+    if subcmd == "license-check":
+        res = PM.gate_mocap_backend_license(
+            args.backend,
+            detector=args.detector,
+            source_license=args.source_license,
+            offline_only=not args.allow_online,
+            block_smplx=not args.allow_smplx,
+        )
+        if args.json:
+            print(json.dumps(res, indent=2, sort_keys=True, allow_nan=False))
+            return 0
+        return _ok("PROCEDURAL", {"cmd": "license-check", **res})
+
+    if subcmd == "fit":
+        tr = _load_track_any(args.input_path, fps=args.fps)
+        r_tr = _load_track_any(args.rough, fps=args.fps) if args.rough else None
+        spec = PM.fit_procedural_motion(
+            tr,
+            rough_track=r_tr,
+            hermite_tol_deg=args.hermite_tol_deg,
+            max_harmonics=args.max_harmonics,
+            residual_threshold_deg=args.residual_threshold_deg,
+        )
+        PM.save_procedural_spec(spec, args.out)
+        summary = {
+            "cmd": "fit",
+            "out": str(args.out),
+            "spec_hash": spec["spec_hash"],
+            "metrics": spec["metrics"],
+            "shared_cyclic": spec["timing"]["shared_cyclic"],
+        }
+        if args.json:
+            print(json.dumps(summary, indent=2, sort_keys=True, allow_nan=False))
+            return 0
+        return _ok("PROCEDURAL", summary)
+
+    if subcmd == "verify":
+        spec = PM.load_procedural_spec(args.spec)
+        res = PM.verify_procedural_spec(spec)
+        if args.json:
+            print(json.dumps(res, indent=2, sort_keys=True, allow_nan=False))
+            return 0
+        return _ok("PROCEDURAL", {"cmd": "verify", **res})
+
+    if subcmd == "tune":
+        spec = PM.load_procedural_spec(args.spec)
+        muts = []
+        if args.cadence_hz is not None:
+            muts.append({"op": "set_cadence_hz", "value": args.cadence_hz})
+        if args.stride_scale is not None:
+            muts.append({"op": "scale_stride", "value": args.stride_scale})
+        if args.amplitude_scale is not None:
+            muts.append({"op": "scale_amplitude", "value": args.amplitude_scale})
+        if args.fluidity_blend is not None:
+            muts.append({"op": "set_fluidity_blend", "value": args.fluidity_blend})
+        if args.spring_damping is not None:
+            muts.append({"op": "set_spring_damping", "value": args.spring_damping})
+        if args.enforce_loop:
+            muts.append({"op": "enforce_loop_closure", "value": True})
+        tuned = PM.tune_procedural_spec(spec, muts)
+        PM.save_procedural_spec(tuned, args.out)
+        summary = {
+            "cmd": "tune",
+            "out": str(args.out),
+            "parent_spec_hash": tuned["parent_spec_hash"],
+            "spec_hash": tuned["spec_hash"],
+        }
+        if args.json:
+            print(json.dumps(summary, indent=2, sort_keys=True, allow_nan=False))
+            return 0
+        return _ok("PROCEDURAL", summary)
+
+    if subcmd == "compile":
+        spec = PM.load_procedural_spec(args.spec)
+        rep = PM.inject_procedural_glb(
+            spec,
+            args.target_glb,
+            args.out_glb,
+            zero_clip_gate=args.zero_clip_gate,
+        )
+        if args.out_pmbank:
+            rep["pmbank"] = PM.export_procedural_to_pmbank(spec, args.out_pmbank)
+        if args.json:
+            print(json.dumps(rep, indent=2, default=str, sort_keys=True, allow_nan=False))
+            return 0
+        return _ok("PROCEDURAL", {"cmd": "compile", **rep})
+    return 0
+
+
 class _EpilogUnwrapped(argparse.HelpFormatter):
     """Wrap epilog prose paragraphs to <=78 cols while preserving blank-line and URL breaks."""
 
@@ -1283,6 +1384,8 @@ SURFACE = [
                           "scanner for rigged GLBs — Gate CLIP_SCAN")),
     ("pmbank_inspect", ("unified .pmbank codec inspector and CRC32 verifier across all "
                         "studio formats — Gate PMBANK")),
+    ("procedural", ("procedural AI-mocap distillation, symbolic tuning, and CUBICSPLINE "
+                    "GLB/Blender 5.2 compiler — Gate PROCEDURAL")),
     ("garment_sim", "24-bone radial garment skirt compiler, Verlet coat drape, and VRMC_springBone exporter"),
     ("self_collision_ik", "parallel-leaf arm twist, rigid armor purification, HEMA wrist IK, and round-trip audit — Gate GRASP"),
     ("review_desk", "localhost-only stdlib HTTP MP4 review desk and atomic ledger exporter"),
@@ -1306,7 +1409,7 @@ SURFACE = [
     ("pngio", "a dependency-free PNG writer"),
     ("errors", ("the exception types the gates raise — gates: G1, G2, G4, G5, G6, R, B, S, "
                 "N, P, D, CANON, ROUTE, PAIR, DONOR, MEASURE_WEIGHT, GRASP, "
-                "MOCAP_QUALITY, ARACHNID_MOCAP, MULTIMORPH_MOCAP, CLIP_SCAN, PMBANK")),
+                "MOCAP_QUALITY, ARACHNID_MOCAP, MULTIMORPH_MOCAP, CLIP_SCAN, PMBANK, PROCEDURAL")),
     ("blender_scene", ("the only module that imports bpy — needs Blender's interpreter — "
                        "gates: COMPOSITOR, FRAME")),
 ]
@@ -2205,6 +2308,100 @@ def main(argv=None):
         p_psub.add_argument("--json", action="store_true", help="machine-readable output")
         p_psub.set_defaults(_pmbank_func=_cmd_pmbank)
 
+    # Gate PROCEDURAL — procedural AI-mocap distillation, tuning & CUBICSPLINE compiler.
+    p_proc = sub.add_parser(
+        "procedural",
+        help="Gate PROCEDURAL: distill, tune, verify, or compile procedural mocap",
+        description=(
+            "Distill motion tracks into shared-phase Fourier/Hermite-Bezier/Spring equations, "
+            "tune parameters symbolically, verify license & spec hashes, and compile glTF 2.0 "
+            "CUBICSPLINE animations."),
+        epilog=HALT_EPILOG,
+        formatter_class=_EpilogUnwrapped,
+    )
+    proc_sub = p_proc.add_subparsers(
+        dest="proc_cmd", required=True, metavar="{license-check,fit,verify,tune,compile}"
+    )
+
+    p_plic = proc_sub.add_parser(
+        "license-check", help="verify mocap backend/detector commercial license ruling",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped,
+    )
+    p_plic.add_argument("--backend", required=True, help="mocap backend identifier")
+    p_plic.add_argument("--detector", default="none", help="detector route (default: none)")
+    p_plic.add_argument("--source-license", default="", dest="source_license",
+                        help="SPDX license for recorded clips")
+    p_plic.add_argument("--allow-online", action="store_true", dest="allow_online",
+                        help="test flag: attempt online mode (refused for naver/anny)")
+    p_plic.add_argument("--allow-smplx", action="store_true", dest="allow_smplx",
+                        help="test flag: attempt smplx interop (refused)")
+    p_plic.add_argument("--json", action="store_true", help="machine-readable output")
+    p_plic.set_defaults(_proc_func=_cmd_procedural)
+
+    p_pfit = proc_sub.add_parser(
+        "fit", help="distill a .npz track or animated .glb into a ProceduralMotionSpec JSON",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped,
+    )
+    p_pfit.add_argument("--in", required=True, dest="input_path",
+                        help="input .npz CanonicalMotionTrack or animated .glb")
+    p_pfit.add_argument("--out", required=True, help="output .proc.json spec path")
+    p_pfit.add_argument("--rough", default=None, help="optional rough-draft .npz/.glb for fluidity delta")
+    p_pfit.add_argument("--fps", type=float, default=60.0, help="sampling FPS for .glb inputs (default: 60)")
+    p_pfit.add_argument("--hermite-tol-deg", type=float, default=1.0, dest="hermite_tol_deg",
+                        help="adaptive Hermite geodesic tolerance in degrees (default: 1.0)")
+    p_pfit.add_argument("--max-harmonics", type=int, default=5, dest="max_harmonics",
+                        help="maximum shared-phase Fourier harmonic order (default: 5)")
+    p_pfit.add_argument("--residual-threshold-deg", type=float, default=2.0,
+                        dest="residual_threshold_deg",
+                        help="peak geodesic error threshold triggering residual fallback (default: 2.0)")
+    p_pfit.add_argument("--json", action="store_true", help="machine-readable output")
+    p_pfit.set_defaults(_proc_func=_cmd_procedural)
+
+    p_pver = proc_sub.add_parser(
+        "verify", help="verify ProceduralMotionSpec schema, SHA-256 hash, and license receipt",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped,
+    )
+    p_pver.add_argument("--spec", required=True, help="path to a .proc.json spec file")
+    p_pver.add_argument("--json", action="store_true", help="machine-readable output")
+    p_pver.set_defaults(_proc_func=_cmd_procedural)
+
+    p_ptun = proc_sub.add_parser(
+        "tune", help="apply symbolic mutations and mint a new immutable ProceduralMotionSpec",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped,
+    )
+    p_ptun.add_argument("--spec", required=True, help="input .proc.json spec file")
+    p_ptun.add_argument("--out", required=True, help="output tuned .proc.json spec file")
+    p_ptun.add_argument("--cadence-hz", type=float, default=None, dest="cadence_hz",
+                        help="new shared cyclic cadence in Hz")
+    p_ptun.add_argument("--stride-scale", type=float, default=None, dest="stride_scale",
+                        help="root & leg stride scale factor")
+    p_ptun.add_argument("--amplitude-scale", type=float, default=None, dest="amplitude_scale",
+                        help="global harmonic/spline amplitude scale factor")
+    p_ptun.add_argument("--fluidity-blend", type=float, default=None, dest="fluidity_blend",
+                        help="AI fluidity residual blend s in [0.0, 1.5]")
+    p_ptun.add_argument("--spring-damping", type=float, default=None, dest="spring_damping",
+                        help="spring-damper damping ratio zeta in [0.10, 3.0]")
+    p_ptun.add_argument("--enforce-loop", action="store_true", dest="enforce_loop",
+                        help="enforce exact frame-0/frame-N loop closure")
+    p_ptun.add_argument("--json", action="store_true", help="machine-readable output")
+    p_ptun.set_defaults(_proc_func=_cmd_procedural)
+
+    p_pcmp = proc_sub.add_parser(
+        "compile", help="inject ProceduralMotionSpec CUBICSPLINE animation into a target .glb",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped,
+    )
+    p_pcmp.add_argument("--spec", required=True, help="input .proc.json spec file")
+    p_pcmp.add_argument("--target-glb", required=True, dest="target_glb",
+                        help="canonical target character .glb")
+    p_pcmp.add_argument("--out-glb", required=True, dest="out_glb",
+                        help="output animated .glb path")
+    p_pcmp.add_argument("--out-pmbank", default=None, dest="out_pmbank",
+                        help="optional output v0x0086 .pmbank binary path")
+    p_pcmp.add_argument("--zero-clip-gate", action="store_true", dest="zero_clip_gate",
+                        help="run Gate CLIP_SCAN deformed-mesh intersection gate after injection")
+    p_pcmp.add_argument("--json", action="store_true", help="machine-readable output")
+    p_pcmp.set_defaults(_proc_func=_cmd_procedural)
+
     a = ap.parse_args(argv)
     if hasattr(a, "_sub_roots") and a._sub_roots:
         a.roots = list(a.roots or []) + list(a._sub_roots)
@@ -2331,6 +2528,9 @@ def main(argv=None):
 
     if a.cmd == "pmbank":
         return _run_subcommand("PMBANK", a._pmbank_func, a)
+
+    if a.cmd == "procedural":
+        return _run_subcommand("PROCEDURAL", a._proc_func, a)
 
     ap.print_help()
     return 0

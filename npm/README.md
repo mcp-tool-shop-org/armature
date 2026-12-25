@@ -118,6 +118,7 @@ happens to have it.
 | `armature multimorph-mocap` | Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK |
 | `armature clip-scan` | Gate CLIP_SCAN: deformed-mesh GLB self-collision & floor scanner |
 | `armature pmbank {inspect,verify}` | Gate PMBANK: unified inspector & verifier across all 7 .pmbank formats |
+| `armature procedural {license-check,fit,verify,tune,compile}` | Gate PROCEDURAL: distill, tune, verify, and compile procedural mocap |
 
 Launcher-only flags (run directly in Node without forwarding to Python):
 
