@@ -99,9 +99,9 @@ Every tool under `tools/` answers `--help` / `-h` (exiting 0 with usage text), a
 
 The halt contract every one of these follows — exit codes, the `<TOOL>_HALT` line, the success sentinel — is in [Reading a halt](../README.md#reading-a-halt).
 
-## Core package modules (`tools/armature_core/*.py`, 59 modules)
+## Core package modules (`tools/armature_core/*.py`, 60 modules)
 
-Excluding `__init__.py`, `tools/armature_core/` contains **59 modules**: **58 registered in `cli.SURFACE`** (57 CPython + `blender_scene`, the only module importing `bpy`) and **1 unregistered** (`cli`, the CLI entrypoint itself).
+Excluding `__init__.py`, `tools/armature_core/` contains **60 modules**: **59 registered in `cli.SURFACE`** (58 CPython + `blender_scene`, the only module importing `bpy`) and **1 unregistered** (`cli`, the CLI entrypoint itself).
 
 | module | `cli.SURFACE` | summary |
 |---|---|---|
@@ -118,7 +118,7 @@ Excluding `__init__.py`, `tools/armature_core/` contains **59 modules**: **58 re
 | `clipstats` | yes | clip statistics |
 | `creature_arc` | yes | C1-continuous creature motion-arc trajectories and shot-spec builder |
 | `donor_gate` | yes | Gate `DONOR` — is this clip fit to be a baseline before anything is lifted |
-| `errors` | yes | exception types the gates raise (`G1`, `G2`, `G4`, `G5`, `G6`, `R`, `B`, `S`, `N`, `P`, `D`, `CANON`, `ROUTE`, `PAIR`, `DONOR`, `MEASURE_WEIGHT`, `GRASP`, `MOCAP_QUALITY`, `ARACHNID_MOCAP`, `MULTIMORPH_MOCAP`) |
+| `errors` | yes | exception types the gates raise (`G1`, `G2`, `G4`, `G5`, `G6`, `R`, `B`, `S`, `N`, `P`, `D`, `CANON`, `ROUTE`, `PAIR`, `DONOR`, `MEASURE_WEIGHT`, `GRASP`, `MOCAP_QUALITY`, `ARACHNID_MOCAP`, `MULTIMORPH_MOCAP`, `PMBANK`) |
 | `external_rig` | yes | inspect and adapt external multi-limb rigged GLBs without `bpy` |
 | `foot_head_stabilizer` | yes | humanoid 3-rocker reverse-foot solver and vestibulo-ocular head stabilizer |
 | `framing` | yes | camera framing and projection, perspective and orthographic — Gate `PIN` |
@@ -143,6 +143,7 @@ Excluding `__init__.py`, `tools/armature_core/` contains **59 modules**: **58 re
 | `multimorph_mocap` | yes | quadruped, serpent & winged-biped `.pmbank` codecs, geodesic rigs, and 60 Hz IK — Gate `MULTIMORPH_MOCAP` |
 | `openpose` | yes | the OpenPose-18 convention |
 | `parts` | yes | split a shell mesh into rigid per-segment parts — gates: `PARTS`, `RIGID`, `D` |
+| `pmbank_inspect` | yes | unified `.pmbank` codec auto-detector, CRC32 verifier, and inspector across all 7 formats — Gate `PMBANK` |
 | `pngio` | yes | a dependency-free PNG writer |
 | `pose_check` | yes | pure-NumPy GLB linear-blend-skinning FK deformation stress tester |
 | `posearc` | yes | authored performances for the procedural wire subject |
@@ -209,11 +210,11 @@ Workflow guides:
 
 ## Execution boundaries
 
-All 80 `tools/*.py` instruments and 59 `tools/armature_core/*.py` modules fall into four execution tiers. Python code avoids direct third-party HTTP libraries; Comfy Cloud egress shells out to `curl.exe`.
+All 80 `tools/*.py` instruments and 60 `tools/armature_core/*.py` modules fall into four execution tiers. Python code avoids direct third-party HTTP libraries; Comfy Cloud egress shells out to `curl.exe`.
 
 | Boundary | Network / spend | Scripts & modules |
 |---|---|---|
-| **Offline CPU** | None (no network, no credits) | Default for 55 of the 59 CPython instruments (all builders without live upload/submit, `canon_gate.py`, `gate_saved_graph.py`, `build_routes_payload.py` catalog/dry-run forwarding, `armature_index.py`, diagnostics, `.pmbank`/GLB/sheet tools), 56 of 59 `armature_core` modules, and `armature check` / `spec` / `verify` / `gates` / `weights` / `routes` / `donor` / `shot` / `arachnid` / `mocap-gate` / `wan22 emit-graph` / `multimorph-mocap`. |
+| **Offline CPU** | None (no network, no credits) | Default for 55 of the 59 CPython instruments (all builders without live upload/submit, `canon_gate.py`, `gate_saved_graph.py`, `build_routes_payload.py` catalog/dry-run forwarding, `armature_index.py`, diagnostics, `.pmbank`/GLB/sheet tools), 57 of 60 `armature_core` modules, and `armature check` / `spec` / `verify` / `gates` / `weights` / `routes` / `donor` / `shot` / `arachnid` / `mocap-gate` / `wan22 emit-graph` / `multimorph-mocap` / `clip-scan` / `pmbank`. |
 | **Headless Blender** | None (local `blender -b -P`) | The 21 top-level `bpy` instruments listed above, `stage_render.py`'s render pass, and `armature_core.blender_scene`. |
 | **Localhost HTTP** | Loopback only (`127.0.0.1` / `localhost` / `::1`) | `armature review` / `armature_core.review_desk` (serves MP4 Review Desk on `127.0.0.1:8792` by default; refuses non-loopback hosts) and `armature_core.wan22_local_driver` (posts to local ComfyUI, default `http://127.0.0.1:8188`). |
 | **Comfy Cloud egress / dump** | HTTPS via `curl.exe` (credit spend only on live submit) | `build_submit_payload.py` (the **one** tool that POSTs `/api/prompt` and polls `/api/history` on `https://cloud.comfy.org`; `--dry-run` stays offline), `build_uploads_payload.py` (multipart uploads via `curl.exe`; `--dry-run` stays offline), and `fetch_run.py` / `fetch_t2v_run.py` (parse `get_output` dumps and download returned HTTPS asset URLs via `curl.exe`). |
@@ -269,5 +270,5 @@ armature gates --gate=ROUTE
 | `MOCAP_QUALITY` | `mocap_quality_gate` | `armature mocap-gate check <lift.npz>` | Fix physical gait integrity failures (foot slip, ground penetration, or corrupt tracks) in the `.npz` lift. |
 | `ARACHNID_MOCAP` | `arachnid_mocap` | `armature arachnid verify <file.pmbank>` | Repair `.pmbank` magic, `1,052 B` length, CRC32, finite duty factors, or radial claw IK clearance. |
 | `MULTIMORPH_MOCAP` | `multimorph_mocap` | `armature multimorph-mocap --inspect-pmbank <file.pmbank>` / `--audit-glb <mocap.glb>` | Repair codec magic (`QUADB01`/`SERPB01`/`WINGB01`), byte length, CRC32, or deformed-mesh IK violations. |
-| `CLIP_SCAN_HALT` *(CLI prefix)* | `glb_clip_scanner` | `armature clip-scan <glb> [--json]` | Resolve intersecting deformed triangle pairs or non-foot floor clearance `< -8.0 mm` (see [pmbank-zero-clip-quickstart.md](pmbank-zero-clip-quickstart.md)). |
-| `PMBANK_HALT` *(CLI prefix)* | `so3_flow_and_inertializer`, `arachnid_mocap`, `multimorph_mocap` | `armature pmbank verify <file>` | Repair magic header, exact byte length, or trailing CRC32 before retargeting or synthesis. |
+| `CLIP_SCAN_HALT` *(CLI prefix)* | `glb_clip_scanner` | `armature clip-scan <glb> [--json]` | Resolve intersecting deformed triangle pairs or non-foot floor penetration below `--min-floor-mm` (CLI default `-2.0 mm`; `ClipIntersectionReport.has_clipping` default `-8.0 mm`; see [pmbank-zero-clip-quickstart.md](pmbank-zero-clip-quickstart.md)). |
+| `PMBANK_HALT` *(CLI prefix)* | `pmbank_inspect`, `so3_flow_and_inertializer`, `arachnid_mocap`, `multimorph_mocap` | `armature pmbank verify <file>` | Repair magic header, exact byte length, or trailing CRC32 before retargeting or synthesis. |

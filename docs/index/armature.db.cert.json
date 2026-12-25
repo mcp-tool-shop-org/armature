@@ -1,7 +1,7 @@
 {
   "corpus": {
     "files": 97,
-    "id": "f6881a9953b842b3fb4a890c653992cd644a05fb9f30e186ff099e1463a69c8e",
+    "id": "45140783cc705021dd501f1c86ddb8ca19a51872c138f4e82dc750ac2e484d1c",
     "manifest": {
       "README.md": "db66db4ae7dabb609b3400afa3bfe00f336bb6ca83af5839be6781197132cd4a",
       "docs/ROADMAP.md": "47e2ca3e3a430e11da616e711d0c83387266f594235e440b743a87f7548bb49e",
@@ -95,7 +95,7 @@
       "docs/research-grounding-movement-library.md": "58b4c303abd74035c150f04fab23ba214669fdb2405526d6eb3aa61bd80fee94",
       "docs/research-grounding-verification-gates.md": "6cdc57bbfd65ae452300453190f5a9d85384ebb8930dd681feb3a47663c6b829",
       "docs/research-grounding.md": "174c7b3308c8815c7e31377c44e55100f22ea5f84ad0b057504493df0d7db3af",
-      "docs/tools.md": "78839fd1cf23e962d35d4a798f050b4ea7441284ac56b1389131f5249cac351a",
+      "docs/tools.md": "47a58a9c3a9aa3c5d41fc0e8b60059e40323d7bcbe6014e2a6940309cad9ed64",
       "docs/video-provider-field-notes.md": "335af1de6a7fd23fa1234c09b318509aefbc0e6254d74ed27d5b1456e42db862",
       "docs/wan-video-prompt-guide-notes.md": "d32c1fe2595a49ebb87fc1b778e387de468e918f71740535169da4d732aaca54",
       "docs/wan21-prompt-guide-notes.md": "5f2eaa6459a40403d80d149778ace733bfc02e9e5990f8d358fcf2440f6b0231",
@@ -105,7 +105,7 @@
   "db": {
     "bytes": 2826240,
     "path": "armature.db",
-    "sha256": "4b46ea0c04cb2a43be0ede0d2e535924edc2d68d98ca19bc4f01b0d674c365aa"
+    "sha256": "2e999b9acaf786b22fccddd124595a037f291ffc071fd436993e0f805bcf1d87"
   },
   "repo": "armature",
   "schema": "record-index-certificate/1",
@@ -209,7 +209,7 @@
     ""
   ],
   "verb": "build_and_certify",
-  "verified_utc": "2026-12-25T16:19:34Z",
+  "verified_utc": "2026-12-25T18:50:55Z",
   "verify_exit_code": 0,
   "written_by": "record_index.certificate"
 }

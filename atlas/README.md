@@ -1,16 +1,14 @@
 # armature: how it works
 
-Mapped at 2026-12-25 from commit d26bdb4 by Atlas 1.29.0.
+Mapped at 2026-12-25 from commit 8a1bd2d by Atlas 1.29.0.
 
 ## What this is
 
 9 parts, mostly Python (395 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-25 (0ac4282)
+## What changed since 2026-12-25 (d26bdb4)
 
-- ci's pull request trigger now also names `docs/facet-handoff.md`, `docs/local-wan22-and-review-desk.md` and `docs/pmbank-zero-clip-quickstart.md`.
-- ci's push trigger now also names `docs/facet-handoff.md`, `docs/local-wan22-and-review-desk.md` and `docs/pmbank-zero-clip-quickstart.md`.
-- 2 files changed content, across 2 parts.
+Nothing structural changed since 2026-12-25; 18 files changed content.
 
 ## What comes in
 

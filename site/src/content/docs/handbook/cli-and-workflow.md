@@ -315,7 +315,7 @@ Inside the browser Review Desk UI, synchronized side-by-side A/B comparison (`#a
 
 ### Zero-clip GLB auditing & garment simulation (Python API)
 
-`glb_clip_scanner`, `self_collision_ik`, and `garment_sim` are pure-CPython modules in `armature_core` (not separate CLI subcommands in v0.11.0):
+`glb_clip_scanner` (`armature clip-scan`), `self_collision_ik`, and `garment_sim` are pure-CPython modules in `armature_core`:
 
 ```python
 from armature_core import garment_sim, glb_clip_scanner, self_collision_ik
@@ -331,7 +331,7 @@ report = glb_clip_scanner.scan_clip_intersections(ctx, clip_name="patrol_walk")
 
 ### Canonical `.pmbank` format comparison
 
-All five body-locomotion `.pmbank` binary formats in `armature_core` are little-endian and IEEE CRC32-verified *(facial `FACE_PMBANK_v1` belongs to sibling repo `facet`, not `armature_core`)*:
+All `.pmbank` binary formats recognized by `armature pmbank inspect|verify` (`pmbank_inspect`) are little-endian and IEEE CRC32-verified (covering humanoid `v0x0086`/`v0x0087`, arachnid, quadruped, serpent, winged-biped, and sibling `facet`'s `1,200 B` `FACE_PMBANK_v1` `FACEB01\x00`):
 
 | Format | Magic | Size | CLI / API entry point | Notes & presets |
 |---|---|---|---|---|
@@ -341,7 +341,7 @@ All five body-locomotion `.pmbank` binary formats in `armature_core` are little-
 | `SERPENT_PMBANK_v1` | `SERPB01\x00` | `1,184 B` | `armature multimorph-mocap --inspect-pmbank\|--pack-preset` | `serpent_slither`, `serpent_sidewind`, `serpent_strike` (33-joint rig) |
 | `WINGED_BIPED_PMBANK_v1` | `WINGB01\x00` | `1,408 B` | `armature multimorph-mocap --inspect-pmbank\|--pack-preset` | `winged_stalk`, `winged_wair`, `winged_hover` (31-joint rig) |
 
-### Key halt prefixes & refusal clauses (commands 12–16)
+### Key halt prefixes & refusal clauses (commands 12–18)
 
 | Halt sentinel | Representative `evidence.clause` values |
 |---|---|

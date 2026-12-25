@@ -41,8 +41,8 @@ keys:
 - `message` is the refusal's own prose, written for a person: what was measured (the value, the path,
   the frame, the file), which clause fired, and what to change (a flag, a file, a value).
 - `evidence.clause` is the machine-readable word a caller branches on. The clause vocabulary —
-  **1,409** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
-  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, v0.6.0, and v0.7.0–v0.8.0 `external_rig`/`creature_arc` to 1,306, plus 12 Round-2 real-asset certification, 10 v0.9.0 `rig_audit`/`mocap_retarget`, 23 v0.10.0 Sprint 88+89 canon, 15 v0.11.0 Sprint 90 `multimorph_mocap`, 29 v0.11.0 Sprint 91 / Stage A hardening, and 14 Stage C defensive-guard clauses) — is pinned by equality; an unregistered
+  **1,421** registered clauses in `tests/test_refusal_clauses.py` (`RECORDED_CLAUSES`, grown from
+  698 words at v0.4.0 across Stage D, post-v0.5.0 gates, v0.6.0, and v0.7.0–v0.8.0 `external_rig`/`creature_arc` to 1,306, plus 12 Round-2 real-asset certification, 10 v0.9.0 `rig_audit`/`mocap_retarget`, 23 v0.10.0 Sprint 88+89 canon, 15 v0.11.0 Sprint 90 `multimorph_mocap`, 29 v0.11.0 Sprint 91 / Stage A hardening, 14 Stage C defensive-guard clauses, and 12 Wave 14 `clip-scan`/`pmbank` CLI clauses) — is pinned by equality; an unregistered
   clause fails the suite.
 - The record is strict JSON with the tool's prose left as prose; where the terminal's encoding cannot
   carry a character, that character falls back to a `\uXXXX` escape rather than the line failing to
@@ -86,13 +86,14 @@ the path, the frame reached and the total) from an unreadable spec or asset
 
 ## `--help` and the installed CLI
 
-The installed `armature` CLI (`armature_core.cli`) exposes **16 top-level subcommands**, each
+The installed `armature` CLI (`armature_core.cli`) exposes **18 top-level subcommands**, each
 answering `--help`: `check`, `modules`, `where`, `gates`, `canon` (`resolve`, `coverage`, `check`,
 `spend`, `subjects`), `verify`, `spec` (`check`, `schema`), `donor check`, `weights` (`check`,
 `list`), `shot measure`, `routes` (`check-weight`, `profiles`, `rulings`, `attribution`), `review`
 (`--check`, `--export-md`, localhost serve), `arachnid` (`inspect`, `verify`), `mocap-gate`
-(`check`), `wan22` (`emit-graph`), and `multimorph-mocap` (`--inspect-pmbank`, `--pack-preset`,
-`--rig-glb`, `--track-video`, `--synthesize`, `--audit-glb`). Full flags, `--json` contracts, and
+(`check`), `wan22` (`emit-graph`), `multimorph-mocap` (`--inspect-pmbank`, `--pack-preset`,
+`--rig-glb`, `--track-video`, `--synthesize`, `--audit-glb`), `clip-scan` (`<glb> [--json]`),
+and `pmbank` (`inspect`, `verify`). Full flags, `--json` contracts, and
 npm launcher flags live
 on [CLI & workflow](../cli-and-workflow/).
 

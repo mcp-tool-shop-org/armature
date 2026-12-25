@@ -558,11 +558,11 @@
           "path": "docs/facet-handoff.md"
         },
         {
-          "hash": "4b46ea0c04cb2a43be0ede0d2e535924edc2d68d98ca19bc4f01b0d674c365aa",
+          "hash": "2e999b9acaf786b22fccddd124595a037f291ffc071fd436993e0f805bcf1d87",
           "path": "docs/index/armature.db"
         },
         {
-          "hash": "ac7f1b0b675eb1c085b3507de3393770cf1f91c7d9b9c4d8a6f06de0e836004b",
+          "hash": "c24c868577fcc7af98393be28a5dcef7b4221d0ba4e1c29fc73ce7db4b9e6bba",
           "path": "docs/index/armature.db.cert.json"
         },
         {
@@ -606,7 +606,7 @@
           "path": "docs/research-grounding.md"
         },
         {
-          "hash": "78839fd1cf23e962d35d4a798f050b4ea7441284ac56b1389131f5249cac351a",
+          "hash": "47a58a9c3a9aa3c5d41fc0e8b60059e40323d7bcbe6014e2a6940309cad9ed64",
           "path": "docs/tools.md"
         },
         {
@@ -960,7 +960,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "0bcf9e77f9c711268c0465e545805b40a549c3eecf4d6dad0fa09177ab02ced8",
+          "hash": "eda83939fc58bf02d42fcfd6f8eedbba57abaf81351bd50006ff5f157ba22f1d",
           "path": "CHANGELOG.md"
         },
         {
@@ -984,23 +984,23 @@
           "path": "MANIFEST.in"
         },
         {
-          "hash": "ba2134c3f0f2aab1478a37d222637d302ed0f05e6e54ea924569bcfdda75c11f",
+          "hash": "615c89852d6917a63a4eb629971e6f5ba6804f7149496c4955dca19af04b0eff",
           "path": "README.es.md"
         },
         {
-          "hash": "c4d8333a048b4ca37c02e3fd776613094867b6beafd67b56135676c0691ac88a",
+          "hash": "107a8781319f69d23b8f91484a7c75f09c2ab77b5c6fe973a36d4de7035660f6",
           "path": "README.fr.md"
         },
         {
-          "hash": "c715883aa97227ae29f57e2f714649f7ec7c553681c950311b3632178d256588",
+          "hash": "fe0906cb8d5ecaffd15f7e9e140ec0bb27ceb8ad235c2b7e6841fd29e0684f6b",
           "path": "README.hi.md"
         },
         {
-          "hash": "fa1a5a370a985768913c31cd94376bb2b3ffe84887870f7df97f2d788ae47f2b",
+          "hash": "f449ad5e5d9cf5ad163a415d4ba5f991353187a0e43ceb6aff9ef509dff272dc",
           "path": "README.it.md"
         },
         {
-          "hash": "3392035266d5ce738698611811c59e4310ead5f37784f078c3646465b1a01b3d",
+          "hash": "61aba876f8725a4ae07dbc75fb78be3ba406774bc42d53656d7c7373669d1363",
           "path": "README.ja.md"
         },
         {
@@ -1008,7 +1008,7 @@
           "path": "README.md"
         },
         {
-          "hash": "9587a853154a42840778c3b358a263cc6b36ea35dd979522ff02b3e886bd51cc",
+          "hash": "c88cc938e5b876a1f21229cd12ea9f68d92c9427ba0ea0a484ae00117e023e80",
           "path": "README.pt-BR.md"
         },
         {
@@ -1016,7 +1016,7 @@
           "path": "README.pypi.md"
         },
         {
-          "hash": "af80c3d80e6d5bb12106d8c31b1717932e439b8178c1e801c034798610f3fd13",
+          "hash": "da2262c86982a30896fa24e9269c6258c10c069b693c43932a1883432c9bf29f",
           "path": "README.zh.md"
         },
         {
@@ -1028,7 +1028,7 @@
           "path": "SECURITY.md"
         },
         {
-          "hash": "bea2621604fcfbdb0e1b090155fa32b7685c53fca319a01d41ae3d5da62ad352",
+          "hash": "e8f9288342584dc9a7f3aa5c56ac75c0de9a490ca162ca0608212e176bef3126",
           "path": "SHIP_GATE.md"
         },
         {
@@ -1321,11 +1321,11 @@
           "path": "site/src/content.config.ts"
         },
         {
-          "hash": "38dafa8f7b9b34c24df0900ccf8ee1d0274155b553362c0bfb6ec2e63b9835f4",
+          "hash": "fa748821317c10804e0c3702aef31cf41e5ff9ede281395dca29b001503e9ad4",
           "path": "site/src/content/docs/handbook/cli-and-workflow.md"
         },
         {
-          "hash": "85031bffa4e9c9a8067f7f0b4d3b43b8d2f16522cad4eaa193d1bb9419ceb8e9",
+          "hash": "37504dbf47eb226e0627f72e3e4aeb149a1e1e5e882cf368f12293e66367f207",
           "path": "site/src/content/docs/handbook/index.md"
         },
         {
@@ -1337,11 +1337,11 @@
           "path": "site/src/content/docs/handbook/method.md"
         },
         {
-          "hash": "5f5f3d7d2e2eccc8cbaedbf154f363212240926c794a637c839261e7b50fdd6a",
+          "hash": "ea4e5898f1a183933201cb506521c3e31e0efd2976da9ae5a5b9d295899d7d6e",
           "path": "site/src/content/docs/handbook/reading-a-halt.md"
         },
         {
-          "hash": "ce55153ce101e8f825a28608917d0376961ea57f1620278a7ff325cfb47c5d48",
+          "hash": "70fbcf6cf9455e8695f5631625605f9efc8187f1e0cb4685183f5a1651fd825d",
           "path": "site/src/content/docs/handbook/roadmap.md"
         },
         {
@@ -1353,7 +1353,7 @@
           "path": "site/src/content/i18n/en.json"
         },
         {
-          "hash": "b10bcc218e22a251d7bc5388b2a62929fa88d6573a4da6c06a23b295cde571cc",
+          "hash": "da4842b0ca545eee5c0f0d48efe8d113de2a7f55fe076d70c0f24d08ae98d0e0",
           "importNames": [
             {
               "form": "import",
@@ -1387,7 +1387,7 @@
           "path": "site/src/pages/404.astro"
         },
         {
-          "hash": "9d56ddf9528a241c9ebb7cdda4b804d3ac60bad0c29925440d3194fcfee35852",
+          "hash": "16fd03cf92b1fa8effe1d45f21702fe791a67b9714cb65df6a546ae713ea9273",
           "importNames": [
             {
               "form": "import",
@@ -54774,7 +54774,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "d26bdb441186565debef2d8a2c0d08a5667d5ea3",
+    "commit": "8a1bd2da70f961d5a864ec16fde8decf0b0338c0",
     "tracked": 603
   },
   "landings": [
