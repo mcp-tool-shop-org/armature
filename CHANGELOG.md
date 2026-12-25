@@ -93,7 +93,7 @@ installs.
 - **Fuzzing & input-validation hardening:** Added Python/Atheris fuzz targets (`fuzz/fuzz_armature.py`, `fuzz/targets.py`) and regression corpus tests (`tests/test_fuzz_corpus.py`), plus bounded/validated canon and shotspec inputs (`tools/armature_core/canon.py`, `tools/armature_core/shotspec.py`) (`#39`).
 - **CI & packaging hygiene:** Added `fuzz/**` and `CONTRIBUTING.md` to `.github/workflows/ci.yml` path filters, excluded `fuzz` from sdist packaging in `MANIFEST.in`, refreshed the `atlas/` repository map, and enabled pip Dependabot updates in `.github/dependabot.yml` (`#37`, `#39`).
 
-## [0.6.0] — 2026-12-04
+## [0.6.0] - 2026-12-04
 
 **Campaign #6 dogfood-swarm health pass (Stages A–D: 207 findings fixed) + Law 8 feature pass (15 capabilities), folding post-v0.5.0 shot diagnostics, gated weights, and route dispatch.** Not 1.0.0: `filled` remains open (`SHIP_GATE.md` keeps the `v0.x` target). Suite on the rig: **8,602 passed**, identical under `-O`.
 
@@ -202,7 +202,7 @@ installs.
     section (`2026-11-11`) for DINOv2, OpenCV 5.x, MapAnything-Apache (Tier B, not built),
     and the `MEASUREMENT_WEIGHTS` exclusions.
 
-## [0.5.0] — 2026-09-07
+## [0.5.0] - 2026-09-07
 
 **Stage D + feature pass on top of the health run.** Not 1.0.0: `filled` is still open (no maintainer-accepted shot used in a real project). SHIP_GATE keeps the v0.x target.
 
@@ -226,7 +226,7 @@ installs.
 - Suite on CI `2aa5dc2`: python-tests 3.11 and 3.13 both green including `-O` and both
   clean rooms.
 
-## [0.4.0] — 2026-09-06
+## [0.4.0] - 2026-09-06
 
 **The health run: 832 findings fixed across three stages, and a suite that grew from 1,359 tests to 7,538.**
 A dogfood swarm ran 28 waves over four days — ten audit and ten amend waves for defects and safety (Stage A),
@@ -376,7 +376,7 @@ approved finding with a test that was seen red first. The suite grew from 1359 t
   an exit code, and accepts `--fps N`.
 - `ci.yml` also triggers on `README.pypi.md` and `LICENSE` (they ride the sdist).
 
-## [0.3.0] — 2026-08-18
+## [0.3.0] - 2026-08-18
 
 **A spend that cannot name its subject creates nothing, and the index verifies itself.**
 
@@ -431,7 +431,7 @@ was cut and never released, and **nothing was ever published under the old names
 - `.github/workflows/publish.yml` → **`.github/workflows/release.yml`**, matching the
   registered Trusted Publisher's workflow filename exactly.
 
-## [0.2.0] — 2026-08-15 (tagged, never released)
+## [0.2.0] - 2026-08-15 (tagged, never released)
 
 **The record becomes an installable toolkit.** Until now a version here marked a state of the
 record and nothing more — `SHIP_GATE.md` said so plainly, because there was no manifest and
@@ -470,7 +470,7 @@ nothing was published. There is now.
 - README, handbook and landing surfaces carry install instructions; `SHIP_GATE.md`'s
   no-manifest skip is retired by the manifest existing.
 
-## [0.1.1] — 2026-08-13
+## [0.1.1] - 2026-08-13
 
 A patch-scale state of the record, cut the same day as v0.1.0: the fourteenth experiment
 closed and the free route's LoRA scene-lever priced live.
@@ -527,7 +527,7 @@ closed and the free route's LoRA scene-lever priced live.
   and the winner's caveats. Suite at the close-merge: **1183 passed, 13 skipped** on the
   rig.
 
-## [0.1.0] — 2026-08-13
+## [0.1.0] - 2026-08-13
 
 The first marked state of the record. Founded 2026-08-10; twelve experiments closed and a
 thirteenth dispatched by 2026-08-13.

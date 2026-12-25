@@ -95,7 +95,7 @@ commands are given where a reader would want to re-run them.
 
 ### Network egress
 
-**Zero third-party networking libraries (`requests`, `aiohttp`, `httpx`) are imported anywhere in `tools/`** — cloud-route egress runs strictly via native `curl` (`curl.exe` on Windows, `curl` on POSIX) over HTTPS when explicitly invoked by the operator. Two opt-in local studio modules use Python stdlib HTTP bound to `127.0.0.1` by default when explicitly invoked: `tools/armature_core/review_desk.py` (`http.server` / `http` / `urllib.parse`, localhost review server) and `tools/armature_core/wan22_local_driver.py` (`urllib.request`, local ComfyUI HTTP client).
+**Zero third-party networking libraries (`requests`, `aiohttp`, `httpx`) are imported anywhere in `tools/`** (`tests/test_packaging.py:34` carries one metadata-only exception, `import requests.utils` for `NETRC_FILES`, with zero network calls — matching `GOVERNANCE.md`) — cloud-route egress runs strictly via native `curl` (`curl.exe` on Windows, `curl` on POSIX) over HTTPS when explicitly invoked by the operator. Two opt-in local studio modules use Python stdlib HTTP bound to `127.0.0.1` by default when explicitly invoked: `tools/armature_core/review_desk.py` (`http.server` / `http` / `urllib.parse`, localhost review server) and `tools/armature_core/wan22_local_driver.py` (`urllib.request`, local ComfyUI HTTP client).
 
 Egress exists in exactly one shape, and it is worth naming precisely rather than claiming
 it away:
