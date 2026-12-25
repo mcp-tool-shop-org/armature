@@ -27,7 +27,9 @@ control-sequence pipeline.
    `site/` build.
 3. CodeQL static analysis runs on pushes and pull requests targeting `main`.
 4. Contributions must keep zero third-party networking library imports in
-   `tools/` and `tests/` (only opt-in `127.0.0.1` stdlib HTTP in
+   `tools/` (`tests/test_packaging.py:34` carries one metadata-only exception,
+   `import requests.utils` for `NETRC_FILES`, with zero network calls; only
+   opt-in `127.0.0.1` stdlib HTTP in
    `review_desk.py` and `wan22_local_driver.py`, plus native `curl` HTTPS for
    explicitly invoked cloud egress), raise typed `ArmatureError` subclasses
    instead of bare `assert`s, and pass `tests/test_public_hygiene.py`.

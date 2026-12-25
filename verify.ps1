@@ -623,6 +623,12 @@ if ($NoPackage) {
                 if ($LASTEXITCODE -ne 0) { return }
                 & $cleanPython -m pip freeze
                 if ($LASTEXITCODE -ne 0) { return }
+                if (-not (Test-Path $cleanArmature)) {
+                    $script:lastLegFailure = "the wheel install provides no armature command at $cleanArmature"
+                    Write-Host "  the wheel install provides no armature command at $cleanArmature" -ForegroundColor Red
+                    $global:LASTEXITCODE = 1
+                    return
+                }
                 & $cleanArmature check
                 if ($LASTEXITCODE -ne 0) { return }
                 $cleanModulesJson = (& $cleanArmature modules --json | Out-String).Trim()
@@ -1038,9 +1044,10 @@ $overall = if ($failed.Count -gt 0) {
 # The run as JSON beside the console — a green local claim with no artifact is a
 # placeholder shaped like evidence. Path is named on the last line so a redirect is not
 # required; outputs/ is already gitignored.
-$stamp = [datetime]::UtcNow.ToString('yyyyMMddTHHmmssZ')
+$stamp = [datetime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
+$nonce = [guid]::NewGuid().ToString('N').Substring(0, 6)
 $receiptDir = Join-Path $repo 'outputs/verify'
-$receiptPath = Join-Path $receiptDir "$stamp.json"
+$receiptPath = Join-Path $receiptDir "verify-$stamp-$nonce.json"
 $receipt = [ordered]@{
     started_utc   = $verifyStartedUtc
     finished_utc  = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
@@ -1060,10 +1067,15 @@ $receipt = [ordered]@{
     overall       = $overall
 }
 $receiptJson = $receipt | ConvertTo-Json -Depth 6
+$tmpReceipt = Join-Path $receiptDir ".verify-$stamp-$nonce.tmp"
 try {
     New-Item -ItemType Directory -Force -Path $receiptDir | Out-Null
-    $receiptJson | Set-Content -Path $receiptPath -Encoding utf8
+    $receiptJson | Set-Content -Path $tmpReceipt -Encoding utf8
+    Move-Item -LiteralPath $tmpReceipt -Destination $receiptPath -Force
 } catch {
+    if (Test-Path -LiteralPath $tmpReceipt) {
+        Remove-Item -LiteralPath $tmpReceipt -Force -ErrorAction SilentlyContinue
+    }
     $receiptPath = "(unwritable: $($_.Exception.Message))"
 }
 
