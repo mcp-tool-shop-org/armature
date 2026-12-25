@@ -67,53 +67,38 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 5,
+      "added": 0,
       "assigned": 0,
-      "changed": 37,
+      "changed": 2,
       "moved": 0,
-      "parts": 6,
-      "removed": 1,
+      "parts": 2,
+      "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "landing",
-        "sentence": ".github/actions/clean-room/sbom_emit.py is now read by verify.py.",
+        "kind": "door",
+        "sentence": "ci's pull request trigger now also names `docs/facet-handoff.md`, `docs/local-wan22-and-review-desk.md` and `docs/pmbank-zero-clip-quickstart.md`.",
         "subjects": [
-          ".github/actions/clean-room/sbom_emit.py",
-          "verify.py"
+          ".github/workflows/ci.yml"
         ]
       },
       {
-        "kind": "landing",
-        "sentence": "docs/facet-handoff.md is now read by docs/index/armature.db.cert.json.",
+        "kind": "door",
+        "sentence": "ci's push trigger now also names `docs/facet-handoff.md`, `docs/local-wan22-and-review-desk.md` and `docs/pmbank-zero-clip-quickstart.md`.",
         "subjects": [
-          "docs/facet-handoff.md",
-          "docs/index/armature.db.cert.json"
+          ".github/workflows/ci.yml"
         ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "docs/local-wan22-and-review-desk.md is now read by docs/index/armature.db.cert.json.",
-        "subjects": [
-          "docs/local-wan22-and-review-desk.md",
-          "docs/index/armature.db.cert.json"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 23 more new writers and readers of places.",
-        "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "5 files added, 1 removed and 37 changed content, across 6 parts.",
+        "sentence": "2 files changed content, across 2 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "c0b5950594c70e36f356315f6fec31fcb5ba583a",
-      "generatedAt": "2026-12-25T12:54:40.730Z"
+      "commit": "0ac428283ac5a7c6774e6992949cd46ea65651ba",
+      "generatedAt": "2026-12-25T16:21:18.578Z"
     },
     "unchanged": false
   },
@@ -198,7 +183,7 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 105 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "0ac428283ac5a7c6774e6992949cd46ea65651ba",
+  "commit": "d26bdb441186565debef2d8a2c0d08a5667d5ea3",
   "defaultBranch": "main",
   "derived": "9 parts, mostly Python (395 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
@@ -257,8 +242,8 @@
       "sends": [],
       "stages": [],
       "triggers": [
-        "on a pull request touching 52 paths",
-        "on a push touching 52 paths",
+        "on a pull request touching 55 paths",
+        "on a push touching 55 paths",
         "or by hand"
       ]
     },
@@ -444,7 +429,7 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-25T16:21:18.578Z",
+  "generatedAt": "2026-12-25T17:07:59.609Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
     "114 writes and 63 reads use paths built at run time and are not named here.",

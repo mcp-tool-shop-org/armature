@@ -1,22 +1,20 @@
 # armature: how it works
 
-Mapped at 2026-12-25 from commit 0ac4282 by Atlas 1.29.0.
+Mapped at 2026-12-25 from commit d26bdb4 by Atlas 1.29.0.
 
 ## What this is
 
 9 parts, mostly Python (395 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-25 (c0b5950)
+## What changed since 2026-12-25 (0ac4282)
 
-- .github/actions/clean-room/sbom_emit.py is now read by verify.py.
-- docs/facet-handoff.md is now read by docs/index/armature.db.cert.json.
-- docs/local-wan22-and-review-desk.md is now read by docs/index/armature.db.cert.json.
-- And 23 more new writers and readers of places.
-- 5 files added, 1 removed and 37 changed content, across 6 parts.
+- ci's pull request trigger now also names `docs/facet-handoff.md`, `docs/local-wan22-and-review-desk.md` and `docs/pmbank-zero-clip-quickstart.md`.
+- ci's push trigger now also names `docs/facet-handoff.md`, `docs/local-wan22-and-review-desk.md` and `docs/pmbank-zero-clip-quickstart.md`.
+- 2 files changed content, across 2 parts.
 
 ## What comes in
 
-1. **ci.** On a pull request touching 52 paths; on a push touching 52 paths; or by hand. Runs npm/bin/armature.mjs, tests/, tools/armature_core/cli.py and 3 more; checks tools/.
+1. **ci.** On a pull request touching 55 paths; on a push touching 55 paths; or by hand. Runs npm/bin/armature.mjs, tests/, tools/armature_core/cli.py and 3 more; checks tools/.
 2. **release.** When a release is published; or by hand. Runs tools/armature_core/cli.py and tests/; checks tools/.
 3. **pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`37 21 * * 1`), Monday at 21:37 UTC; or by hand. Runs no file this map can see.

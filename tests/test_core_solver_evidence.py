@@ -342,8 +342,11 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
         # first gate raise — `gate_census_table`'s `_refuse`, six clauses through one site.
         # RE-DERIVED with `==` in this worktree against `e8263a3`; BRANCH-LOCAL.
         "canon_census": 1,
+        "glb_clip_scanner": 27,
         "measure_weights": 16, "mocap_quality_gate": 10, "multimorph_mocap": 33,
+        "pmbank_inspect": 30,
         "self_collision_ik": 1,
+        "so3_flow_and_inertializer": 9,
     }, with_gates
     # WAVE-10 MERGE (coordinator, 2026-09-04): core-gates' branch moved rig_gates 12 -> 15 and
     # route_gates 34 -> 35 in the same wave; merged = 155 + 3 + 1 = 159, MEASURED on the merged tree.
@@ -396,7 +399,8 @@ def test_the_population_is_derived_from_the_tree_and_is_what_it_was_measured_to_
     # v0.11.0 Sprint 90 multi-morphology mocap: 319 -> 347 (+28 GateMultiMorphMocap in multimorph_mocap).
     # v0.11.0 Sprint 91 + Stage A hardening: 347 -> 348 (+1 GateGrip in self_collision_ik._fail_v11).
     # v0.11.0 Stage C defensive GLB/accessor guards: 348 -> 353 (+5 GateMultiMorphMocap in multimorph_mocap).
-    assert sum(with_gates.values()) == 353
+    # v0.11.0 Wave 14 feature-execute: 353 -> 419 (+27 glb_clip_scanner, +30 pmbank_inspect, +9 so3_flow_and_inertializer).
+    assert sum(with_gates.values()) == 419
 
 
 def test_the_exemptions_are_real_members_and_outside_this_domain():

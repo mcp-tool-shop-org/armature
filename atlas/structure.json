@@ -172,7 +172,7 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "54fc2524049c01239ef1f5d8f5d4b7491ccc9ebf8c970878d2619d312beaaa6c",
+          "hash": "58ffd814479bfbb2d7c1b081d4911e82508d3d7a7b098f1cd1a8c425e9916683",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -15612,7 +15612,7 @@
             "test_the_population_pin_and_the_one_evidence_judge_count_the_same_sites",
             "test_the_two_dual_based_andons_are_both_kinds_of_refusal_at_once"
           ],
-          "hash": "3a00323ebff20f9f78d49a426d61cc328540e940cf4bac80bb77a835b911cd60",
+          "hash": "fe64306d523a01b3c0cabc7035bafb016ea24723ad1c2c65dfdfaf0df57a8b07",
           "importOrder": [
             "tests/conftest.py",
             "tests/blender_stub.py",
@@ -53955,8 +53955,11 @@
             "docs/comfy-consult-brief-01.md",
             "docs/engineering-rules.md",
             "docs/experiments/**",
+            "docs/facet-handoff.md",
             "docs/index/**",
             "docs/license-map.md",
+            "docs/local-wan22-and-review-desk.md",
+            "docs/pmbank-zero-clip-quickstart.md",
             "docs/publishing.md",
             "docs/random-routes.md",
             "docs/research-grounding-e08.md",
@@ -54012,8 +54015,11 @@
             "docs/comfy-consult-brief-01.md",
             "docs/engineering-rules.md",
             "docs/experiments/**",
+            "docs/facet-handoff.md",
             "docs/index/**",
             "docs/license-map.md",
+            "docs/local-wan22-and-review-desk.md",
+            "docs/pmbank-zero-clip-quickstart.md",
             "docs/publishing.md",
             "docs/random-routes.md",
             "docs/research-grounding-e08.md",
@@ -54768,7 +54774,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "0ac428283ac5a7c6774e6992949cd46ea65651ba",
+    "commit": "d26bdb441186565debef2d8a2c0d08a5667d5ea3",
     "tracked": 603
   },
   "landings": [
