@@ -58,7 +58,7 @@ def _run(tool, *args, cwd=None):
     env = dict(os.environ, PYTHONPATH=TOOLS)
     return subprocess.run([sys.executable, os.path.join(TOOLS, tool), *args],
                           capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", env=env, cwd=cwd or REPO)
+                          errors="replace", env=env, cwd=cwd or REPO, timeout=120)
 
 
 def _squash(text):

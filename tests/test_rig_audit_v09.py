@@ -240,6 +240,7 @@ def test_compare_rigs_and_cli(tmp_path: Path) -> None:
         text=True,
         env={"PYTHONPATH": env_py},
         check=False,
+        timeout=120,
     )
     assert proc.returncode == 0, proc.stderr
     data = json.loads(report_file.read_text(encoding="utf-8"))

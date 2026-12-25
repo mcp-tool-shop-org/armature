@@ -34,7 +34,7 @@ def scene(tmp_path):
 
 
 def _run(*args):
-    out = subprocess.run([sys.executable, TOOL, *args], capture_output=True, text=True)
+    out = subprocess.run([sys.executable, TOOL, *args], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr
     return out.stdout
 
@@ -213,7 +213,7 @@ def test_the_duplicate_label_refusal_survives_python_optimize(tmp_path):
         "except SheetPopulationError:\n"
         "    print('RAISED')\n"
     ) % (os.path.join(root, "tools"), ctl, bad, good, tmp_path / "o.png")
-    res = subprocess.run([_sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    res = subprocess.run([_sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "RAISED" in res.stdout, res.stderr
 
 

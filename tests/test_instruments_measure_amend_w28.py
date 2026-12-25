@@ -107,7 +107,7 @@ def _run(tool, argv, cwd=None, env=None):
     return subprocess.run(
         [sys.executable, os.path.join(TOOLS, tool + ".py")] + list(argv),
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=str(cwd or TOOLS), env=dict(os.environ, PYTHONPATH=path, **(env or {})))
+        cwd=str(cwd or TOOLS), env=dict(os.environ, PYTHONPATH=path, **(env or {})), timeout=120)
 
 
 def _halt(proc, prefix):
@@ -399,7 +399,7 @@ def test_the_extractor_prints_a_lowercase_progress_line_per_frame(tmp_path):
     proc = subprocess.run(
         [sys.executable, str(stub), f"--clip={src}", f"--out={tmp_path / 'frames'}"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=str(tmp_path), env=dict(os.environ, PYTHONPATH=TOOLS))
+        cwd=str(tmp_path), env=dict(os.environ, PYTHONPATH=TOOLS), timeout=120)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     rows = [l for l in proc.stderr.splitlines()
             if l.startswith("extract_clip_frames write ")]
@@ -480,7 +480,7 @@ def _stage_render_probe(tmp_path, filename, errno_=28, message="No space left on
     return subprocess.run(
         [sys.executable, str(probe), "--spec=whatever.json", f"--out={tmp_path / 'run'}"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=str(tmp_path), env=dict(os.environ, PYTHONPATH=TOOLS))
+        cwd=str(tmp_path), env=dict(os.environ, PYTHONPATH=TOOLS), timeout=120)
 
 
 def test_an_out_of_space_write_is_a_write_refusal_and_not_a_mistyped_spec(tmp_path):
@@ -623,7 +623,7 @@ def test_a_clip_that_decodes_to_nothing_names_the_directory_it_left_behind(tmp_p
     proc = subprocess.run(
         [sys.executable, str(stub), f"--clip={src}", f"--out={out}"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        cwd=str(tmp_path), env=dict(os.environ, PYTHONPATH=TOOLS))
+        cwd=str(tmp_path), env=dict(os.environ, PYTHONPATH=TOOLS), timeout=120)
     assert proc.returncode == 2, (proc.returncode, proc.stdout, proc.stderr)
     ev = _halt(proc, "EXTRACT_CLIP_FRAMES")["evidence"]
     assert ev["clause"] == "clip_decoded_to_zero_frames", ev

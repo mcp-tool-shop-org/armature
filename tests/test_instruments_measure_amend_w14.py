@@ -909,7 +909,7 @@ print(json.dumps(sorted(fired)))
 """
     env = dict(os.environ, PYTHONOPTIMIZE="1", ARMATURE_REPO=REPO)
     proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
-                          env=env)
+                          env=env, timeout=120)
     assert proc.returncode == 0, proc.stderr
     assert json.loads(proc.stdout.strip().splitlines()[-1]) == [
         "resample_frames_bound", "smoothness_summary", "stage_render_unknown_flag"]

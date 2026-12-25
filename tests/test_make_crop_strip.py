@@ -146,7 +146,7 @@ def test_the_crop_strip_refusal_survives_python_optimize(tmp_path):
         "except C.CropStripError:\n"
         "    print('RAISED')\n"
     ) % (os.path.join(root, "tools"), frames, tmp_path / "strip.png")
-    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "RAISED" in res.stdout, res.stderr
 
 
@@ -319,6 +319,6 @@ def test_the_crop_strip_refusals_survive_python_optimize(tmp_path):
     ) % (os.path.join(root, "tools"),
          frames.replace("\\", "/"), str(tmp_path / "s1.png").replace("\\", "/"),
          frames.replace("\\", "/"), str(tmp_path / "s2.png").replace("\\", "/"))
-    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     for tag in ("BOX_RAISED", "SCALE_RAISED", "PARSE_RAISED"):
         assert tag in res.stdout, res.stdout + res.stderr

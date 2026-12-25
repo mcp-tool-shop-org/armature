@@ -210,7 +210,7 @@ def test_the_arm_pairing_gate_survives_python_optimize(tmp_path):
         "except ML.PairingGate:\n"
         "    print('RAISED')\n"
     ) % (os.path.join(root, "tools"), run, joints, frames)
-    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "RAISED" in res.stdout, res.stderr
 
 
@@ -404,6 +404,6 @@ def test_the_segmentation_and_hemisphere_clauses_survive_python_optimize(tmp_pat
         "except MA.MeasureError:\n"
         "    print('HEMI_RAISED')\n"
     ) % (os.path.join(root, "tools"), run, joints, frames)
-    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "SEG_RAISED" in res.stdout, res.stderr
     assert "HEMI_RAISED" in res.stdout, res.stderr

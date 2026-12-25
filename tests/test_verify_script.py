@@ -107,6 +107,7 @@ def _run_legs(tmp_path, legs):
         capture_output=True,
         text=True,
         encoding=_pwsh_capture_encoding(),
+        timeout=120,
     )
     recorded = {}
     for line in (proc.stdout or "").splitlines():
@@ -140,6 +141,7 @@ def test_captured_leg_banner_keeps_box_drawing_glyphs(tmp_path):
         capture_output=True,
         text=True,
         encoding=_pwsh_capture_encoding(),
+        timeout=120,
     )
     out = got.stdout or ""
     assert "\ufffd" not in out, f"replacement glyphs in capture:\n{out!r}"
@@ -680,6 +682,7 @@ def _run_verify(root, *args, path=None):
         encoding=_pwsh_capture_encoding(),
         env=env,
         cwd=str(root),
+        timeout=120,
     )
 
 
@@ -1028,6 +1031,7 @@ def _pwsh_json(script):
     got = subprocess.run(
         [PWSH, "-NoProfile", "-NonInteractive", "-Command", script],
         capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+        timeout=120,
     )
     assert got.returncode == 0, f"pwsh exited {got.returncode}\n{got.stdout}\n{got.stderr}"
     return json.loads(got.stdout)
@@ -1331,6 +1335,7 @@ def test_the_interpreter_line_reports_a_version_it_can_read(tmp_path):
         made = subprocess.run(
             [sys.executable, "-m", "venv", "--without-pip", str(root / ".venv")],
             capture_output=True, text=True,
+            timeout=120,
         )
         assert made.returncode == 0, made.stdout + made.stderr
     else:
@@ -1438,7 +1443,7 @@ def test_the_constructs_the_directive_guards_are_absent_from_windows_powershell(
         "Write-Output ('PREF|' + [bool]$v)"
     )
     got = subprocess.run([WINDOWS_POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", probe],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, timeout=120)
     fields = dict(line.split("|", 1) for line in got.stdout.splitlines() if "|" in line)
     if fields.get("MAJOR", "") not in ("5", "4", "3"):
         pytest.skip(f"`powershell` here is major {fields.get('MAJOR')!r}, not Windows PowerShell")
@@ -1533,7 +1538,7 @@ def _run_dist_clear(tmp_path):
     path = tmp_path / "clear_harness.ps1"
     path.write_text(script, encoding="utf-8")
     proc = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-File", str(path)],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, timeout=120)
     code = None
     for line in proc.stdout.splitlines():
         if line.startswith("CODE|"):
@@ -1679,7 +1684,7 @@ def test_the_pin_report_resolves_the_specifiers_and_names_the_cv2_provider(tmp_p
     path.write_text(script, encoding="utf-8")
     got = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-File", str(path)],
                          capture_output=True, text=True,
-                         encoding=_pwsh_capture_encoding())
+                         encoding=_pwsh_capture_encoding(), timeout=120)
     out = got.stdout or ""
     assert "pinned dependencies" in out, f"{out}\n{got.stderr}"
     rows = [ln.strip() for ln in out.splitlines() if "->" in ln or "provided by" in ln]
@@ -1865,6 +1870,7 @@ def test_summary_pin_and_font_reports_fall_back_to_unreadable_on_empty_or_nonzer
     proc_empty = subprocess.run(
         [PWSH, "-NoProfile", "-NonInteractive", "-File", str(pin_path)],
         capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+        timeout=120,
     )
     assert proc_empty.returncode == 0, proc_empty.stderr
     assert json.loads(proc_empty.stdout.splitlines()[-1]) == ["(unreadable)"], proc_empty.stdout
@@ -1886,6 +1892,7 @@ def test_summary_pin_and_font_reports_fall_back_to_unreadable_on_empty_or_nonzer
             got = subprocess.run(
                 [PWSH, "-NoProfile", "-NonInteractive", "-File", str(p)],
                 capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+                timeout=120,
             )
             assert got.returncode == 0, got.stderr
             assert json.loads(got.stdout.splitlines()[-1]) == ["(unreadable)"], (label, got.stdout)
@@ -1917,6 +1924,7 @@ def test_clean_room_modules_json_is_captured_and_validated(tmp_path):
     proc = subprocess.run(
         [PWSH, "-NoProfile", "-NonInteractive", "-Command", script],
         capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+        timeout=120,
     )
     assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
     assert "produced empty output" in proc.stdout, proc.stdout
@@ -2015,6 +2023,7 @@ def test_invoke_leg_and_receipt_preserve_per_leg_failure_detail(tmp_path):
     proc = subprocess.run(
         [PWSH, "-NoProfile", "-NonInteractive", "-File", str(h_path)],
         capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+        timeout=120,
     )
     assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
     rows = {r["Leg"]: r for r in json.loads(proc.stdout.splitlines()[-1])}
@@ -2044,6 +2053,7 @@ def test_invoke_leg_and_receipt_preserve_per_leg_failure_detail(tmp_path):
     proc_prev = subprocess.run(
         [PWSH, "-NoProfile", "-NonInteractive", "-Command", preview_script],
         capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+        timeout=120,
     )
     assert proc_prev.returncode == 0, proc_prev.stderr
     prev_out = json.loads(proc_prev.stdout.splitlines()[-1])["failure"]
@@ -2092,6 +2102,7 @@ def test_verify_console_wraps_detail_formats_tenths_and_keeps_receipt_full(tmp_p
          "$names = @($h.parameters.parameter | ForEach-Object { $_.name }); "
          "Write-Output ($h.Name + '|' + ($names -join ','))"],
         capture_output=True, text=True, encoding=_pwsh_capture_encoding(),
+        timeout=120,
     )
     assert help_got.returncode == 0, help_got.stdout + help_got.stderr
     assert "verify.ps1" in help_got.stdout, help_got.stdout
@@ -2107,6 +2118,7 @@ def _scratch_pytest_verify_root(tmp_path):
         made = subprocess.run(
             [sys.executable, "-m", "venv", "--without-pip", str(root / ".venv")],
             capture_output=True, text=True,
+            timeout=120,
         )
         assert made.returncode == 0, made.stdout + made.stderr
         site_pkgs = next((root / ".venv").rglob("site-packages"))

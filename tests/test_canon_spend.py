@@ -154,7 +154,7 @@ def test_a_canon_refusal_exits_2_with_exactly_one_CANON_GATE_HALT_line(tmp_path)
          "spend", "--subject", "PROBE",
          "--prompt", "a wire figure in an empty studio, even lighting",
          "--out", str(tmp_path / "cli-spend-sub")],
-        capture_output=True, text=True, env=env, cwd=repo)
+        capture_output=True, text=True, env=env, cwd=repo, timeout=120)
     assert proc.returncode == 2, proc.stdout + proc.stderr
     halts = [ln for ln in proc.stdout.splitlines() if ln.startswith("CANON_GATE_HALT ")]
     assert len(halts) == 1, proc.stdout

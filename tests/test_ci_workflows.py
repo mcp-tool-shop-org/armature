@@ -4749,6 +4749,7 @@ def _drive_prerelease(event_name, value):
         [BASH, "-s"],
         input=PRERELEASE_SCRIPT.replace("\r\n", "\n").encode("utf-8"),
         cwd=REPO, capture_output=True, env=env,
+        timeout=120,
     )
     return subprocess.CompletedProcess(
         proc.args, proc.returncode,
@@ -4953,7 +4954,7 @@ def test_both_clean_room_callers_run_the_one_probe_file():
 def _run_gate(dist_dir):
     return subprocess.run(
         [sys.executable, CLASSIFIER_GATE, str(dist_dir)],
-        capture_output=True, text=True, cwd=REPO)
+        capture_output=True, text=True, cwd=REPO, timeout=120)
 
 
 def _halt_record(stdout):
@@ -5050,7 +5051,7 @@ def test_a_classifier_gate_crash_exits_1_and_a_refusal_exits_2(tmp_path):
          "m=runpy.run_path(r'%s');"
          "m['run_gate_main'](lambda a: (_ for _ in ()).throw(ValueError('boom')), sys.argv)"
          % (str(dist).replace("\\", "/"), CLASSIFIER_GATE)],
-        capture_output=True, text=True, cwd=REPO)
+        capture_output=True, text=True, cwd=REPO, timeout=120)
     assert crash.returncode == 1, crash.stdout + crash.stderr
     record = _halt_record(crash.stdout)
     assert record["error"] == "ValueError" and record["evidence"] is None, record
@@ -5184,7 +5185,7 @@ def _run_probe(env_extra=None):
     env.pop("PYTHONOPTIMIZE", None)
     env.update(env_extra or {})
     return subprocess.run([sys.executable, LAZY_IMPORT_PROBE],
-                          capture_output=True, text=True, cwd=REPO, env=env)
+                          capture_output=True, text=True, cwd=REPO, env=env, timeout=120)
 
 
 def _probe_halt_record(stdout):
@@ -5240,7 +5241,7 @@ def test_a_probe_crash_exits_1_and_is_told_apart_from_its_refusal():
          " refusal_class=m['LazyImportProbeFailure'])"
          % (CLEAN_ROOM_DIR.replace("\\", "/"),
             LAZY_IMPORT_PROBE.replace("\\", "/"))],
-        capture_output=True, text=True, cwd=REPO, env=env)
+        capture_output=True, text=True, cwd=REPO, env=env, timeout=120)
     assert crash.returncode == 1, crash.stdout + crash.stderr
     record = _probe_halt_record(crash.stdout)
     assert record["error"] == "ValueError" and record["evidence"] is None, record
@@ -5294,7 +5295,7 @@ def test_the_halt_contract_module_imports_with_no_third_party_package_present():
          "import classifier_gate\n"
          "print('imported', classifier_gate.run_gate_main.__name__)\n"
          % CLEAN_ROOM_DIR.replace("\\", "/")],
-        capture_output=True, text=True, cwd=REPO)
+        capture_output=True, text=True, cwd=REPO, timeout=120)
     assert probe.returncode == 0, (
         "classifier_gate.py cannot be imported without trove-classifiers, so the probe "
         f"beside it cannot adopt its handler in the clean room:\n{probe.stderr}")

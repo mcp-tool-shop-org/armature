@@ -129,5 +129,5 @@ def test_the_out_andon_survives_python_optimize(tmp_path):
         "except MRC.ReviewClipError:\n"
         "    print('OUT_RAISED')\n"
     ) % (os.path.join(root, "tools"), frames.replace("\\", "/"), frames.replace("\\", "/"))
-    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "OUT_RAISED" in res.stdout, res.stdout + res.stderr

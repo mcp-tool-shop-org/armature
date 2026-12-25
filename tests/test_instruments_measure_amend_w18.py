@@ -316,7 +316,7 @@ def test_an_absent_or_empty_resample_name_still_falls_back_to_the_derived_stem(t
 
 def _run_tool(tool, argv, tmp_path):
     return subprocess.run([sys.executable, os.path.join(TOOLS, tool)] + argv,
-                          capture_output=True, text=True, cwd=str(tmp_path))
+                          capture_output=True, text=True, cwd=str(tmp_path), timeout=120)
 
 
 def test_the_resample_halt_record_names_the_class_the_clause_and_the_operand(tmp_path):
@@ -411,7 +411,7 @@ print(json.dumps(fired))
     env = dict(os.environ, PYTHONOPTIMIZE="1", ARMATURE_REPO=REPO)
     proc = subprocess.run(
         [sys.executable, "-c", script, frames, motion, str(tmp_path / "opt")],
-        capture_output=True, text=True, env=env)
+        capture_output=True, text=True, env=env, timeout=120)
     assert proc.returncode == 0, proc.stderr
     assert json.loads(proc.stdout.strip().splitlines()[-1]) == [
         ["pack_rate", "pack_rate_not_positive", False],

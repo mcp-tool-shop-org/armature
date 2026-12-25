@@ -256,6 +256,7 @@ def _run_tool_subprocess(tool, argv, cwd, env=None):
         [sys.executable, os.path.join(TOOLS, tool), *argv],
         capture_output=True, text=True, cwd=str(cwd),
         encoding="utf-8", env=child_env,
+        timeout=120,
     )
 
 

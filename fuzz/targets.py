@@ -21,16 +21,20 @@ if _TOOLS_DIR not in sys.path:
 
 import numpy as np
 from armature_core import (
+    arachnid_mocap,
     canon,
     channels,
     cli,
     framing,
     glb,
+    glb_clip_scanner,
+    multimorph_mocap,
     openpose,
     pngio,
     resample,
     route_gates,
     shotspec,
+    so3_flow_and_inertializer,
 )
 from armature_core.errors import ArmatureError
 
@@ -116,7 +120,10 @@ def fuzz_png(raw: bytes, tmpdir: str) -> None:
         try:
             pngio.write_png(out_path, arr, bit_depth=8)
             loaded, _ = pngio.read_png(out_path)
-            assert loaded.shape == arr.shape
+            if loaded.shape != arr.shape:
+                raise RuntimeError(
+                    f"PNG round-trip shape mismatch: wrote {arr.shape}, loaded {loaded.shape}"
+                )
         except ArmatureError:
             pass
 
@@ -264,6 +271,43 @@ def fuzz_cli(text: str) -> None:
         pass
 
 
+def fuzz_glb_clip_scanner(raw: bytes, tmpdir: str) -> None:
+    """Fuzz glb_clip_scanner context preparation and intersection scan on arbitrary GLB bytes."""
+    path = os.path.join(tmpdir, "fuzz_scan.glb")
+    with open(path, "wb") as fh:
+        fh.write(raw)
+    try:
+        ctx = glb_clip_scanner.prepare_glb_scanner_context(path)
+        g = ctx.get("gltf")
+        if g is not None and getattr(g, "animations", None):
+            glb_clip_scanner.scan_clip_intersections(ctx, 0, frame_stride=1)
+    except (
+        ArmatureError,
+        AttributeError,
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError,
+        struct.error,
+        OSError,
+    ):
+        pass
+
+
+def fuzz_pmbank(raw: bytes) -> None:
+    """Fuzz binary .pmbank decoders (arachnid, multi-morphology, sprint86, modular v2)."""
+    for fn in (
+        arachnid_mocap.unpack_arachnid_pmbank,
+        multimorph_mocap.inspect_multimorph_pmbank,
+        so3_flow_and_inertializer.unpack_sprint86_pmbank,
+        so3_flow_and_inertializer.unpack_modular_pmbank_v2,
+    ):
+        try:
+            fn(raw)
+        except (ArmatureError, ValueError):
+            pass
+
+
 def build_valid_glb(js_obj: object, bin_bytes: bytes = b"") -> bytes:
     """Helper to construct a syntactically framed GLB container for corpus tests."""
     jbytes = json.dumps(js_obj).encode("utf-8")
@@ -293,7 +337,7 @@ def build_valid_png(width: int, height: int, bit_depth: int, color_type: int, pa
 
 def dispatch_fuzz_input(fdp, tmpdir: str) -> None:
     """Route a FuzzedDataProvider / ByteConsumer into all pure-CPU fuzz targets."""
-    selector = fdp.ConsumeIntInRange(0, 7)
+    selector = fdp.ConsumeIntInRange(0, 9)
     if selector == 0:
         fuzz_glb(fdp.ConsumeBytes(512), tmpdir)
     elif selector == 1:
@@ -312,5 +356,9 @@ def dispatch_fuzz_input(fdp, tmpdir: str) -> None:
         fuzz_framing_and_resample(fdp)
     elif selector == 6:
         fuzz_openpose_and_channels(fdp)
-    else:
+    elif selector == 7:
         fuzz_cli(fdp.ConsumeUnicodeNoSurrogates(256))
+    elif selector == 8:
+        fuzz_glb_clip_scanner(fdp.ConsumeBytes(512), tmpdir)
+    else:
+        fuzz_pmbank(fdp.ConsumeBytes(2048))

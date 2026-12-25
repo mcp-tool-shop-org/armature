@@ -78,7 +78,7 @@ def _gsg_halt(tmp_path, extra):
     proc = subprocess.run(
         [sys.executable, os.path.join(TOOLS, "gate_saved_graph.py"),
          *base, *extra],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO, timeout=120)
     lines = [ln for ln in proc.stdout.splitlines()
              if ln.startswith("SAVED_ADMISSION_HALT ")]
     assert lines, proc.stdout + proc.stderr

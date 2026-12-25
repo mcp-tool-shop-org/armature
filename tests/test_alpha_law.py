@@ -385,7 +385,7 @@ def test_the_law_survives_python_optimize(tmp_path):
         "except FR.FitReferenceError:\n"
         "    print('RAISED')\n"
     ) % (os.path.join(root, "tools"), src, tmp_path / "o2")
-    out = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True)
+    out = subprocess.run([sys.executable, "-O", "-c", code], capture_output=True, text=True, timeout=120)
     assert "RAISED" in out.stdout, out.stderr
 
 

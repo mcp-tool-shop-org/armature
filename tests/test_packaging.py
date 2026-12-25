@@ -34,7 +34,7 @@ import pytest
 import requests.utils
 
 import _census_nodes as CN
-from conftest import GIT, REPO
+from conftest import GIT, REPO, TOOLS
 from conftest import requires_git as _requires_git  # noqa: F401  (puts tools/ on sys.path)
 
 CORE = os.path.join(REPO, "tools", "armature_core")
@@ -689,16 +689,30 @@ def test_a_stub_using_module_does_not_change_what_the_next_one_can_import(first,
     tests_dir = os.path.dirname(os.path.abspath(__file__))
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
-        p for p in (env.get("PYTHONPATH", ""), CORE, REPO) if p)
-    proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-         "--basetemp", str(tmp_path / "bt"),
-         os.path.join(tests_dir, first), os.path.join(tests_dir, second)],
-        cwd=REPO, env=env, capture_output=True, text=True)
-    assert proc.returncode == 0, (
-        f"{first} before {second} is not the same suite as {second} alone; a fixture in "
-        f"{first} left a module in sys.modules that {second} then read as importable:\n"
-        + proc.stdout[-3000:] + proc.stderr[-2000:])
+        p for p in (TOOLS, REPO, env.get("PYTHONPATH", "")) if p)
+    cmd_pair = [
+        sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+        "--basetemp", str(tmp_path / "bt"),
+        os.path.join(tests_dir, first), os.path.join(tests_dir, second),
+    ]
+    proc = subprocess.run(cmd_pair, cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0:
+        solo = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+             "--basetemp", str(tmp_path / "bt_solo"),
+             os.path.join(tests_dir, second)],
+            cwd=REPO, env=env, capture_output=True, text=True, timeout=120,
+        )
+        if solo.returncode != 0:
+            raise AssertionError(
+                f"{second} failed standalone (exit {solo.returncode}), not due to a sys.modules "
+                f"stub leak from {first}:\n" + solo.stdout[-3000:] + solo.stderr[-2000:]
+            )
+        raise AssertionError(
+            f"{first} before {second} is not the same suite as {second} alone; a fixture in "
+            f"{first} left a module in sys.modules that {second} then read as importable:\n"
+            + proc.stdout[-3000:] + proc.stderr[-2000:]
+        )
 
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -946,7 +960,7 @@ def test_every_stub_installing_fixture_restores_what_it_imported(filename, func,
     env["PYTHONPATH"] = os.pathsep.join(
         p for p in (env.get("PYTHONPATH", ""), CORE, REPO) if p)
     proc = subprocess.run([sys.executable, str(path)], cwd=REPO, env=env,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, (
         f"{filename}:{func} could not be driven:\n{proc.stdout}\n{proc.stderr}")
     line = [l for l in proc.stdout.splitlines() if l.startswith("LEAKED ")]
@@ -986,7 +1000,7 @@ def test_the_behavioural_check_can_see_a_teardown_that_does_nothing(tmp_path):
     path = tmp_path / "drive.py"
     path.write_text(script, encoding="utf-8")
     proc = subprocess.run([sys.executable, str(path)], cwd=str(tmp_path),
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, proc.stderr
     leaked = json.loads(
         [l for l in proc.stdout.splitlines() if l.startswith("LEAKED ")][-1][len("LEAKED "):])
@@ -1192,7 +1206,7 @@ def test_a_gate_refusal_exits_2_with_its_sentinel_and_a_crash_exits_1(tmp_path):
     refusal = subprocess.run(
         [sys.executable, os.path.join(REPO, "tools", "build_payload.py"),
          "--experiment=E03", "--arm=B2", f"--out={tmp_path / 'fresh' / 'B2.json'}"],
-        capture_output=True, text=True, env=env, cwd=REPO)
+        capture_output=True, text=True, env=env, cwd=REPO, timeout=120)
     assert refusal.returncode == 2, refusal.stdout + refusal.stderr
     assert "BUILD_PAYLOAD_HALT" in refusal.stdout
     assert "GateCanon" in refusal.stdout
@@ -1212,7 +1226,7 @@ def test_a_gate_refusal_exits_2_with_its_sentinel_and_a_crash_exits_1(tmp_path):
     dump_refusal = subprocess.run(
         [sys.executable, os.path.join(REPO, "tools", "fetch_run.py"),
          f"--dump={tmp_path / 'nothing.json'}", "--run=r", f"--root={tmp_path / 'runs'}"],
-        capture_output=True, text=True, env=env, cwd=REPO)
+        capture_output=True, text=True, env=env, cwd=REPO, timeout=120)
     assert dump_refusal.returncode == 2, dump_refusal.stdout + dump_refusal.stderr
     assert "FETCH_RUN_HALT" in dump_refusal.stdout
     assert "dump_missing" in dump_refusal.stdout
@@ -1233,7 +1247,7 @@ def test_a_gate_refusal_exits_2_with_its_sentinel_and_a_crash_exits_1(tmp_path):
     crash = subprocess.run(
         [sys.executable, os.path.join(REPO, "tools", "fetch_run.py"),
          f"--dump={dump}", "--run=r", f"--root={root_file}"],
-        capture_output=True, text=True, env=env, cwd=REPO)
+        capture_output=True, text=True, env=env, cwd=REPO, timeout=120)
     assert crash.returncode == 1, crash.stdout + crash.stderr
     assert "FETCH_RUN_HALT" in crash.stdout
     assert '"evidence": null' in crash.stdout
@@ -1536,7 +1550,7 @@ def test_a_fully_successful_run_exits_0_with_its_success_line(filename, tmp_path
     proc = subprocess.run(
         [sys.executable, os.path.join(REPO, "tools", argv[0])] + argv[1:],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        env=env, cwd=REPO)
+        env=env, cwd=REPO, timeout=120)
     prefix = _exit_convention(os.path.join(REPO, "tools", filename))[1]
     assert re.search(r"^" + re.escape(prefix) + r"_OK\s", proc.stdout, re.M), (
         f"the run printed no `{prefix}_OK` line:\n{proc.stdout[-2000:]}\n{proc.stderr[-2000:]}")
@@ -1906,6 +1920,7 @@ def _build_sdist(tmp_path):
     proc = subprocess.run(
         [sys.executable, "-m", "build", "--sdist", "--outdir", str(out), REPO],
         capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO,
+        timeout=120,
     )
     assert proc.returncode == 0, (
         f"`python -m build --sdist` is installed and exited {proc.returncode}; that is a "
