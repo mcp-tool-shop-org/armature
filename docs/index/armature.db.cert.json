@@ -1,14 +1,14 @@
 {
   "corpus": {
     "files": 94,
-    "id": "3b03a9848d5b01efbb9077a1638c3a8e7dac33c61c5303dd28ddee111fc44fe6",
+    "id": "4334d8699adde63fe5ca3ffbdd519bc2eb5106b9bb7dc0b19613134fb56399ad",
     "manifest": {
       "README.md": "d2c4a56d401f2e6f5eec2cac0aa7f193921e613c507f266e729351d0a8671495",
       "docs/ROADMAP.md": "829f807e2c1d02c3204e46f2a849f743da997c8d4021afedc01afa3fe9ebe517",
       "docs/audit-first-arc.md": "f9ca16180fcb909fb0806ff67d6ed6e8da8c545579cb7e8d53f128b14fe2177e",
       "docs/closed-form-two-handed-grasp.md": "8abdd70ca4bb390574f8cba12b67219992b0255483c7db9b62f9e60cfe5c0006",
       "docs/comfy-consult-brief-01.md": "e070bf1bc4342b0c8e50fca0127f3d31c36ba2ecb1dda4656d1ae1e84e575b16",
-      "docs/engineering-rules.md": "13fd164c478750ac6def8c01d2bf93185ef9bdad592fb7dc69bc18011b696626",
+      "docs/engineering-rules.md": "963dc1296f01130bfca15a19143bd54ff13359f53962a8c9a05445d4367ada88",
       "docs/experiments/E01-control-sequence-exporter.md": "8200c491d0f11c1e64253ae2f40c5291ec47915b285cbdee556464e77487a109",
       "docs/experiments/E01-report.md": "bf3bde6f56d56dd8d80deaa4dd0c616fa249555746a78269a4bb1f627503fc4d",
       "docs/experiments/E01-ruling.md": "cfe9713180fa3be8c66e96fd11f02c1e3910ad7d1677bef01048fc898a38fc17",
@@ -100,9 +100,9 @@
     }
   },
   "db": {
-    "bytes": 2809856,
+    "bytes": 2805760,
     "path": "armature.db",
-    "sha256": "62f74dd9bcc0626b50300d846124a3db3c54574322a5c6aae9cdce4b6f60d471"
+    "sha256": "95293880a1fcb9a94d7191127e27a25b7efebf857f958fb1458ba320ef0f19f6"
   },
   "repo": "armature",
   "schema": "record-index-certificate/1",
@@ -113,7 +113,7 @@
     "==============================================================================",
     "",
     "[leg 1] determinism - two builds from an unchanged record",
-    "  BYTE-IDENTICAL   2809856 bytes, both builds",
+    "  BYTE-IDENTICAL   2805760 bytes, both builds",
     "",
     "[corpus] ruling documents discovered by the sorted glob",
     "  E01-ruling.md                                  arc E01                2 rows",
@@ -159,14 +159,14 @@
     "",
     "[leg 3] pointers - every row's file exists and its locator is findable",
     "  rulings         47 rows   dangling 0",
-    "  laws            23 rows   dangling 0",
+    "  laws            20 rows   dangling 0",
     "  experiments     14 rows   dangling 0",
     "  handoffs         0 rows   dangling 0",
     "  artifacts      438 rows   dangling 0",
     "  phenomena        0 rows   dangling 0",
     "  decisions        0 rows   dangling 0",
-    "  fts           1387 rows   dangling 0",
-    "  total checked 522, dangling 0",
+    "  fts           1384 rows   dangling 0",
+    "  total checked 519, dangling 0",
     "",
     "[leg 4] the seeded question set - target within the top 3",
     "  is the character arm admissible    rank 1   docs/experiments/E01-ruling.md · Ruling 1",
@@ -206,7 +206,7 @@
     ""
   ],
   "verb": "build_and_certify",
-  "verified_utc": "2026-12-25T10:00:55Z",
+  "verified_utc": "2026-12-25T10:01:27Z",
   "verify_exit_code": 0,
   "written_by": "record_index.certificate"
 }
