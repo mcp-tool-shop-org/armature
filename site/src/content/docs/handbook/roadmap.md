@@ -58,7 +58,7 @@ rig (E07) → **the first authored performance of a real character (E08)**.
 
 **Fourteen experiments have closed** (E01–E14, with E05 withdrawn un-run on a falsified premise),
 and the toolkit has progressed from **v0.1.0** (2026-08-13, the first marked state of the record,
-cut at twelve closed experiments before E13 and E14 closed later the same day) through **v0.6.0**.
+cut at twelve closed experiments before E13 and E14 closed later the same day) through **v0.11.0**.
 The phase letters below map loosely onto what actually
 ran: foundation, the exporter and first contact (A–C) held; control (D) became the control
 arc and the **driven route**, proven at shot level and parked for AI-animation buildout;
@@ -127,7 +127,7 @@ Named in advance so they can be caught **by name**. Any session may call one; th
 
 The founding day-one questions (initial exporter control channels, first probe route, shot-as-unit,
 and reference stack vs adapter) were answered across E01–E14. What remains open in `README.md` at
-v0.8.0 is concrete and evidence-gated:
+v0.11.0 is concrete and evidence-gated:
 
 - **`filled` (the second bar of done)** — an accepted armature-produced shot used in a real film,
   cutscene, or game project.
@@ -172,7 +172,18 @@ coverage ratchet (`83.01%` measured across `tools/`), and automated front-door v
 **v0.8.0 (2026-12-20)** extends both across exotic subtypes (`arachnid`, `serpentine`, `multi_arm`,
 `tentacled`), `30`-phalange / face / morph inspection, `socket_asset` ships and wearables,
 `bin_sha256_mismatch` + `0x20` JSON padding guards, and four exotic/ship C1 presets
-(`8,615 passed / 132 skipped` in Python `3.13` Linux CI, `83.23%` line coverage; `1,117 passed / 8 skipped` under `-O`). *(This section read
+(`8,615 passed / 132 skipped` in Python `3.13` Linux CI, `83.23%` line coverage; `1,117 passed / 8 skipped` under `-O`);
+**v0.9.0 (2026-12-22)** adds `rig_audit`, `pose_check`, closed-form five-finger cylindrical weapon grasp
+(`grasp`, `grasp_gltf`, `Gate GRASP`), C2 `SO(3)` flow / `1,584 B` `.pmbank` procedural math, and hybrid
+UE5 / `SOMA77` video-lift retargeting; **v0.10.0 (2026-12-23)** adds humanoid 3-rocker reverse-foot IK and
+vestibulo-ocular head stabilization (`foot_head_stabilizer`), `Gate MOCAP_QUALITY` + multi-cycle ensemble
+distillation (`mocap_quality_gate`), pure-stdlib Split-Expert local `Wan 2.2 A14B` workflow building
+(`wan22_local_driver`), 8-leg arachnid mocap + `ARACHNID_PMBANK_v1` (`1,052 B`, `arachnid_mocap`), and the
+localhost MP4 Review Desk (`review_desk`); and **v0.11.0 (2026-12-23)** adds multi-morphology quadruped
+(`1,280 B`), serpentine (`1,184 B`), and winged-biped (`1,408 B`) `.pmbank` codecs, silhouette video
+kinematics tracking, geodesic dual-contouring rig compilers (`FACET-DOGFOOD-04..07`), and 60 Hz Hard-IK
+multi-clip synthesizers + deformed-mesh LBS auditing (`multimorph_mocap`, `Gate MULTIMORPH_MOCAP`), expanding
+the installed CLI to **16 subcommands** over **55 `SURFACE` modules** (**8,800+ tests**). *(This section read
 "nothing ships to a package registry" until v0.2.1; re-measured against the registries and release
 list.)* The details, including a
 load-bearing constraint about which workflow filename the release path authenticates, are in

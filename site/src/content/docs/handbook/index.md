@@ -48,10 +48,10 @@ in-repo spend, upload, and routing tools sit on the cloud boundary (`tools/build
 for dry-run / ceiling-gated submission, `tools/build_uploads_payload.py` for content-addressed or
 `curl.exe` asset uploads under `Gate UPLOAD`, and `tools/build_routes_payload.py` for the
 `specs/routes.json` route catalog and dispatcher under `Gate ROUTES` — no live credits in the
-suite). The installed CLI exposes 11 subcommands (`check`, `modules`, `where`, `gates`, `canon`,
+suite). At v0.6.0, the installed CLI exposed 11 subcommands (`check`, `modules`, `where`, `gates`, `canon`,
 `verify`, `spec` (`check`, `schema`), `donor check`, `weights` (`check`, `list`), `shot measure`,
-and `routes` (`check-weight`, `profiles`, `rulings`, `attribution`) — documented on
-[CLI & workflow](./cli-and-workflow/)). Post-v0.5.0 additions landed `shotdiag` / `tools/measure_shot.py` /
+and `routes` (`check-weight`, `profiles`, `rulings`, `attribution`)) — expanded to 16 subcommands by v0.11.0 and documented on
+[CLI & workflow](./cli-and-workflow/). Post-v0.5.0 additions landed `shotdiag` / `tools/measure_shot.py` /
 `measure_weights` (Tier A camera diagnostics and `Gate MEASURE_WEIGHT`-gated DINOv2 masked identity
 measurement), structured `CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), and
 licence-gate hardening, growing the live suite to **8,602 passing tests** (up from 8,051 passed / 59
@@ -183,7 +183,7 @@ subject, which is a different and answerable question.
 armature is downstream of [facet](https://github.com/mcp-tool-shop-org/facet), a sibling repo
 that turns a styled 2D concept into a textured 3D asset. **facet cuts and paints the figure;
 armature stages and performs it.** In `v0.7.0–v0.8.0`, `armature_core.external_rig` and
-`armature_core.creature_arc` consume `facet v0.11.0` multi-limb, hero face/hand, ship, and
+`armature_core.creature_arc` consume `facet v0.12.3` multi-limb, hero face/hand, ship, and
 wearable GLBs directly without touching their `BIN` bytes. armature never writes
 into facet's tree — and the two repos share one record engine
 ([record-index](https://github.com/mcp-tool-shop-org/record-index)), so each side's evidence

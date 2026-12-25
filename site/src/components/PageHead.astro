@@ -61,8 +61,15 @@ const ogImageAlt = 'armature — Image-to-video, with a GLB instead of an image.
       });
     });
 
+    const hasClipboard = Boolean(
+      navigator.clipboard && typeof navigator.clipboard.writeText === 'function',
+    );
+    if (hasClipboard) {
+      document.documentElement.classList.add('has-copy-btn');
+    }
+
     const enhancePreviewCopy = () => {
-      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') return;
+      if (!hasClipboard) return;
       const cards = document.querySelectorAll('main > section:first-of-type .grid > div');
       if (!cards.length) return;
       const main = document.getElementById('main');

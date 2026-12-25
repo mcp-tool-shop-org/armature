@@ -58,6 +58,9 @@ main > section:first-of-type .grid > div > p:first-child {
   display: flex;
   align-items: center;
   min-height: 1.75rem;
+}
+
+html.has-copy-btn main > section:first-of-type .grid > div > p:first-child {
   padding-right: 5rem;
 }
 
