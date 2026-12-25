@@ -163,10 +163,11 @@ def test_the_family_is_swept_all_three_sheets_make_the_azimuth_opt_in():
     import importlib
     from unittest import mock
 
+    from armature_core.errors import ArmatureError
+
     captured = {}
     for mod_name in ("make_identity_sheet", "make_thesis_sheet"):
         mod = importlib.import_module(mod_name)
-        real = argparse.ArgumentParser.parse_args
 
         def grab(self, *a, _n=mod_name, **k):
             captured[_n] = self
@@ -175,9 +176,8 @@ def test_the_family_is_swept_all_three_sheets_make_the_azimuth_opt_in():
         with mock.patch.object(argparse.ArgumentParser, "parse_args", grab):
             try:
                 mod.main([])
-            except (SystemExit, Exception):
+            except (SystemExit, ArmatureError):
                 pass
-        argparse.ArgumentParser.parse_args = real
 
     for name, parser in captured.items():
         action = next((x for x in parser._actions if x.dest == "azimuth_captions"), None)

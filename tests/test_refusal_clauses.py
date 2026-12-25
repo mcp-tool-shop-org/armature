@@ -327,7 +327,7 @@ RECORDED_POPULATION = frozenset({
     #     `build_t2v_payload.py`). Builders posted the raise deltas, not a POLICED delta;
     #     six sites is unambiguously more than one, so it is recorded here and the seam asks
     #     them to confirm. If it does not land, this assertion names it by name.
-    "ABClipError", "ResampleArgError", "SeedRegistrationError", "SpendCeiling",
+    "ABClipError", "ResampleArgError",
     "ArcDidNotSurvive",
     "MeasureWeightGate", "ShotDiagError", "ClipMeasureError",
     # v0.10.0 Sprint 88+89 canon: five new core family classes, each with >= 2 raise sites.
@@ -467,8 +467,6 @@ RECORDED_POPULATION = frozenset({
     # `pytest.raises` on either class in this suite therefore has to name which refusal it
     # is pinning, and this census is what found them.
     "G5ConventionConformance", "GateNNames",
-    "ReviewClipError", "SheetPopulationError", "ShotsetSheetError",
-    "ZoomSheetError",
     # Joined 2026-09-04 (wave 12, instruments-measure). `SheetInputError`
     # (`make_e08_sheet`) crossed from one raise site to two when the sheet's
     # `cv2.imwrite` return was checked — `cv2.imwrite` returns a BOOL on failure and

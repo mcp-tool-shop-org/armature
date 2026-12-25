@@ -1581,7 +1581,7 @@ def test_leg_three_refuses_a_dist_it_could_not_clear(tmp_path):
         code, out = _run_dist_clear(tmp_path)
     finally:
         holder.kill()
-        holder.wait()
+        holder.wait(timeout=5)
     if not stale.exists():
         pytest.skip("this filesystem removed a file held open by another process")
     assert code == "1", (

@@ -958,7 +958,7 @@ def test_every_stub_installing_fixture_restores_what_it_imported(filename, func,
     path.write_text(script, encoding="utf-8")
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
-        p for p in (env.get("PYTHONPATH", ""), CORE, REPO) if p)
+        p for p in (TOOLS, REPO, env.get("PYTHONPATH", "")) if p)
     proc = subprocess.run([sys.executable, str(path)], cwd=REPO, env=env,
                           capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, (
@@ -1545,7 +1545,7 @@ def test_a_fully_successful_run_exits_0_with_its_success_line(filename, tmp_path
     observe what `raise SystemExit(main())` does with that tuple.
     """
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(
-        [os.path.join(REPO, "tools"), TESTS_DIR, os.environ.get("PYTHONPATH", "")]))
+        p for p in (os.path.join(REPO, "tools"), TESTS_DIR, os.environ.get("PYTHONPATH", "")) if p))
     argv = SUCCESS_INVOCATIONS[filename](tmp_path)
     proc = subprocess.run(
         [sys.executable, os.path.join(REPO, "tools", argv[0])] + argv[1:],

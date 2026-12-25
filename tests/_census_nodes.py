@@ -423,9 +423,9 @@ def flag_names(src, func="parse_args"):
     for node in ast.walk(fn):
         if isinstance(node, ast.Call):
             func_node = node.func
-            if isinstance(func_node, ast.Attribute) and func_node.attr == "add_argument":
-                if node.args and isinstance(node.args[0], ast.Constant):
-                    names.append(node.args[0].value)
+            if (isinstance(func_node, ast.Attribute) and func_node.attr == "add_argument"
+                    and node.args and isinstance(node.args[0], ast.Constant)):
+                names.append(node.args[0].value)
     return names
 
 
@@ -618,7 +618,7 @@ def armature_error_names():
     try:
         if TOOLS not in sys.path:
             sys.path.insert(0, TOOLS)
-        from armature_core import errors as _errors  # noqa: PLC0415
+        from armature_core import errors as _errors
 
         stack = [_errors.ArmatureError]
         while stack:
@@ -660,7 +660,7 @@ def is_refusal_call(name, canon_calls=CANON_CALLS, other_gate_calls=()):
     a helper whose name matches none of these spellings is invisible to it. Behaviour is
     the union of this and the raise walk below.
     """
-    return (name.startswith("gate_") or name.startswith("require_")
+    return (name.startswith(("gate_", "require_"))
             or name in canon_calls or name in other_gate_calls)
 
 
@@ -947,9 +947,8 @@ def refusal_and_write_lines(src, *, error_names=None, canon_calls=CANON_CALLS,
         if not isinstance(node, ast.Call):
             continue
         called = called_name(node)
-        if is_refusal_call(called, canon_calls, other_gate_calls):
-            gates_at.setdefault(node.lineno, called)
-        elif isinstance(node.func, ast.Name) and called in refusing and called != fn.name:
+        if (is_refusal_call(called, canon_calls, other_gate_calls)
+                or (isinstance(node.func, ast.Name) and called in refusing and called != fn.name)):
             gates_at.setdefault(node.lineno, called)
         elif called in WRITE_CALLS:
             writes_at.setdefault(node.lineno, WRITE_CALLS[called])
@@ -979,9 +978,9 @@ def refusal_and_write_lines(src, *, error_names=None, canon_calls=CANON_CALLS,
 def imports_bpy(src):
     """`import bpy` / `from bpy... import` anywhere in the source — nesting included."""
     for node in ast.walk(ast.parse(src)):
-        if isinstance(node, ast.Import):
-            if any(a.name == "bpy" or a.name.startswith("bpy.") for a in node.names):
-                return True
+        if (isinstance(node, ast.Import)
+                and any(a.name == "bpy" or a.name.startswith("bpy.") for a in node.names)):
+            return True
         if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "bpy":
             return True
     return False
@@ -1011,9 +1010,9 @@ def uses_blender_scene_backend(src):
                 return True
             if any(a.name == "blender_scene" for a in node.names):
                 return True
-        if isinstance(node, ast.Import):
-            if any(a.name.endswith("blender_scene") for a in node.names):
-                return True
+        if (isinstance(node, ast.Import)
+                and any(a.name.endswith("blender_scene") for a in node.names)):
+            return True
     return False
 
 
@@ -1530,11 +1529,11 @@ def output_gated_tests(trees=None):
                 if {n.id for n in ast.walk(dec) if isinstance(n, ast.Name)} & local:
                     gated = True
             reachable = skipping | {"skip"}
-            if any(isinstance(c, ast.Call) and called_name(c) in reachable
-                   for c in ast.walk(node)):
-                if ({n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
-                        & (skipping | local)):
-                    gated = True
+            if (any(isinstance(c, ast.Call) and called_name(c) in reachable
+                    for c in ast.walk(node))
+                    and ({n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
+                         & (skipping | local))):
+                gated = True
             if gated:
                 out.add((mod, node.name, node.lineno))
     return out
