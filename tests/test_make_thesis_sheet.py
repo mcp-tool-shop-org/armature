@@ -39,6 +39,14 @@ def _run(*args):
     return out.stdout
 
 
+def _has_rgb_pixel(path: str, rgb: tuple[int, int, int]) -> bool:
+    import numpy as np
+
+    with Image.open(path) as im:
+        arr = np.asarray(im.convert("RGB"))
+    return bool(np.all(arr == np.asarray(rgb, dtype=np.uint8), axis=-1).any())
+
+
 def test_reference_is_drawn_when_the_first_row_is_not_called_control(scene):
     """THE E14 defect. The reference used to be gated on the first row's label STARTING
     WITH 'CONTROL'. E14's first row is a BASELINE, so the plate was silently never drawn —
@@ -47,9 +55,8 @@ def test_reference_is_drawn_when_the_first_row_is_not_called_control(scene):
     out = str(tmp / "sheet.png")
     _run(f"--control={ctl}", f"--arms=A:{arm}", f"--reference={ref}", f"--out={out}",
          "--frames=0,4", "--tile-height=36", "--control-label=BASELINE  not a control")
-    sheet = Image.open(out).convert("RGB")
     # the reference is magenta and appears nowhere else in the sheet
-    assert (200, 30, 200) in set(sheet.getdata()), (
+    assert _has_rgb_pixel(out, (200, 30, 200)), (
         "the reference plate was not drawn on a first row whose label is not 'CONTROL'")
 
 
@@ -58,7 +65,7 @@ def test_reference_still_drawn_for_a_control_labelled_first_row(scene):
     out = str(tmp / "sheet2.png")
     _run(f"--control={ctl}", f"--arms=A:{arm}", f"--reference={ref}", f"--out={out}",
          "--frames=0,4", "--tile-height=36", "--control-label=CONTROL  depth")
-    assert (200, 30, 200) in set(Image.open(out).convert("RGB").getdata())
+    assert _has_rgb_pixel(out, (200, 30, 200))
 
 
 def test_azimuth_captions_are_opt_in_now(scene, monkeypatch):
