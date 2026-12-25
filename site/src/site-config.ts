@@ -87,17 +87,17 @@ export const config: DefaultSiteConfig = {
     {
       kind: 'features',
       id: 'external-handoff',
-      title: 'External rigs, grasp, Wan 2.2 local mocap & .pmbank canons (v0.7.0–v0.11.0)',
+      title: 'External rigs, grasp, zero-clip IK, Wan 2.2 local mocap & .pmbank canons (v0.7.0–v0.11.0)',
       subtitle:
-        'Zero-bpy inspection, closed-form grasp, local Wan 2.2 mocap, and .pmbank procedural math connecting facet v0.12.3 assets straight into Blender 5.2 LTS and game engines.',
+        'Zero-bpy inspection, closed-form grasp, zero-clip auditing, local Wan 2.2 mocap, and .pmbank procedural math connecting facet v0.12.3 assets straight into Blender 5.2 LTS and game engines.',
       features: [
         {
-          title: 'Multi-limb, hero, rig-audit & pose-check',
-          desc: 'external_rig, rig_audit, and pose_check inspect and stress-test multi-limb creatures, 30-phalange heroes, and socket assets via live LBS FK with BIN SHA-256 immutability and zero NaN matrices.',
+          title: 'Multi-limb, hero, rig-audit & zero-clip scanning',
+          desc: 'external_rig, rig_audit, pose_check, and glb_clip_scanner inspect and stress-test multi-limb creatures, 30-phalange heroes, and deformed LBS triangle/floor intersections with BIN SHA-256 immutability and zero NaN matrices.',
         },
         {
-          title: 'Closed-form 5-finger grasp & 3-rocker feet',
-          desc: 'grasp.py enforces 6 mm double-wall hand skinning and cylindrical phalanx wrapping (654/654 exact 2H HEMA frames, 0.0005 mm pommel lock), while foot_head_stabilizer.py compiles 3-rocker boots and damps monocular head jitter.',
+          title: 'Closed-form 5-finger grasp, self-collision IK & garment drape',
+          desc: 'grasp.py enforces 6 mm double-wall hand skinning and cylindrical phalanx wrapping (654/654 exact 2H HEMA frames, 0.0005 mm pommel lock), self_collision_ik.py adds parallel-leaf arm twist and rigid armor purification, garment_sim.py compiles 24-bone Verlet coats with VRMC_springBone export, and foot_head_stabilizer.py compiles 3-rocker boots.',
         },
         {
           title: 'Wan 2.2 local mocap, Review Desk & multi-morphology .pmbank math',

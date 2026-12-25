@@ -113,6 +113,12 @@ html.has-copy-btn main [data-quickstart-card] > p:first-child {
   color: var(--color-accent);
 }
 
+.copy-snippet-btn[data-copy-error='true'] {
+  border-color: #d97706;
+  background-color: color-mix(in srgb, #d97706 14%, var(--color-surface-raised));
+  color: var(--color-heading);
+}
+
 .copy-snippet-btn:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;

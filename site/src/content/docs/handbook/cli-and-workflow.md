@@ -13,6 +13,27 @@ The deliverable across the whole workflow is **shot footage** — film, cutscene
 
 Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) contract: exit `0` (`<PREFIX>_OK {json}` or raw JSON under `--json`), exit `2` on a deliberate refusal (`<PREFIX>_HALT {json}` with `evidence.clause`), and exit `1` on an unhandled crash or broken install (`check`).
 
+| # | Command | Prefix | `--json` | Mode |
+|---|---|---|---|---|
+| 1 | [`check`](#1-armature-check---json) | *(probe)* | Yes | Offline CPython |
+| 2 | [`modules`](#2-armature-modules---json) | *(list)* | Yes | Offline CPython |
+| 3 | [`where`](#3-armature-where---json) | *(paths)* | Yes | Offline CPython |
+| 4 | [`gates`](#4-armature-gates---gate-id---json) | *(lookup)* | Yes | Offline CPython |
+| 5 | [`canon`](#5-armature-canon-resolvecoveragecheckspendsubjects---roots-dir----census-path---json) | `CANON` | Yes | Offline CPython |
+| 6 | [`verify`](#6-armature-verify-graph-options) | `VERIFY` | Yes | Offline CPython |
+| 7 | [`spec`](#7-armature-spec-checkschema) | `SPEC` | Yes | Offline CPython |
+| 8 | [`donor check`](#8-armature-donor-check---frames-dir---detection-json---json) | `DONOR` | Yes | Offline CPython |
+| 9 | [`weights`](#9-armature-weights-checklist) | `MEASURE_WEIGHT` | Yes | Offline CPython |
+| 10 | [`shot measure`](#10-armature-shot-measure) | `MEASURE_SHOT` | Yes | Offline CPython |
+| 11 | [`routes`](#11-armature-routes-check-weightprofilesrulingsattribution---json) | `ROUTE` | Yes | Offline CPython |
+| 12 | [`review`](#12-armature-review---desk-dir---check----export-md-options) | `REVIEW` | Yes | Local check / localhost HTTP |
+| 13 | [`arachnid`](#13-armature-arachnid-inspectverify-path---json) | `ARACHNID` | Yes | Offline CPython |
+| 14 | [`mocap-gate`](#14-armature-mocap-gate-check-npz_path---json) | `MOCAP_GATE` | Yes | Offline CPython |
+| 15 | [`wan22`](#15-armature-wan22-emit-graph---mode-t2vi2vt2v_10si2v_10s---out-path---json) | `WAN22` | Yes | Dry-run emitter (no GPU) |
+| 16 | [`multimorph-mocap`](#16-armature-multimorph-mocap---inspect-pmbank----pack-preset----rig-glb----track-video----synthesize----audit-glb---json) | `MULTIMORPH_MOCAP` | Yes | Offline CPython |
+
+*(Note: `glb_clip_scanner`, `self_collision_ik`, and `garment_sim` ship as pure-CPython `armature_core` Python modules rather than separate CLI subcommands; see [Local mocap, Wan 2.2, zero-clip auditing & Review Desk](#local-mocap-wan-22-zero-clip-auditing--review-desk) below.)*
+
 ### 1. `armature check [--json]`
 
 Imports every module listed in `armature_core.cli.SURFACE` (58 modules — 57 pure CPython + `blender_scene`; `cli` itself is the 59th module in `armature_core`, adding `garment_sim`, `glb_clip_scanner`, `self_collision_ik`, and `multimorph_mocap` in v0.11.0 alongside v0.10.0's `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk` and v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
@@ -152,15 +173,15 @@ Inspects or verifies an `ARACHNID_PMBANK_v1` (`1,052 B` little-endian CRC32 bina
 
 ### 14. `armature mocap-gate check <npz_path> [--json]`
 
-Runs **Gate `MOCAP_QUALITY`** (`armature_core.mocap_quality_gate`, `MOCAP_QUALITY_OK` / `MOCAP_QUALITY_HALT`) over a lifted `SOMA77` `.npz` capture to detect single-frame ankle speed/acceleration teleport spikes, hip-travel drops, and contralateral arm-phase inversions ahead of multi-cycle ensemble `.pmbank` distillation.
+Runs **Gate `MOCAP_QUALITY`** (`armature_core.mocap_quality_gate`, `MOCAP_GATE_OK` / `MOCAP_GATE_HALT`) over a lifted `SOMA77` `.npz` capture to detect single-frame ankle speed/acceleration teleport spikes, hip-travel drops, and contralateral arm-phase inversions ahead of multi-cycle ensemble `.pmbank` distillation. Key flags: `--max-speed` (`3.8`), `--max-accel` (`78.0`), `--min-hip-travel` (`0.35`), `--min-contralateral-corr` (`-0.25`), `--allow-partial`, `--report-only`.
 
-### 15. `armature wan22 emit-graph [--mode {t2v,i2v,10s}] [--out PATH] [--json]`
+### 15. `armature wan22 emit-graph [--mode {t2v,i2v,t2v_10s,i2v_10s}] [--out PATH] [--json]`
 
-Emits validated Watchdog-safe **Split-Expert `Wan 2.2 A14B FP8 + 4-Step LightX2V`** ComfyUI API workflow JSON bundles (`SaveLatent -> POST /free -> LoadLatent + VAEDecodeTiled`) under pure CPython without touching a GPU (`WAN22_OK` / `WAN22_HALT`). Enforces `16`-pixel spatial alignment and `4n + 1` temporal frame counts (`81` / `129` / `161` at `16 fps`), defaults `ModelSamplingSD3` `shift=8.0` for T2V and `shift=5.0` for I2V, and flags that `CFG=1.0` LightX2V ignores negative prompts.
+Emits validated Watchdog-safe **Split-Expert `Wan 2.2 A14B FP8 + 4-Step LightX2V`** ComfyUI API workflow JSON bundles (`SaveLatent -> POST /free -> LoadLatent + VAEDecodeTiled`) under pure CPython without touching a GPU (`WAN22_OK` / `WAN22_HALT`). Enforces `16`-pixel spatial alignment and `4n + 1` temporal frame counts (`81` / `161` at `16 fps`), defaults `ModelSamplingSD3` `shift=8.0` for T2V and `shift=5.0` for I2V, and flags that `CFG=1.0` LightX2V ignores negative prompts. See the local per-route disclosure on [The license gate](../license-gate/#per-route-disclosure).
 
 ### 16. `armature multimorph-mocap (--inspect-pmbank | --pack-preset | --rig-glb | --track-video | --synthesize | --audit-glb) [--json]`
 
-Multi-morphology `.pmbank` packaging, video silhouette tracking, geodesic dual-contouring rig compilation, 60 Hz Hard-IK multi-clip synthesis, and deformed-mesh LBS auditing (`armature_core.multimorph_mocap`, `MULTIMORPH_OK` / `MULTIMORPH_HALT`, Gate `MULTIMORPH_MOCAP`):
+Multi-morphology `.pmbank` packaging, video silhouette tracking, geodesic dual-contouring rig compilation, 60 Hz Hard-IK multi-clip synthesis, and deformed-mesh LBS auditing (`armature_core.multimorph_mocap`, `MULTIMORPH_MOCAP_OK` / `MULTIMORPH_MOCAP_HALT`, Gate `MULTIMORPH_MOCAP`):
 
 - `--inspect-pmbank FILE [--json]`: auto-detects `QUADRUPED_PMBANK_v1` (`1,280 B`), `SERPENT_PMBANK_v1` (`1,184 B`), or `WINGED_BIPED_PMBANK_v1` (`1,408 B`), verifies IEEE CRC32, and emits header kinematics.
 - `--pack-preset {quadruped_walk,quadruped_trot,quadruped_sprint,serpent_slither,serpent_sidewind,serpent_strike,winged_stalk,winged_wair,winged_hover} --out FILE [--json]`: packs one of the nine reference locomotion banks.
@@ -248,3 +269,74 @@ Two pure-CPython `SURFACE` modules consume `facet` rigs and socket assets with z
   - `adapt_rigged_glb(in_glb, out_glb)` re-targets joint metadata while enforcing 4-byte `0x20` JSON chunk padding and byte-identical `BIN` payloads (`ExternalRigError` with clause `bin_sha256_mismatch` on any payload drift).
 - **`armature_core.creature_arc`:**
   - `evaluate_creature_arc(chains, preset=..., frame_count=25, fps=16)` and `build_creature_shot_spec(...)` emit C1-continuous quaternion trajectories across **8 presets**: `idle_breathe`, `head_look_greet`, `creature_roar_tail_sweep`, `wing_flare_hover`, `serpentine_slither`, `arachnid_skitter`, `multi_arm_guard`, and `ship_gentle_roll`.
+
+---
+
+## Local mocap, Wan 2.2, zero-clip auditing & Review Desk
+
+Alongside the 5-stage cloud ComfyUI workflow above, v0.10.0–v0.11.0 ship a fully local mocap, `.pmbank`, Split-Expert `Wan 2.2 A14B`, zero-clip auditing, and MP4 review stack under plain CPython (zero `bpy`, zero cloud spend):
+
+```bash
+# 1. Emit a Watchdog-safe local Split-Expert Wan 2.2 A14B workflow JSON (no GPU touched)
+armature wan22 emit-graph --mode t2v --width 832 --height 480 --length 81 --out outputs/wan22-t2v.json --json
+
+# 2. Gate a lifted SOMA77 .npz capture before distilling a humanoid .pmbank
+armature mocap-gate check outputs/capture_soma77.npz --report-only --json
+
+# 3. Inspect or verify binary .pmbank locomotion banks (arachnid vs quadruped/serpent/winged)
+armature arachnid inspect spider_walk.pmbank --json
+armature arachnid verify spider_walk.pmbank --json
+armature multimorph-mocap --pack-preset quadruped_trot --out outputs/quad_trot.pmbank --json
+armature multimorph-mocap --inspect-pmbank outputs/quad_trot.pmbank --json
+
+# 4. Rig, synthesize 60 Hz LINEAR multi-clip GLB, and audit deformed LBS edge stretch / floor clearance
+armature multimorph-mocap --rig-glb beast.glb --morphology quadruped --out outputs/beast_rigged.glb --json
+armature multimorph-mocap --synthesize --morphology quadruped --glb outputs/beast_rigged.glb \
+  --pmbank trot=outputs/quad_trot.pmbank --out outputs/beast_mocap.glb --json
+armature multimorph-mocap --audit-glb outputs/beast_mocap.glb --max-edge-stretch 8.0 --json
+
+# 5. Validate, export Markdown ledger, or serve the localhost-only MP4 Review Desk
+armature review --desk outputs/review_desk --check --json
+armature review --desk outputs/review_desk --export-md --out outputs/review_summary.md --json
+armature review --desk outputs/review_desk --host 127.0.0.1 --port 8792
+```
+
+Inside the browser Review Desk UI, keyboard shortcuts cover `Space` (play/pause), `,` / `.` (frame step), `1`–`4` (`PASS` / `POLISH` / `FAIL` / `REASSIGN`), `[` / `]` (prev/next clip), and `N` (next unjudged).
+
+### Zero-clip GLB auditing & garment simulation (Python API)
+
+`glb_clip_scanner`, `self_collision_ik`, and `garment_sim` are pure-CPython modules in `armature_core` (not separate CLI subcommands in v0.11.0):
+
+```python
+from armature_core import garment_sim, glb_clip_scanner, self_collision_ik
+
+ctx = glb_clip_scanner.prepare_glb_scanner_context("outputs/hero_mocap.glb")
+report = glb_clip_scanner.scan_clip_intersections(ctx, clip_name="patrol_walk")
+# report.has_clipping, report.worst_frame_tri_pairs, report.floor_min_nonfoot_clearance_mm
+```
+
+- **`glb_clip_scanner`:** `classify_joint_to_part`, `are_parts_anatomically_adjacent`, `exact_triangle_pairs_intersect`, `prepare_glb_scanner_context`, and `scan_clip_intersections` evaluate deformed LBS triangle-triangle and floor intersections across every non-adjacent partition using `scipy.spatial.cKDTree` + vectorized Möller-Trumbore intersection.
+- **`self_collision_ik`:** `compile_parallel_arm_twist_bones`, `purify_bracer_and_pauldron_weights_v11`, `build_anatomical_wrist_bases_v11`, `solve_coupled_bimanual_sword_v11`, `build_outer_shell_clearance_cache`, `solve_c2_upper_envelope_box_qp`, and `audit_v11_serialized_glb_roundtrip` keep arm twist, rigid armor/bracers, and coupled two-handed weapon IK free of self-penetration.
+- **`garment_sim`:** `compile_radial_coat_grid` (default 8 chains × 3 rings = 24 bones), `purify_coat_and_buckle_weights`, `simulate_verlet_coat_grid` (120 Hz cross-linked Verlet solver), `apply_targeted_coat_flap_inward_yield`, `enforce_zero_clip_coat_over_legs`, and `attach_vrmc_springbone_extension` (`VRMC_springBone-1.0` in `extensionsUsed`, never `extensionsRequired`).
+
+### Canonical `.pmbank` format comparison
+
+All five body-locomotion `.pmbank` binary formats in `armature_core` are little-endian and IEEE CRC32-verified *(facial `FACE_PMBANK_v1` belongs to sibling repo `facet`, not `armature_core`)*:
+
+| Format | Magic | Size | CLI / API entry point | Notes & presets |
+|---|---|---|---|---|
+| Humanoid `v0x0086` | `PMBK` | `1,414 B` core / `1,584 B` extended | `so3_flow_and_inertializer` (`pack_sprint86_pmbank` / `unpack_sprint86_pmbank`) | 40-ch `K=8` extended FP16 (`99 × 16 B` SIMD-aligned) |
+| `ARACHNID_PMBANK_v1` | `PMBA8V1\x00` | `1,052 B` | `armature arachnid inspect\|verify` | 8-leg duty factors (`beta_i`), phases (`phi_i`), `28 × 17` FP16 harmonics |
+| `QUADRUPED_PMBANK_v1` | `QUADB01\x00` | `1,280 B` | `armature multimorph-mocap --inspect-pmbank\|--pack-preset` | `quadruped_walk`, `quadruped_trot`, `quadruped_sprint` (25-joint rig) |
+| `SERPENT_PMBANK_v1` | `SERPB01\x00` | `1,184 B` | `armature multimorph-mocap --inspect-pmbank\|--pack-preset` | `serpent_slither`, `serpent_sidewind`, `serpent_strike` (33-joint rig) |
+| `WINGED_BIPED_PMBANK_v1` | `WINGB01\x00` | `1,408 B` | `armature multimorph-mocap --inspect-pmbank\|--pack-preset` | `winged_stalk`, `winged_wair`, `winged_hover` (31-joint rig) |
+
+### Key halt prefixes & refusal clauses (commands 12–16)
+
+| Halt sentinel | Representative `evidence.clause` values |
+|---|---|
+| `REVIEW_HALT` | `review_desk_dir_missing`, `review_invalid_catalog`, `review_invalid_verdict`, `review_path_traversal`, `review_non_loopback_host`, `review_invalid_port`, `review_bind_failed` |
+| `ARACHNID_HALT` | `arachnid_pmbank_magic`, `arachnid_pmbank_truncated`, `arachnid_pmbank_crc`, `arachnid_pmbank_non_finite`, `arachnid_ik_gate_failed` |
+| `MOCAP_GATE_HALT` | `mocap_input_unreadable`, `mocap_quality_failed` |
+| `WAN22_HALT` | `wan22_invalid_mode`, `wan22_invalid_frame_spec`, `wan22_missing_start_image`, `wan22_invalid_url_scheme`, `wan22_comfy_error`, `wan22_output_path_traversal`, `wan22_ffmpeg_missing` |
+| `MULTIMORPH_MOCAP_HALT` | `multimorph_input_missing`, `multimorph_invalid_rig_glb`, `multimorph_deformed_edge_stretch`, `multimorph_floor_penetration` |
