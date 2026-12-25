@@ -71,6 +71,8 @@ Not 1.0.0: `filled` is still open.
 
 ## Install
 
+**Prerequisites:** Python `>=3.11,<3.15` for PyPI/npm installs; headless Blender 5.2+ and a cloned repository are required for `tools/*.py` rendering scripts.
+
 ```bash
 pip install armature-studio
 ```

@@ -153,7 +153,7 @@ and audit and build the site:
 - `--no-site` / `-NoSite` and `--no-package` / `-NoPackage` skip the site leg or packaging clean-room leg when iterating locally
   (not a full verify).
 
-As of **v0.11.0**, the suite exceeds **8,800+ tests** (historical CI baseline at **v0.8.0**: **8,615 passing tests**,
+As of **v0.11.0**, the suite exceeds **8,800 tests** (historical CI baseline at **v0.8.0**: **8,615 passing tests**,
 `132` skipped, `83.23%` line coverage in Python `3.13` Linux CI; `1,117 passed, 8 skipped` under `-O`;
 previously 8,631 / 78 at v0.6.2, 8,602 at v0.6.0, 8,051 / 59 at v0.5.0, 7,811 / 66 after Stage D, and 7,538 / 64 at v0.4.0).
 
