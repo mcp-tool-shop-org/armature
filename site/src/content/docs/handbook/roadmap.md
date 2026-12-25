@@ -29,13 +29,14 @@ a name for the failure this prevents: tools that get built and never filled.
 
 At **v0.11.0**, armature is **built** by the first bar's own terms — public, hard gates green
 (`shipcheck audit` exit 0), published to PyPI and npm from v0.2.1 onward, 14 experiments closed,
-and 55 `SURFACE` core modules covering rig grading, LBS pose checking, closed-form five-finger
+and 58 `SURFACE` core modules (57 pure CPython + `blender_scene`; 59 total in `armature_core` including `cli.py`) covering rig grading, LBS pose checking, closed-form five-finger
 cylindrical weapon grasp, humanoid 3-rocker reverse-foot IK & vestibulo-ocular head stabilization,
 Gate `MOCAP_QUALITY` + multi-cycle ensemble distillation, Split-Expert local `Wan 2.2 A14B` workflow
 building, 8-leg arachnid mocap (`1,052 B` `ARACHNID_PMBANK_v1` + 6-gate radial claw IK),
 multi-morphology quadruped/serpent/winged-biped mocap (`1,280 B` / `1,184 B` / `1,408 B` `.pmbank` +
 geodesic dual-contouring rig compilers + 60 Hz Hard-IK synthesizers under Gate `MULTIMORPH_MOCAP`),
-localhost MP4
+garment simulation (`garment_sim`), deformed-mesh clip scanning (`glb_clip_scanner`),
+self-collision IK (`self_collision_ik`), localhost MP4
 Review Desk, C2 `SO(3)` flow / `1,584 B` `.pmbank` procedural math, and hybrid UE5 / `SOMA77`
 video-lift retargeting. **`filled` remains open**, and this page keeps saying so out loud.
 
@@ -182,8 +183,10 @@ distillation (`mocap_quality_gate`), pure-stdlib Split-Expert local `Wan 2.2 A14
 localhost MP4 Review Desk (`review_desk`); and **v0.11.0 (2026-12-23)** adds multi-morphology quadruped
 (`1,280 B`), serpentine (`1,184 B`), and winged-biped (`1,408 B`) `.pmbank` codecs, silhouette video
 kinematics tracking, geodesic dual-contouring rig compilers (`FACET-DOGFOOD-04..07`), and 60 Hz Hard-IK
-multi-clip synthesizers + deformed-mesh LBS auditing (`multimorph_mocap`, `Gate MULTIMORPH_MOCAP`), expanding
-the installed CLI to **16 subcommands** over **55 `SURFACE` modules** (**8,800+ tests**). *(This section read
+multi-clip synthesizers + deformed-mesh LBS auditing (`multimorph_mocap`, `Gate MULTIMORPH_MOCAP`),
+plus `garment_sim`, `glb_clip_scanner`, and `self_collision_ik` (skirt/Verlet drape, deformed-mesh
+clip scanning, and parallel-leaf arm twist / rigid armor purification / HEMA wrist IK), expanding
+the installed CLI to **16 subcommands** over **58 `SURFACE` modules** (57 pure CPython + `blender_scene`; 59 total in `armature_core`, **8,800+ tests**). *(This section read
 "nothing ships to a package registry" until v0.2.1; re-measured against the registries and release
 list.)* The details, including a
 load-bearing constraint about which workflow filename the release path authenticates, are in
