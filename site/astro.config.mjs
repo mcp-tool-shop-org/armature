@@ -71,7 +71,7 @@ export default defineConfig({
           tag: 'meta',
           attrs: {
             property: 'og:image:alt',
-            content: 'armature — Image-to-video, with a GLB instead of an image. The model shoots it.',
+            content: 'armature — Image-to-video with a GLB instead of an image. You block the shot. The model shoots it.',
           },
         },
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
@@ -80,7 +80,7 @@ export default defineConfig({
           tag: 'meta',
           attrs: {
             name: 'twitter:image:alt',
-            content: 'armature — Image-to-video, with a GLB instead of an image. The model shoots it.',
+            content: 'armature — Image-to-video with a GLB instead of an image. You block the shot. The model shoots it.',
           },
         },
         { tag: 'link', attrs: { rel: 'sitemap', href: `${basePrefix}sitemap-index.xml` } },

@@ -23,19 +23,19 @@ const quickstartSteps = [
   {
     step: '1 — Preflight',
     title: 'Check spec & graph gates',
-    desc: 'Validate shot spec, asset SHA-256, and Comfy graph licences under plain CPython before rendering or spending.',
+    desc: 'From a cloned repo, validate shot spec, asset SHA-256, and Comfy graph licences under plain CPython before rendering or spending. Pip-only checks: armature check, armature modules, armature where.',
     code: 'armature spec check specs/E01-anchor.json --g1 --asset\narmature verify graph.json --family wan --frame=832,480,81',
   },
   {
     step: '2 — Render',
     title: 'Stage & render in Blender',
-    desc: 'Generate RGBA turnarounds and per-frame geometric control sequences headlessly for film, cutscenes, or character performance.',
+    desc: 'From a cloned repo with headless Blender 5.2+, generate RGBA turnarounds and per-frame geometric control sequences for film, cutscenes, or character performance.',
     code: 'blender -b -P tools/render_turnaround.py -- --glb subject.glb --out renders --ortho\nblender -b -P tools/stage_render.py -- --spec=specs/E01-anchor.json --out=outputs/shot-01',
   },
   {
     step: '3 — Solve',
     title: 'Call armature_core in Python',
-    desc: 'Import the framing and turnaround solvers directly from any CPython script without Blender present.',
+    desc: 'Import the framing and turnaround solvers directly from any CPython script (>=3.11,<3.15) without Blender present.',
     code: 'from armature_core import turnaround, framing\n\nplan = turnaround.projection_plan(\n    ortho=True, lens_mm=50.0, sensor_mm=36.0, ortho_scale_pin=1.1235359256161628\n)',
   },
 ];
@@ -66,7 +66,7 @@ const links = [
   nav={nav}
 >
   <Fragment slot="head">
-    <PageHead title={config.title} description={config.description} />
+    <PageHead title={config.title} description={config.description} enhanceCopy={true} />
   </Fragment>
   <Hero {...config.hero} />
 
@@ -75,13 +75,21 @@ const links = [
     title="First shot in 3 commands"
     subtitle="From a canonical GLB to a preflighted shot and solvable Python framing — film, cutscenes, or character performance."
   >
-    <div class="mt-8 grid gap-4 lg:grid-cols-3">
+    <p class="mt-3 text-sm text-dim">
+      <strong class="font-medium text-body">Prerequisites:</strong> Python <code>&gt;=3.11,&lt;3.15</code> for PyPI/npm (<code>armature check</code>, <code>armature modules</code>, and <code>armature where</code> work immediately after install). Sample <code>specs/</code> files and <code>tools/*.py</code> scripts live in a cloned repository; Step 2 rendering also requires headless Blender 5.2+.
+    </p>
+    <div class="mt-6 grid gap-4 lg:grid-cols-3">
       {quickstartSteps.map((item) => (
-        <div class="min-w-0 rounded-2xl border border-edge bg-surface/60 p-5">
+        <div data-quickstart-card class="min-w-0 rounded-2xl border border-edge bg-surface/60 p-5">
           <p class="text-xs font-medium uppercase tracking-wider text-accent">{item.step}</p>
           <h3 class="mt-2 text-base font-semibold text-heading">{item.title}</h3>
           <p class="mt-1 text-sm text-dim">{item.desc}</p>
-          <pre class="mt-4 overflow-x-auto rounded-xl border border-edge bg-surface-raised p-3 text-xs leading-relaxed text-body"><code>{item.code}</code></pre>
+          <pre
+            tabindex="0"
+            role="region"
+            aria-label={`${item.title} command`}
+            class="mt-4 overflow-x-auto rounded-xl border border-edge bg-surface-raised p-3 text-xs leading-relaxed text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          ><code>{item.code}</code></pre>
         </div>
       ))}
     </div>
@@ -122,12 +130,12 @@ const links = [
             href={l.href}
             target={isExternal ? '_blank' : undefined}
             rel={isExternal ? 'noreferrer' : undefined}
-            class="group rounded-2xl border border-edge bg-surface/60 p-6 transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            class="group rounded-2xl border border-edge bg-surface/60 p-6 motion-safe:transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
             <h3 class="flex items-center justify-between gap-2 text-lg font-semibold text-heading">
               <span>{l.label}</span>
               {isExternal && (
-                <span class="text-sm font-normal text-dim transition-colors group-hover:text-heading" aria-hidden="true">↗</span>
+                <span class="text-sm font-normal text-dim motion-safe:transition-colors group-hover:text-heading" aria-hidden="true">↗</span>
               )}
             </h3>
             <p class="mt-2 text-sm text-dim">{l.desc}</p>

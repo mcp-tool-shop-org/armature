@@ -15,7 +15,7 @@ Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) c
 
 ### 1. `armature check [--json]`
 
-Imports every module listed in `armature_core.cli.SURFACE` (55 modules; `cli` itself is the 56th module in `armature_core`, adding `multimorph_mocap` in v0.11.0 alongside v0.10.0's `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk` and v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
+Imports every module listed in `armature_core.cli.SURFACE` (58 modules — 57 pure CPython + `blender_scene`; `cli` itself is the 59th module in `armature_core`, adding `garment_sim`, `glb_clip_scanner`, `self_collision_ik`, and `multimorph_mocap` in v0.11.0 alongside v0.10.0's `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk` and v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
 
 - `blender_scene` is reported as `needs-blender` outside Blender (expected).
 - Any missing module or unresolved function-local dependency prints `UNRESOLVED: ...` and exits `1`. This is a non-gate probe (it does not emit `CHECK_OK` or `CHECK_HALT`).
@@ -34,7 +34,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (55 modules; `cli` it
 
 ### 2. `armature modules [--json]`
 
-Lists all 55 `SURFACE` modules in `armature_core` and what each one owns.
+Lists all 58 `SURFACE` modules in `armature_core` and what each one owns.
 
 - `--json` returns an array of `{"module": "<name>", "purpose": "<summary>", "gates": ["<GATE_ID>", ...]}` objects derived from the `GateFailure` subclasses each module exposes.
 
