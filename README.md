@@ -199,7 +199,7 @@ pwsh -NoProfile -File .\verify.ps1                  # Windows PowerShell 7.4+ eq
 ```
 
 Every tool, by how it runs, with its own one-line description: [docs/tools.md](docs/tools.md)
-(generated from the docstrings across all 80 top-level instruments, 2026-12-04; predates Sprint 86–91 `armature_core` library modules).
+(generated from the docstrings across all 80 top-level instruments, 2026-12-25; predates Sprint 86–91 `armature_core` library modules).
 
 ### Reading a halt
 
@@ -238,13 +238,18 @@ Three refusal families arrived with the Stage C pass (2026-09-06) and read the s
 .venv\Scripts\python.exe -m pytest -q                           # from the repo root, on the repo venv — never the system Python
 ```
 
-Six environment levers, all optional: `PYTHONPATH=<repo>/../record-index` (or `ARMATURE_RECORD_INDEX`, the sibling working copy the index tests
+Optional environment levers: `PYTHONPATH=<repo>/../record-index` (or `ARMATURE_RECORD_INDEX`, the sibling working copy the index tests
 import; without it those tests skip by name), `ARMATURE_BLENDER` (the Blender executable the Blender-driving fixtures
 run; without it, or off this rig, those tests skip visibly), `ARMATURE_GIT` (the git the packaging test invokes),
-`ARMATURE_FFMPEG` (overrides FFmpeg binary resolution in `tools/encode_control.py` ahead of `imageio-ffmpeg` and `PATH`),
+`ARMATURE_FFMPEG` (overrides FFmpeg binary resolution in `tools/encode_control.py` and `wan22_local_driver.py` ahead of `imageio-ffmpeg` and `PATH`),
 `ARMATURE_TWIN_PROMPT_JSON` (path to facet's E33 twin-prompt JSON read by `build_animate_payload.identity_clause`;
-defaults to `<repo>/../facet/docs/experiments/E33-twin-prompts-r3.json`), and `ARMATURE_E09_PROVENANCE` (path to the
-E09 previz `render_provenance.json` fixture; defaults to `outputs/E09/b2-a3-render-lifted/render_provenance.json`).
+defaults to `<repo>/../facet/docs/experiments/E33-twin-prompts-r3.json`), `ARMATURE_E09_PROVENANCE` (path to the
+E09 previz `render_provenance.json` fixture; defaults to `outputs/E09/b2-a3-render-lifted/render_provenance.json`),
+`ARMATURE_WARDEN_GLB` (optional path to a banked hero multi-clip GLB for integration tests in `tests/test_collision_aware_glb.py`; skipped when unset),
+`ARMATURE_CURL_BIN` (overrides native `curl` executable resolution in `tools/fetch_run.py`; defaults to `curl.exe` on Windows, `curl` on POSIX),
+`ARMATURE_PYTHON` (Python executable override for the `npm/bin/armature.mjs` launcher and `tools/render_performer.py`; defaults to `<repo>/.venv` then `sys.executable`),
+`ARMATURE_FONT_DIR` (`os.pathsep`-separated extra font directories searched before platform font dirs in `tools/sheet_compose.py`), and
+`ARMATURE_INDEX_DB` (overrides the default SQLite index path `docs/index/armature.db` in `tools/armature_index.py`).
 CI's exact recipe is the `python-tests` job in `.github/workflows/ci.yml`; `verify.ps1` runs the same suite twice
 (once under `-O`) and then builds the package and installs it into two clean rooms (wheel and sdist).
 
@@ -298,8 +303,9 @@ The short form:
   your `COMFY_CLOUD_API_KEY` is read from the environment and passed to `curl -K -` (`curl.exe`
   on Windows, `curl` on POSIX) over stdin only (never argv, never written to disk). **No telemetry, analytics or usage counting**
   is collected or sent; there is no opt-out because there is nothing to opt out of.
-- **Network egress** — zero third-party networking libraries are imported anywhere in `tools/` or
-  `tests/`. Four cloud-route tools shell out to native `curl` (`curl.exe` on Windows, `curl` on POSIX) over HTTPS only when invoked (`fetch_run.py`,
+- **Network egress** — zero third-party networking libraries are imported anywhere in `tools/`
+  (`tests/test_packaging.py:34` carries one metadata-only exception, `import requests.utils` for
+  `NETRC_FILES`, with zero network calls). Four cloud-route tools shell out to native `curl` (`curl.exe` on Windows, `curl` on POSIX) over HTTPS only when invoked (`fetch_run.py`,
   `fetch_t2v_run.py`, `build_uploads_payload.py`, and `build_submit_payload.py --live`);
   `build_routes_payload.py` delegates to those tools with no separate network path.
   Two opt-in local studio modules (`review_desk.py` and `wan22_local_driver.py`) use Python stdlib HTTP bound to `127.0.0.1` by default when explicitly invoked by the operator.
