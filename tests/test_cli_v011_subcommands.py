@@ -362,10 +362,26 @@ def test_subprocess_cli_pmbank_inspect_verify_and_halt(tmp_path: Path) -> None:
         halt_unreadable = _parse_halt(proc_unreadable.stdout, "PMBANK")
         assert halt_unreadable["evidence"]["clause"] == "pmbank_file_unreadable"
     else:
+        from unittest import mock
+
         from armature_core import pmbank_inspect as PI
 
-        unreadable_clause = "pmbank_file_unreadable"
-        assert unreadable_clause in str(PI.inspect_pmbank_file.__code__.co_consts)
+        locked_path = tmp_path / "locked_posix.pmbank"
+        locked_path.write_bytes(quad_bytes)
+        if hasattr(os, "geteuid") and os.geteuid() != 0:
+            locked_path.chmod(0o000)
+            try:
+                proc_unreadable = _run_cli("pmbank", "inspect", str(locked_path))
+            finally:
+                locked_path.chmod(0o644)
+            assert proc_unreadable.returncode == 2, proc_unreadable.stdout + proc_unreadable.stderr
+            halt_unreadable = _parse_halt(proc_unreadable.stdout, "PMBANK")
+            assert halt_unreadable["evidence"]["clause"] == "pmbank_file_unreadable"
+        else:
+            with mock.patch.object(Path, "read_bytes", side_effect=PermissionError("denied")):
+                with pytest.raises(PI.PmbankCodecError) as exc_unr:
+                    PI.inspect_pmbank(locked_path)
+            assert exc_unr.value.evidence["clause"] == "pmbank_file_unreadable"
 
     unk_path = tmp_path / "unknown.pmbank"
     unk_path.write_bytes(b"BADMAGIC" + b"\x00" * 64)
