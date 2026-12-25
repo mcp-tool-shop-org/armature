@@ -50,7 +50,8 @@ of which imports under a plain CPython:
   `grasp`, `grasp_gltf`, `glb_rig_compiler`, `gltf_multiclip_baker`,
   `so3_flow_and_inertializer`, `sprint86_pose_compiler`, `mocap_retarget`,
   `mocap_glb_retarget`, `foot_head_stabilizer`, `mocap_quality_gate`, `arachnid_mocap`,
-  `multimorph_mocap`, `wan22_local_driver`, `review_desk`, `gate_smoothness_sparc_ldlj`,
+  `multimorph_mocap`, `wan22_local_driver`, `review_desk`, `garment_sim`,
+  `glb_clip_scanner`, `self_collision_ik`, `gate_smoothness_sparc_ldlj`,
   `gate_gait_naturalness`, `mesh_extremity_gate`.
 - **Contracts, CLI and records.** `cli`, `shotspec`, `subject`, `sitelist`, `assembly`,
   `clipstats`, `clipcompare`, `pngio`, `errors`.

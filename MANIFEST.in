@@ -25,6 +25,19 @@ prune atlas
 # metadata, not a shipped source, and is expected there.
 recursive-exclude tools/armature_studio.egg-info *
 exclude verify.py
+exclude verify.ps1
 exclude CODE_OF_CONDUCT.md
 exclude GOVERNANCE.md
+exclude SCORECARD.md
+exclude SHIP_GATE.md
+exclude SECURITY.md
+exclude CONTRIBUTING.md
+exclude CHANGELOG.md
+exclude README.es.md
+exclude README.fr.md
+exclude README.hi.md
+exclude README.it.md
+exclude README.ja.md
+exclude README.pt-BR.md
+exclude README.zh.md
 global-exclude *.py[cod] __pycache__

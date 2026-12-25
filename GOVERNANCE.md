@@ -26,9 +26,11 @@ control-sequence pipeline.
    `npm audit --audit-level=high`, clean-room wheel/sdist/npm installs, and
    `site/` build.
 3. CodeQL static analysis runs on pushes and pull requests targeting `main`.
-4. Contributions must keep zero Python networking imports in `tools/` and
-   `tests/`, raise typed `ArmatureError` subclasses instead of bare `assert`s,
-   and pass `tests/test_public_hygiene.py`.
+4. Contributions must keep zero third-party networking library imports in
+   `tools/` and `tests/` (only opt-in `127.0.0.1` stdlib HTTP in
+   `review_desk.py` and `wan22_local_driver.py`, plus native `curl` HTTPS for
+   explicitly invoked cloud egress), raise typed `ArmatureError` subclasses
+   instead of bare `assert`s, and pass `tests/test_public_hygiene.py`.
 
 ## Security Disclosure & Release Authority
 
@@ -79,7 +81,7 @@ Implementation languages: `Python, JavaScript`
 | `dependency_monitoring` / `OSPS-VM-05.01` | Silver / L3 | Ready | `.github/dependabot.yml`, `pip-audit`, `npm audit --audit-level=high` in `.github/workflows/ci.yml` |
 | `test_statement_coverage80` | Silver | Ready | `.github/workflows/ci.yml` Python `3.13` coverage gate (`--fail-under=80`, measured `>=83%`) |
 | `test_policy_mandated` / `OSPS-QA-06.01` | Silver / L2 | Ready | [CONTRIBUTING.md](CONTRIBUTING.md), [verify.py](verify.py), [verify.ps1](verify.ps1) |
-| `implement_secure_design` / `OSPS-SA-01.01` | Silver / L2 | Ready | Zero Python network imports, `-O`-safe `ArmatureError` gates, cross-platform `curl -K -` stdin auth |
+| `implement_secure_design` / `OSPS-SA-01.01` | Silver / L2 | Ready | Zero third-party Python network imports (opt-in `127.0.0.1` stdlib HTTP in `review_desk.py` and `wan22_local_driver.py`), `-O`-safe `ArmatureError` gates, cross-platform `curl -K -` stdin auth |
 | `input_validation` / `OSPS-SA-03.01` | Silver / L2 | Ready | `fuzz/fuzz_armature.py`, `fuzz/targets.py`, `tests/test_fuzz_corpus.py`, strict `shotspec`/`canon` validation |
 | `signed_releases` / `OSPS-BR-07.01` | Silver / L1 | Ready | OIDC Trusted Publishing + provenance attestation in `.github/workflows/release.yml` |
 | `dynamic_analysis` / `static_analysis` / `OSPS-QA-07.01` | Passing / L3 | Ready | CodeQL, `.github/workflows/scorecard.yml`, Python/Atheris fuzz harness in `fuzz/` |

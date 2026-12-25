@@ -19,6 +19,7 @@ Every selected leg runs even if an earlier leg fails. Exits:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import json
 import os
@@ -36,6 +37,17 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent
 _PASS_COUNT_RE = re.compile(r"\b(\d+)\s+passed\b")
 _EXPECTED_NPM_FILES = 4
+_EXPECTED_NPM_MEMBER_NAMES = frozenset({
+    "package/package.json",
+    "package/README.md",
+    "package/LICENSE",
+    "package/bin/armature.mjs",
+})
+_DEFAULT_CMD_TIMEOUT = 600
+_DEFAULT_TEST_TIMEOUT = 2400
+_DEFAULT_SITE_TIMEOUT = 900
+_DEFAULT_PROBE_TIMEOUT = 60
+_ACTIVE_TIMEOUT: float | None = None
 
 
 def _emit(line: str, *, json_mode: bool) -> None:
@@ -66,6 +78,76 @@ def _parse_pass_count(output: str) -> int | None:
     return int(matches[-1])
 
 
+@contextlib.contextmanager
+def _cmd_timeout(seconds: float):
+    global _ACTIVE_TIMEOUT
+    prev = _ACTIVE_TIMEOUT
+    _ACTIVE_TIMEOUT = seconds
+    try:
+        yield
+    finally:
+        _ACTIVE_TIMEOUT = prev
+
+
+def _to_text(data: str | bytes | None) -> str:
+    if data is None:
+        return ""
+    if isinstance(data, bytes):
+        return data.decode("utf-8", errors="replace")
+    return data
+
+
+def _write_stream(text: str, *, stream) -> None:
+    if not text:
+        return
+    stream.write(text)
+    if not text.endswith("\n"):
+        stream.write("\n")
+    stream.flush()
+
+
+def _run_cmd_split(
+    cmd: list[str],
+    *,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+    json_mode: bool = False,
+    timeout: float | None = None,
+    echo: bool = True,
+) -> tuple[int, str, str]:
+    effective_timeout = timeout if timeout is not None else (_ACTIVE_TIMEOUT or _DEFAULT_CMD_TIMEOUT)
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(cwd or REPO),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=effective_timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        stdout_text = _to_text(exc.stdout)
+        stderr_base = _to_text(exc.stderr)
+        timeout_note = f"command timed out after {effective_timeout}s: {' '.join(cmd)}"
+        stderr_text = f"{stderr_base}\n{timeout_note}".strip() if stderr_base else timeout_note
+        if echo:
+            log_stream = sys.stderr if json_mode else sys.stdout
+            _write_stream(stdout_text, stream=log_stream)
+            _write_stream(stderr_text, stream=sys.stderr)
+        return 124, stdout_text, stderr_text
+    stdout_text = proc.stdout or ""
+    stderr_text = proc.stderr or ""
+    if echo:
+        log_stream = sys.stderr if json_mode else sys.stdout
+        _write_stream(stdout_text, stream=log_stream)
+        _write_stream(stderr_text, stream=sys.stderr)
+    return proc.returncode, stdout_text, stderr_text
+
+
 def _run_cmd(
     cmd: list[str],
     *,
@@ -73,24 +155,13 @@ def _run_cmd(
     env: dict[str, str] | None = None,
     json_mode: bool = False,
 ) -> tuple[int, str]:
-    proc = subprocess.run(
+    rc, stdout_text, stderr_text = _run_cmd_split(
         cmd,
-        cwd=str(cwd or REPO),
+        cwd=cwd,
         env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
+        json_mode=json_mode,
     )
-    combined = (proc.stdout or "") + (proc.stderr or "")
-    if combined:
-        stream = sys.stderr if json_mode else sys.stdout
-        stream.write(combined)
-        if not combined.endswith("\n"):
-            stream.write("\n")
-        stream.flush()
-    return proc.returncode, combined
+    return rc, stdout_text + stderr_text
 
 
 def _run_leg(name: str, body, *, json_mode: bool) -> dict[str, object]:
@@ -126,8 +197,20 @@ def _resolve_tool(name: str) -> str | None:
     return shutil.which(name)
 
 
+def _resolve_python(python_exe: str) -> str | None:
+    if not python_exe:
+        return None
+    cand = Path(python_exe)
+    if cand.is_file():
+        return str(cand)
+    found = shutil.which(python_exe)
+    if found and Path(found).is_file():
+        return found
+    return None
+
+
 def _preflight(python_exe: str, *, no_site: bool, no_package: bool, json_mode: bool) -> int:
-    if not python_exe or not Path(python_exe).is_file():
+    if _resolve_python(python_exe) is None:
         _emit(f"ANDON: no interpreter at {python_exe}", json_mode=json_mode)
         _emit("Pass --python <path> or create the repo virtualenv at .venv.", json_mode=json_mode)
         return 2
@@ -153,10 +236,36 @@ def _read_dist_meta(repo: Path) -> tuple[str, str]:
 
 
 def _check_npm_tarball(npm_dir: Path, tarball: Path) -> tuple[bool, str]:
+    del npm_dir
     with tarfile.open(tarball, "r:gz") as tf:
-        members = [m.name for m in tf.getmembers() if m.isfile()]
+        members = [
+            m.name.replace("\\", "/").removeprefix("./")
+            for m in tf.getmembers()
+            if m.isfile()
+        ]
     if len(members) != _EXPECTED_NPM_FILES:
         return False, f"expected {_EXPECTED_NPM_FILES} files in npm tarball, got {len(members)}: {members}"
+    member_set = set(members)
+    if member_set != _EXPECTED_NPM_MEMBER_NAMES:
+        missing = sorted(_EXPECTED_NPM_MEMBER_NAMES - member_set)
+        extra = sorted(member_set - _EXPECTED_NPM_MEMBER_NAMES)
+        return (
+            False,
+            f"npm tarball filenames mismatch (missing={missing}, extra={extra}, got={sorted(members)})",
+        )
+    return True, ""
+
+
+def _parse_json_stdout(label: str, raw_stdout: str) -> tuple[bool, str]:
+    cleaned = raw_stdout.strip()
+    if not cleaned:
+        return False, f"{label} produced empty stdout"
+    try:
+        json.loads(cleaned)
+    except json.JSONDecodeError as exc:
+        first_line = next((ln.strip() for ln in cleaned.splitlines() if ln.strip()), "")
+        preview = first_line[:117] + "..." if len(first_line) > 120 else first_line
+        return False, f"{label} returned invalid JSON: {exc} (first line: {preview})"
     return True, ""
 
 
@@ -169,25 +278,29 @@ def _leg_tests(
     state: dict[str, int | None],
 ) -> tuple[int, str]:
     if pip_audit:
-        rc, _ = _run_cmd(
-            [python_exe, "-m", "pip", "install", "pip-audit>=2.7,<3"],
-            json_mode=json_mode,
-        )
-        if rc != 0:
-            return rc, "pip install pip-audit failed"
-        rc, _ = _run_cmd(
-            [python_exe, "-m", "pip_audit", "--progress-spinner", "off"],
-            json_mode=json_mode,
-        )
-        if rc != 0:
-            return rc, "pip-audit reported vulnerabilities"
+        with _cmd_timeout(_DEFAULT_CMD_TIMEOUT):
+            rc, _ = _run_cmd(
+                [python_exe, "-m", "pip", "install", "pip-audit>=2.7,<3"],
+                json_mode=json_mode,
+            )
+            if rc != 0:
+                return rc, "pip install pip-audit failed"
+            rc, _ = _run_cmd(
+                [python_exe, "-m", "pip_audit", "--progress-spinner", "off"],
+                json_mode=json_mode,
+            )
+            if rc != 0:
+                return rc, "pip-audit reported vulnerabilities"
     cmd = [python_exe, "-m", "pytest", str(REPO / "tests"), "-q"]
     if filter_expr:
         cmd.extend(["-k", filter_expr])
-    rc, out = _run_cmd(cmd, json_mode=json_mode)
+    with _cmd_timeout(_DEFAULT_TEST_TIMEOUT):
+        rc, out = _run_cmd(cmd, json_mode=json_mode)
     state["plain_passed"] = _parse_pass_count(out)
     if rc != 0:
         return rc, f"pytest exited {rc}"
+    if state["plain_passed"] is None:
+        return 1, "could not parse pytest pass count from plain test output"
     return 0, ""
 
 
@@ -203,18 +316,26 @@ def _leg_tests_optimized(
     cmd = [python_exe, "-O", "-m", "pytest", str(REPO / "tests"), "-q"]
     if filter_expr:
         cmd.extend(["-k", filter_expr])
-    rc, out = _run_cmd(cmd, env=env, json_mode=json_mode)
+    with _cmd_timeout(_DEFAULT_TEST_TIMEOUT):
+        rc, out = _run_cmd(cmd, env=env, json_mode=json_mode)
     opt_passed = _parse_pass_count(out)
     if rc != 0:
         return rc, f"pytest -O exited {rc}"
     plain_passed = state.get("plain_passed")
-    if plain_passed is not None and opt_passed is not None and opt_passed != plain_passed:
+    if plain_passed is None or opt_passed is None:
+        return 1, f"-O pass count parity unavailable: plain={plain_passed}, opt={opt_passed}"
+    if opt_passed != plain_passed:
         return 1, f"-O pass count mismatch: plain={plain_passed}, opt={opt_passed}"
     return 0, ""
 
 
 def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
-    rc, _ = _run_cmd(
+    # Intentional CalVer-year ceiling on `trove-classifiers>=2026.6.1.19,<2027` (shared
+    # verbatim with `.github/actions/clean-room/action.yml`, `verify.ps1`, and pinned by
+    # `tests/test_verify_script.py`). Jan 2027 rollover procedure: bump all four files
+    # together and execute `release.yml` rehearsal (`workflow_dispatch -f rehearse=true`)
+    # so the pinned copies and rehearsal receipt roll forward atomically.
+    rc, _, err = _run_cmd_split(
         [
             python_exe,
             "-m",
@@ -225,9 +346,10 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             "trove-classifiers>=2026.6.1.19,<2027",
         ],
         json_mode=json_mode,
+        timeout=_DEFAULT_CMD_TIMEOUT,
     )
     if rc != 0:
-        return rc, "pip install build/twine/trove-classifiers failed"
+        return rc, err or "pip install build/twine/trove-classifiers failed"
 
     dist_dir = REPO / "dist"
     if dist_dir.exists():
@@ -241,9 +363,13 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             return 1, f"dist/ could not be cleared: {[p.name for p in leftovers]}"
 
     dist_name, version = _read_dist_meta(REPO)
-    rc, _ = _run_cmd([python_exe, "-m", "build"], json_mode=json_mode)
+    rc, _, err = _run_cmd_split(
+        [python_exe, "-m", "build"],
+        json_mode=json_mode,
+        timeout=_DEFAULT_CMD_TIMEOUT,
+    )
     if rc != 0:
-        return rc, "python -m build failed"
+        return rc, err or "python -m build failed"
 
     wheel = dist_dir / f"{dist_name}-{version}-py3-none-any.whl"
     sdist = dist_dir / f"{dist_name}-{version}.tar.gz"
@@ -251,85 +377,183 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
         if not expected.is_file():
             return 1, f"build produced no {expected.name}"
 
-    rc, _ = _run_cmd(
+    rc, _, err = _run_cmd_split(
         [python_exe, "-m", "twine", "check", str(wheel), str(sdist)],
         json_mode=json_mode,
+        timeout=_DEFAULT_CMD_TIMEOUT,
     )
     if rc != 0:
-        return rc, "twine check failed"
+        return rc, err or "twine check failed"
 
     classifier_gate = REPO / ".github" / "actions" / "clean-room" / "classifier_gate.py"
-    rc, _ = _run_cmd([python_exe, str(classifier_gate), str(dist_dir)], json_mode=json_mode)
+    rc, _, err = _run_cmd_split(
+        [python_exe, str(classifier_gate), str(dist_dir)],
+        json_mode=json_mode,
+        timeout=_DEFAULT_CMD_TIMEOUT,
+    )
     if rc != 0:
-        return rc, "classifier_gate.py failed"
+        return rc, err or "classifier_gate.py failed"
 
     probe_script = REPO / ".github" / "actions" / "clean-room" / "lazy_import_probe.py"
     with tempfile.TemporaryDirectory(prefix="armature-verify-sdist-") as tmp_sdist:
         sdist_venv = Path(tmp_sdist) / "venv"
-        rc, _ = _run_cmd([python_exe, "-m", "venv", str(sdist_venv)], json_mode=json_mode)
-        if rc != 0:
-            return rc, "failed to create sdist clean-room venv"
-        sdist_py = _venv_bin(sdist_venv, "python")
-        sdist_cli = _venv_bin(sdist_venv, "armature")
-        rc, _ = _run_cmd(
-            [str(sdist_py), "-m", "pip", "install", "--no-deps", str(sdist)],
+        rc, _, err = _run_cmd_split(
+            [python_exe, "-m", "venv", str(sdist_venv)],
             json_mode=json_mode,
+            timeout=_DEFAULT_CMD_TIMEOUT,
         )
         if rc != 0:
-            return rc, "sdist clean-room install failed"
-        rc, out = _run_cmd([str(sdist_cli), "modules", "--json"], json_mode=json_mode)
+            return rc, err or "failed to create sdist clean-room venv"
+        sdist_py = _venv_bin(sdist_venv, "python")
+        sdist_cli = _venv_bin(sdist_venv, "armature")
+        rc, _, err = _run_cmd_split(
+            [str(sdist_py), "-m", "pip", "install", "--no-deps", str(sdist)],
+            json_mode=json_mode,
+            timeout=_DEFAULT_CMD_TIMEOUT,
+        )
         if rc != 0:
-            return rc, "sdist armature modules --json failed"
-        try:
-            json.loads(out)
-        except json.JSONDecodeError as exc:
-            return 1, f"sdist armature modules --json returned invalid JSON: {exc}"
+            return rc, err or "sdist clean-room install failed"
+        rc, _, err = _run_cmd_split(
+            [str(sdist_py), "-m", "pip", "freeze"],
+            json_mode=json_mode,
+            timeout=_DEFAULT_PROBE_TIMEOUT,
+        )
+        if rc != 0:
+            return rc, err or "sdist pip freeze failed"
+        rc, stdout_text, err = _run_cmd_split(
+            [str(sdist_cli), "modules", "--json"],
+            json_mode=json_mode,
+            timeout=_DEFAULT_PROBE_TIMEOUT,
+        )
+        if rc != 0:
+            return rc, err or "sdist armature modules --json failed"
+        ok, parse_err = _parse_json_stdout("sdist armature modules --json", stdout_text)
+        if not ok:
+            return 1, parse_err
 
     with tempfile.TemporaryDirectory(prefix="armature-verify-wheel-") as tmp_wheel:
         wheel_venv = Path(tmp_wheel) / "venv"
-        rc, _ = _run_cmd([python_exe, "-m", "venv", str(wheel_venv)], json_mode=json_mode)
-        if rc != 0:
-            return rc, "failed to create wheel clean-room venv"
-        wheel_py = _venv_bin(wheel_venv, "python")
-        wheel_cli = _venv_bin(wheel_venv, "armature")
-        rc, _ = _run_cmd(
-            [str(wheel_py), "-m", "pip", "install", str(wheel)],
+        rc, _, err = _run_cmd_split(
+            [python_exe, "-m", "venv", str(wheel_venv)],
             json_mode=json_mode,
+            timeout=_DEFAULT_CMD_TIMEOUT,
         )
         if rc != 0:
-            return rc, "wheel clean-room install failed"
-        rc, _ = _run_cmd([str(wheel_py), str(probe_script)], json_mode=json_mode)
+            return rc, err or "failed to create wheel clean-room venv"
+        wheel_py = _venv_bin(wheel_venv, "python")
+        wheel_cli = _venv_bin(wheel_venv, "armature")
+        rc, _, err = _run_cmd_split(
+            [str(wheel_py), "-m", "pip", "install", str(wheel)],
+            json_mode=json_mode,
+            timeout=_DEFAULT_CMD_TIMEOUT,
+        )
         if rc != 0:
-            return rc, "lazy_import_probe.py failed in wheel clean room"
-        rc, out = _run_cmd([str(wheel_cli), "check", "--json"], json_mode=json_mode)
+            return rc, err or "wheel clean-room install failed"
+        rc, _, err = _run_cmd_split(
+            [str(wheel_py), "-m", "pip", "freeze"],
+            json_mode=json_mode,
+            timeout=_DEFAULT_PROBE_TIMEOUT,
+        )
         if rc != 0:
-            return rc, "wheel armature check --json failed"
-        try:
-            json.loads(out)
-        except json.JSONDecodeError as exc:
-            return 1, f"wheel armature check --json returned invalid JSON: {exc}"
+            return rc, err or "wheel pip freeze failed"
+        rc, stdout_text, err = _run_cmd_split(
+            [str(wheel_cli), "check", "--json"],
+            json_mode=json_mode,
+            timeout=_DEFAULT_PROBE_TIMEOUT,
+        )
+        if rc != 0:
+            return rc, err or "wheel armature check --json failed"
+        ok, parse_err = _parse_json_stdout("wheel armature check --json", stdout_text)
+        if not ok:
+            return 1, parse_err
+        rc, stdout_text, err = _run_cmd_split(
+            [str(wheel_cli), "modules", "--json"],
+            json_mode=json_mode,
+            timeout=_DEFAULT_PROBE_TIMEOUT,
+        )
+        if rc != 0:
+            return rc, err or "wheel armature modules --json failed"
+        ok, parse_err = _parse_json_stdout("wheel armature modules --json", stdout_text)
+        if not ok:
+            return 1, parse_err
+        rc, _, err = _run_cmd_split(
+            [str(wheel_py), str(probe_script)],
+            json_mode=json_mode,
+            timeout=_DEFAULT_PROBE_TIMEOUT,
+        )
+        if rc != 0:
+            return rc, err or "lazy_import_probe.py failed in wheel clean room"
 
     npm_bin = _resolve_tool("npm")
     assert npm_bin is not None
     npm_dir = REPO / "npm"
-    rc, _ = _run_cmd([npm_bin, "test"], cwd=npm_dir, json_mode=json_mode)
+    rc, _, err = _run_cmd_split(
+        [npm_bin, "test"],
+        cwd=npm_dir,
+        json_mode=json_mode,
+        timeout=_DEFAULT_CMD_TIMEOUT,
+    )
     if rc != 0:
-        return rc, "npm test failed in npm/"
+        return rc, err or "npm test failed in npm/"
 
     with tempfile.TemporaryDirectory(prefix="armature-verify-npm-") as tmp_npm:
-        rc, _ = _run_cmd(
+        rc, _, err = _run_cmd_split(
             [npm_bin, "pack", "--pack-destination", tmp_npm],
             cwd=npm_dir,
             json_mode=json_mode,
+            timeout=_DEFAULT_CMD_TIMEOUT,
         )
         if rc != 0:
-            return rc, "npm pack failed in npm/"
+            return rc, err or "npm pack failed in npm/"
         tarballs = sorted(Path(tmp_npm).glob("*.tgz"))
         if len(tarballs) != 1:
             return 1, f"expected 1 npm tarball, got {[p.name for p in tarballs]}"
-        ok, err = _check_npm_tarball(npm_dir, tarballs[0])
+        tarball = tarballs[0]
+        ok, err = _check_npm_tarball(npm_dir, tarball)
         if not ok:
             return 1, err
+        with tempfile.TemporaryDirectory(prefix="armature-verify-npmroom-") as tmp_npmroom:
+            npmroom = Path(tmp_npmroom)
+            rc, _, err = _run_cmd_split(
+                [npm_bin, "install", "--prefix", str(npmroom), str(tarball)],
+                cwd=npm_dir,
+                json_mode=json_mode,
+                timeout=_DEFAULT_CMD_TIMEOUT,
+            )
+            if rc != 0:
+                return rc, err or "npm install of packed tarball failed"
+            shim_name = "armature.cmd" if os.name == "nt" else "armature"
+            shim = npmroom / "node_modules" / ".bin" / shim_name
+            if not shim.is_file():
+                return 1, f"installed npm tarball provides no armature shim at {shim}"
+            rc, _, err = _run_cmd_split(
+                [str(shim), "--node-selftest"],
+                cwd=npmroom,
+                json_mode=json_mode,
+                timeout=_DEFAULT_PROBE_TIMEOUT,
+            )
+            if rc != 0:
+                return rc, err or "installed npm shim --node-selftest failed"
+            shim_env = dict(os.environ)
+            shim_env["ARMATURE_PYTHON"] = python_exe
+            rc, _, err = _run_cmd_split(
+                [str(shim), "--version"],
+                cwd=npmroom,
+                env=shim_env,
+                json_mode=json_mode,
+                timeout=_DEFAULT_PROBE_TIMEOUT,
+            )
+            if rc != 0:
+                return rc, err or "installed npm shim --version failed"
+            rc, _, err = _run_cmd_split(
+                [str(shim), "check"],
+                cwd=npmroom,
+                env=shim_env,
+                json_mode=json_mode,
+                timeout=_DEFAULT_PROBE_TIMEOUT,
+            )
+            if rc != 0:
+                return rc, err or "installed npm shim check failed"
     return 0, ""
 
 
@@ -337,20 +561,138 @@ def _leg_site(*, json_mode: bool) -> tuple[int, str]:
     npm_bin = _resolve_tool("npm")
     assert npm_bin is not None
     site_dir = REPO / "site"
-    rc, _ = _run_cmd(
-        [npm_bin, "audit", "--package-lock-only", "--audit-level=high"],
-        cwd=site_dir,
-        json_mode=json_mode,
-    )
-    if rc != 0:
-        return rc, "site npm audit failed"
-    rc, _ = _run_cmd([npm_bin, "ci"], cwd=site_dir, json_mode=json_mode)
-    if rc != 0:
-        return rc, "site npm ci failed"
-    rc, _ = _run_cmd([npm_bin, "run", "build"], cwd=site_dir, json_mode=json_mode)
-    if rc != 0:
-        return rc, "site npm run build failed"
+    with _cmd_timeout(_DEFAULT_SITE_TIMEOUT):
+        rc, _ = _run_cmd(
+            [npm_bin, "audit", "--package-lock-only", "--audit-level=high"],
+            cwd=site_dir,
+            json_mode=json_mode,
+        )
+        if rc != 0:
+            return rc, "site npm audit failed"
+        rc, _ = _run_cmd([npm_bin, "ci"], cwd=site_dir, json_mode=json_mode)
+        if rc != 0:
+            return rc, "site npm ci failed"
+        rc, _ = _run_cmd([npm_bin, "run", "build"], cwd=site_dir, json_mode=json_mode)
+        if rc != 0:
+            return rc, "site npm run build failed"
     return 0, ""
+
+
+def _probe_version(cmd: list[str], pattern: str) -> str:
+    try:
+        rc, stdout_text, stderr_text = _run_cmd_split(
+            cmd,
+            timeout=_DEFAULT_PROBE_TIMEOUT,
+            echo=False,
+        )
+    except OSError:
+        return "(version unreadable)"
+    if rc != 0:
+        return "(version unreadable)"
+    combined = (stdout_text or stderr_text).strip()
+    match = re.search(pattern, combined)
+    return match.group(0) if match else "(version unreadable)"
+
+
+def _collect_pinned_report(python_exe: str) -> list[str]:
+    ci_yml = REPO / ".github" / "workflows" / "ci.yml"
+    here = REPO / "verify.py"
+    if not ci_yml.is_file():
+        return ["(unreadable)"]
+    probe = (
+        "import io, os, re, sys\n"
+        "from importlib.metadata import PackageNotFoundError, version\n"
+        "ci = io.open(sys.argv[1], encoding='utf-8').read()\n"
+        "spec_re = re.compile(r'([A-Za-z0-9][A-Za-z0-9._-]*)((?:==|>=|<=|~=|<|>)[0-9][A-Za-z0-9._<>,!=]*)')\n"
+        "pins = []\n"
+        "for line in ci.splitlines():\n"
+        "    if '-m pip' not in line or line.strip().startswith('#'):\n"
+        "        continue\n"
+        "    for name, spec in spec_re.findall(line):\n"
+        "        if (name, spec) not in pins:\n"
+        "            pins.append((name, spec))\n"
+        "if len(sys.argv) > 2 and os.path.isfile(sys.argv[2]):\n"
+        "    text = io.open(sys.argv[2], encoding='utf-8').read()\n"
+        "    for name, spec in spec_re.findall(text):\n"
+        "        if name in ('build', 'twine', 'trove-classifiers') and (name, spec) not in pins:\n"
+        "            pins.append((name, spec))\n"
+        "for name, spec in pins:\n"
+        "    try:\n"
+        "        got = version(name)\n"
+        "    except PackageNotFoundError:\n"
+        "        got = '(absent)'\n"
+        "    print('%s%s -> %s' % (name, spec, got))\n"
+        "print(\"setuptools -> (resolves inside build's isolated env; not on this venv)\")\n"
+        "try:\n"
+        "    import cv2\n"
+        "    provider = '(no distribution claims cv2)'\n"
+        "    for dist in ('opencv-python-headless', 'opencv-python', 'opencv-contrib-python', 'opencv-contrib-python-headless'):\n"
+        "        try:\n"
+        "            provider = '%s %s' % (dist, version(dist))\n"
+        "            break\n"
+        "        except PackageNotFoundError:\n"
+        "            continue\n"
+        "    print('cv2 %s is provided by %s' % (cv2.__version__, provider))\n"
+        "except Exception as exc:\n"
+        "    print('cv2 could not be imported: %s' % exc)\n"
+    )
+    try:
+        rc, stdout_text, _ = _run_cmd_split(
+            [python_exe, "-c", probe, str(ci_yml), str(here)],
+            timeout=_DEFAULT_PROBE_TIMEOUT,
+            echo=False,
+        )
+    except OSError:
+        return ["(unreadable)"]
+    if rc != 0:
+        return ["(unreadable)"]
+    lines = [ln for ln in stdout_text.splitlines() if ln.strip()]
+    return lines or ["(unreadable)"]
+
+
+def _collect_font_report(python_exe: str) -> list[str]:
+    sheet_fonts = REPO / ".github" / "actions" / "sheet-fonts" / "action.yml"
+    compose_py = REPO / "tools" / "sheet_compose.py"
+    if not sheet_fonts.is_file() or not compose_py.is_file():
+        return ["(unreadable)"]
+    probe = (
+        "import io, os, re, sys\n"
+        "action, compose = sys.argv[1], sys.argv[2]\n"
+        "ci_faces = []\n"
+        "if os.path.isfile(action):\n"
+        "    text = io.open(action, encoding='utf-8').read()\n"
+        "    m = re.search(r'FACES=\"([^\"]+)\"', text)\n"
+        "    if m:\n"
+        "        ci_faces = m.group(1).split()\n"
+        "print('CI (.github/actions/sheet-fonts) installs: %s' % (', '.join(ci_faces) if ci_faces else '(unreadable)'))\n"
+        "tools = os.path.dirname(compose)\n"
+        "if tools and tools not in sys.path:\n"
+        "    sys.path.insert(0, tools)\n"
+        "try:\n"
+        "    from sheet_compose import FONT_ALIASES, font_search_paths, resolve_font_path\n"
+        "except Exception as exc:\n"
+        "    print('rig FONT_ALIASES: (unreadable: %s)' % exc)\n"
+        "    sys.exit(0)\n"
+        "print('rig font search paths: %s' % font_search_paths())\n"
+        "for requested, aliases in FONT_ALIASES.items():\n"
+        "    try:\n"
+        "        path = resolve_font_path(requested)\n"
+        "        print('rig %s -> %s (aliases %s)' % (requested, path, ', '.join(aliases)))\n"
+        "    except Exception:\n"
+        "        print('rig %s -> (unresolved) (aliases %s)' % (requested, ', '.join(aliases)))\n"
+    )
+    try:
+        rc, stdout_text, _ = _run_cmd_split(
+            [python_exe, "-c", probe, str(sheet_fonts), str(compose_py)],
+            timeout=_DEFAULT_PROBE_TIMEOUT,
+            echo=False,
+        )
+    except OSError:
+        return ["(unreadable)"]
+    if rc != 0:
+        return ["(unreadable)"]
+    lines = [ln for ln in stdout_text.splitlines() if ln.strip()]
+    return lines or ["(unreadable)"]
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -396,16 +738,18 @@ def main(argv: list[str] | None = None) -> int:
     filter_expr = args.filter.strip()
     has_filter = bool(filter_expr)
     json_mode = bool(args.json)
-    python_exe = args.python.strip() or _default_python()
+    raw_python = args.python.strip() or _default_python()
 
     pre = _preflight(
-        python_exe,
+        raw_python,
         no_site=bool(args.no_site),
         no_package=bool(args.no_package),
         json_mode=json_mode,
     )
     if pre != 0:
         return pre
+    python_exe = _resolve_python(raw_python)
+    assert python_exe is not None
 
     started_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     state: dict[str, int | None] = {"plain_passed": None}
@@ -467,6 +811,21 @@ def main(argv: list[str] | None = None) -> int:
     else:
         overall = "PASS"
 
+    py_ver = _probe_version([python_exe, "--version"], r"^Python\s+\S+")
+    interpreter_report = (
+        f"{python_exe} -- {py_ver}" if py_ver != "(version unreadable)" else f"{python_exe} (version unreadable)"
+    )
+    if args.no_package and args.no_site:
+        node_report = "not exercised (--no-package and --no-site)"
+        npm_report = "not exercised (--no-package and --no-site)"
+    else:
+        node_bin = _resolve_tool("node")
+        npm_bin = _resolve_tool("npm")
+        node_report = _probe_version([node_bin, "--version"], r"^v\d+\.\d+\.\d+") if node_bin else "(version unreadable)"
+        npm_report = _probe_version([npm_bin, "--version"], r"^\d+\.\d+\.\d+") if npm_bin else "(version unreadable)"
+    pinned_report = _collect_pinned_report(python_exe)
+    font_report = _collect_font_report(python_exe)
+
     receipt: dict[str, object] = {
         "started_utc": started_utc,
         "finished_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -478,7 +837,11 @@ def main(argv: list[str] | None = None) -> int:
             "filter": filter_expr,
             "json": json_mode,
         },
-        "interpreter": python_exe,
+        "interpreter": interpreter_report,
+        "node": node_report,
+        "npm": npm_report,
+        "pinned": pinned_report,
+        "fonts": font_report,
         "legs": legs,
         "overall": overall,
     }
