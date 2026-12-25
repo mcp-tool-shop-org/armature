@@ -83,6 +83,8 @@ export default defineConfig({
             content: 'armature — Image-to-video with a GLB instead of an image. You block the shot. The model shoots it.',
           },
         },
+        { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#09090b' } },
+        { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#fafafa' } },
         { tag: 'link', attrs: { rel: 'sitemap', href: `${basePrefix}sitemap-index.xml` } },
         { tag: 'link', attrs: { rel: 'icon', href: `${basePrefix}favicon.ico`, sizes: '16x16 32x32 48x48 64x64' } },
         { tag: 'link', attrs: { rel: 'icon', type: 'image/png', sizes: '32x32', href: `${basePrefix}favicon-32.png` } },

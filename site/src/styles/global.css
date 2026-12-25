@@ -118,8 +118,27 @@ html.has-copy-btn main [data-quickstart-card] > p:first-child {
   outline-offset: 2px;
 }
 
+.site-footer-link {
+  border-radius: 0.25rem;
+  color: var(--color-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+  transition: color 150ms ease;
+}
+
+.site-footer-link:hover {
+  color: var(--color-heading);
+}
+
+.site-footer-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  color: var(--color-heading);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .copy-snippet-btn,
+  .site-footer-link,
   .transition-colors {
     transition: none;
   }
