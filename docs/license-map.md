@@ -8,7 +8,7 @@ Every row carries the URL of the **actual license document** (not a blog summary
 clause, and the date it was fetched. **Entries older than 90 days are advisory until re-fetched**
 — licenses in this space change.
 
-### How the gate reads this map
+## How the gate reads this map
 
 Measured 2026-09-06 against the code half of the gate:
 
@@ -226,19 +226,11 @@ resolved and filed. Full survey with measured quality numbers:
 
 ## Measurement tier — shot diagnostics (fetched 2026-11-11)
 
-Filed in its own section so it does not overlap PR #26's edits to the preprocessor and
-SMPL tables above and below. Local measurement weights never enter a ComfyUI graph and
-share generic filenames (`model.safetensors` across both Apache-2.0 and CC-BY-NC-4.0
-repositories), so their machine mirror lives in `tools/armature_core/measure_weights.py`
-(`MEASUREMENT_WEIGHTS`, enforced before load by `MeasureWeightGate` / Gate `MEASURE_WEIGHT`
-keyed on `(repo_id, revision, filename, sha256)`) rather than `route_gates.RULED_COMPONENTS`.
-Unlocking a `CONDITIONAL` row in `gate_measurement_weight` requires passing a structured
-`ruling` mapping (`by`, ISO `YYYY-MM-DD` `date`, `scope` naming that row, and
-`licence_clause`), which is recorded in full on the receipt. `shotdiag.measure_masked_identity`
-also accepts an injected `embedder=` callable for tests or custom backends; that seam bypasses
-`load_dinov2_vitb14_embedder` and `MeasureWeightGate` for any weights the callable loads
-itself, so callers supplying a weight-backed `embedder` must gate those weights through
-`measure_weights.gate_measurement_weight` first.
+Filed in its own section so it does not overlap PR #26's edits to the preprocessor and SMPL tables above and below.
+
+- **Separate machine mirror:** Local measurement weights never enter a ComfyUI graph and share generic filenames (`model.safetensors` across both Apache-2.0 and CC-BY-NC-4.0 repositories), so their machine mirror lives in `tools/armature_core/measure_weights.py` (`MEASUREMENT_WEIGHTS`, enforced before load by `MeasureWeightGate` / Gate `MEASURE_WEIGHT` keyed on `(repo_id, revision, filename, sha256)`) rather than `route_gates.RULED_COMPONENTS`.
+- **Conditional rulings:** Unlocking a `CONDITIONAL` row in `gate_measurement_weight` requires passing a structured `ruling` mapping (`by`, ISO `YYYY-MM-DD` `date`, `scope` naming that row, and `licence_clause`), which is recorded in full on the receipt.
+- **Injected embedder seam:** `shotdiag.measure_masked_identity` also accepts an injected `embedder=` callable for tests or custom backends. That seam bypasses `load_dinov2_vitb14_embedder` and `MeasureWeightGate` for any weights the callable loads itself, so callers supplying a weight-backed `embedder` must gate those weights through `measure_weights.gate_measurement_weight` first.
 
 | Item | License | Commercial | Source | Operative clause |
 |---|---|---|---|---|
@@ -252,7 +244,7 @@ itself, so callers supplying a weight-backed `embedder` must gate those weights 
 | **`imageio-ffmpeg` `0.6.0`** (optional `media` extra `imageio-ffmpeg==0.6.0` in `pyproject.toml`, also installed on `ubuntu-latest` CI; platform wheels bundle `ffmpeg`) | BSD-2-Clause (wrapper); bundled FFmpeg GPL-3.0-or-later (`win_amd64`, `manylinux2014_*`), GPL-2.0-or-later (`macosx_11_0_arm64`), **non-redistributable** on Intel macOS (`--enable-nonfree`) | **YES** *(Windows x86_64, Linux x86_64/aarch64, macOS arm64 — local subprocess only; skipped on Intel macOS)* | [PyPI `0.6.0` JSON](https://pypi.org/pypi/imageio-ffmpeg/0.6.0/json) · [wrapper `LICENSE` @ `v0.6.0`](https://github.com/imageio/imageio-ffmpeg/blob/ae47d8028c237ca5507ceef1b843ee427b442887/LICENSE) · [`setup.py`](https://github.com/imageio/imageio-ffmpeg/blob/ae47d8028c237ca5507ceef1b843ee427b442887/setup.py) · [`_definitions.py`](https://github.com/imageio/imageio-ffmpeg/blob/ae47d8028c237ca5507ceef1b843ee427b442887/imageio_ffmpeg/_definitions.py) · [`tasks.py`](https://github.com/imageio/imageio-ffmpeg/blob/ae47d8028c237ca5507ceef1b843ee427b442887/tasks.py) · [PR #120](https://github.com/imageio/imageio-ffmpeg/pull/120) · [`imageio-binaries/ffmpeg` @ `f8f64710ea88`](https://github.com/imageio/imageio-binaries/tree/f8f64710ea88e7e4a352c0f7d8c0deac9f5fd685/ffmpeg) · [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.txt) · [GPL-2.0](https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt) · [FFmpeg legal](https://ffmpeg.org/legal.html) · [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) ([`7.1`](https://github.com/GyanD/codexffmpeg/releases/tag/7.1)) · [John Van Sickle](https://johnvansickle.com/ffmpeg/) ([`7.0.2`](https://github.com/imageio/imageio-ffmpeg/blob/ae47d8028c237ca5507ceef1b843ee427b442887/imageio_ffmpeg/_definitions.py#L42) / [readme](https://johnvansickle.com/ffmpeg/release-readme.txt)) · [OSXExperts](https://www.osxexperts.net/), fetched 2026-11-26 | BSD-2-Clause wrapper; local subprocess execution under GPL-3.0 §2 / GPL-2.0 §0 with no redistribution. See platform build and caveat details below. |
 | **MapAnything — Apache variant** (`facebook/map-anything-apache` @ `00f9c245`; also `facebook/map-anything-apache-v1` @ `59bcb2c4`, file `model.safetensors`) | Apache-2.0 (HF card + code repo) | **YES** *(Tier B — NOT built; later, needing a grant)* | [HF card (`map-anything-apache`)](https://huggingface.co/facebook/map-anything-apache/blob/00f9c245bbcb/README.md) · [`map-anything-apache-v1`](https://huggingface.co/facebook/map-anything-apache-v1/blob/59bcb2c461d5/README.md) · [repo LICENSE](https://raw.githubusercontent.com/facebookresearch/map-anything/3d10cf7a3016/LICENSE), fetched 2026-11-11 | Upstream README splits checkpoints by training-data licence: "For Commercial Use: Use `facebook/map-anything-apache`". **Tier B is NOT built in this card**; recorded here for a later weight-download grant run where every runtime file opened is audited before wiring. |
 
-#### `imageio-ffmpeg` `0.6.0` — platform builds & caveats
+### `imageio-ffmpeg` `0.6.0` — platform builds & caveats
 
 - **Bundled binaries (`imageio/imageio-binaries` @ `f8f64710ea88`, raw-byte inspected across five 64-bit PyPI wheels):** Windows x86_64 `ffmpeg-win-x86_64-v7.1.exe` (`7.1-essentials_build-www.gyan.dev`, `--enable-gpl --enable-version3`, GPL-3.0-or-later); Linux x86_64/aarch64 `ffmpeg-linux-{x86_64,aarch64}-v7.0.2` (`7.0.2-static` John Van Sickle builds, `--enable-gpl --enable-version3`, GPL-3.0-or-later); macOS arm64 `ffmpeg-macos-aarch64-v7.1` (OSXExperts build landed via PR #120, `--enable-gpl`, GPL-2.0-or-later); `win32` (`ffmpeg-win32-v4.2.2.exe`) unverified and unused.
 - **Local execution basis:** `armature-studio` neither bundles nor redistributes `imageio-ffmpeg` or FFmpeg. Local subprocess execution (`encode_control.py`, `extract_clip_frames.py`) runs unmodified binaries under **GPL-3.0 §2** ("This License explicitly affirms your unlimited permission to run the unmodified Program"; outputs covered only if constituting a covered work) and, on macOS arm64, **GPL-2.0 §0** (execution unrestricted; GPL-2.0 §9 permits electing GPL-3.0).

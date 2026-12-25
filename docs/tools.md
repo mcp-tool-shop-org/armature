@@ -165,9 +165,26 @@ Excluding `__init__.py`, `tools/armature_core/` contains **59 modules**: **58 re
 | `walk` | yes | the gait model — a walk, a stop and an emote, as numbers — gates: `GAIT`, `CADENCE` |
 | `wan22_local_driver` | yes | pure-stdlib split-expert Wan 2.2 A14B FP8 + LightX2V ComfyUI driver |
 
-## Installed CLI (`armature`, 16 top-level subcommands)
+## Installed CLI (`armature`, 18 top-level subcommands)
 
 Defined in `tools/armature_core/cli.py` and exposed as `armature` (PyPI `armature-studio`) and `@mcptoolshop/armature-studio` (npm launcher).
+
+Quick 5-step offline preflight (zero GPU, zero network):
+
+```sh
+armature check
+armature spec check path/to/shot.json --g1 --asset
+armature verify path/to/graph.json --family wan
+armature routes check-weight wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors
+armature weights list
+```
+
+Workflow guides:
+
+- [.pmbank & zero-clip quickstart](pmbank-zero-clip-quickstart.md) — codec sizes, `armature pmbank`, `garment_sim`, `self_collision_ik`, and `armature clip-scan`.
+- [Cross-tool handoff: `facet` → `armature`](facet-handoff.md) — `charter_preflight.py`, Dual-Contouring skinning parity, and `semantic_binding_v1`.
+- [Local Split-Expert Wan 2.2 A14B & MP4 Review Desk](local-wan22-and-review-desk.md) — `armature wan22 emit-graph` and `armature review` (including A/B compare and `B` frame bookmarks).
+- [Closed-form two-handed longsword grasp](closed-form-two-handed-grasp.md) — bind matrices, double-wall hand binding, and cylindrical phalanx math.
 
 | command | nested verbs / modes | summary |
 |---|---|---|
@@ -187,6 +204,8 @@ Defined in `tools/armature_core/cli.py` and exposed as `armature` (PyPI `armatur
 | `armature mocap-gate` | `check` | Gate `MOCAP_QUALITY`: audit a raw SOMA77 `.npz` lift for physical gait integrity |
 | `armature wan22` | `emit-graph` | emit validated Split-Expert Wan 2.2 A14B ComfyUI workflow JSON (dry-run) |
 | `armature multimorph-mocap` | `--inspect-pmbank`, `--pack-preset`, `--rig-glb`, `--track-video`, `--synthesize`, `--audit-glb` | Gate `MULTIMORPH_MOCAP`: quadruped, serpent & winged-biped `.pmbank`, rigs, and 60 Hz IK |
+| `armature clip-scan` | `<glb> [--json]` | Scan all non-adjacent LBS part pairs and non-foot floor clearance for intersections (halt prefix: `CLIP_SCAN_HALT`) |
+| `armature pmbank` | `inspect <file> [--json]`, `verify <file>` | Unified `.pmbank` codec inspector and CRC32 verifier across humanoid, arachnid, quadruped, serpent, winged, and facial banks (halt prefix: `PMBANK_HALT`) |
 
 ## Execution boundaries
 
@@ -246,7 +265,9 @@ armature gates --gate=ROUTE
 | `PAIR` | `route_gates` | `armature verify <graph>` | Pair conditioning nodes with the exact weight family they require (no mismatched adapters). |
 | `DONOR` | `donor_gate` | `armature donor check --frames <dir> --detection <json>` | Supply a sharper, unoccluded, properly framed baseline clip before running motion lift. |
 | `MEASURE_WEIGHT` | `measure_weights` | `armature weights check <file>` | Verify exact `(repo_id, revision, filename, sha256)` against `MEASUREMENT_WEIGHTS` or supply a scoped ruling for `CONDITIONAL` rows. |
-| `GRASP` | `grasp`, `self_collision_ik` | Python API: `armature_core.grasp` / `verify_grip_and_wrist_gates` (no CLI subcommand) | Adjust reach, palm contacts, or wrist-cone/swivel targets so LBS, socket lock, and capsule checks pass. |
+| `GRASP` | `grasp`, `self_collision_ik` | [Closed-form two-handed grasp](closed-form-two-handed-grasp.md) / `verify_grip_and_wrist_gates` | Adjust reach, palm contacts, or wrist-cone/swivel targets so LBS, socket lock, and capsule checks pass. |
 | `MOCAP_QUALITY` | `mocap_quality_gate` | `armature mocap-gate check <lift.npz>` | Fix physical gait integrity failures (foot slip, ground penetration, or corrupt tracks) in the `.npz` lift. |
 | `ARACHNID_MOCAP` | `arachnid_mocap` | `armature arachnid verify <file.pmbank>` | Repair `.pmbank` magic, `1,052 B` length, CRC32, finite duty factors, or radial claw IK clearance. |
 | `MULTIMORPH_MOCAP` | `multimorph_mocap` | `armature multimorph-mocap --inspect-pmbank <file.pmbank>` / `--audit-glb <mocap.glb>` | Repair codec magic (`QUADB01`/`SERPB01`/`WINGB01`), byte length, CRC32, or deformed-mesh IK violations. |
+| `CLIP_SCAN_HALT` *(CLI prefix)* | `glb_clip_scanner` | `armature clip-scan <glb> [--json]` | Resolve intersecting deformed triangle pairs or non-foot floor clearance `< -8.0 mm` (see [pmbank-zero-clip-quickstart.md](pmbank-zero-clip-quickstart.md)). |
+| `PMBANK_HALT` *(CLI prefix)* | `so3_flow_and_inertializer`, `arachnid_mocap`, `multimorph_mocap` | `armature pmbank verify <file>` | Repair magic header, exact byte length, or trailing CRC32 before retargeting or synthesis. |
