@@ -135,4 +135,15 @@ Where enforced: `tests/test_retopo_and_bake.py` (`test_no_tool_writes_a_quoted_r
 
 **Blender-based tools run headless only (`-b -P`), PowerShell verification and parallel download paths require PowerShell 7.4 (`#requires -Version 7.4`), and Windows/POSIX platform paths and netrc credential spellings (`_netrc` alongside `.netrc`) are handled explicitly without assuming a POSIX-only host.**
 
-Where enforced: `verify.ps1:1`, `tools/fetch_run.py:558-564` (path-confinement check via `os.path.commonpath`), `.gitignore:134-135`, and `tests/test_packaging.py` (`NETRC_NAMES` `:1688`, `test_the_netrc_carrier_is_derived_from_requests_and_not_from_one_spelling` `:1724`).
+Where enforced: `verify.ps1:1`, `tools/fetch_run.py:558-564` (path-confinement check via `os.path.commonpath`), `.gitignore:134-135`, and `tests/test_packaging.py` (`NETRC_NAMES` `:1702`, `test_the_netrc_carrier_is_derived_from_requests_and_not_from_one_spelling` `:1738`).
+
+<a id="observability-offline-and-migrations"></a>
+## Observability, Offline Verification, and Migrations
+
+**Operational runs preserve structured halt evidence without swallowing logs, support offline zero-credit preflight checks, and version binary codecs and schemas explicitly with fail-closed decoding.**
+
+- **Observability and halt inspection:** Never discard stderr/stdout or collapse a non-zero exit code when wrapping an instrument. Inspect the emitted `<TOOL>_HALT` JSON payload (`gate`, `evidence.clause`, and `evidence`) and map the gate id to its carrying module with `armature gates --gate=<ID>` (see [docs/tools.md](tools.md)).
+- **Offline-safe preflight verification:** `armature check`, `armature spec check`, and `armature verify` (along with `armature gates`, `armature weights list`, `armature routes rulings`, and payload builders run with `--dry-run`) execute offline on CPU with zero network egress and zero spent credits.
+- **Versioned codec and schema migrations:** Any change to binary `.pmbank` framing (`PMBK` `v0x0086` in `tools/armature_core/so3_flow_and_inertializer.py`, `PMBA8V1\x00` `1,052 B` in `tools/armature_core/arachnid_mocap.py`, and `QUADB01\x00` / `SERPB01\x00` / `WINGB01\x00` in `tools/armature_core/multimorph_mocap.py`), `shotspec` (`SPEC_VERSION = 1` in `tools/armature_core/shotspec.py`), or `docs/index/conventions.json` (`record-index-conventions/1`) requires an explicit version or magic bump, byte-length and CRC32 validation before decoding, and explicit refusal of unrecognized versions — never silent field reinterpretation.
+
+Where enforced: `tools/armature_core/cli.py`, `tools/armature_core/so3_flow_and_inertializer.py`, `tools/armature_core/arachnid_mocap.py`, `tools/armature_core/multimorph_mocap.py`, `tools/armature_core/shotspec.py`, `docs/index/conventions.json`, and [docs/tools.md](tools.md).

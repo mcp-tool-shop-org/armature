@@ -184,3 +184,53 @@ Defined in `tools/armature_core/cli.py` and exposed as `armature` (PyPI `armatur
 | `armature mocap-gate` | `check` | Gate `MOCAP_QUALITY`: audit a raw SOMA77 `.npz` lift for physical gait integrity |
 | `armature wan22` | `emit-graph` | emit validated Split-Expert Wan 2.2 A14B ComfyUI workflow JSON (dry-run) |
 | `armature multimorph-mocap` | `--inspect-pmbank`, `--pack-preset`, `--rig-glb`, `--track-video`, `--synthesize`, `--audit-glb` | Gate `MULTIMORPH_MOCAP`: quadruped, serpent & winged-biped `.pmbank`, rigs, and 60 Hz IK |
+
+## Execution boundaries
+
+All 80 `tools/*.py` instruments and 59 `tools/armature_core/*.py` modules fall into four execution tiers. Python code avoids direct third-party HTTP libraries; Comfy Cloud egress shells out to `curl.exe`.
+
+| Boundary | Network / spend | Scripts & modules |
+|---|---|---|
+| **Offline CPU** | None (no network, no credits) | Default for 55 of the 59 CPython instruments (all builders without live upload/submit, `canon_gate.py`, `gate_saved_graph.py`, `build_routes_payload.py` catalog/dry-run forwarding, `armature_index.py`, diagnostics, `.pmbank`/GLB/sheet tools), 56 of 59 `armature_core` modules, and `armature check` / `spec` / `verify` / `gates` / `weights` / `routes` / `donor` / `shot` / `arachnid` / `mocap-gate` / `wan22 emit-graph` / `multimorph-mocap`. |
+| **Headless Blender** | None (local `blender -b -P`) | The 21 top-level `bpy` instruments listed above, `stage_render.py`'s render pass, and `armature_core.blender_scene`. |
+| **Localhost HTTP** | Loopback only (`127.0.0.1` / `localhost` / `::1`) | `armature review` / `armature_core.review_desk` (serves MP4 Review Desk on `127.0.0.1:8792` by default; refuses non-loopback hosts) and `armature_core.wan22_local_driver` (posts to local ComfyUI, default `http://127.0.0.1:8188`). |
+| **Comfy Cloud egress / dump** | HTTPS via `curl.exe` (credit spend only on live submit) | `build_submit_payload.py` (the **one** tool that POSTs `/api/prompt` and polls `/api/history` on `https://cloud.comfy.org`; `--dry-run` stays offline), `build_uploads_payload.py` (multipart uploads via `curl.exe`; `--dry-run` stays offline), and `fetch_run.py` / `fetch_t2v_run.py` (parse `get_output` dumps and download returned HTTPS asset URLs via `curl.exe`). |
+
+## Runtime environment variables (`ARMATURE_*`)
+
+Five runtime environment variables are read by tools. (`ARMATURE_AUTO` is a Blender vertex-weighting constant referenced in `tools/diagnose_bone_heat.py`, not an environment variable.)
+
+| Variable | Default / fallback | Owning scripts / modules | Purpose |
+|---|---|---|---|
+| `ARMATURE_FFMPEG` | `imageio-ffmpeg` wheel binary, then `ffmpeg` on `PATH` (skips `imageio-ffmpeg` on Intel macOS) | `tools/encode_control.py`, `tools/extract_clip_frames.py`, `tools/measure_cascade_clip.py`, `tools/armature_core/wan22_local_driver.py` | Override the `ffmpeg` executable path for encoding/decoding clips. |
+| `ARMATURE_PYTHON` | `<repo>/.venv` Python, then `sys.executable` | `tools/render_performer.py` | Select the CPython interpreter carrying Pillow for helper subprocesses invoked from Blender. |
+| `ARMATURE_RECORD_INDEX` | `<repo>/../record-index` | `tools/armature_index.py` | Path to the shared `record-index` checkout used for `build` / `verify` / `health`. |
+| `ARMATURE_INDEX_DB` | `docs/index/armature.db` (overridden by `--db`) | `tools/armature_index.py` | Override the SQLite record-index database path. |
+| `ARMATURE_TWIN_PROMPT_JSON` | `../facet/docs/experiments/E33-twin-prompts-r3.json` | `tools/build_animate_payload.py` | Override the twin-prompt JSON path used by E08 Animate payload construction. |
+
+## Gate halt remediation summary
+
+All 20 gate families exported by `armature_core.errors` emit a `<TOOL>_HALT` JSON line with `gate` and `evidence.clause` on exit code `2`. Run `armature gates --gate=<ID>` to confirm the carrying module(s) in `cli.SURFACE`.
+
+| Gate ID | Carrying module(s) | Primary check command | Typical remediation |
+|---|---|---|---|
+| `G1` | `gates` | `armature spec check --g1` | Round width/height to multiples of 16 and frame count to `4k + 1` matching the generator profile. |
+| `G2` | `gates` | `armature spec check` | Ensure every expected control/output frame file exists with non-zero length before packaging. |
+| `G4` | `gates` | `tools/stage_render.py` | Re-frame camera or subject distance so the projected silhouette fits within the frame margin. |
+| `G5` | `gates` | `tools/encode_control.py` | Restore expected channel polarity, bit depth, or normalization convention before encoding. |
+| `G6` | `gates` | `tools/stage_render.py` | Verify the action/rig actually moves across frames instead of exporting a static pose. |
+| `R` | `gates` | `tools/encode_control.py` / `tools/gate_b_frames.py` | Re-encode with the lossless bridge settings so decoded frames round-trip within tolerance. |
+| `B` | `gates` | `tools/gate_b_frames.py` | Verify the saved batch count matches the shot spec before submitting (no silent padding/truncation). |
+| `S` | `gates` | `tools/build_submit_payload.py --dry-run` | Register every used seed in the committed `*-seeds.json` file and stay within `ceiling`. |
+| `N` | `rig_gates` | `tools/rig_character.py` | Match every rig bone name to the required canonical anatomical bone list. |
+| `P` | `rig_gates` | `tools/rig_character.py` | Correct the rest-pose orientation/joint positions so bind checks pass before skinning. |
+| `D` | `rig_gates`, `parts` | `tools/rig_character.py` / `tools/rig_parts.py` | Remove nondeterministic ordering or floating-point drift between repeated rig/part builds. |
+| `CANON` | `canon`, `canon_census` | `armature canon check` | Register the subject's surfaces file and resolve missing canon coverage before spend. |
+| `ROUTE` | `route_gates` | `armature verify` | Remove banned/unverified components or wiring defects and re-check `docs/license-map.md`. |
+| `PAIR` | `route_gates` | `armature verify` | Pair conditioning nodes with the exact weight family they require (no mismatched adapters). |
+| `DONOR` | `donor_gate` | `armature donor check` | Supply a sharper, unoccluded, properly framed baseline clip before running motion lift. |
+| `MEASURE_WEIGHT` | `measure_weights` | `armature weights check` | Verify exact `(repo_id, revision, filename, sha256)` against `MEASUREMENT_WEIGHTS` or supply a scoped ruling for `CONDITIONAL` rows. |
+| `GRASP` | `grasp`, `self_collision_ik` | `armature_core.grasp` / `verify_grip_and_wrist_gates` | Adjust reach, palm contacts, or wrist-cone/swivel targets so LBS, socket lock, and capsule checks pass. |
+| `MOCAP_QUALITY` | `mocap_quality_gate` | `armature mocap-gate check` | Fix physical gait integrity failures (foot slip, ground penetration, or corrupt tracks) in the `.npz` lift. |
+| `ARACHNID_MOCAP` | `arachnid_mocap` | `armature arachnid verify` | Repair `.pmbank` magic, `1,052 B` length, CRC32, finite duty factors, or radial claw IK clearance. |
+| `MULTIMORPH_MOCAP` | `multimorph_mocap` | `armature multimorph-mocap --inspect-pmbank` / `--audit-glb` | Repair codec magic (`QUADB01`/`SERPB01`/`WINGB01`), byte length, CRC32, or deformed-mesh IK violations. |
