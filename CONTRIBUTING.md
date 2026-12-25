@@ -23,12 +23,18 @@ Run the test suite (including `-O` assert-stripping verification with `PYTHONOPT
 ```bash
 python -m pytest tests -q
 # POSIX:
-PYTHONOPTIMIZE=1 python -O -m pytest tests/test_ci_workflows.py tests/test_packaging.py tests/test_gates.py tests/test_fuzz_corpus.py -q
+PYTHONOPTIMIZE=1 python -O -m pytest \
+  tests/test_ci_workflows.py tests/test_packaging.py \
+  tests/test_gates.py tests/test_fuzz_corpus.py -q
 ```
 
 ```powershell
 # PowerShell:
-$env:PYTHONOPTIMIZE='1'; python -O -m pytest tests/test_ci_workflows.py tests/test_packaging.py tests/test_gates.py tests/test_fuzz_corpus.py -q; Remove-Item Env:PYTHONOPTIMIZE
+$env:PYTHONOPTIMIZE='1'
+python -O -m pytest `
+  tests/test_ci_workflows.py tests/test_packaging.py `
+  tests/test_gates.py tests/test_fuzz_corpus.py -q
+Remove-Item Env:PYTHONOPTIMIZE
 ```
 
 Fast targeted verification (skips site and packaging legs, records `PASS_PARTIAL`):

@@ -1,3 +1,14 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mcp-tool-shop-org/armature/main/docs/assets/logo-wide.png" alt="armature — you block the shot, the model shoots it" width="820">
+</p>
+
+<p align="center">
+  <a href="https://pypi.org/project/armature-studio/"><img src="https://img.shields.io/pypi/v/armature-studio" alt="PyPI"></a>
+  <a href="https://github.com/mcp-tool-shop-org/armature/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
+  <a href="https://mcp-tool-shop-org.github.io/armature/"><img src="https://img.shields.io/badge/docs-live-blue" alt="Docs"></a>
+  <a href="https://github.com/mcp-tool-shop-org/armature"><img src="https://img.shields.io/badge/source-GitHub-181717" alt="GitHub"></a>
+</p>
+
 # armature
 
 **You block the shot. The model shoots it.**
@@ -40,8 +51,9 @@ The installable package is `armature_core` — the measured pieces of the pipeli
 of which imports under a plain CPython:
 
 - **Gates that raise.** `gates`, `route_gates`, `rig_gates`, `donor_gate`, `canon`,
-  `canon_census`, `measure_weights`, `mocap_quality_gate`, `arachnid_mocap`,
-  `multimorph_mocap` — predicates
+  `canon_census`, `measure_weights`, plus the dual-role gate/solver modules
+  `mocap_quality_gate` (Gate `MOCAP_QUALITY`), `arachnid_mocap` (Gate `ARACHNID_MOCAP`),
+  and `multimorph_mocap` (Gate `MULTIMORPH_MOCAP`) — predicates
   that refuse a bad step *inside* the tool performing it, rather than warning beside it.
 - **Framing, turnaround and shot diagnostics.** `framing`, `turnaround`, `startframe`,
   `shotdiag` — perspective and orthographic camera solves, shared-scale shot-sets, silhouette
@@ -52,10 +64,10 @@ of which imports under a plain CPython:
   `posearc`, `walk`, `glb`, `external_rig`, `creature_arc`, `rig_audit`, `pose_check`,
   `grasp`, `grasp_gltf`, `glb_rig_compiler`, `gltf_multiclip_baker`,
   `so3_flow_and_inertializer`, `sprint86_pose_compiler`, `mocap_retarget`,
-  `mocap_glb_retarget`, `foot_head_stabilizer`, `mocap_quality_gate`, `arachnid_mocap`,
-  `multimorph_mocap`, `wan22_local_driver`, `review_desk`, `garment_sim`,
-  `glb_clip_scanner`, `self_collision_ik`, `gate_smoothness_sparc_ldlj`,
-  `gate_gait_naturalness`, `mesh_extremity_gate`.
+  `mocap_glb_retarget`, `foot_head_stabilizer`, `wan22_local_driver`, `review_desk`,
+  `garment_sim`, `glb_clip_scanner`, `self_collision_ik`, `gate_smoothness_sparc_ldlj`,
+  `gate_gait_naturalness`, `mesh_extremity_gate` (plus the three dual-role mocap and
+  locomotion modules listed under *Gates that raise* above).
 - **Contracts, CLI and records.** `cli`, `shotspec`, `subject`, `sitelist`, `assembly`,
   `clipstats`, `clipcompare`, `pngio`, `errors`.
 
@@ -92,8 +104,8 @@ and control hashes, because a recipe that does not reproduce its output is not a
 non-commercially-licensed model, weight or dependency enters the pipeline — anywhere,
 including experiments.
 
-- **Docs and handbook:** https://mcp-tool-shop-org.github.io/armature/
-- **Repository and the full record:** https://github.com/mcp-tool-shop-org/armature
+- **[Docs and handbook](https://mcp-tool-shop-org.github.io/armature/)** — guides, specs, and CLI reference.
+- **[Repository and full record](https://github.com/mcp-tool-shop-org/armature)** — experiments, rendering scripts, and issue tracker.
 
 ## Requirements
 

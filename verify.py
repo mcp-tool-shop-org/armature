@@ -25,6 +25,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -327,6 +328,14 @@ def _package_pins_satisfied(python_exe: str, pins: tuple[str, ...]) -> tuple[boo
     return len(unsat) == 0, [str(x) for x in unsat]
 
 
+def _quote_cmd_path(path: str) -> str:
+    if os.name == "nt":
+        if any(ch.isspace() or ch in "&|<>^()" for ch in path):
+            return f'"{path}"'
+        return path
+    return shlex.quote(path)
+
+
 def _preflight(python_exe: str, *, no_site: bool, no_package: bool, json_mode: bool) -> int:
     resolved_py = _resolve_python(python_exe)
     if resolved_py is None:
@@ -339,6 +348,7 @@ def _preflight(python_exe: str, *, no_site: bool, no_package: bool, json_mode: b
             _emit("  python3 -m venv .venv", json_mode=json_mode)
             _emit('  ./.venv/bin/python -m pip install -e ".[dev]"', json_mode=json_mode)
         return 2
+    quoted_py = _quote_cmd_path(resolved_py)
     ok_pytest, missing_pytest = _check_python_modules(resolved_py, ("pytest",))
     if not ok_pytest:
         _emit(
@@ -346,7 +356,7 @@ def _preflight(python_exe: str, *, no_site: bool, no_package: bool, json_mode: b
             json_mode=json_mode,
         )
         _emit(
-            f'Install dev dependencies with: {resolved_py} -m pip install -e ".[dev]"',
+            f'Install dev dependencies with: {quoted_py} -m pip install -e ".[dev]"',
             json_mode=json_mode,
         )
         return 2
@@ -358,7 +368,7 @@ def _preflight(python_exe: str, *, no_site: bool, no_package: bool, json_mode: b
                 json_mode=json_mode,
             )
             _emit(
-                f"Ensure venv/pip are available (e.g. {resolved_py} -m ensurepip --upgrade) or pass --no-package.",
+                f"Ensure venv/pip are available (e.g. {quoted_py} -m ensurepip --upgrade) or pass --no-package.",
                 json_mode=json_mode,
             )
             return 2
@@ -492,7 +502,11 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
     # so the pinned copies and rehearsal receipt roll forward atomically.
     pins_ok, unsat_pins = _package_pins_satisfied(python_exe, _PACKAGE_TOOL_PINS)
     if pins_ok:
-        _emit("  [pkg 1/19] build/twine/trove-classifiers already satisfy pins (skipping pip install)", json_mode=json_mode)
+        _emit(
+            "  [pkg 1/19] build/twine/trove-classifiers already satisfy pins",
+            json_mode=json_mode,
+        )
+        _emit("    (skipping pip install)", json_mode=json_mode)
     else:
         _emit(
             f"  [pkg 1/19] pip install build/twine/trove-classifiers (unsatisfied: {', '.join(unsat_pins)})",
@@ -525,7 +539,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             detail = f"dist/ could not be cleared ({names})"
             if clear_errors:
                 detail += f"; errors: {'; '.join(clear_errors)}"
-            detail += " — close open handles or remove stale artifacts and re-run"
+            detail += " -- close open handles or remove stale artifacts and re-run"
             return 1, detail
 
     dist_name, version = _read_dist_meta(REPO)
@@ -996,6 +1010,7 @@ def main(argv: list[str] | None = None) -> int:
     started_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     state: dict[str, int | None] = {"plain_passed": None}
     legs: list[dict[str, object]] = []
+    skipped_legs: list[tuple[str, str]] = []
 
     legs.append(
         _run_leg(
@@ -1025,6 +1040,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.no_package:
         _emit("-------- package build -- SKIPPED (--no-package)", json_mode=json_mode)
+        skipped_legs.append(
+            ("package build (wheel+sdist+twine+clean installs)", "--no-package")
+        )
     else:
         legs.append(
             _run_leg(
@@ -1036,6 +1054,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.no_site:
         _emit("-------- site build -- SKIPPED (--no-site)", json_mode=json_mode)
+        skipped_legs.append(("site build (audit+ci+build)", "--no-site"))
     else:
         legs.append(
             _run_leg(
@@ -1114,12 +1133,14 @@ def main(argv: list[str] | None = None) -> int:
         "  (the legs and their order are ci.yml's; the runtimes are this rig's venv and PATH)",
         json_mode=json_mode,
     )
+    _emit("  release gates: NOT exercised here", json_mode=json_mode)
     _emit(
-        "  release gates: NOT exercised here (tag/ref, visibility, pre-release -- release.yml only)",
+        "    (tag/ref, visibility, pre-release -- release.yml only)",
         json_mode=json_mode,
     )
+    _emit("    rehearse: gh workflow run release.yml", json_mode=json_mode)
     _emit(
-        "    rehearse: gh workflow run release.yml --ref <tag-carrying-actions> -f rehearse=true",
+        "      --ref <tag-carrying-actions> -f rehearse=true",
         json_mode=json_mode,
     )
     if args.pip_audit:
@@ -1144,6 +1165,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         if leg["Detail"]:
             _emit(f"    {leg['Detail']}", json_mode=json_mode)
+    for leg_name, reason in skipped_legs:
+        _emit(
+            f"  {leg_name:<52} {'-':>7}  SKIPPED ({reason})",
+            json_mode=json_mode,
+        )
     _emit(f"receipt: {receipt_path}", json_mode=json_mode)
 
     if failed:
