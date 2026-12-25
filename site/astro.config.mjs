@@ -20,6 +20,9 @@ export default defineConfig({
         alt: '',
       },
       description: 'You block the shot. The model shoots it. — the handbook.',
+      editLink: {
+        baseUrl: 'https://github.com/mcp-tool-shop-org/armature/edit/main/site/',
+      },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/mcp-tool-shop-org/armature' },
       ],

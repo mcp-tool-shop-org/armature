@@ -1,8 +1,10 @@
 /* Align Starlight with @mcptoolshop/site-theme in dark mode and provide a
  * full WCAG 2.1 AA high-contrast light mode (>= 4.5:1 text, >= 3:1 UI borders/icons).
- * Accent #06b6d4 (cyan) in dark mode; #0e7490 (cyan-700) in light mode.
- * Distinct tonal steps between gray-3 / gray-4 and surface / hairline tokens;
- * dark text over --sl-color-accent-low (#164e63) uses --sl-color-accent-high (#67e8f9, 6.29:1).
+ * Accent #06b6d4 (cyan) in dark mode; #0c627a in light mode (4.67:1 on gray-5 #d4d4d8).
+ * Distinct tonal steps between gray-3 / gray-4 and surface / hairline tokens:
+ * dark gray-4 #9494a0 is 4.97:1 on gray-5 #27272a; dark gray-3 #b8b8c2 is 4.63:1 on
+ * accent-low #164e63 (and accent-high #67e8f9 is 6.29:1 on #164e63); dark hairline
+ * #333338 separates cleanly from gray-5 #27272a and bg-nav #111114.
  */
 :root,
 :root[data-theme='dark'],
@@ -14,8 +16,8 @@
   --sl-color-white: #fafafa;
   --sl-color-gray-1: #f4f4f5;
   --sl-color-gray-2: #d4d4d8;
-  --sl-color-gray-3: #b4b4bc;
-  --sl-color-gray-4: #8b8b96;
+  --sl-color-gray-3: #b8b8c2;
+  --sl-color-gray-4: #9494a0;
   --sl-color-gray-5: #27272a;
   --sl-color-gray-6: #18181b;
   --sl-color-black: #09090b;
@@ -25,8 +27,8 @@
   --sl-color-bg-inline-code: #27272a;
   --sl-color-bg-accent: #67e8f9;
   --sl-color-hairline-light: #3f3f46;
-  --sl-color-hairline: #27272a;
-  --sl-color-hairline-shade: #27272a;
+  --sl-color-hairline: #333338;
+  --sl-color-hairline-shade: #333338;
   --sl-color-text: #e4e4e7;
   --sl-color-text-accent: #67e8f9;
   --sl-color-text-invert: #09090b;
@@ -36,7 +38,7 @@
 [data-theme='light'] ::backdrop {
   color-scheme: light;
   --sl-color-accent-low: #cffafe;
-  --sl-color-accent: #0e7490;
+  --sl-color-accent: #0c627a;
   --sl-color-accent-high: #155e75;
   --sl-color-white: #09090b;
   --sl-color-gray-1: #18181b;
@@ -51,12 +53,12 @@
   --sl-color-bg-nav: #fafafa;
   --sl-color-bg-sidebar: #fafafa;
   --sl-color-bg-inline-code: #f4f4f5;
-  --sl-color-bg-accent: #0e7490;
+  --sl-color-bg-accent: #0c627a;
   --sl-color-hairline-light: #a1a1aa;
   --sl-color-hairline: #b4b4bc;
   --sl-color-hairline-shade: #a1a1aa;
   --sl-color-text: #27272a;
-  --sl-color-text-accent: #0e7490;
+  --sl-color-text-accent: #0c627a;
   --sl-color-text-invert: #ffffff;
 }
 

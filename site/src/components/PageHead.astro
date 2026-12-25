@@ -20,6 +20,7 @@ const ogImageAlt = 'armature — Image-to-video with a GLB instead of an image. 
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content={ogImageAlt} />
+{!noindex && <link rel="canonical" href={pageUrl} />}
 {!noindex && <meta property="og:url" content={pageUrl} />}
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content={title} />
@@ -185,20 +186,28 @@ const ogImageAlt = 'armature — Image-to-video with a GLB instead of an image. 
             await writeClipboard(cmd);
             btn.textContent = 'Copied';
             btn.setAttribute('data-copied', 'true');
+            btn.removeAttribute('data-copy-error');
             btn.setAttribute('aria-label', copiedAriaLabel);
             announceLive(live, `Copied ${announcementLabel} to clipboard.`);
             window.clearTimeout(resetTimer);
             resetTimer = window.setTimeout(() => {
               btn.textContent = 'Copy';
               btn.removeAttribute('data-copied');
+              btn.removeAttribute('data-copy-error');
               btn.setAttribute('aria-label', ariaLabel);
             }, 2000);
           } catch {
-            window.clearTimeout(resetTimer);
-            btn.textContent = 'Copy';
+            btn.textContent = 'Failed';
             btn.removeAttribute('data-copied');
-            btn.setAttribute('aria-label', ariaLabel);
+            btn.setAttribute('data-copy-error', 'true');
+            btn.setAttribute('aria-label', 'Copy failed');
             announceLive(live, 'Copy failed; select the command text directly.');
+            window.clearTimeout(resetTimer);
+            resetTimer = window.setTimeout(() => {
+              btn.textContent = 'Copy';
+              btn.removeAttribute('data-copy-error');
+              btn.setAttribute('aria-label', ariaLabel);
+            }, 2500);
           }
         });
 

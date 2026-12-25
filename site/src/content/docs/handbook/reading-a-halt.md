@@ -66,7 +66,7 @@ non-empty `--out` one gate earlier and takes no flag.
 **A tool that waits** — an encode, a decode, a render, a download — prints a lowercase progress line
 to stderr before and after the wait, and per item where the work is countable:
 
-```
+```text
 stage_render frames 7/81  elapsed 12.3s  bound none
 fetch_run download 0/12  elapsed 0.0s  bound 660s -> outputs/E13/runs/A1
 ```
@@ -107,7 +107,7 @@ Under `tools/` (**80 scripts total**: **58** plain-CPython tools and **22** Blen
 
 ```bash
 python -m pytest -q                  # from the repo root, on the repo venv — never a system Python
-python verify.py --pip-audit         # cross-platform (Linux/macOS/Windows): tests, -O leg, clean rooms, site build
+python verify.py --pip-audit         # tests, -O leg, clean rooms, site build
 pwsh -NoProfile -File .\verify.ps1   # Windows PowerShell 7.4+ equivalent
 ```
 
