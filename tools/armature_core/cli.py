@@ -915,7 +915,9 @@ def _cmd_review(args):
         title=args.title,
         serve_forever=False,
     )
-    print(f"REVIEW_DESK_LIVE http://{args.host}:{srv.server_port} desk={desk.resolve()}", flush=True)
+    host_str = str(args.host).strip()
+    host_url = f"[{host_str}]" if ":" in host_str and not host_str.startswith("[") else host_str
+    print(f"REVIEW_DESK_LIVE http://{host_url}:{srv.server_port} desk={desk.resolve()}", flush=True)
     try:
         srv.serve_forever()
     finally:
@@ -1826,7 +1828,7 @@ def main(argv=None):
                        help="include UNJUDGED clips in Markdown export")
     p_rev.add_argument("--out", default=None, help="optional output path when using --export-md")
     p_rev.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
-    p_rev.add_argument("--port", type=int, default=8792, help="bind port (default: 8792)")
+    p_rev.add_argument("--port", type=int, default=8792, help="bind port 0..65535 (default: 8792; 0 selects ephemeral port)")
     p_rev.add_argument("--title", default="Armature · MP4 Review Desk", help="desk page/export title")
     p_rev.add_argument("--json", action="store_true", help="machine-readable output")
 
@@ -1961,8 +1963,13 @@ def main(argv=None):
     mm_mode = p_mm.add_mutually_exclusive_group(required=True)
     mm_mode.add_argument("--inspect-pmbank", default=None, dest="inspect_pmbank", metavar="FILE",
                          help="auto-detect magic and verify CRC32/schema on a .pmbank file")
-    mm_mode.add_argument("--pack-preset", choices=list(_mm_presets), default=None, dest="pack_preset",
-                         help="pack one of the 9 canonical horde .pmbank presets (requires --out)")
+    mm_mode.add_argument(
+        "--pack-preset", choices=list(_mm_presets), default=None, dest="pack_preset",
+        help=(
+            "pack one of the 9 canonical horde .pmbank presets (requires --out; "
+            "'winged_wair' = winged walk-to-air transition, mode_flags=1 / flags=3)"
+        ),
+    )
     mm_mode.add_argument("--rig-glb", default=None, dest="rig_glb", metavar="IN.glb",
                          help="compile a geodesic creature rig onto IN.glb (requires --morphology and --out)")
     mm_mode.add_argument("--track-video", default=None, dest="track_video", metavar="VIDEO.mp4",

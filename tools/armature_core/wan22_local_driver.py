@@ -18,19 +18,20 @@ paths). Builds and drives watchdog-safe Split-Expert workflows:
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+from urllib import error as urllib_error
 from urllib import request
 from urllib.parse import urlparse
 
 from .errors import ArmatureError
-
 
 DEFAULT_COMFY_URL = "http://127.0.0.1:8188"
 VALID_MODES: tuple[str, ...] = ("t2v", "t2v_10s", "i2v", "i2v_10s")
@@ -659,10 +660,48 @@ def http_json(
     url = f"{comfy_url.rstrip('/')}{path}"
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     headers = {"Content-Type": "application/json"} if data is not None else {}
-    req = request.Request(url, data=data, headers=headers, method=method)  # noqa: S310 — scheme validated above
-    with request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 — scheme validated above
-        raw = resp.read().decode("utf-8")
-        return json.loads(raw) if raw.strip() else {}
+    req = request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8")
+            return json.loads(raw) if raw.strip() else {}
+    except urllib_error.HTTPError as exc:
+        raise Wan22DriverError(
+            f"ComfyUI HTTP {exc.code} on {method} {url}: {exc.reason}",
+            {
+                "gate": None,
+                "andon": "Wan22DriverError",
+                "clause": "wan22_comfy_error",
+                "comfy_url": comfy_url,
+                "path": path,
+                "status": int(exc.code),
+                "error": str(exc),
+            },
+        ) from None
+    except (urllib_error.URLError, TimeoutError, OSError) as exc:
+        raise Wan22DriverError(
+            f"unable to reach ComfyUI at {url} (verify local ComfyUI is running or pass a reachable --comfy-url): {exc}",
+            {
+                "gate": None,
+                "andon": "Wan22DriverError",
+                "clause": "wan22_comfy_error",
+                "comfy_url": comfy_url,
+                "path": path,
+                "error": str(exc),
+            },
+        ) from None
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise Wan22DriverError(
+            f"invalid JSON response from ComfyUI at {url}: {exc}",
+            {
+                "gate": None,
+                "andon": "Wan22DriverError",
+                "clause": "wan22_comfy_error",
+                "comfy_url": comfy_url,
+                "path": path,
+                "error": str(exc),
+            },
+        ) from None
 
 
 def free_comfy_memory(
@@ -695,12 +734,20 @@ def wait_for_comfy(
             st = fn("GET", "/system_stats", None, 3.0)
             if isinstance(st, dict):
                 return st
-        except Exception as exc:
+        except (
+            Wan22DriverError,
+            urllib_error.URLError,
+            TimeoutError,
+            OSError,
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+        ) as exc:
             last_err = str(exc)
         if poll_s > 0.0:
             sleep_fn(float(poll_s))
     raise Wan22DriverError(
-        f"timed out waiting for ComfyUI at {comfy_url}: {last_err}",
+        f"timed out waiting for ComfyUI at {comfy_url} "
+        f"(verify local ComfyUI is running on {comfy_url} or pass a reachable --comfy-url): {last_err}",
         {
             "gate": None,
             "andon": "Wan22DriverError",
@@ -718,6 +765,7 @@ def run_prompt(
     *,
     comfy_url: str = DEFAULT_COMFY_URL,
     poll_s: float = 1.5,
+    max_wait_s: float = 1800.0,
     http_fn: HttpJsonFn | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> tuple[dict[str, Any], float]:
@@ -757,16 +805,99 @@ def run_prompt(
                     },
                 )
             return entry.get("outputs", {}), time.monotonic() - t0
+        elapsed = time.monotonic() - t0
+        if float(max_wait_s) > 0.0 and elapsed >= float(max_wait_s):
+            raise Wan22DriverError(
+                f"timed out after {elapsed:.1f}s waiting for ComfyUI prompt {pid} ({label})",
+                {
+                    "gate": None,
+                    "andon": "Wan22DriverError",
+                    "clause": "wan22_comfy_error",
+                    "label": label,
+                    "prompt_id": pid,
+                    "max_wait_s": float(max_wait_s),
+                },
+            )
 
 
 def extract_outputs(outputs: dict[str, Any], key: str, comfy_output_dir: Path) -> list[Path]:
-    """Resolve ComfyUI output filenames under ``comfy_output_dir``."""
+    """Resolve ComfyUI output filenames strictly contained under ``comfy_output_dir``."""
+    root = Path(comfy_output_dir).resolve()
     paths: list[Path] = []
+    if not isinstance(outputs, dict):
+        raise Wan22DriverError(
+            f"ComfyUI outputs must be a mapping, got {type(outputs).__name__}",
+            {
+                "gate": None,
+                "andon": "Wan22DriverError",
+                "clause": "wan22_invalid_output",
+                "key": key,
+            },
+        )
     for node_out in outputs.values():
+        if not isinstance(node_out, dict):
+            continue
         for item in node_out.get(key, []):
+            if not isinstance(item, dict):
+                raise Wan22DriverError(
+                    f"ComfyUI output entry for {key!r} must be a mapping",
+                    {
+                        "gate": None,
+                        "andon": "Wan22DriverError",
+                        "clause": "wan22_invalid_output",
+                        "key": key,
+                    },
+                )
+            fn = item.get("filename")
+            if not isinstance(fn, str) or not fn.strip():
+                raise Wan22DriverError(
+                    f"ComfyUI output entry for {key!r} is missing a non-empty string 'filename'",
+                    {
+                        "gate": None,
+                        "andon": "Wan22DriverError",
+                        "clause": "wan22_invalid_output",
+                        "key": key,
+                    },
+                )
             sub = item.get("subfolder", "")
-            fn = item["filename"]
-            paths.append(comfy_output_dir / sub / fn if sub else comfy_output_dir / fn)
+            if sub is None:
+                sub = ""
+            if not isinstance(sub, str):
+                raise Wan22DriverError(
+                    f"ComfyUI output entry for {key!r} has non-string 'subfolder'",
+                    {
+                        "gate": None,
+                        "andon": "Wan22DriverError",
+                        "clause": "wan22_invalid_output",
+                        "key": key,
+                    },
+                )
+            if Path(fn).is_absolute() or (sub and Path(sub).is_absolute()):
+                raise Wan22DriverError(
+                    f"ComfyUI output path escapes output directory: {sub!r}/{fn!r}",
+                    {
+                        "gate": None,
+                        "andon": "Wan22DriverError",
+                        "clause": "wan22_output_path_traversal",
+                        "key": key,
+                        "subfolder": sub,
+                        "filename": fn,
+                    },
+                )
+            cand = (root / sub / fn if sub else root / fn).resolve()
+            if root != cand and root not in cand.parents:
+                raise Wan22DriverError(
+                    f"ComfyUI output path escapes output directory: {sub!r}/{fn!r}",
+                    {
+                        "gate": None,
+                        "andon": "Wan22DriverError",
+                        "clause": "wan22_output_path_traversal",
+                        "key": key,
+                        "subfolder": sub,
+                        "filename": fn,
+                    },
+                )
+            paths.append(cand)
     return paths
 
 
@@ -835,6 +966,7 @@ def run_split_t2v(
     shutil.copy2(lat_src, lat_in_path)
     free_comfy_memory(comfy_url, settle_s=settle_s, http_fn=http_fn, sleep_fn=sleep_fn)
 
+    primary_exc = False
     try:
         out_l, t_l = run_prompt(
             build_t2v_low_graph(
@@ -855,10 +987,17 @@ def run_split_t2v(
             sleep_fn=sleep_fn,
         )
         frames = extract_outputs(out_l, "images", comfy_out)
+    except BaseException:
+        primary_exc = True
+        raise
     finally:
         lat_in_path.unlink(missing_ok=True)
         lat_src.unlink(missing_ok=True)
-        free_comfy_memory(comfy_url, settle_s=settle_s, http_fn=http_fn, sleep_fn=sleep_fn)
+        try:
+            free_comfy_memory(comfy_url, settle_s=settle_s, http_fn=http_fn, sleep_fn=sleep_fn)
+        except (Wan22DriverError, urllib_error.URLError, TimeoutError, OSError):
+            if not primary_exc:
+                raise
     return frames, t_h + t_l
 
 
@@ -929,6 +1068,7 @@ def run_split_i2v(
     shutil.copy2(lat_src, lat_in_path)
     free_comfy_memory(comfy_url, settle_s=settle_s, http_fn=http_fn, sleep_fn=sleep_fn)
 
+    primary_exc = False
     try:
         out_l, t_l = run_prompt(
             build_i2v_low_graph(
@@ -953,10 +1093,17 @@ def run_split_i2v(
             sleep_fn=sleep_fn,
         )
         frames = extract_outputs(out_l, "images", comfy_out)
+    except BaseException:
+        primary_exc = True
+        raise
     finally:
         lat_in_path.unlink(missing_ok=True)
         lat_src.unlink(missing_ok=True)
-        free_comfy_memory(comfy_url, settle_s=settle_s, http_fn=http_fn, sleep_fn=sleep_fn)
+        try:
+            free_comfy_memory(comfy_url, settle_s=settle_s, http_fn=http_fn, sleep_fn=sleep_fn)
+        except (Wan22DriverError, urllib_error.URLError, TimeoutError, OSError):
+            if not primary_exc:
+                raise
     return frames, t_h + t_l
 
 
@@ -976,6 +1123,16 @@ def encode_frames_to_mp4(
                 "gate": None,
                 "andon": "Wan22DriverError",
                 "clause": "wan22_ffmpeg_missing",
+                "out_mp4": str(out_mp4),
+            },
+        )
+    if not frames:
+        raise Wan22DriverError(
+            "encode_frames_to_mp4 received an empty frame list",
+            {
+                "gate": None,
+                "andon": "Wan22DriverError",
+                "clause": "wan22_empty_frames",
                 "out_mp4": str(out_mp4),
             },
         )
@@ -1010,9 +1167,39 @@ def encode_frames_to_mp4(
             check=True,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             timeout=180,
         )
+    except subprocess.CalledProcessError as exc:
+        stderr_raw = exc.stderr or b""
+        stderr_text = (
+            stderr_raw.decode("utf-8", errors="replace")
+            if isinstance(stderr_raw, bytes)
+            else str(stderr_raw)
+        )
+        tail = "\n".join(stderr_text.strip().splitlines()[-8:])
+        raise Wan22DriverError(
+            f"ffmpeg exited with code {exc.returncode} while encoding {out_path}: {tail}",
+            {
+                "gate": None,
+                "andon": "Wan22DriverError",
+                "clause": "wan22_ffmpeg_failed",
+                "out_mp4": str(out_path),
+                "returncode": int(exc.returncode),
+                "stderr_tail": tail,
+            },
+        ) from None
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        raise Wan22DriverError(
+            f"ffmpeg failed while encoding {out_path}: {exc}",
+            {
+                "gate": None,
+                "andon": "Wan22DriverError",
+                "clause": "wan22_ffmpeg_failed",
+                "out_mp4": str(out_path),
+                "error": str(exc),
+            },
+        ) from None
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
     return out_path
@@ -1056,6 +1243,17 @@ def run_wan22_generation(
             },
         )
     validate_wan22_frame_spec(width, height, length, steps=steps, split_step=split_step)
+    if mode in ("i2v", "i2v_10s") and (start_image is None or not Path(start_image).is_file()):
+        raise Wan22DriverError(
+            f"mode {mode!r} requires an existing start_image file: {start_image!r}",
+            {
+                "gate": None,
+                "andon": "Wan22DriverError",
+                "clause": "wan22_missing_start_image",
+                "mode": mode,
+                "start_image": str(start_image) if start_image is not None else None,
+            },
+        )
     out_mp4 = Path(output_mp4)
     comfy_in = Path(comfy_root) / "input"
     comfy_in.mkdir(parents=True, exist_ok=True)
@@ -1088,6 +1286,17 @@ def run_wan22_generation(
             poll_s=poll_s,
             settle_s=settle_s,
         )
+        if not f1:
+            raise Wan22DriverError(
+                f"ComfyUI produced zero image frames for {run_tag}_p1",
+                {
+                    "gate": None,
+                    "andon": "Wan22DriverError",
+                    "clause": "wan22_comfy_error",
+                    "mode": mode,
+                    "pass": 1,
+                },
+            )
         all_frames.extend(f1)
         total_s += t1
         if mode == "t2v_10s":
@@ -1118,21 +1327,21 @@ def run_wan22_generation(
                 )
             finally:
                 b_path.unlink(missing_ok=True)
+            if not f2:
+                raise Wan22DriverError(
+                    f"ComfyUI produced zero image frames for {run_tag}_p2",
+                    {
+                        "gate": None,
+                        "andon": "Wan22DriverError",
+                        "clause": "wan22_comfy_error",
+                        "mode": mode,
+                        "pass": 2,
+                    },
+                )
             all_frames.extend(f2[1:])
             total_s += t2
     else:
-        if start_image is None or not Path(start_image).is_file():
-            raise Wan22DriverError(
-                f"mode {mode!r} requires an existing start_image file: {start_image!r}",
-                {
-                    "gate": None,
-                    "andon": "Wan22DriverError",
-                    "clause": "wan22_missing_start_image",
-                    "mode": mode,
-                    "start_image": str(start_image) if start_image is not None else None,
-                },
-            )
-        src = Path(start_image)
+        src = Path(start_image)  # validated non-None & is_file above
         inp_name = f"{run_tag}_{src.name}"
         inp_path = comfy_in / inp_name
         shutil.copy2(src, inp_path)
@@ -1160,6 +1369,17 @@ def run_wan22_generation(
             )
         finally:
             inp_path.unlink(missing_ok=True)
+        if not f1:
+            raise Wan22DriverError(
+                f"ComfyUI produced zero image frames for {run_tag}_i2v",
+                {
+                    "gate": None,
+                    "andon": "Wan22DriverError",
+                    "clause": "wan22_comfy_error",
+                    "mode": mode,
+                    "pass": 1,
+                },
+            )
         all_frames.extend(f1)
         total_s += t1
         if mode == "i2v_10s":
@@ -1190,6 +1410,17 @@ def run_wan22_generation(
                 )
             finally:
                 b_path.unlink(missing_ok=True)
+            if not f2:
+                raise Wan22DriverError(
+                    f"ComfyUI produced zero image frames for {run_tag}_p2",
+                    {
+                        "gate": None,
+                        "andon": "Wan22DriverError",
+                        "clause": "wan22_comfy_error",
+                        "mode": mode,
+                        "pass": 2,
+                    },
+                )
             all_frames.extend(f2[1:])
             total_s += t2
 

@@ -17,10 +17,13 @@ and garment partition on every rendered frame of any rigged glTF/GLB (humanoids 
 
 from __future__ import annotations
 
+import json
+import re
+import struct
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-import re
-from typing import Any, Mapping
+from typing import Any
 
 import numpy as np
 import pygltflib
@@ -98,9 +101,9 @@ def classify_joint_to_part(joint_name: str) -> str:
             return f"arach_leg_{raw_toks[1]}_{raw_toks[2]}"
 
     # Quadruped limbs
-    if nm.startswith("fore_leg_") or nm.startswith("fore_paw_") or nm.startswith("front_leg_"):
+    if nm.startswith(("fore_leg_", "fore_paw_", "front_leg_")):
         return "fore_l" if side == "l" else "fore_r"
-    if nm.startswith("hind_leg_") or nm.startswith("hind_paw_") or nm.startswith("hind_foot_") or nm.startswith("rear_leg_"):
+    if nm.startswith(("hind_leg_", "hind_paw_", "hind_foot_", "rear_leg_")):
         return "hind_l" if side == "l" else "hind_r"
 
     # Wings & tails (winged biped / quadruped)
@@ -262,13 +265,17 @@ def _select_primary_skinned_meshes(g: pygltflib.GLTF2) -> list[int]:
     skip_tokens = ("hair", "eyelash", "eyeocclusion", "lacrimal", "sclera", "teeth", "gumstongue", "icosphere")
     selected: list[int] = []
     for mi, m in enumerate(g.meshes or []):
+        if m is None:
+            continue
         nm = (m.name or "").lower()
         if any(tok in nm for tok in skip_tokens):
             continue
         if not m.primitives:
             continue
         if any(
-            prim.attributes.POSITION is not None
+            prim is not None
+            and prim.attributes is not None
+            and prim.attributes.POSITION is not None
             and prim.attributes.JOINTS_0 is not None
             and prim.attributes.WEIGHTS_0 is not None
             for prim in m.primitives
@@ -299,14 +306,53 @@ def _build_outer_triangle_mask(
     return non_deg, centers, fn_u
 
 
+_GLB_PARSE_ERRORS = (
+    OSError,
+    struct.error,
+    ValueError,
+    KeyError,
+    IndexError,
+    TypeError,
+    AttributeError,
+    OverflowError,
+    json.JSONDecodeError,
+    UnicodeDecodeError,
+)
+
+
 def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int = 9000) -> dict[str, Any]:
     """Load a rigged GLB once and precompute bind-pose part partitions, outer-wall masks, IBMs, and
     seam-free triangle pairs across all non-adjacent body/garment parts.
     """
     p = Path(glb_path)
-    g = pygltflib.GLTF2().load(str(p))
-    blob = g.binary_blob() or b""
-    if not g.skins:
+    if not p.is_file():
+        raise GlbClipScannerError(
+            f"GLB file does not exist: {p}",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_glb_missing",
+                "glb_path": str(p),
+            },
+        )
+    try:
+        g = pygltflib.GLTF2().load(str(p))
+        if g is None:
+            raise ValueError("pygltflib returned None")
+        blob = g.binary_blob() or b""
+    except _GLB_PARSE_ERRORS as exc:
+        raise GlbClipScannerError(
+            f"Unable to parse GLB {p}: {exc}",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_glb",
+                "glb_path": str(p),
+                "error": str(exc),
+            },
+        ) from None
+
+    if not g.skins or g.skins[0] is None:
         raise GlbClipScannerError(
             f"GLB {p} contains no skins",
             {
@@ -317,7 +363,19 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
             },
         )
     skin = g.skins[0]
-    jnodes = [int(n) for n in (skin.joints or [])]
+    try:
+        jnodes = [int(n) for n in (skin.joints or [])]
+    except (TypeError, ValueError) as exc:
+        raise GlbClipScannerError(
+            f"GLB {p} skin 0 has non-integer joint indices: {exc}",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_glb",
+                "glb_path": str(p),
+                "error": str(exc),
+            },
+        ) from None
     if not jnodes:
         raise GlbClipScannerError(
             f"GLB {p} skin 0 has no joints",
@@ -328,10 +386,31 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
                 "glb_path": str(p),
             },
         )
-    jnames = [g.nodes[n].name or f"joint_{i}" for i, n in enumerate(jnodes)]
+    nodes = g.nodes or []
+    for n in jnodes:
+        if n < 0 or n >= len(nodes):
+            raise GlbClipScannerError(
+                f"GLB {p} skin 0 joint node index {n} out of range (nodes={len(nodes)})",
+                {
+                    "gate": None,
+                    "andon": "GlbClipScannerError",
+                    "clause": "scanner_invalid_glb",
+                    "glb_path": str(p),
+                    "node_index": n,
+                    "node_count": len(nodes),
+                },
+            )
+    jnames = [((nodes[n].name if nodes[n] is not None else None) or f"joint_{i}") for i, n in enumerate(jnodes)]
     jparts = [classify_joint_to_part(nm) for nm in jnames]
 
-    if skin.inverseBindMatrices is None or skin.inverseBindMatrices >= len(g.accessors or []):
+    ibm_idx = skin.inverseBindMatrices
+    if (
+        ibm_idx is None
+        or isinstance(ibm_idx, bool)
+        or not isinstance(ibm_idx, int)
+        or ibm_idx < 0
+        or ibm_idx >= len(g.accessors or [])
+    ):
         raise GlbClipScannerError(
             f"GLB {p} skin 0 is missing inverseBindMatrices",
             {
@@ -341,8 +420,33 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
                 "glb_path": str(p),
             },
         )
-    ibms_col = GRC._read_accessor(g, blob, skin.inverseBindMatrices).reshape(-1, 4, 4)
-    ibms_f64 = np.ascontiguousarray(np.transpose(ibms_col, (0, 2, 1))).astype(np.float64)
+    try:
+        ibms_col = GRC._read_accessor(g, blob, ibm_idx).reshape(-1, 4, 4)
+        ibms_f64 = np.ascontiguousarray(np.transpose(ibms_col, (0, 2, 1))).astype(np.float64)
+    except _GLB_PARSE_ERRORS as exc:
+        raise GlbClipScannerError(
+            f"GLB {p} failed to read inverseBindMatrices accessor {ibm_idx}: {exc}",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_ibm",
+                "glb_path": str(p),
+                "accessor_index": ibm_idx,
+                "error": str(exc),
+            },
+        ) from None
+    if ibms_f64.shape[0] != len(jnodes) or not np.isfinite(ibms_f64).all():
+        raise GlbClipScannerError(
+            f"GLB {p} inverseBindMatrices count ({ibms_f64.shape[0]}) does not match skin joints ({len(jnodes)}) or contains non-finite values",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_ibm",
+                "glb_path": str(p),
+                "ibm_count": int(ibms_f64.shape[0]),
+                "joint_count": len(jnodes),
+            },
+        )
 
     mesh_ids = _select_primary_skinned_meshes(g)
     v_list, j_list, w_list, t_list = [], [], [], []
@@ -350,15 +454,67 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
     for mi in mesh_ids:
         for pi, prim in enumerate(g.meshes[mi].primitives or []):
             if (
-                prim.attributes.POSITION is None
+                prim is None
+                or prim.attributes is None
+                or prim.attributes.POSITION is None
                 or prim.attributes.JOINTS_0 is None
                 or prim.attributes.WEIGHTS_0 is None
             ):
                 continue
-            vm, jm, wm = SCI._read_mesh_positions_joints(g, mesh_index=mi, prim_index=pi)
-            tm = SCI._read_mesh_triangles(g, mesh_index=mi, prim_index=pi) + v_offset
-            if len(vm) == 0 or len(tm) == 0:
+            try:
+                vm, jm, wm = SCI._read_mesh_positions_joints(g, mesh_index=mi, prim_index=pi)
+                tm_local = SCI._read_mesh_triangles(g, mesh_index=mi, prim_index=pi)
+            except (ArmatureError, *_GLB_PARSE_ERRORS) as exc:
+                raise GlbClipScannerError(
+                    f"GLB {p} failed to read mesh {mi} primitive {pi} buffers: {exc}",
+                    {
+                        "gate": None,
+                        "andon": "GlbClipScannerError",
+                        "clause": "scanner_invalid_glb",
+                        "glb_path": str(p),
+                        "mesh_index": mi,
+                        "prim_index": pi,
+                        "error": str(exc),
+                    },
+                ) from None
+            if len(vm) == 0 or len(tm_local) == 0:
                 continue
+            if (
+                vm.ndim != 2
+                or vm.shape[1] != 3
+                or jm.ndim != 2
+                or jm.shape[1] != 4
+                or wm.ndim != 2
+                or wm.shape[1] != 4
+                or len(jm) != len(vm)
+                or len(wm) != len(vm)
+                or tm_local.ndim != 2
+                or tm_local.shape[1] != 3
+            ):
+                raise GlbClipScannerError(
+                    f"GLB {p} mesh {mi} primitive {pi} has mismatched attribute array shapes",
+                    {
+                        "gate": None,
+                        "andon": "GlbClipScannerError",
+                        "clause": "scanner_invalid_glb",
+                        "glb_path": str(p),
+                        "mesh_index": mi,
+                        "prim_index": pi,
+                    },
+                )
+            if int(np.min(tm_local)) < 0 or int(np.max(tm_local)) >= len(vm):
+                raise GlbClipScannerError(
+                    f"GLB {p} mesh {mi} primitive {pi} triangle indices out of vertex range",
+                    {
+                        "gate": None,
+                        "andon": "GlbClipScannerError",
+                        "clause": "scanner_invalid_glb",
+                        "glb_path": str(p),
+                        "mesh_index": mi,
+                        "prim_index": pi,
+                    },
+                )
+            tm = tm_local + v_offset
             v_list.append(vm)
             j_list.append(jm)
             w_list.append(wm)
@@ -381,8 +537,40 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
     w0 = np.vstack(w_list)
     tris_all = np.vstack(t_list)
 
+    if not np.isfinite(verts).all() or not np.isfinite(w0).all():
+        raise GlbClipScannerError(
+            f"GLB {p} contains non-finite vertex positions or skinning weights",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_glb",
+                "glb_path": str(p),
+            },
+        )
+    if int(np.min(j0)) < 0 or int(np.max(j0)) >= len(jnodes):
+        raise GlbClipScannerError(
+            f"GLB {p} JOINTS_0 indices out of range for {len(jnodes)} skin joints",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_glb",
+                "glb_path": str(p),
+                "joint_count": len(jnodes),
+            },
+        )
+
     # Assign each vertex to its highest-weight semantic part (summing weights by semantic part!)
     unique_parts = sorted({pt for pt in jparts if pt != "ignore"})
+    if not unique_parts:
+        raise GlbClipScannerError(
+            f"No non-ignored semantic parts found in {p}",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_no_part_triangles",
+                "glb_path": str(p),
+            },
+        )
     part_to_id = {pt: i for i, pt in enumerate(unique_parts)}
     j_part_id = np.array([part_to_id.get(pt, -1) for pt in jparts], dtype=np.int32)
 
@@ -452,7 +640,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
                     t_idx = t_idx[~inner_drop]
                     c_p = tri_centers[t_idx]
         if len(t_idx) > max_tris_per_part:
-            stride = max(1, int(round(len(t_idx) / max_tris_per_part)))
+            stride = max(1, round(len(t_idx) / max_tris_per_part))
             # Spatial morton-like sort before striding so spatial coverage across the entire surface is 100% uniform!
             order = np.lexsort((np.round(c_p[:, 2], 2), np.round(c_p[:, 0], 2), np.round(c_p[:, 1], 2)))
             t_idx = np.sort(t_idx[order[::stride]])
@@ -546,7 +734,32 @@ def scan_clip_intersections(
                 "animation_count": len(g.animations or []),
             },
         )
-    cname, G_w, _ = SCI._reconstruct_clip_world_poses_from_serialized_glb(g, anim_index)
+    try:
+        cname, G_w, _ = SCI._reconstruct_clip_world_poses_from_serialized_glb(g, anim_index)
+    except (ArmatureError, *_GLB_PARSE_ERRORS) as exc:
+        raise GlbClipScannerError(
+            f"Failed to reconstruct animation clip {anim_index} in {ctx.get('glb_path')}: {exc}",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_animation",
+                "glb_path": str(ctx.get("glb_path", "")),
+                "anim_index": int(anim_index),
+                "error": str(exc),
+            },
+        ) from None
+    ibms_f64 = ctx["ibms_f64"]
+    if G_w.ndim != 4 or G_w.shape[1] != ibms_f64.shape[0] or G_w.shape[2:] != (4, 4):
+        raise GlbClipScannerError(
+            f"Reconstructed clip {cname!r} pose tensor shape {tuple(G_w.shape)} incompatible with {ibms_f64.shape[0]} IBMs",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_animation",
+                "glb_path": str(ctx.get("glb_path", "")),
+                "clip_name": str(cname),
+            },
+        )
     F = int(G_w.shape[0])
     if F <= 0:
         raise GlbClipScannerError(
@@ -559,7 +772,6 @@ def scan_clip_intersections(
                 "n_frames": F,
             },
         )
-    ibms_f64 = ctx["ibms_f64"]
     Vh_sub = ctx["Vh_sub"]
     J_sub = ctx["J_sub"]
     W_sub = ctx["W_sub"]

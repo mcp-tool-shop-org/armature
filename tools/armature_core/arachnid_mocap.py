@@ -28,10 +28,11 @@ from __future__ import annotations
 
 import json
 import math
-from pathlib import Path
 import struct
-from typing import Any, Mapping, Sequence
 import zlib
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 from scipy.interpolate import interp1d
@@ -43,7 +44,6 @@ from . import grasp as G
 from . import production_round2 as P
 from . import sprint86_pose_compiler as SPC
 from .errors import GateFailure
-
 
 ANAT_LEG_ORDER: tuple[str, ...] = ("L1", "L2", "L3", "L4", "R1", "R2", "R3", "R4")
 ARACHNID_PMBANK_MAGIC = b"PMBA8V1\x00"
@@ -623,10 +623,10 @@ def track_spider_overhead_video(
         ]
         for t in range(T):
             vis = frames_bgr[t].copy()
-            bc = (int(round(body_uv_arr[t, 0])), int(round(body_uv_arr[t, 1])))
+            bc = (round(body_uv_arr[t, 0]), round(body_uv_arr[t, 1]))
             cv2.circle(vis, bc, 6, (0, 255, 0), -1)
             for li, anat in enumerate(ANAT_LEG_ORDER):
-                pt = (int(round(tips_uv_arr[t, li, 0])), int(round(tips_uv_arr[t, li, 1])))
+                pt = (round(tips_uv_arr[t, li, 0]), round(tips_uv_arr[t, li, 1]))
                 is_sw = bool(v_rel_z[t, li] > 0.08)
                 rad = 8 if is_sw else 5
                 cv2.line(vis, bc, pt, colors[li], 1)
@@ -721,8 +721,8 @@ def distill_arachnid_pmbank(
     z_centered = z_ss - z_ss.mean(axis=0, keepdims=True)
     T_ss = len(z_centered)
 
-    lag_min = max(4, int(round(min_stride_s * fps)))
-    lag_max = min(T_ss // 2, int(round(max_stride_s * fps)))
+    lag_min = max(4, round(min_stride_s * fps))
+    lag_max = min(T_ss // 2, round(max_stride_s * fps))
     if lag_max < lag_min:
         lag_max = max(lag_min, T_ss // 2)
     ac_sum = np.zeros(lag_max + 1, dtype=np.float64)
@@ -738,7 +738,7 @@ def distill_arachnid_pmbank(
 
     l1_sig = z_centered[:, 0]
     peaks: list[int] = []
-    min_dist = max(4, int(round(0.72 * best_lag)))
+    min_dist = max(4, round(0.72 * best_lag))
     for i in range(1, T_ss - 1):
         if l1_sig[i] >= l1_sig[i - 1] and l1_sig[i] >= l1_sig[i + 1] and l1_sig[i] > 0.0:
             if not peaks or (i - peaks[-1]) >= min_dist:
@@ -1050,10 +1050,10 @@ def synthesize_arachnid_from_pmbank(
     v_tgt = L_stride_t / T_stride_t
 
     dt = 1.0 / float(fps)
-    n_cyc_exact = max(1, int(math.ceil(float(duration_s) / T_stride_t)))
+    n_cyc_exact = max(1, math.ceil(float(duration_s) / T_stride_t))
     dur_exact = n_cyc_exact * T_stride_t
-    F = max(8, int(round(dur_exact * float(fps))) + 1)
-    n_m_cyc = max(1, int(round(float(mandible_freq_hz) * dur_exact)))
+    F = max(8, round(dur_exact * float(fps)) + 1)
+    n_m_cyc = max(1, round(float(mandible_freq_hz) * dur_exact))
     mandible_freq_exact = float(n_m_cyc) / dur_exact
     t_arr = np.linspace(0.0, dur_exact, F, dtype=np.float64)
     s_arr = t_arr / T_stride_t
@@ -1242,8 +1242,7 @@ def synthesize_arachnid_from_pmbank(
                 Gw[k, j0, :3, 3] = p0
                 d = float(np.linalg.norm(p2_goal - p0))
             detach_mm = float(np.linalg.norm(p0 - p0_orig)) * 1000.0
-            if detach_mm > max_coxa_detach_mm:
-                max_coxa_detach_mm = detach_mm
+            max_coxa_detach_mm = max(max_coxa_detach_mm, detach_mm)
 
             d = float(np.clip(d, r_min_01, r_max_01))
             u = G._unit(p2_goal - p0, "coxa_to_p2")
@@ -1259,8 +1258,7 @@ def synthesize_arachnid_from_pmbank(
             v_a = G._unit(p0 - p1, "femur_rev")
             v_b = G._unit(p2 - p1, "tibia")
             knee_ang = math.degrees(math.acos(float(np.clip(np.dot(v_a, v_b), -1.0, 1.0))))
-            if knee_ang > max_knee_angle_deg:
-                max_knee_angle_deg = knee_ang
+            max_knee_angle_deg = max(max_knee_angle_deg, knee_ang)
 
             h = G._unit(np.cross(pole, u), "leg hinge")
             h_body = G._unit(R_core_d @ h0, "posed_distal_hinge")
@@ -1279,8 +1277,7 @@ def synthesize_arachnid_from_pmbank(
             if stance[k, li]:
                 if prev_st_pos is not None:
                     slip = float(np.linalg.norm(tip_fk[[0, 2]] - prev_st_pos[[0, 2]])) * 1000.0
-                    if slip > max_slip_mm:
-                        max_slip_mm = slip
+                    max_slip_mm = max(max_slip_mm, slip)
                 prev_st_pos = tip_fk
             else:
                 prev_st_pos = None
@@ -1293,12 +1290,10 @@ def synthesize_arachnid_from_pmbank(
         for a in range(8):
             for b in range(a + 1, 8):
                 gap = float(np.linalg.norm(pts[a] - pts[b])) * 1000.0
-                if gap < min_leg_gap_mm:
-                    min_leg_gap_mm = gap
+                min_leg_gap_mm = min(min_leg_gap_mm, gap)
         for a, b in adj_pairs:
             dz_mm = float(pts[a, 2] - pts[b, 2]) * 1000.0
-            if dz_mm < min_adj_dz_mm:
-                min_adj_dz_mm = dz_mm
+            min_adj_dz_mm = min(min_adj_dz_mm, dz_mm)
     planted_counts = stance.sum(axis=1)
 
     T_loc, R_loc = GMB.world_poses_to_local_trs(Gw, jnodes, parent_of)

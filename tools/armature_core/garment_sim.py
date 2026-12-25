@@ -19,9 +19,10 @@ Implements Layer 2 of the Collision-Aware GLB architecture:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
-from typing import Any, Mapping
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pygltflib
@@ -96,10 +97,40 @@ def compile_radial_coat_grid(
                 "min_rings": 2,
             },
         )
+    if int(n_chains) < 3:
+        raise GarmentSimError(
+            f"n_chains must be >= 3 for radial coat grid, got {n_chains}",
+            {
+                "gate": None,
+                "andon": "GarmentSimError",
+                "clause": "garment_invalid_chain_count",
+                "n_chains": int(n_chains),
+                "min_chains": 3,
+            },
+        )
+    if not gltf.skins or gltf.skins[0] is None or not (gltf.skins[0].joints):
+        raise GarmentSimError(
+            "GLB must contain a skin with at least one joint for radial coat grid compilation",
+            {
+                "gate": None,
+                "andon": "GarmentSimError",
+                "clause": "garment_missing_skin",
+            },
+        )
     skin = gltf.skins[0]
     jnodes = list(skin.joints)
     jnames = list(meta["joint_names"])
     ni = {n: i for i, n in enumerate(jnames)}
+    if "hips" not in ni:
+        raise GarmentSimError(
+            "required joint 'hips' not found in meta['joint_names']",
+            {
+                "gate": None,
+                "andon": "GarmentSimError",
+                "clause": "garment_missing_required_joint",
+                "missing_joint": "hips",
+            },
+        )
     wb = list(cal["world_bind_matrices"])
     hips_ji = ni["hips"]
     hips_nid = jnodes[hips_ji]
@@ -148,7 +179,7 @@ def compile_radial_coat_grid(
                 "gate": None,
                 "andon": "GarmentSimError",
                 "clause": "garment_insufficient_coat_vertices",
-                "coat_vertex_count": int(len(coat_v)),
+                "coat_vertex_count": len(coat_v),
                 "min_required": 100,
             },
         )
@@ -388,7 +419,7 @@ def compile_radial_coat_grid(
         coat_joint_names=tuple(coat_nm_grid),
         hips_joint_index=hips_ji,
         hips_bind_pos=p_hips,
-        reweighted_vertex_count=int(len(coat_v_idx)),
+        reweighted_vertex_count=len(coat_v_idx),
         migrated_from_thigh_count=migrated_count,
     )
 
@@ -477,9 +508,13 @@ def purify_coat_and_buckle_weights(
             continue
         vc_pts = verts[cm]
         r_xz_c = np.hypot(vc_pts[:, 0] - p_hips[0], vc_pts[:, 2] - p_hips[2])
-        if float(vc_pts[:, 1].max()) <= 1.00 and float(r_xz_c.min()) >= 0.140:
-            if float(wc[cm].max()) > 0.10 and float(wl[cm].max()) > 0.01:
-                acc_mask |= cm
+        if (
+            float(vc_pts[:, 1].max()) <= 1.00
+            and float(r_xz_c.min()) >= 0.140
+            and float(wc[cm].max()) > 0.10
+            and float(wl[cm].max()) > 0.01
+        ):
+            acc_mask |= cm
 
     acc_idx = np.flatnonzero(acc_mask)
     if len(acc_idx) > 0:
@@ -632,8 +667,8 @@ def purify_coat_and_buckle_weights(
     gltf.set_binary_blob(bytes(blob))
 
     return {
-        "purified_accessory_verts": int(len(acc_idx)),
-        "diffused_cliff_verts": int(len(free_idx)),
+        "purified_accessory_verts": len(acc_idx),
+        "diffused_cliff_verts": len(free_idx),
     }
 
 
@@ -923,8 +958,7 @@ def simulate_verlet_coat_grid(
                             if dist < r_leg_eff and dist > 1e-6:
                                 pt = pb + ((pt - pb) / dist) * r_leg_eff
                         # Floor clearance (>= 10 cm off flagstones!)
-                        if pt[1] < 0.10:
-                            pt[1] = 0.10
+                        pt[1] = max(pt[1], 0.10)
                         pos[ci, ri] = pt
                     # Bent-knee chord guard: prevent the straight skinning chord between Ring 1 and Ring 2
                     # from cutting across a flexed trouser knee apex during deep fencing stances (C01..C04)!
@@ -1202,6 +1236,16 @@ def enforce_zero_clip_coat_over_legs(
     to any upper-body, arm, wrist, weapon, or leg track!).
     """
     F = int(G_w.shape[0])
+    if F <= 0:
+        raise GarmentSimError(
+            f"enforce_zero_clip_coat_over_legs requires at least 1 frame, got F={F}",
+            {
+                "gate": None,
+                "andon": "GarmentSimError",
+                "clause": "garment_empty_animation",
+                "n_frames": F,
+            },
+        )
     C, R = coat_grid.n_chains, coat_grid.n_rings
     grid = coat_grid.coat_joint_indices
     hips_ji = coat_grid.hips_joint_index
@@ -1250,6 +1294,20 @@ def enforce_zero_clip_coat_over_legs(
             mc, ml, leg_part = mb, ma, pa
         coat_t_mask_all[mc] = True
         leg_specs_norm.append((leg_part, mc, ml))
+
+    for lp, _, _ in leg_specs_norm:
+        ls_p = "l" if lp == "leg_l" else "r"
+        for req_j in (f"thigh_{ls_p}", f"shin_{ls_p}", f"foot_{ls_p}"):
+            if req_j not in ni:
+                raise GarmentSimError(
+                    f"required leg joint {req_j!r} not found in meta['joint_names']",
+                    {
+                        "gate": None,
+                        "andon": "GarmentSimError",
+                        "clause": "garment_missing_required_joint",
+                        "missing_joint": req_j,
+                    },
+                )
 
     u_coat_v, inv_coat_t = np.unique(t_coat_vloc, return_inverse=True)
     t_coat_compact = inv_coat_t.reshape(t_coat_vloc.shape)

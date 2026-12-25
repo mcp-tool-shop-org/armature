@@ -15,20 +15,21 @@ Pure Python stdlib HTTP server and atomic ledger persistence parameterized by ``
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
 import re
+import socket
 import tempfile
 import threading
-from typing import Any, Mapping
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
 from urllib.parse import unquote, urlparse
 
 from .errors import ArmatureError
-
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8792
@@ -63,7 +64,62 @@ class ReviewDeskError(ArmatureError):
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _validate_clip_id(clip_id: Any) -> str:
+    if not isinstance(clip_id, str) or not clip_id.strip():
+        raise ReviewDeskError(
+            "clip_id must be a non-empty string",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_payload",
+                "field": "clip_id",
+            },
+        )
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in clip_id):
+        raise ReviewDeskError(
+            f"clip_id contains invalid control characters: {clip_id!r}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_payload",
+                "field": "clip_id",
+            },
+        )
+    return clip_id
+
+
+def _parse_host_header(host_header: str) -> tuple[str, int | None] | None:
+    raw = host_header.strip().lower()
+    if not raw:
+        return None
+    if raw.startswith("["):
+        end = raw.find("]")
+        if end == -1:
+            return None
+        host = raw[1:end]
+        rest = raw[end + 1 :]
+        if not rest:
+            return host, None
+        if not rest.startswith(":"):
+            return None
+        try:
+            port = int(rest[1:])
+        except ValueError:
+            return None
+        return host, port
+    if ":" in raw:
+        if raw.count(":") > 1:
+            return None
+        host, port_s = raw.rsplit(":", 1)
+        try:
+            port = int(port_s)
+        except ValueError:
+            return None
+        return host, port
+    return raw, None
 
 
 def _catalog_path(desk_dir: Path | str) -> Path:
@@ -103,7 +159,7 @@ def load_catalog(desk_dir: Path | str) -> dict[str, Any]:
         return {"version": 1, "items": []}
     try:
         doc = json.loads(cat_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ReviewDeskError(
             f"unable to read review catalog {cat_path}: {exc}",
             {
@@ -134,7 +190,7 @@ def load_ledger(desk_dir: Path | str) -> dict[str, Any]:
         return {"version": 1, "updated_at": None, "reviews": {}}
     try:
         doc = json.loads(led_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ReviewDeskError(
             f"unable to read review ledger {led_path}: {exc}",
             {
@@ -243,6 +299,7 @@ def save_review(
                 "desk_dir": str(root),
             },
         )
+    clip_id = _validate_clip_id(clip_id)
     if not isinstance(payload, Mapping):
         raise ReviewDeskError(
             f"review payload must be a JSON object, got {type(payload).__name__}",
@@ -456,23 +513,52 @@ def export_ledger_csv(desk_dir: Path | str) -> str:
     rows = [
         "clip_id,sprint,character,category,movement_type,verdict,rating,issues,tags,alt_slot,notes,updated_at"
     ]
+    formula_prefixes = ("=", "+", "-", "@", "\t", "\r")
 
-    def _esc(v: Any) -> str:
-        s = str(v or "").replace('"', '""')
+    def _esc(v: Any, *, numeric: bool = False) -> str:
+        s = "" if v is None else str(v)
+        if not numeric and s and s[0] in formula_prefixes:
+            s = "'" + s
+        s = s.replace('"', '""')
         return f'"{s}"'
 
+    seen: set[str] = set()
     for it in cat:
-        r = revs.get(it["id"], {})
+        cid = str(it.get("id", ""))
+        seen.add(cid)
+        r = revs.get(cid, {})
         rows.append(
             ",".join(
                 [
-                    _esc(it.get("id", "")),
+                    _esc(cid),
                     _esc(it.get("sprint", "")),
                     _esc(it.get("character", "")),
                     _esc(it.get("category", "")),
                     _esc(it.get("movement_type", "")),
                     _esc(r.get("verdict", "UNJUDGED")),
-                    _esc(r.get("rating", 0)),
+                    _esc(r.get("rating", 0), numeric=True),
+                    _esc("; ".join(r.get("issues", []))),
+                    _esc("; ".join(r.get("tags", []))),
+                    _esc(r.get("alt_slot", "")),
+                    _esc(r.get("notes", "")),
+                    _esc(r.get("updated_at", "")),
+                ]
+            )
+        )
+    # Include orphan ledger rows not present in catalog.json for parity with export_ledger_markdown.
+    for cid, r in sorted(revs.items()):
+        if cid in seen:
+            continue
+        rows.append(
+            ",".join(
+                [
+                    _esc(cid),
+                    _esc(""),
+                    _esc(""),
+                    _esc(""),
+                    _esc(""),
+                    _esc(r.get("verdict", "UNJUDGED")),
+                    _esc(r.get("rating", 0), numeric=True),
                     _esc("; ".join(r.get("issues", []))),
                     _esc("; ".join(r.get("tags", []))),
                     _esc(r.get("alt_slot", "")),
@@ -703,13 +789,25 @@ const vid = $("vid");
 function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1800); }
 function getReview(id) { return REVIEWS[id] || { clip_id: id, verdict: "UNJUDGED", rating: 0, issues: [], tags: [], alt_slot: "", notes: "" }; }
 async function init() {
-  const res = await fetch("/api/state");
-  const data = await res.json();
-  CATALOG = data.catalog.items || [];
-  REVIEWS = data.ledger.reviews || {};
-  populateDropdowns(); buildStaticChips(); renderQueue();
-  const firstUnjudged = CATALOG.find(it => getReview(it.id).verdict === "UNJUDGED") || CATALOG[0];
-  if (firstUnjudged) selectClip(firstUnjudged.id);
+  try {
+    const res = await fetch("/api/state");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data.error || `HTTP ${res.status}`;
+      $("statSummary").textContent = `Load error: ${msg}`;
+      toast(`Failed to load state: ${msg}`);
+      return;
+    }
+    CATALOG = (data.catalog && data.catalog.items) || [];
+    REVIEWS = (data.ledger && data.ledger.reviews) || {};
+    populateDropdowns(); buildStaticChips(); renderQueue();
+    const firstUnjudged = CATALOG.find(it => getReview(it.id).verdict === "UNJUDGED") || CATALOG[0];
+    if (firstUnjudged) selectClip(firstUnjudged.id);
+  } catch (err) {
+    const msg = (err && err.message) ? err.message : String(err);
+    $("statSummary").textContent = `Load error: ${msg}`;
+    toast(`Failed to load state: ${msg}`);
+  }
 }
 function populateDropdowns() {
   [...new Set(CATALOG.map(c => c.character))].forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; $("fChar").appendChild(o); });
@@ -794,15 +892,31 @@ function syncJudgePanel() {
 function setField(k, v, immediate = true) {
   if (!ACTIVE_ID) return;
   const rev = { ...getReview(ACTIVE_ID), [k]: v }; REVIEWS[ACTIVE_ID] = rev; syncJudgePanel(); renderQueue();
-  const b = $("clipBadge"); b.className = `badge b-${rev.verdict}`; b.textContent = rev.verdict;
+  const b = $("clipBadge"); b.className = `badge b-${safeVerdictClass(rev.verdict)}`; b.textContent = String(rev.verdict ?? "UNJUDGED");
   if (immediate) persistReview(ACTIVE_ID, rev);
   else { clearTimeout(SAVE_TIMER); $("saveStatus").textContent = "Saving..."; SAVE_TIMER = setTimeout(() => persistReview(ACTIVE_ID, rev), 350); }
 }
 function toggleList(k, item) { const rev = getReview(ACTIVE_ID); const arr = new Set(rev[k] || []); if (arr.has(item)) arr.delete(item); else arr.add(item); setField(k, [...arr]); }
 async function persistReview(id, rev) {
-  const res = await fetch(`/api/review/${encodeURIComponent(id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rev) });
-  const saved = await res.json(); REVIEWS[id] = saved;
-  if (id === ACTIVE_ID) $("saveStatus").textContent = `Saved ${saved.updated_at.slice(11,19)} UTC`;
+  try {
+    const res = await fetch(`/api/review/${encodeURIComponent(id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rev) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = body.error || `HTTP ${res.status}`;
+      if (id === ACTIVE_ID) $("saveStatus").textContent = `Save failed: ${msg}`;
+      toast(`Save failed: ${msg}`);
+      return;
+    }
+    REVIEWS[id] = body;
+    if (id === ACTIVE_ID) {
+      const ts = typeof body.updated_at === "string" && body.updated_at.length >= 19 ? body.updated_at.slice(11, 19) : "";
+      $("saveStatus").textContent = ts ? `Saved ${ts} UTC` : "Saved";
+    }
+  } catch (err) {
+    const msg = (err && err.message) ? err.message : String(err);
+    if (id === ACTIVE_ID) $("saveStatus").textContent = `Save failed: ${msg}`;
+    toast(`Save failed: ${msg}`);
+  }
 }
 function stepClip(delta) { const list = filteredCatalog(); if (!list.length) return; const idx = list.findIndex(x => x.id === ACTIVE_ID); const next = list[(idx + delta + list.length) % list.length]; if (next) selectClip(next.id); }
 function nextUnjudged() { const idx = CATALOG.findIndex(x => x.id === ACTIVE_ID); for (let off = 1; off <= CATALOG.length; off++) { const it = CATALOG[(idx + off) % CATALOG.length]; if (getReview(it.id).verdict === "UNJUDGED") { selectClip(it.id); return; } } toast("All clips judged!"); }
@@ -817,7 +931,22 @@ $("btnNextF").onclick = () => { vid.pause(); vid.currentTime = Math.min(vid.dura
 document.querySelectorAll(".spd").forEach(b => { b.onclick = () => { vid.playbackRate = Number(b.dataset.rate); document.querySelectorAll(".spd").forEach(x => x.classList.toggle("active", x === b)); }; });
 vid.ontimeupdate = () => { $("timecode").textContent = `${vid.currentTime.toFixed(2)}s / ${(vid.duration || 0).toFixed(2)}s`; };
 $("btnPrev").onclick = () => stepClip(-1); $("btnNextUnjudged").onclick = nextUnjudged;
-$("btnCopyHandoff").onclick = async () => { const res = await fetch("/api/export.md"); const md = await res.text(); await navigator.clipboard.writeText(md); toast("Copied Markdown handoff!"); };
+$("btnCopyHandoff").onclick = async () => {
+  try {
+    const res = await fetch("/api/export.md");
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      toast(`Export failed: ${errBody.error || `HTTP ${res.status}`}`);
+      return;
+    }
+    const md = await res.text();
+    await navigator.clipboard.writeText(md);
+    toast("Copied Markdown handoff!");
+  } catch (err) {
+    const msg = (err && err.message) ? err.message : String(err);
+    toast(`Copy failed: ${msg}`);
+  }
+};
 $("btnExportJson").onclick = () => window.location.href = "/api/export.json";
 $("btnExportCsv").onclick = () => window.location.href = "/api/export.csv";
 document.addEventListener("keydown", (e) => {
@@ -857,7 +986,7 @@ def build_review_handler(
     html_bytes = render_html_page(title=title).encode("utf-8")
 
     class ReviewDeskHandler(BaseHTTPRequestHandler):
-        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        def log_message(self, format: str, *args: Any) -> None:
             return
 
         def _send_bytes(
@@ -875,7 +1004,17 @@ def build_review_handler(
                 for k, v in extra_headers.items():
                     self.send_header(k, v)
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                return
+
+        def _send_json_error(self, message: str, status: int) -> None:
+            self._send_bytes(
+                json.dumps({"error": message}).encode("utf-8"),
+                "application/json; charset=utf-8",
+                status=status,
+            )
 
         def _serve_media_range(self, file_path: Path) -> None:
             if not file_path.exists() or not file_path.is_file():
@@ -885,34 +1024,62 @@ def build_review_handler(
             ctype = _MEDIA_CONTENT_TYPES.get(file_path.suffix.lower(), "application/octet-stream")
             rng = self.headers.get("Range")
             if rng:
-                m = re.match(r"bytes=(\d+)-(\d*)", rng)
-                if m:
-                    start = int(m.group(1))
-                    end = int(m.group(2)) if m.group(2) else size - 1
-                    end = min(end, size - 1)
-                    if start <= end < size:
-                        length = end - start + 1
-                        self.send_response(HTTPStatus.PARTIAL_CONTENT)
-                        self.send_header("Content-Type", ctype)
-                        self.send_header("Accept-Ranges", "bytes")
-                        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-                        self.send_header("Content-Length", str(length))
-                        self.end_headers()
-                        with file_path.open("rb") as fh:
-                            fh.seek(start)
-                            self.wfile.write(fh.read(length))
-                        return
+                rng_s = rng.strip()
+                m_std = re.fullmatch(r"bytes=(\d+)-(\d*)", rng_s)
+                m_suf = re.fullmatch(r"bytes=-(\d+)", rng_s) if not m_std else None
+                start: int | None = None
+                end: int | None = None
+                if m_std and size > 0:
+                    s_val = int(m_std.group(1))
+                    e_val = int(m_std.group(2)) if m_std.group(2) else size - 1
+                    if s_val < size and s_val <= e_val:
+                        start = s_val
+                        end = min(e_val, size - 1)
+                elif m_suf and size > 0:
+                    suf_len = int(m_suf.group(1))
+                    if suf_len > 0:
+                        start = max(0, size - suf_len)
+                        end = size - 1
+                if start is None or end is None:
+                    self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                length = end - start + 1
+                self.send_response(HTTPStatus.PARTIAL_CONTENT)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                self.send_header("Content-Length", str(length))
+                self.end_headers()
+                try:
+                    with file_path.open("rb") as fh:
+                        fh.seek(start)
+                        remaining = length
+                        while remaining > 0:
+                            chunk = fh.read(min(65536, remaining))
+                            if not chunk:
+                                break
+                            self.wfile.write(chunk)
+                            remaining -= len(chunk)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+                return
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype)
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(size))
             self.end_headers()
-            with file_path.open("rb") as fh:
-                while True:
-                    chunk = fh.read(65536)
-                    if not chunk:
-                        break
-                    self.wfile.write(chunk)
+            try:
+                with file_path.open("rb") as fh:
+                    while True:
+                        chunk = fh.read(65536)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                return
 
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
@@ -921,16 +1088,24 @@ def build_review_handler(
                 self._send_bytes(html_bytes, "text/html; charset=utf-8")
                 return
             if p == "/api/state":
-                body = json.dumps(
-                    {"catalog": load_catalog(desk_path), "ledger": load_ledger(desk_path)}
-                ).encode("utf-8")
+                try:
+                    body = json.dumps(
+                        {"catalog": load_catalog(desk_path), "ledger": load_ledger(desk_path)}
+                    ).encode("utf-8")
+                except ReviewDeskError as exc:
+                    self._send_json_error(str(exc), status=500)
+                    return
                 self._send_bytes(body, "application/json; charset=utf-8")
                 return
             if p == "/api/export.json":
-                body = json.dumps(
-                    {"catalog": load_catalog(desk_path), "ledger": load_ledger(desk_path)},
-                    indent=2,
-                ).encode("utf-8")
+                try:
+                    body = json.dumps(
+                        {"catalog": load_catalog(desk_path), "ledger": load_ledger(desk_path)},
+                        indent=2,
+                    ).encode("utf-8")
+                except ReviewDeskError as exc:
+                    self._send_json_error(str(exc), status=500)
+                    return
                 self._send_bytes(
                     body,
                     "application/json; charset=utf-8",
@@ -940,7 +1115,11 @@ def build_review_handler(
                 )
                 return
             if p == "/api/export.csv":
-                csv_text = export_ledger_csv(desk_path)
+                try:
+                    csv_text = export_ledger_csv(desk_path)
+                except ReviewDeskError as exc:
+                    self._send_json_error(str(exc), status=500)
+                    return
                 self._send_bytes(
                     csv_text.encode("utf-8"),
                     "text/csv; charset=utf-8",
@@ -950,7 +1129,11 @@ def build_review_handler(
                 )
                 return
             if p == "/api/export.md":
-                md_text = export_ledger_markdown(desk_path)
+                try:
+                    md_text = export_ledger_markdown(desk_path)
+                except ReviewDeskError as exc:
+                    self._send_json_error(str(exc), status=500)
+                    return
                 self._send_bytes(md_text.encode("utf-8"), "text/markdown; charset=utf-8")
                 return
             if p.startswith("/media/"):
@@ -960,8 +1143,13 @@ def build_review_handler(
                     self._send_bytes(b"Forbidden", "text/plain", 403)
                     return
                 clean_key = "/".join(parts)
+                try:
+                    cat_items = load_catalog(desk_path).get("items", [])
+                except ReviewDeskError as exc:
+                    self._send_json_error(str(exc), status=500)
+                    return
                 allow: dict[str, Path] = {}
-                for item in load_catalog(desk_path).get("items", []):
+                for item in cat_items:
                     if not isinstance(item, Mapping):
                         continue
                     item_rel = str(item.get("mp4_rel", "")).replace("\\", "/").lstrip("/")
@@ -983,43 +1171,78 @@ def build_review_handler(
             parsed = urlparse(self.path)
             p = unquote(parsed.path)
             if p.startswith("/api/review/"):
+                # 1. DNS-rebinding guard: Host header must resolve to a loopback host.
+                host_hdr = self.headers.get("Host", "")
+                parsed_host = _parse_host_header(host_hdr)
+                if parsed_host is None or parsed_host[0] not in _LOOPBACK_HOSTS:
+                    self._send_json_error(
+                        f"forbidden Host header: {host_hdr!r}", status=403
+                    )
+                    return
+
+                # 2. Cross-site / CSRF guard: reject cross-site Sec-Fetch-Site or mismatched Origin.
+                sec_fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+                if sec_fetch_site == "cross-site":
+                    self._send_json_error("cross-site POST forbidden", status=403)
+                    return
+                origin_hdr = (self.headers.get("Origin") or "").strip()
+                if origin_hdr:
+                    o_parsed = urlparse(origin_hdr)
+                    o_host = (o_parsed.hostname or "").lower()
+                    o_port = o_parsed.port if o_parsed.port is not None else (80 if o_parsed.scheme == "http" else None)
+                    srv_port = getattr(self.server, "server_port", None)
+                    if (
+                        o_parsed.scheme != "http"
+                        or o_host not in _LOOPBACK_HOSTS
+                        or (srv_port is not None and o_port != srv_port)
+                    ):
+                        self._send_json_error(
+                            f"forbidden Origin header: {origin_hdr!r}", status=403
+                        )
+                        return
+
+                # 3. Require application/json Content-Type to prevent CORS-simple form/text POSTs.
+                ctype_hdr = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+                if ctype_hdr != "application/json":
+                    self._send_json_error(
+                        "Content-Type must be application/json", status=415
+                    )
+                    return
+
                 clip_id = p[len("/api/review/") :]
+                try:
+                    clip_id = _validate_clip_id(clip_id)
+                except ReviewDeskError as exc:
+                    self._send_json_error(str(exc), status=400)
+                    return
+
                 raw_len = self.headers.get("Content-Length", "0")
                 try:
                     n = int(raw_len)
                 except (TypeError, ValueError):
-                    self._send_bytes(
-                        json.dumps({"error": "invalid Content-Length"}).encode("utf-8"),
-                        "application/json; charset=utf-8",
-                        status=400,
-                    )
+                    self._send_json_error("invalid Content-Length", status=400)
                     return
                 if n < 0:
-                    self._send_bytes(
-                        json.dumps({"error": "negative Content-Length"}).encode("utf-8"),
-                        "application/json; charset=utf-8",
-                        status=400,
-                    )
+                    self._send_json_error("negative Content-Length", status=400)
                     return
                 if n > MAX_REVIEW_BODY_BYTES:
-                    self._send_bytes(
-                        json.dumps(
-                            {"error": f"request body too large (max {MAX_REVIEW_BODY_BYTES} bytes)"}
-                        ).encode("utf-8"),
-                        "application/json; charset=utf-8",
+                    self._send_json_error(
+                        f"request body too large (max {MAX_REVIEW_BODY_BYTES} bytes)",
                         status=413,
                     )
                     return
                 raw = self.rfile.read(n) if n > 0 else b"{}"
+                if n > 0 and len(raw) != n:
+                    self._send_json_error(
+                        f"truncated request body: expected {n} bytes, got {len(raw)}",
+                        status=400,
+                    )
+                    return
                 try:
                     payload = json.loads(raw.decode("utf-8"))
                     saved = save_review(desk_path, clip_id, payload)
                 except (UnicodeDecodeError, json.JSONDecodeError, ReviewDeskError) as exc:
-                    self._send_bytes(
-                        json.dumps({"error": str(exc)}).encode("utf-8"),
-                        "application/json; charset=utf-8",
-                        status=400,
-                    )
+                    self._send_json_error(str(exc), status=400)
                     return
                 self._send_bytes(
                     json.dumps(saved).encode("utf-8"), "application/json; charset=utf-8"
@@ -1028,6 +1251,12 @@ def build_review_handler(
             self._send_bytes(b"Not found", "text/plain", 404)
 
     return ReviewDeskHandler
+
+
+class _ThreadingHTTPServerV6(ThreadingHTTPServer):
+    """IPv6 variant of ``ThreadingHTTPServer`` for ``::1`` loopback bindings."""
+
+    address_family = socket.AF_INET6
 
 
 def start_review_desk(
@@ -1050,6 +1279,16 @@ def start_review_desk(
                 "desk_dir": str(root),
             },
         )
+    if isinstance(port, bool) or not isinstance(port, int) or port < 0 or port > 65535:
+        raise ReviewDeskError(
+            f"review desk port must be an integer in 0..65535, got {port!r}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_port",
+                "port": port,
+            },
+        )
     host_norm = str(host).strip().lower()
     if host_norm.startswith("[") and host_norm.endswith("]"):
         host_norm = host_norm[1:-1]
@@ -1065,7 +1304,21 @@ def start_review_desk(
             },
         )
     handler = build_review_handler(root, title=title)
-    srv = ThreadingHTTPServer((host, int(port)), handler)
+    server_cls = _ThreadingHTTPServerV6 if ":" in host_norm else ThreadingHTTPServer
+    try:
+        srv = server_cls((host_norm, int(port)), handler)
+    except OSError as exc:
+        raise ReviewDeskError(
+            f"unable to bind review desk server on {host_norm}:{port}: {exc}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_bind_failed",
+                "host": host_norm,
+                "port": int(port),
+                "error": str(exc),
+            },
+        ) from None
     if serve_forever:
         try:
             srv.serve_forever()

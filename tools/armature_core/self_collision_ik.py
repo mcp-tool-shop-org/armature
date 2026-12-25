@@ -8,10 +8,13 @@ Zero bpy dependency — pure numpy + scipy + pygltflib, designed for armature_co
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
 import math
+import struct
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 import numpy as np
 import pygltflib
@@ -27,6 +30,19 @@ from . import grasp as G
 from . import mocap_glb_retarget as MGR
 from . import so3_flow_and_inertializer as SFI
 from .grasp import GateGrip
+
+_GLB_READ_ERRORS = (
+    OSError,
+    struct.error,
+    ValueError,
+    KeyError,
+    IndexError,
+    TypeError,
+    AttributeError,
+    OverflowError,
+    json.JSONDecodeError,
+    UnicodeDecodeError,
+)
 
 
 @dataclass(frozen=True)
@@ -102,13 +118,22 @@ def _read_mesh_positions_joints(
     if prim_index < 0 or prim_index >= len(prims):
         _fail_v11("primitive_index_out_of_range", f"Primitive index {prim_index} out of range on mesh {mesh_index}", mesh_index=mesh_index, prim_index=prim_index)
     prim = prims[prim_index]
-    if prim.attributes.POSITION is None or prim.attributes.JOINTS_0 is None or prim.attributes.WEIGHTS_0 is None:
+    if prim.attributes is None or prim.attributes.POSITION is None or prim.attributes.JOINTS_0 is None or prim.attributes.WEIGHTS_0 is None:
         _fail_v11("missing_skinning_attributes", f"Mesh {mesh_index} primitive {prim_index} lacks POSITION/JOINTS_0/WEIGHTS_0", mesh_index=mesh_index, prim_index=prim_index)
 
-    verts = GRC._read_accessor(gltf, blob, prim.attributes.POSITION).astype(np.float64)
-    j0 = GRC._read_accessor(gltf, blob, prim.attributes.JOINTS_0).astype(np.int32)
-    w_acc = gltf.accessors[prim.attributes.WEIGHTS_0]
-    w_raw = GRC._read_accessor(gltf, blob, prim.attributes.WEIGHTS_0)
+    try:
+        verts = GRC._read_accessor(gltf, blob, prim.attributes.POSITION).astype(np.float64)
+        j0 = GRC._read_accessor(gltf, blob, prim.attributes.JOINTS_0).astype(np.int32)
+        w_acc = gltf.accessors[prim.attributes.WEIGHTS_0]
+        w_raw = GRC._read_accessor(gltf, blob, prim.attributes.WEIGHTS_0)
+    except _GLB_READ_ERRORS as exc:
+        _fail_v11(
+            "invalid_accessor",
+            f"Failed to read skinning accessors on mesh {mesh_index} primitive {prim_index}: {exc}",
+            mesh_index=mesh_index,
+            prim_index=prim_index,
+            error=str(exc),
+        )
     if w_acc.componentType == 5126:
         w0 = w_raw.astype(np.float64)
     elif w_acc.componentType == 5121:
@@ -133,12 +158,18 @@ def _read_mesh_triangles(gltf: pygltflib.GLTF2, mesh_index: int = 2, prim_index:
         _fail_v11("primitive_index_out_of_range", f"Primitive index {prim_index} out of range on mesh {mesh_index}", mesh_index=mesh_index, prim_index=prim_index)
     prim = prims[prim_index]
     if prim.indices is None:
-        if prim.attributes.POSITION is None:
+        if prim.attributes is None or prim.attributes.POSITION is None:
             _fail_v11("missing_position_accessor", f"Mesh {mesh_index} primitive {prim_index} lacks POSITION", mesh_index=mesh_index, prim_index=prim_index)
-        n_verts = int(gltf.accessors[prim.attributes.POSITION].count)
+        try:
+            n_verts = int(gltf.accessors[prim.attributes.POSITION].count)
+        except _GLB_READ_ERRORS as exc:
+            _fail_v11("invalid_accessor", f"Failed to read POSITION count on mesh {mesh_index} primitive {prim_index}: {exc}", mesh_index=mesh_index, prim_index=prim_index, error=str(exc))
         n_tris = n_verts // 3
         return np.arange(n_tris * 3, dtype=np.int32).reshape(-1, 3)
-    return GRC._read_accessor(gltf, blob, prim.indices).reshape(-1, 3).astype(np.int32)
+    try:
+        return GRC._read_accessor(gltf, blob, prim.indices).reshape(-1, 3).astype(np.int32)
+    except _GLB_READ_ERRORS as exc:
+        _fail_v11("invalid_accessor", f"Failed to read triangle indices on mesh {mesh_index} primitive {prim_index}: {exc}", mesh_index=mesh_index, prim_index=prim_index, error=str(exc))
 
 
 def _compute_area_weighted_vertex_normals(verts: np.ndarray, tris: np.ndarray) -> np.ndarray:
@@ -803,7 +834,7 @@ def solve_single_arm_swivel_dp(
     init_hint = p_el_hint_seq[0] - p_sh_seq[0]
     e1, e2 = _build_bishop_swivel_frames(u_sw, init_hint)
 
-    K = int(round(360.0 / grid_step_deg))
+    K = round(360.0 / grid_step_deg)
     phi_grid = np.radians(np.arange(K, dtype=np.float64) * grid_step_deg - 180.0)
     cos_g = np.cos(phi_grid)  # (K,)
     sin_g = np.sin(phi_grid)  # (K,)
@@ -897,7 +928,7 @@ def solve_single_arm_swivel_dp(
         C_unary[f] = 1.0 * (sh_half ** 2) + 1.8 * (wr_res ** 2) + sh_bar + wr_bar + rib_pen + inward_pen + high_wing_pen + hint_cost
 
     # 1D Vectorized Viterbi Dynamic Programming with bounded per-frame velocity <= max_step_deg_per_frame!
-    max_dk = max(1, int(math.floor(max_step_deg_per_frame / grid_step_deg + 1e-9)))
+    max_dk = max(1, math.floor(max_step_deg_per_frame / grid_step_deg + 1e-9))
     offsets = np.arange(-max_dk, max_dk + 1, dtype=np.int32)
     step_degs = offsets.astype(np.float64) * grid_step_deg
     trans_pen = w_vel * (step_degs ** 2)
@@ -1308,7 +1339,7 @@ def solve_c2_upper_envelope_box_qp(
     while eliminating facet-hopping jerk (periodic circulant differences when `cyclic=True`).
     """
     lb = np.clip(np.asarray(lower_bound, dtype=np.float64), 0.0, float(upper_cap))
-    F = int(len(lb))
+    F = len(lb)
     if F < 5 or float(np.max(lb)) <= 1e-9:
         return lb.copy()
 
@@ -2924,12 +2955,17 @@ def solve_coupled_bimanual_sword_v11(
             # Memoize _eval_frame_state across _obj(x) and _ineq_con(x) for identical x
             _cache_x: list[Any] = [None, None]
 
-            def _get_st(x: np.ndarray) -> dict[str, Any]:
-                if _cache_x[0] is not None and np.array_equal(x, _cache_x[0]):
-                    return _cache_x[1]
-                st_val = _eval_frame_state(f, x, extra_off)
-                _cache_x[0] = x.copy()
-                _cache_x[1] = st_val
+            def _get_st(
+                x: np.ndarray,
+                _f: int = f,
+                _extra_off: np.ndarray = extra_off,
+                _cache: list[Any] = _cache_x,
+            ) -> dict[str, Any]:
+                if _cache[0] is not None and np.array_equal(x, _cache[0]):
+                    return _cache[1]
+                st_val = _eval_frame_state(_f, x, _extra_off)
+                _cache[0] = x.copy()
+                _cache[1] = st_val
                 return st_val
 
             ub0 = u_b_des[f]
@@ -2954,8 +2990,12 @@ def solve_coupled_bimanual_sword_v11(
                             x_s[ai] = prev_x[ai] + math.atan2(math.sin(x_s[ai] - prev_x[ai]), math.cos(x_s[ai] - prev_x[ai]))
                     seeds.append(np.clip(x_s, [b[0] for b in bounds_13], [b[1] for b in bounds_13]))
 
-            def _obj(x: np.ndarray) -> float:
-                st = _get_st(x)
+            def _obj(
+                x: np.ndarray,
+                _get_st_fn: Any = _get_st,
+                _prev_x: np.ndarray | None = prev_x,
+            ) -> float:
+                st = _get_st_fn(x)
                 al, ar = st["arms"]["l"], st["arms"]["r"]
                 j_val = (
                     float(np.sum((x[0:3] / 0.050) ** 2))
@@ -2966,8 +3006,8 @@ def solve_coupled_bimanual_sword_v11(
                     + 1.60 * ((al["wr_res_deg"] / 10.5) ** 2 + (ar["wr_res_deg"] / 10.5) ** 2)
                     + 0.18 * ((al["sh_half_deg"] / 26.0) ** 2 + (ar["sh_half_deg"] / 26.0) ** 2)
                 )
-                if prev_x is not None:
-                    dx = x - prev_x
+                if _prev_x is not None:
+                    dx = x - _prev_x
                     j_val += (
                         2.5 * float(np.sum((dx[0:3] / 0.025) ** 2))
                         + 2.0 * float(np.sum((dx[3:5] / math.radians(6.0)) ** 2))
@@ -2976,8 +3016,8 @@ def solve_coupled_bimanual_sword_v11(
                     )
                 return j_val
 
-            def _ineq_con(x: np.ndarray) -> np.ndarray:
-                st = _get_st(x)
+            def _ineq_con(x: np.ndarray, _get_st_fn: Any = _get_st) -> np.ndarray:
+                st = _get_st_fn(x)
                 al, ar = st["arms"]["l"], st["arms"]["r"]
                 dmin_l, dmax_l = reach_bounds["l"]
                 dmin_r, dmax_r = reach_bounds["r"]
@@ -3057,26 +3097,43 @@ def solve_coupled_bimanual_sword_v11(
                 x_ref = sol_X[f - 1] if f > 0 else x_init
                 _cf_cache: list[Any] = [None, None]
 
-                def _get_st_f(x: np.ndarray) -> dict[str, Any]:
-                    if _cf_cache[0] is not None and np.array_equal(x, _cf_cache[0]):
-                        return _cf_cache[1]
-                    sv = _eval_frame_state(f, x, extra_off)
-                    _cf_cache[0] = x.copy()
-                    _cf_cache[1] = sv
+                def _get_st_f(
+                    x: np.ndarray,
+                    _f: int = f,
+                    _extra_off: np.ndarray = extra_off,
+                    _cache: list[Any] = _cf_cache,
+                ) -> dict[str, Any]:
+                    if _cache[0] is not None and np.array_equal(x, _cache[0]):
+                        return _cache[1]
+                    sv = _eval_frame_state(_f, x, _extra_off)
+                    _cache[0] = x.copy()
+                    _cache[1] = sv
                     return sv
 
-                def _obj_f(x: np.ndarray) -> float:
-                    st = _get_st_f(x)
+                def _obj_f(
+                    x: np.ndarray,
+                    _get_st_fn: Any = _get_st_f,
+                    _x_init: np.ndarray = x_init,
+                    _x_ref: np.ndarray = x_ref,
+                ) -> float:
+                    st = _get_st_fn(x)
                     al, ar = st["arms"]["l"], st["arms"]["r"]
                     return float(
-                        np.sum(((x - x_init) / 0.08) ** 2)
-                        + 0.5 * np.sum(((x - x_ref) / 0.08) ** 2)
+                        np.sum(((x - _x_init) / 0.08) ** 2)
+                        + 0.5 * np.sum(((x - _x_ref) / 0.08) ** 2)
                         + 0.35 * ((al["wrist_cone"]["theta_swing_deg"] / 12.0) ** 2 + (ar["wrist_cone"]["theta_swing_deg"] / 12.0) ** 2)
                         + 0.35 * ((al["wr_res_deg"] / 11.0) ** 2 + (ar["wr_res_deg"] / 11.0) ** 2)
                     )
 
-                def _con_f(x: np.ndarray) -> np.ndarray:
-                    st = _get_st_f(x)
+                def _con_f(
+                    x: np.ndarray,
+                    _get_st_fn: Any = _get_st_f,
+                    _dmin_l: float = dmin_l,
+                    _dmax_l: float = dmax_l,
+                    _dmin_r: float = dmin_r,
+                    _dmax_r: float = dmax_r,
+                ) -> np.ndarray:
+                    st = _get_st_fn(x)
                     al, ar = st["arms"]["l"], st["arms"]["r"]
                     return np.array([
                         min(0.96, design_eta_max + 0.07) - al["wrist_cone"]["eta_w"],
@@ -3087,10 +3144,10 @@ def solve_coupled_bimanual_sword_v11(
                         15.2 - ar["wr_res_deg"],
                         31.0 - al["sh_half_deg"],
                         31.0 - ar["sh_half_deg"],
-                        dmax_l - al["d_raw"],
-                        al["d_raw"] - dmin_l,
-                        dmax_r - ar["d_raw"],
-                        ar["d_raw"] - dmin_r,
+                        _dmax_l - al["d_raw"],
+                        al["d_raw"] - _dmin_l,
+                        _dmax_r - ar["d_raw"],
+                        ar["d_raw"] - _dmin_r,
                         al["rib_margin_m"] + 0.002,
                         ar["rib_margin_m"] + 0.002,
                     ], dtype=np.float64)
@@ -3383,11 +3440,17 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
         _fail_v11("missing_skin", "Serialized GLB has no skins")
     anim = g.animations[anim_index]
     skin = g.skins[0]
-    jnodes = [int(n) for n in skin.joints]
-    N_nodes = len(g.nodes)
+    jnodes = [int(n) for n in (skin.joints or [])]
+    nodes = g.nodes or []
+    N_nodes = len(nodes)
+    if not jnodes or any(n < 0 or n >= N_nodes for n in jnodes):
+        _fail_v11("invalid_joint_node_index", f"Skin joint node index out of range (nodes={N_nodes})", node_count=N_nodes)
 
     def _rd_acc(acc_i: int) -> np.ndarray:
-        return GRC._read_accessor(g, blob, acc_i).astype(np.float64)
+        try:
+            return GRC._read_accessor(g, blob, acc_i).astype(np.float64)
+        except _GLB_READ_ERRORS as exc:
+            _fail_v11("invalid_accessor", f"Failed to read animation accessor {acc_i}: {exc}", accessor_index=acc_i, error=str(exc))
 
     # Determine clip frame count F & verify k/60 timestamps across all samplers
     max_F = 1
@@ -3395,9 +3458,13 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
     min_quat_seq_dot = 1.0
     max_time_grid_err = 0.0
 
-    for ch in anim.channels:
-        sm = anim.samplers[ch.sampler]
-        ti = _rd_acc(sm.input)[:, 0]
+    samplers = anim.samplers or []
+    for ch in anim.channels or []:
+        if ch.sampler is None or ch.sampler < 0 or ch.sampler >= len(samplers):
+            _fail_v11("invalid_accessor", f"Animation sampler index {ch.sampler} out of range in {anim.name}", clip=str(anim.name or anim_index))
+        sm = samplers[ch.sampler]
+        ti_raw = _rd_acc(sm.input)
+        ti = ti_raw[:, 0] if ti_raw.ndim > 1 else ti_raw.reshape(-1)
         vo = _rd_acc(sm.output)
         if len(ti) == 0 or len(vo) == 0:
             _fail_v11("empty_animation_sampler", f"Empty animation sampler in {anim.name}", clip=str(anim.name or anim_index))
@@ -3411,7 +3478,9 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
                 if t_err > 1e-4:
                     _fail_v11("timebase_grid_60hz", f"Timestamps off k/60 grid in {anim.name}", max_err_s=t_err)
         max_F = max(max_F, len(ti))
-        if ch.target.path == "rotation":
+        if ch.target is not None and ch.target.path == "rotation":
+            if vo.ndim != 2 or vo.shape[1] != 4:
+                _fail_v11("invalid_accessor", f"Rotation sampler output shape {tuple(vo.shape)} invalid in {anim.name}", clip=str(anim.name or anim_index))
             nrms = np.linalg.norm(vo, axis=1)
             q_err = float(np.max(np.abs(nrms - 1.0)))
             max_quat_norm_err = max(max_quat_norm_err, q_err)
@@ -3426,24 +3495,29 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
 
     F = max_F
     T = np.broadcast_to(
-        np.array([nd.translation or [0.0, 0.0, 0.0] for nd in g.nodes], dtype=np.float64)[None],
+        np.array([nd.translation or [0.0, 0.0, 0.0] for nd in nodes], dtype=np.float64)[None],
         (F, N_nodes, 3),
     ).copy()
     R = np.broadcast_to(
-        np.array([nd.rotation or [0.0, 0.0, 0.0, 1.0] for nd in g.nodes], dtype=np.float64)[None],
+        np.array([nd.rotation or [0.0, 0.0, 0.0, 1.0] for nd in nodes], dtype=np.float64)[None],
         (F, N_nodes, 4),
     ).copy()
     S = np.broadcast_to(
-        np.array([nd.scale or [1.0, 1.0, 1.0] for nd in g.nodes], dtype=np.float64)[None],
+        np.array([nd.scale or [1.0, 1.0, 1.0] for nd in nodes], dtype=np.float64)[None],
         (F, N_nodes, 3),
     ).copy()
 
     t_grid = np.arange(F, dtype=np.float64) / 60.0
-    for ch in anim.channels:
-        sm = anim.samplers[ch.sampler]
-        ti = _rd_acc(sm.input)[:, 0].astype(np.float64)
+    for ch in anim.channels or []:
+        if ch.target is None or ch.target.node is None:
+            continue
+        sm = samplers[ch.sampler]
+        ti_raw = _rd_acc(sm.input)
+        ti = (ti_raw[:, 0] if ti_raw.ndim > 1 else ti_raw.reshape(-1)).astype(np.float64)
         vo = _rd_acc(sm.output).astype(np.float64)
         ni_nd = int(ch.target.node)
+        if ni_nd < 0 or ni_nd >= N_nodes:
+            _fail_v11("invalid_joint_node_index", f"Animation channel target node {ni_nd} out of range (nodes={N_nodes})", node=ni_nd, node_count=N_nodes)
         if ch.target.path == "translation":
             if len(ti) == F:
                 T[:, ni_nd, :] = vo
@@ -3522,32 +3596,68 @@ def audit_v11_serialized_glb_roundtrip(
     l_grip: float = 0.110,
     max_arm_p999_stretch: float = 1.35,
     max_arm_max_stretch: float = 1.45,
+    allow_empty_animations: bool = False,
 ) -> dict[str, Any]:
     """Section 7 Mandatory Round-Trip Serialized GLB Hard Export Gate (`audit_v11_gates`):
     Reloads `glb_path` from disk and verifies EVERY §7.1 invariant at EVERY keyframe with zero sampling
     and zero bare `assert`s. Raises `GateGrip` (`RIG_V11`) if any invariant fails!
     """
-    g = pygltflib.GLTF2().load(str(glb_path))
-    blob = g.binary_blob() or b""
-    if not g.skins:
+    p = Path(glb_path)
+    if not p.is_file():
+        _fail_v11("invalid_glb", f"Serialized GLB does not exist: {p}", glb_path=str(p))
+    try:
+        g = pygltflib.GLTF2().load(str(p))
+        if g is None:
+            raise ValueError("pygltflib returned None")
+        blob = g.binary_blob() or b""
+    except _GLB_READ_ERRORS as exc:
+        _fail_v11("invalid_glb", f"Failed to load serialized GLB {p}: {exc}", glb_path=str(p), error=str(exc))
+
+    if not g.skins or g.skins[0] is None or not (g.skins[0].joints):
         _fail_v11("missing_skin", f"Serialized GLB {glb_path} has no skins", glb_path=str(glb_path))
     skin = g.skins[0]
     jnodes = [int(n) for n in skin.joints]
-    jnames = [g.nodes[n].name for n in jnodes]
+    nodes = g.nodes or []
+    if any(n < 0 or n >= len(nodes) for n in jnodes):
+        _fail_v11("invalid_joint_node_index", f"Serialized GLB {glb_path} has out-of-range skin joint node indices", glb_path=str(glb_path), node_count=len(nodes))
+    jnames = [nodes[n].name for n in jnodes]
     ni = {n: i for i, n in enumerate(jnames)}
     wb = cal["world_bind_matrices"]
+    if len(jnodes) != len(wb):
+        _fail_v11(
+            "joint_count_mismatch",
+            f"Serialized GLB {glb_path} skin joint count ({len(jnodes)}) != world_bind_matrices ({len(wb)})",
+            glb_path=str(glb_path),
+            skin_joints=len(jnodes),
+            cal_joints=len(wb),
+        )
 
     # 1. Read back serialized POSITION, JOINTS_0, WEIGHTS_0, and Fortran-order float32 IBMs!
     verts, j0, w0 = _read_mesh_positions_joints(g, mesh_index=purify_spec.hero_mesh_index)
+    if len(verts) == 0 or len(w0) == 0 or len(j0) != len(verts) or len(w0) != len(verts):
+        _fail_v11("empty_mesh", f"Serialized GLB {glb_path} hero mesh has empty or mismatched vertex/skinning buffers", glb_path=str(glb_path))
+    if int(np.min(j0)) < 0 or int(np.max(j0)) >= len(jnodes):
+        _fail_v11("invalid_joint_index", f"Serialized GLB {glb_path} JOINTS_0 index out of range for {len(jnodes)} joints", glb_path=str(glb_path), joint_count=len(jnodes))
     if not (np.isfinite(w0).all() and float(np.min(w0)) >= -1e-7):
         _fail_v11("weights_nonfinite_or_negative", "Serialized WEIGHTS_0 non-finite or negative")
     w_sum_err = float(np.max(np.abs(w0.sum(axis=1) - 1.0)))
     if w_sum_err > 1e-5:
         _fail_v11("weights_partition_of_unity", "Serialized WEIGHTS_0 sum residual exceeded tolerance", max_err=w_sum_err)
 
-    if skin.inverseBindMatrices is None or skin.inverseBindMatrices >= len(g.accessors or []):
+    if skin.inverseBindMatrices is None or skin.inverseBindMatrices < 0 or skin.inverseBindMatrices >= len(g.accessors or []):
         _fail_v11("missing_ibm", f"Serialized GLB {glb_path} skin 0 lacks inverseBindMatrices", glb_path=str(glb_path))
-    ibms_col = GRC._read_accessor(g, blob, skin.inverseBindMatrices).reshape(-1, 4, 4).astype(np.float32)
+    try:
+        ibms_col = GRC._read_accessor(g, blob, skin.inverseBindMatrices).reshape(-1, 4, 4).astype(np.float32)
+    except _GLB_READ_ERRORS as exc:
+        _fail_v11("invalid_accessor", f"Failed to read inverseBindMatrices in {glb_path}: {exc}", glb_path=str(glb_path), error=str(exc))
+    if ibms_col.shape[0] != len(wb):
+        _fail_v11(
+            "ibm_count_mismatch",
+            f"Serialized GLB {glb_path} inverseBindMatrices count ({ibms_col.shape[0]}) != world_bind_matrices ({len(wb)})",
+            glb_path=str(glb_path),
+            ibm_count=int(ibms_col.shape[0]),
+            cal_joints=len(wb),
+        )
     ibms_f32 = np.ascontiguousarray(np.transpose(ibms_col, (0, 2, 1)))
 
     wb_f32 = np.stack(wb, axis=0).astype(np.float32)
@@ -3592,7 +3702,11 @@ def audit_v11_serialized_glb_roundtrip(
     ibms_f64_from_f32 = ibms_f32.astype(np.float64)
 
     rest_arm_len = np.linalg.norm(verts[arm_np_e[:, 0]] - verts[arm_np_e[:, 1]], axis=1)
+    if not np.isfinite(rest_arm_len).all():
+        _fail_v11("nonfinite_rest_arm_edge", "Non-finite rest arm edge length in serialized GLB", glb_path=str(glb_path))
+    rest_arm_len_safe = np.maximum(rest_arm_len, 1e-12)
     rest_fg_len = np.linalg.norm(verts[fg_e[:, 0]] - verts[fg_e[:, 1]], axis=1) if len(fg_e) else np.ones(1)
+    rest_fg_len_safe = np.maximum(rest_fg_len, 1e-12)
     rest_br_len = np.linalg.norm(verts[br_e[:, 0]] - verts[br_e[:, 1]], axis=1) if len(br_e) else np.ones(1)
     rest_pl_len = np.linalg.norm(verts[pl_e[:, 0]] - verts[pl_e[:, 1]], axis=1) if len(pl_e) else np.ones(1)
 
@@ -3600,7 +3714,8 @@ def audit_v11_serialized_glb_roundtrip(
     sword_set = set(sword_clip_names)
     skip_set = set(skip_clip_names)
 
-    for ai in range(len(g.animations)):
+    anims = g.animations or []
+    for ai in range(len(anims)):
         cname, G_w, track_diag = _reconstruct_clip_world_poses_from_serialized_glb(g, ai)
         if cname in skip_set:
             continue
@@ -3685,11 +3800,15 @@ def audit_v11_serialized_glb_roundtrip(
             )
             P_eu = np.matmul(Vh_eu[:, None, :], M_eu)[:, 0, :]
 
-            r_arm_f = np.linalg.norm(P_eu[arm_e_loc[:, 0]] - P_eu[arm_e_loc[:, 1]], axis=1) / rest_arm_len
+            r_arm_f = np.linalg.norm(P_eu[arm_e_loc[:, 0]] - P_eu[arm_e_loc[:, 1]], axis=1) / rest_arm_len_safe
+            if not np.isfinite(r_arm_f).all():
+                _fail_v11("arm_wrist_edge_stretch", f"{cname} frame {f} produced non-finite arm/wrist edge stretch", clip=cname, frame=f)
             worst_per_arm_edge = np.maximum(worst_per_arm_edge, r_arm_f)
 
             if len(fg_e) > 0:
-                r_fg_f = np.linalg.norm(P_eu[fg_e_loc[:, 0]] - P_eu[fg_e_loc[:, 1]], axis=1) / rest_fg_len
+                r_fg_f = np.linalg.norm(P_eu[fg_e_loc[:, 0]] - P_eu[fg_e_loc[:, 1]], axis=1) / rest_fg_len_safe
+                if not np.isfinite(r_fg_f).all():
+                    _fail_v11("finger_knuckle_edge_stretch", f"{cname} frame {f} produced non-finite finger edge stretch", clip=cname, frame=f)
                 max_finger_knuckle_stretch = max(max_finger_knuckle_stretch, float(np.max(r_fg_f)))
             if len(br_e) > 0:
                 r_br = np.linalg.norm(P_eu[br_e_loc[:, 0]] - P_eu[br_e_loc[:, 1]], axis=1) / np.maximum(rest_br_len, 1e-12)
@@ -3760,6 +3879,14 @@ def audit_v11_serialized_glb_roundtrip(
             "total_penetrating_frame_verts": pen_tot,
             "max_pommel_lock_err_mm": round(max_pommel_err_mm, 6),
         }
+
+    if not clip_reports and not allow_empty_animations:
+        _fail_v11(
+            "no_animations_audited",
+            f"Serialized GLB {glb_path} had zero audited animation clips",
+            glb_path=str(glb_path),
+            animation_count=len(anims),
+        )
 
     return {
         "passed": True,
