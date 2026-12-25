@@ -113,7 +113,14 @@ monorepo — experiments prove paths, no route is canon by momentum ([docs/engin
 | Licence map | every adopted dependency carries a **retrieved licence document**; UNVERIFIED is treated as NO; routes through third-party tiers additionally carry **per-route disclosure** (maintainer's decision, 2026-08-12); the gate's stated purpose is publishing the studio's art |
 | Spend gates | **Gate CANON** refuses a paid submission whose subject cannot be named against a machine-readable canon — surface is the row, a null occupant is a **hole rather than an absence**, and both directions are checked (the prompt covers the canon; everything in the prompt *is* canon). It fires **before** the output directory is created, inside each of the seven payload builders, because the irreversible step this repo owns is writing a payload. The escape is census-backed: `--no-canon` on a subject that *has* canon is refused, not honoured — and since the first health pass it is **loud on every spend**: each builder prints `[canon] ARMED: <subject>`, and on the census escape `[canon] UNGATED: <subject> — <the census row's reason>`, so a build log distinguishes a ratified hole from a subject whose canon was never written; and records the verdict under `gates.CANON`, so no record can leave the question of whether canon was armed or escaped unanswered |
 | Tests | Last measured full-suite baseline (`v0.6.2`, 2026-12-19): **8631 passing on the rig** (`78` skipped, `83.01%` line coverage across `tools/`; up from `8602` at `v0.6.0` after adding `v0.6.1` `fuzz/` corpus tests and `v0.6.2` `verify.py`, cross-platform `curl`, and front-door parity tests). Post-`v0.6.2` suites (`external_rig`, `creature_arc`, `rig_audit`, `pose_check`, `grasp`, `mocap_*`, `arachnid_mocap`, `multimorph_mocap`, `wan22_local_driver`, `review_desk`, and Sprint 91 collision tests) are re-measured by CI / serial verify before tagging `v0.11.0`; CI enforces `>=80%` line coverage on Python `3.13`, identical under `-O`, and skips rig-local assets visibly |
-| Status | **v0.11.0** (manifest target, pending tag cut; `v0.10.0` is the latest cut git tag) — Sprint 91 all-parts deformed-mesh GLB triangle intersection scanner (`glb_clip_scanner`), purified 24-bone coat/buckle/crease drape + `enforce_zero_clip_coat_over_legs` (`garment_sim`), and `100%` rigid bracer/pauldron coupled `SO(3)xR^3` HEMA wrist-cone IK (`self_collision_ik`), multi-morphology quadruped/serpent/winged-biped `.pmbank` codecs (`1,280 B` / `1,184 B` / `1,408 B`), silhouette video kinematics tracker, geodesic dual-contouring rig compilers (`FACET-DOGFOOD-04..07`), and 60 Hz Hard-IK multi-clip synthesizers + deformed-mesh LBS auditor (`multimorph_mocap`, Gate `MULTIMORPH_MOCAP`), humanoid 3-rocker reverse-foot solver & vestibulo-ocular head stabilization (`foot_head_stabilizer`), Gate `MOCAP_QUALITY` + multi-cycle ensemble `.pmbank` distiller (`mocap_quality_gate`), pure-stdlib Split-Expert local Wan 2.2 A14B driver (`wan22_local_driver`), 8-leg arachnid mocap + `ARACHNID_PMBANK_v1` (`1,052 B`) + 6-gate radial claw IK (`arachnid_mocap`, Gate `ARACHNID_MOCAP`), localhost MP4 Review Desk (`review_desk`), multi-backend character rig grading (`rig_audit`), LBS FK deformation stress testing (`pose_check`), closed-form five-finger cylindrical weapon grasp (`grasp`, `grasp_gltf`, Gate `GRASP`), C2 `SO(3)` flow / 60 Hz multi-clip glTF baking / `1,584 B` Troje `K=8` `.pmbank` procedural math (`so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`), hybrid UE5 / `SOMA77` video-lift retargeting (`mocap_glb_retarget`, `mocap_retarget`), external GLB rig ingestion (`external_rig`), C1 creature/ship motion arcs (`creature_arc`), cross-platform `curl` + stdlib `verify.py`, OpenSSF `#17830`, `80%` CI coverage ratchet, `fuzz/` corpus, and 16-subcommand CLI targeting 58 `SURFACE` modules (`57` CPython + `blender_scene`). Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open. |
+| Status | **v0.11.0** (manifest target, pending tag cut; `v0.10.0` is the latest cut git tag) — 16-subcommand CLI targeting 58 `SURFACE` modules (`57` CPython + `blender_scene`), Sprint 91 zero-clip GLB collision suite, multi-morph/arachnid/humanoid locomotion & mocap gates, local Wan 2.2 driver, and OpenSSF `#17830` / `80%` CI coverage ratchet. Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open. See the capability inventory below, [CHANGELOG.md](CHANGELOG.md), and [docs/tools.md](docs/tools.md). |
+
+### Current capabilities (`v0.11.0` manifest target)
+
+- **Collision & garment simulation (Sprint 91):** all-parts deformed-mesh GLB triangle intersection scanner (`glb_clip_scanner`), purified 24-bone coat/buckle/crease drape + `enforce_zero_clip_coat_over_legs` (`garment_sim`), and `100%` rigid bracer/pauldron coupled `SO(3)xR^3` HEMA wrist-cone IK (`self_collision_ik`).
+- **Multi-morphology & arachnid locomotion:** quadruped/serpent/winged-biped `.pmbank` codecs (`1,280 B` / `1,184 B` / `1,408 B`), silhouette video kinematics tracker, geodesic dual-contouring rig compilers (`FACET-DOGFOOD-04..07`), 60 Hz Hard-IK multi-clip synthesizers + deformed-mesh LBS auditor (`multimorph_mocap`, Gate `MULTIMORPH_MOCAP`), and 8-leg arachnid mocap + `ARACHNID_PMBANK_v1` (`1,052 B`) + 6-gate radial claw IK (`arachnid_mocap`, Gate `ARACHNID_MOCAP`).
+- **Humanoid mocap, rig auditing & baking:** 3-rocker reverse-foot solver & vestibulo-ocular head stabilization (`foot_head_stabilizer`), Gate `MOCAP_QUALITY` + multi-cycle ensemble `.pmbank` distiller (`mocap_quality_gate`), multi-backend character rig grading (`rig_audit`), LBS FK deformation stress testing (`pose_check`), closed-form five-finger cylindrical weapon grasp (`grasp`, `grasp_gltf`, Gate `GRASP`), C2 `SO(3)` flow / 60 Hz multi-clip glTF baking / `1,584 B` Troje `K=8` `.pmbank` procedural math (`so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`), hybrid UE5 / `SOMA77` video-lift retargeting (`mocap_glb_retarget`, `mocap_retarget`), external GLB rig ingestion (`external_rig`), and C1 creature/ship motion arcs (`creature_arc`).
+- **Local studio tooling & engineering hygiene:** pure-stdlib Split-Expert local Wan 2.2 A14B driver (`wan22_local_driver`), localhost MP4 Review Desk (`review_desk`), cross-platform `curl` + stdlib `verify.py`, OpenSSF `#17830`, `80%` CI coverage ratchet, `fuzz/` corpus, and 16-subcommand CLI targeting 58 `SURFACE` modules (`57` CPython + `blender_scene`).
 
 ### What is measured (the current arc)
 
@@ -189,7 +196,7 @@ performs it.
 instruments** are this repository, cloned and run — no service, no daemon. Every instrument is
 invoked directly:
 
-```
+```bash
 python tools/<name>.py --help                       # the 58 CPython instruments: measurement, sheets, payload builders
 blender -b -P tools/<name>.py -- <args>             # the 22 Blender-reaching instruments (stage_render, the rig_* tools, the
                                                     # 3D renderers): headless only; `python tools/<name>.py` on the 21 `bpy`
@@ -234,8 +241,9 @@ Three refusal families arrived with the Stage C pass (2026-09-06) and read the s
 
 ### Running the suite
 
-```
-.venv\Scripts\python.exe -m pytest -q                           # from the repo root, on the repo venv — never the system Python
+```bash
+.venv\Scripts\python.exe -m pytest -q                           # Windows, from the repo root on the repo venv — never the system Python
+.venv/bin/python -m pytest -q                                   # Linux / macOS
 ```
 
 Optional environment levers: `PYTHONPATH=<repo>/../record-index` (or `ARMATURE_RECORD_INDEX`, the sibling working copy the index tests
@@ -250,8 +258,8 @@ E09 previz `render_provenance.json` fixture; defaults to `outputs/E09/b2-a3-rend
 `ARMATURE_PYTHON` (Python executable override for the `npm/bin/armature.mjs` launcher and `tools/render_performer.py`; defaults to `<repo>/.venv` then `sys.executable`),
 `ARMATURE_FONT_DIR` (`os.pathsep`-separated extra font directories searched before platform font dirs in `tools/sheet_compose.py`), and
 `ARMATURE_INDEX_DB` (overrides the default SQLite index path `docs/index/armature.db` in `tools/armature_index.py`).
-CI's exact recipe is the `python-tests` job in `.github/workflows/ci.yml`; `verify.ps1` runs the same suite twice
-(once under `-O`) and then builds the package and installs it into two clean rooms (wheel and sdist).
+CI's exact recipe is the `python-tests` job in `.github/workflows/ci.yml`; `verify.py` (cross-platform) and `verify.ps1` (Windows PowerShell 7.4+) run the same suite twice
+(once under `-O`) and then build the package and installs it into two clean rooms (wheel and sdist).
 
 A seed spec's `ceiling` block carries the numbers that bind — `submissions`, the per-arm or per-wave split,
 `counted_in`, `note`. The correction history behind them has one home at
@@ -261,7 +269,7 @@ in-spec copies on 2026-09-06; `specs/*.json` went from 80,321 to 45,585 bytes).
 | | |
 |---|---|
 | Platform | Windows 11 on the rig (Omen 45L, RTX 5090). The hermetic tests also run on `ubuntu-latest` in CI; Blender-dependent tests **skip visibly** where Blender is absent rather than passing silently |
-| Python | `>=3.11,<3.15` per the package; CI runs 3.11 and 3.13, the rig venv runs 3.14. `pip install armature-studio` installs `numpy`, `opencv-python-headless`, `Pillow`, `matplotlib`, `scipy`, and `pygltflib` — the runtime dependencies the code actually imports (declared since the wave-3 health pass; a clean install used to import `armature_core` and then fail on its first drawing call). pytest is the one test-only dependency; CI pins opencv to the rig's version because the pose-raster tests assert byte-stable rasterization |
+| Python | `>=3.11,<3.15` per the package; CI runs 3.11 and 3.13, the rig venv runs 3.14. `pip install armature-studio` installs `numpy`, `opencv-python-headless`, `Pillow`, `matplotlib`, `scipy`, and `pygltflib` — the runtime dependencies the code actually imports (declared since the wave-3 health pass; a clean install used to import `armature_core` and then fail on its first drawing call). For running the suite and packaging checks, install `pip install -e ".[dev]"` (`dev` includes `pytest`, pinned `opencv-python-headless==5.0.0.93` and `matplotlib==3.11.2` for byte-stable pose-raster tests, `build>=1.5,<2`, `requests>=2.32,<3`, `coverage>=7.6,<8`, `pip-audit>=2.7,<3`, and `setuptools>=83.0.0,<85`) |
 | Blender | 5.2, headless only. A live GUI session produces artifacts with no recorded parameters, and a recipe that does not reproduce its output is not a recipe |
 | Node | the `armature` launcher (`npm/`) is tested on 18 and 22 in CI; the site under `site/` builds on 22 |
 | Generation | runs on Comfy Cloud and is submitted by the operator; rendering and measurement run locally |

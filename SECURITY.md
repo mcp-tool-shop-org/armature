@@ -137,9 +137,9 @@ stages.
   gate raises a typed `ArmatureError` subclass carrying the measurement that fired it
   (`tools/armature_core/errors.py`), and **none of them is an `assert`** — an `assert` is
   deleted by `-O` or `PYTHONOPTIMIZE=1`, so the suite is run a second time under `-O` in CI
-  to prove the gates still raise. But an *unexpected* exception in a research script prints
-  a raw traceback, and there is no `--debug` flag gating that, because nothing here is an
-  installed command with a user-facing error contract.
+  to prove the gates still raise. Deliberate refusals use typed `ArmatureError` gates and the
+  exit `0`/`1`/`2` `<TOOL>_HALT` contract, while unexpected exceptions in research scripts
+  (and unhandled crashes) print a raw traceback with no `--debug` flag gating them.
 - **No `--allow-*` escape hatches, and that is the ruling, not an omission.** Where a tool
   performs an irreversible step, the gate lives *inside* that tool and raises — no shell
   chain separation, no skip flag. An opt-in override would be a regression against that

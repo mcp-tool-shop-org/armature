@@ -88,11 +88,11 @@ If a section doesn't apply, mark `SKIP:` with justification — don't leave it u
 **Soft gate (E):** Should be done. Product ships without it, but isn't "whole."
 
 **Checking off:**
-```
+```markdown
 - [x] `[all]` SECURITY.md exists (2026-02-27)
 ```
 
 **Skipping:**
-```
+```markdown
 - [ ] `[pypi]` SKIP: not a Python project
 ```
