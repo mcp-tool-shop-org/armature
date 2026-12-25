@@ -5,8 +5,8 @@
 | Surface | Name | Status |
 |---|---|---|
 | GitHub | `mcp-tool-shop-org/armature` | live, public, `main` (re-measured 2026-09-06: `gh repo view` reports PUBLIC) |
-| PyPI | **`armature-studio`** | Trusted Publisher configured 2026-08-10; **published** (`0.2.1`–`0.5.0` on the index; manifests at **0.6.0**) |
-| npm | **`@mcptoolshop/armature-studio`** | **published** (`0.5.0` on the registry; manifests at **0.6.0**). *Corrected 2026-09-05: this row read `@mcptoolshop/armature`, "not yet claimed"; the package that shipped carries the `-studio` suffix like the PyPI project (`npm/package.json`).* |
+| PyPI | **`armature-studio`** | Trusted Publisher configured 2026-08-10; **published** (`0.2.1`–`0.10.0` released; manifests at **`0.11.0`**; see [CHANGELOG.md](../CHANGELOG.md)) |
+| npm | **`@mcptoolshop/armature-studio`** | **published** (through `0.10.0` released; manifests at **`0.11.0`**; see [CHANGELOG.md](../CHANGELOG.md)). *Corrected 2026-09-05: this row read `@mcptoolshop/armature`, "not yet claimed"; the package that shipped carries the `-studio` suffix like the PyPI project (`npm/package.json`).* |
 
 Bare `armature` was unavailable on both PyPI (a 0.0.1 "Config package" stub) and npm (an
 abandoned `1.0.0-alpha4`), which is why the PyPI project carries the `-studio` suffix.
@@ -31,9 +31,10 @@ and the failure surfaces at publish time, after everything else has passed.
 
 ~~The project does not yet exist on PyPI. Under the current bootstrap path, the first successful
 OIDC publish **creates** it; no `v0.0.0` placeholder is required.~~ **Corrected 2026-09-05:** the first OIDC
-publish created it on 2026-08-15 (`release.yml` records the date beside its publish step). **Re-measured
-2026-09-06:** the index holds 0.2.1, 0.3.0 and 0.4.0. The bootstrap sentence is kept struck because it
-was the plan until it ran.
+publish created it on 2026-08-15 (`release.yml` records the date beside its publish step). **Current target
+(2026-12-25):** tags `v0.1.0`–`v0.10.0` exist (`v0.2.0` tagged, never released; `v0.11.0` is the manifest target);
+see [CHANGELOG.md](../CHANGELOG.md) for the authoritative release history rather than duplicating snapshots here.
+The bootstrap sentence is kept struck because it was the plan until it ran.
 
 **The release rehearsal, in order** (the ordering `release.yml` carries as a comment beside its steps, written
 here so a reader does not have to open the workflow): (1) `verify.ps1` green on the rig, (2) the tag pushed and the
@@ -46,8 +47,9 @@ skips (1) tests the workflow on a tree the rig never verified.
 ## Standing rules that apply here
 
 - **Two workflow files maximum** per repo (the studio's GitHub Actions rule) was the plan; the repo carries
-  **three** (`ci.yml`, `release.yml`, and `pages.yml` for the site — measured 2026-09-05). The publish path is
-  `release.yml`, spoken for by the TP registration; `pages.yml` fires only on `site/**` and itself.
+  **four** (`ci.yml`, `release.yml`, `pages.yml` for the site, and `scorecard.yml` for OpenSSF Scorecard — updated
+  2026-12-25). The publish path is `release.yml`, spoken for by the TP registration; `pages.yml` fires only on
+  `site/**` and itself; `scorecard.yml` runs scheduled/main OpenSSF Scorecard analysis with least-privilege permissions.
 - `release.yml` triggers on `release: published` only — never on push.
 - `ci.yml` is paths-gated and carries the required concurrency block.
 - Runner is `ubuntu-latest`. Blender-dependent tests cannot run there; keep them marked and run
@@ -71,7 +73,7 @@ treatment's phases landed the security policy, the changelog, the verify script,
 scanning on the one manifest that exists, the brand logo, the badges, and the repo-knowledge
 entry. *The prior text read: "Neither has run — this repo is at day zero and the roadmap puts
 publishing at P02, after the thesis has been tested."* The day-zero half has expired; the
-roadmap half has since expired too — **v0.1.0, v0.1.1, v0.2.1, v0.3.0 and v0.4.0 are published
-releases (2026-08-13 to 2026-09-06), `armature-studio` is on PyPI and `@mcptoolshop/armature-studio`
-on npm** (re-measured 2026-09-06 against both registry APIs). *The prior text read: "nothing has
+roadmap half has since expired too — **`v0.1.0`–`v0.10.0` are tagged releases (`v0.2.0` tagged, never
+released; `v0.11.0` is the manifest target — see [CHANGELOG.md](../CHANGELOG.md)), `armature-studio` is on
+PyPI and `@mcptoolshop/armature-studio` on npm**. *The prior text read: "nothing has
 been published, and the names above remain unused."*

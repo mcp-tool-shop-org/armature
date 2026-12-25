@@ -5,6 +5,12 @@ D onward are **provisional by construction** — each is shaped by what the phas
 measures. A provisional phase may be re-cut; it may not be *skipped* silently, and a phase
 that gets re-cut records why in this file.
 
+> **Historical snapshot notice (updated 2026-12-25):** The founding phase narrative below records
+> the initial day-zero plan. For current repository status (experiment arcs E01–E14, 80 top-level
+> `tools/*.py` instruments, 59 `tools/armature_core/*.py` modules, and releases through `v0.10.0`
+> with `v0.11.0` manifest target), read [CHANGELOG.md](../CHANGELOG.md) and
+> [audit-first-arc.md](audit-first-arc.md).
+
 This file exists to prevent drift. It is the answer to "what are we building, in what order,
 and how do we know when to stop." Read it at the start of every session here.
 
@@ -77,11 +83,12 @@ so and stop — a negative result there is a full success and saves the rest of 
 
 ## Phase detail
 
-### Phase A — Foundation (advisor, no GPU, no credits) — IN PROGRESS
+### Phase A — Foundation (advisor, no GPU, no credits) — COMPLETE (historical snapshot)
 
 Repo footing under the repo-first rule (repo exists, origin correct, `main`, scaffold pushed),
 the discipline file, this roadmap, the study-swarm's research grounding, the first license map,
-and the E01 spec. **No code beyond scaffold.**
+and the E01 spec. *(Historical Phase A constraint: **No code beyond scaffold** during Phase A
+itself — since superseded by Phases B–G, E01–E14, and releases through `v0.11.0`.)*
 
 ### Phase B — The exporter (local, zero credits)
 
