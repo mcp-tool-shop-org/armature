@@ -471,7 +471,6 @@ COMMITTED_IMAGES = [
     "docs/assets/logo-wide.png",
     "docs/assets/mark-figure.png",
     "docs/assets/E02-identity-sheet.png",
-    "site/public/logo-wide.png",
     "site/public/favicon-32.png",
 ]
 

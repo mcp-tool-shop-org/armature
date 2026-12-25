@@ -67,26 +67,55 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 2,
+      "added": 5,
       "assigned": 0,
-      "changed": 40,
+      "changed": 37,
       "moved": 0,
       "parts": 6,
-      "removed": 0,
+      "removed": 1,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "landing",
+        "sentence": ".github/actions/clean-room/sbom_emit.py is now read by verify.py.",
+        "subjects": [
+          ".github/actions/clean-room/sbom_emit.py",
+          "verify.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "docs/facet-handoff.md is now read by docs/index/armature.db.cert.json.",
+        "subjects": [
+          "docs/facet-handoff.md",
+          "docs/index/armature.db.cert.json"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "docs/local-wan22-and-review-desk.md is now read by docs/index/armature.db.cert.json.",
+        "subjects": [
+          "docs/local-wan22-and-review-desk.md",
+          "docs/index/armature.db.cert.json"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 23 more new writers and readers of places.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-25; 2 files added and 40 changed content.",
+        "sentence": "5 files added, 1 removed and 37 changed content, across 6 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "c40ee5f82ed32193ccd5f8ab9956365d4cbc749f",
-      "generatedAt": "2026-12-25T12:00:22.919Z"
+      "commit": "c0b5950594c70e36f356315f6fec31fcb5ba583a",
+      "generatedAt": "2026-12-25T12:54:40.730Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
@@ -169,9 +198,9 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 105 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "c0b5950594c70e36f356315f6fec31fcb5ba583a",
+  "commit": "0ac428283ac5a7c6774e6992949cd46ea65651ba",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (393 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "9 parts, mostly Python (395 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -198,12 +227,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 244
+          "files": 245
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 143
+          "files": 144
         },
         {
           "boundary": "fuzz",
@@ -248,12 +277,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 244
+          "files": 245
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 143
+          "files": 144
         },
         {
           "boundary": "fuzz",
@@ -375,7 +404,7 @@
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 31
+          "files": 34
         }
       ],
       "runs": [
@@ -415,12 +444,12 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-25T12:54:40.730Z",
+  "generatedAt": "2026-12-25T16:21:18.578Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
-    "114 writes and 62 reads use paths built at run time and are not named here.",
+    "114 writes and 63 reads use paths built at run time and are not named here.",
     "1 write goes to places this repository does not track, so it is not listed as generated.",
-    "103 writes and 188 reads go to a path their caller passes, not to this repository.",
+    "103 writes and 189 reads go to a path their caller passes, not to this repository.",
     "4 writes and 2 reads go to the directory the command is run in, not to this repository.",
     "4 commands are built at run time and not followed."
   ],
@@ -676,10 +705,10 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 264,
+  "testFiles": 265,
   "testedBy": {
     "npm": 1,
-    "tools": 230
+    "tools": 231
   },
   "testedByScript": [
     "npm"

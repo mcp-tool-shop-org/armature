@@ -3059,6 +3059,13 @@ RECORDED_CLAUSES = sorted(RECORDED_CLAUSES + [
     'scanner_invalid_glb', 'scanner_invalid_ibm',
     'wan22_empty_frames', 'wan22_ffmpeg_failed',
     'wan22_invalid_output', 'wan22_output_path_traversal',
+    # v0.11.0 Wave 14 feature-execute adds twelve measured refusal clause words.
+    'clip_floor_violation', 'clip_intersection_violation',
+    'pmbank_byte_len', 'pmbank_crc_mismatch',
+    'pmbank_file_missing', 'pmbank_file_unreadable',
+    'pmbank_header_invalid', 'pmbank_non_finite',
+    'pmbank_truncated', 'pmbank_unknown_magic',
+    'scanner_invalid_threshold', 'scanner_no_animations',
 ])
 
 #: MEASURED 2026-09-05: the clause words no fixture under `tests/` names. A

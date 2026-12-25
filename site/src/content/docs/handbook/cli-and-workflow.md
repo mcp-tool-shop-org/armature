@@ -1,6 +1,6 @@
 ---
 title: CLI & workflow
-description: Reference for all 16 installed armature CLI commands, npm launcher flags, the staged GLB-to-footage workflow, and shotdiag interpretation.
+description: Reference for all 18 installed armature CLI commands, npm launcher flags, the staged GLB-to-footage workflow, and shotdiag interpretation.
 sidebar:
   order: 3.5
 ---
@@ -9,7 +9,7 @@ armature's installable surface is `armature_core` (on PyPI as `armature-studio`,
 
 The deliverable across the whole workflow is **shot footage** — film, cutscenes, character performance, or any shot image-to-video can produce from a staged GLB scene. A game is one consumer of that footage, never the boundary.
 
-## Installed CLI commands (16 subcommands)
+## Installed CLI commands (18 subcommands)
 
 Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) contract: exit `0` (`<PREFIX>_OK {json}` or raw JSON under `--json`), exit `2` on a deliberate refusal (`<PREFIX>_HALT {json}` with `evidence.clause`), and exit `1` on an unhandled crash or broken install (`check`).
 
@@ -31,12 +31,14 @@ Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) c
 | 14 | [`mocap-gate`](#14-armature-mocap-gate-check-npz_path---json) | `MOCAP_GATE` | Yes | Offline CPython |
 | 15 | [`wan22`](#15-armature-wan22-emit-graph---mode-t2vi2vt2v_10si2v_10s---out-path---json) | `WAN22` | Yes | Dry-run emitter (no GPU) |
 | 16 | [`multimorph-mocap`](#16-armature-multimorph-mocap---inspect-pmbank----pack-preset----rig-glb----track-video----synthesize----audit-glb---json) | `MULTIMORPH_MOCAP` | Yes | Offline CPython |
+| 17 | [`clip-scan`](#17-armature-clip-scan-glb---max-tri-pairs-0---min-floor-mm--20---stride-2---include-tris---json) | `CLIP_SCAN` | Yes | Offline CPython |
+| 18 | [`pmbank`](#18-armature-pmbank-inspectverify-file---json) | `PMBANK` | Yes | Offline CPython |
 
-*(Note: `glb_clip_scanner`, `self_collision_ik`, and `garment_sim` ship as pure-CPython `armature_core` Python modules rather than separate CLI subcommands; see [Local mocap, Wan 2.2, zero-clip auditing & Review Desk](#local-mocap-wan-22-zero-clip-auditing--review-desk) below.)*
+*(Note: `self_collision_ik` and `garment_sim` ship as pure-CPython `armature_core` Python solver modules rather than separate CLI subcommands; see [Local mocap, Wan 2.2, zero-clip auditing & Review Desk](#local-mocap-wan-22-zero-clip-auditing--review-desk) below.)*
 
 ### 1. `armature check [--json]`
 
-Imports every module listed in `armature_core.cli.SURFACE` (58 modules — 57 pure CPython + `blender_scene`; `cli` itself is the 59th module in `armature_core`, adding `garment_sim`, `glb_clip_scanner`, `self_collision_ik`, and `multimorph_mocap` in v0.11.0 alongside v0.10.0's `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk` and v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
+Imports every module listed in `armature_core.cli.SURFACE` (59 modules — 58 pure CPython + `blender_scene`; `cli` itself is the 60th module in `armature_core`, adding `garment_sim`, `glb_clip_scanner`, `self_collision_ik`, `multimorph_mocap`, and `pmbank_inspect` in v0.11.0 alongside v0.10.0's `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk` and v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
 
 - `blender_scene` is reported as `needs-blender` outside Blender (expected).
 - Any missing module or unresolved function-local dependency prints `UNRESOLVED: ...` and exits `1`. This is a non-gate probe (it does not emit `CHECK_OK` or `CHECK_HALT`).
@@ -55,7 +57,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (58 modules — 57 pu
 
 ### 2. `armature modules [--json]`
 
-Lists all 58 `SURFACE` modules in `armature_core` and what each one owns.
+Lists all 59 `SURFACE` modules in `armature_core` and what each one owns.
 
 - `--json` returns an array of `{"module": "<name>", "purpose": "<summary>", "gates": ["<GATE_ID>", ...]}` objects derived from the `GateFailure` subclasses each module exposes.
 
@@ -67,7 +69,7 @@ Prints where the handbook site, GitHub repository, and headless Blender render s
 
 ### 4. `armature gates [--gate ID] [--json]`
 
-Reverse lookup from a halt receipt's `"gate"` field across all 39 `SURFACE` gate IDs (`ALPHA`, `ARACHNID_MOCAP`, `ASSEMBLY`, `ATLAS`, `B`, `BACKDROP`, `CADENCE`, `CANON`, `CASCADE`, `COMPOSITOR`, `CROP`, `D`, `DONOR`, `FACING`, `FRAME`, `G1`, `G2`, `G4`, `G5`, `G6`, `GAIT`, `GRASP`, `MEASURE_WEIGHT`, `MOCAP_QUALITY`, `MULTIMORPH_MOCAP`, `N`, `P`, `PAIR`, `PARTS`, `PIN`, `R`, `RELIFT`, `RESAMPLE`, `RIGID`, `ROUTE`, `S`, `SOLVE`, `TURN`, `WHOLE`) to the `SURFACE` module(s) that raise it. (The four spend/network tool-level gates — `SUBMIT`, `CEILING_BUDGET`, `UPLOAD`, and `ROUTES` — live under `tools/` rather than `SURFACE` and are documented in the workflow below.)
+Reverse lookup from a halt receipt's `"gate"` field across all 41 `SURFACE` gate IDs (`ALPHA`, `ARACHNID_MOCAP`, `ASSEMBLY`, `ATLAS`, `B`, `BACKDROP`, `CADENCE`, `CANON`, `CASCADE`, `CLIP_SCAN`, `COMPOSITOR`, `CROP`, `D`, `DONOR`, `FACING`, `FRAME`, `G1`, `G2`, `G4`, `G5`, `G6`, `GAIT`, `GRASP`, `MEASURE_WEIGHT`, `MOCAP_QUALITY`, `MULTIMORPH_MOCAP`, `N`, `P`, `PAIR`, `PARTS`, `PIN`, `PMBANK`, `R`, `RELIFT`, `RESAMPLE`, `RIGID`, `ROUTE`, `S`, `SOLVE`, `TURN`, `WHOLE`) to the `SURFACE` module(s) that raise it. (The four spend/network tool-level gates — `SUBMIT`, `CEILING_BUDGET`, `UPLOAD`, and `ROUTES` — live under `tools/` rather than `SURFACE` and are documented in the workflow below.)
 
 - Omit `--gate` to list every registered gate ID and its module(s).
 - Pass `--gate <ID>` to resolve a single gate ID; an unknown ID exits `2` (`{"error": "unknown_gate", "gate": "...", "known": [...]}` under `--json`).
@@ -190,6 +192,14 @@ Multi-morphology `.pmbank` packaging, video silhouette tracking, geodesic dual-c
 - `--synthesize --morphology {quadruped,serpentine,winged_beast} --glb RIGGED.glb --pmbank CLIP_NAME=PATH [...] --out MOCAP.glb [--min-duration-s 2.0] [--json]`: bakes 60 Hz `LINEAR` Hard-IK clips (`<= 162 deg` interior limb extension gate).
 - `--audit-glb MOCAP.glb [--max-edge-stretch 8.0] [--json]`: audits deformed LBS vertices across all baked clips for edge stretch and floor clearance.
 
+### 17. `armature clip-scan <glb> [--max-tri-pairs 0] [--min-floor-mm -2.0] [--stride 2] [--include-tris] [--json]`
+
+Runs **Gate `CLIP_SCAN`** (`armature_core.glb_clip_scanner`, `CLIP_SCAN_OK` / `CLIP_SCAN_HALT`) across every animation clip in a rigged GLB, checking non-adjacent deformed LBS triangle-triangle intersections and non-foot floor clearance. Exits `2` on `clip_intersection_violation` or `clip_floor_violation`.
+
+### 18. `armature pmbank {inspect,verify} <file> [--json]`
+
+Runs **Gate `PMBANK`** (`armature_core.pmbank_inspect`, `PMBANK_OK` / `PMBANK_HALT`) to auto-detect, inspect, and IEEE CRC32-verify any of the seven studio `.pmbank` formats (`humanoid v0x0086`, `modular v0x0087`, `ARACHNID_PMBANK_v1`, `QUADRUPED_PMBANK_v1`, `SERPENT_PMBANK_v1`, `WINGED_BIPED_PMBANK_v1`, or `FACE_PMBANK_v1`).
+
 ### npm launcher flags (`@mcptoolshop/armature-studio`)
 
 The Node launcher (`npm/bin/armature.mjs`) forwards arguments verbatim to `python -m armature_core.cli` and stops immediately before `--` for its own three diagnostic flags:
@@ -301,7 +311,7 @@ armature review --desk outputs/review_desk --export-md --out outputs/review_summ
 armature review --desk outputs/review_desk --host 127.0.0.1 --port 8792
 ```
 
-Inside the browser Review Desk UI, keyboard shortcuts cover `Space` (play/pause), `,` / `.` (frame step), `1`–`4` (`PASS` / `POLISH` / `FAIL` / `REASSIGN`), `[` / `]` (prev/next clip), and `N` (next unjudged).
+Inside the browser Review Desk UI, synchronized side-by-side A/B comparison (`#abSelect`) pairs versions frame-for-frame, and keyboard shortcuts cover `Space` (play/pause), `,` / `.` (frame step), `B` (bookmark current frame timestamp), `1`–`4` (`PASS` / `POLISH` / `FAIL` / `REASSIGN`), `[` / `]` (prev/next clip), and `N` (next unjudged).
 
 ### Zero-clip GLB auditing & garment simulation (Python API)
 
@@ -340,3 +350,5 @@ All five body-locomotion `.pmbank` binary formats in `armature_core` are little-
 | `MOCAP_GATE_HALT` | `mocap_input_unreadable`, `mocap_quality_failed` |
 | `WAN22_HALT` | `wan22_invalid_mode`, `wan22_invalid_frame_spec`, `wan22_missing_start_image`, `wan22_invalid_url_scheme`, `wan22_comfy_error`, `wan22_output_path_traversal`, `wan22_ffmpeg_missing` |
 | `MULTIMORPH_MOCAP_HALT` | `multimorph_input_missing`, `multimorph_invalid_rig_glb`, `multimorph_deformed_edge_stretch`, `multimorph_floor_penetration` |
+| `CLIP_SCAN_HALT` | `clip_intersection_violation`, `clip_floor_violation`, `scanner_no_animations`, `scanner_invalid_threshold`, `scanner_glb_missing`, `scanner_invalid_glb` |
+| `PMBANK_HALT` | `pmbank_crc_mismatch`, `pmbank_byte_len`, `pmbank_header_invalid`, `pmbank_non_finite`, `pmbank_truncated`, `pmbank_unknown_magic`, `pmbank_file_missing`, `pmbank_file_unreadable` |

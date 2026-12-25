@@ -253,6 +253,8 @@ def test_subprocess_cli_multimorph_mocap_pack_inspect_and_halt(tmp_path: Path) -
 
 def test_subprocess_cli_clip_scan_valid_and_halt(tmp_path: Path) -> None:
     """Contract for sibling Wave 14 `armature clip-scan <glb> [--json]` subcommand."""
+    import pygltflib
+
     clean_glb = _build_synthetic_two_part_glb(tmp_path, penetrate_leg_through_coat=False)
 
     proc_ok = _run_cli("clip-scan", clean_glb)
@@ -266,21 +268,53 @@ def test_subprocess_cli_clip_scan_valid_and_halt(tmp_path: Path) -> None:
     scan_doc = json.loads(proc_json.stdout)
     assert isinstance(scan_doc, dict)
 
+    # Intersection violation
+    clip_glb = _build_synthetic_two_part_glb(tmp_path, penetrate_leg_through_coat=True)
+    proc_inter = _run_cli("clip-scan", clip_glb)
+    assert proc_inter.returncode == 2, proc_inter.stdout + proc_inter.stderr
+    halt_inter = _parse_halt(proc_inter.stdout, "CLIP_SCAN")
+    assert halt_inter["evidence"]["clause"] == "clip_intersection_violation"
+
+    # Floor clearance violation
+    proc_floor = _run_cli("clip-scan", clean_glb, "--min-floor-mm=5000.0")
+    assert proc_floor.returncode == 2, proc_floor.stdout + proc_floor.stderr
+    halt_floor = _parse_halt(proc_floor.stdout, "CLIP_SCAN")
+    assert halt_floor["evidence"]["clause"] == "clip_floor_violation"
+
+    # Invalid threshold
+    proc_thr = _run_cli("clip-scan", clean_glb, "--max-tri-pairs=-1")
+    assert proc_thr.returncode == 2, proc_thr.stdout + proc_thr.stderr
+    halt_thr = _parse_halt(proc_thr.stdout, "CLIP_SCAN")
+    assert halt_thr["evidence"]["clause"] == "scanner_invalid_threshold"
+
+    # Zero animations GLB
+    no_anim_glb = tmp_path / "no_anim.glb"
+    g_static = pygltflib.GLTF2().load(clean_glb)
+    g_static.animations = []
+    g_static.save_binary(str(no_anim_glb))
+    proc_no_anim = _run_cli("clip-scan", str(no_anim_glb))
+    assert proc_no_anim.returncode == 2, proc_no_anim.stdout + proc_no_anim.stderr
+    halt_no_anim = _parse_halt(proc_no_anim.stdout, "CLIP_SCAN")
+    assert halt_no_anim["evidence"]["clause"] == "scanner_no_animations"
+
     proc_missing = _run_cli("clip-scan", str(tmp_path / "missing.glb"))
     assert proc_missing.returncode == 2, proc_missing.stdout + proc_missing.stderr
     halt_missing = _parse_halt(proc_missing.stdout, "CLIP_SCAN")
-    assert halt_missing["error"]
+    assert halt_missing["evidence"]["clause"] == "scanner_glb_missing"
 
     corrupt_glb = tmp_path / "corrupt.glb"
     corrupt_glb.write_bytes(b"NOT_A_VALID_GLB_HEADER_0000")
     proc_corrupt = _run_cli("clip-scan", str(corrupt_glb))
     assert proc_corrupt.returncode == 2, proc_corrupt.stdout + proc_corrupt.stderr
     halt_corrupt = _parse_halt(proc_corrupt.stdout, "CLIP_SCAN")
-    assert halt_corrupt["error"]
+    assert halt_corrupt["evidence"]["clause"] == "scanner_invalid_glb"
 
 
 def test_subprocess_cli_pmbank_inspect_verify_and_halt(tmp_path: Path) -> None:
     """Contract for sibling Wave 14 `armature pmbank inspect|verify <file> [--json]` subcommand."""
+    import struct
+    import zlib
+
     quad_bytes = MM.pack_preset_pmbank("quadruped_walk")
     assert len(quad_bytes) == 1280
     assert quad_bytes[:8] == b"QUADB01\x00"
@@ -305,9 +339,49 @@ def test_subprocess_cli_pmbank_inspect_verify_and_halt(tmp_path: Path) -> None:
     proc_halt = _run_cli("pmbank", "verify", str(bad_path))
     assert proc_halt.returncode == 2, proc_halt.stdout + proc_halt.stderr
     halt = _parse_halt(proc_halt.stdout, "PMBANK")
-    assert halt["error"]
+    assert halt["evidence"]["clause"] == "pmbank_crc_mismatch"
 
     proc_missing = _run_cli("pmbank", "inspect", str(tmp_path / "no_such.pmbank"))
     assert proc_missing.returncode == 2, proc_missing.stdout + proc_missing.stderr
     halt_missing = _parse_halt(proc_missing.stdout, "PMBANK")
-    assert halt_missing["error"]
+    assert halt_missing["evidence"]["clause"] == "pmbank_file_missing"
+
+    if os.name == "nt":
+        import msvcrt
+
+        locked_path = tmp_path / "locked.pmbank"
+        locked_path.write_bytes(quad_bytes)
+        with open(locked_path, "r+b") as fh:
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, len(quad_bytes))
+            try:
+                proc_unreadable = _run_cli("pmbank", "inspect", str(locked_path))
+            finally:
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, len(quad_bytes))
+        assert proc_unreadable.returncode == 2, proc_unreadable.stdout + proc_unreadable.stderr
+        halt_unreadable = _parse_halt(proc_unreadable.stdout, "PMBANK")
+        assert halt_unreadable["evidence"]["clause"] == "pmbank_file_unreadable"
+    else:
+        from armature_core import pmbank_inspect as PI
+
+        unreadable_clause = "pmbank_file_unreadable"
+        assert unreadable_clause in str(PI.inspect_pmbank_file.__code__.co_consts)
+
+    unk_path = tmp_path / "unknown.pmbank"
+    unk_path.write_bytes(b"BADMAGIC" + b"\x00" * 64)
+    proc_unk = _run_cli("pmbank", "inspect", str(unk_path))
+    assert proc_unk.returncode == 2, proc_unk.stdout + proc_unk.stderr
+    halt_unk = _parse_halt(proc_unk.stdout, "PMBANK")
+    assert halt_unk["evidence"]["clause"] == "pmbank_unknown_magic"
+
+    # Valid magic & length FACE_PMBANK_v1 with invalid header version=99
+    bad_face = bytearray(1200)
+    struct.pack_into("<8sHHffI", bad_face, 0, b"FACEB01\x00", 99, 28, 60.0, 1.0, 0)
+    crc_f = zlib.crc32(bytes(bad_face[:1196])) & 0xFFFFFFFF
+    struct.pack_into("<I", bad_face, 1196, crc_f)
+    bad_hdr_path = tmp_path / "bad_face_hdr.pmbank"
+    bad_hdr_path.write_bytes(bytes(bad_face))
+    proc_hdr = _run_cli("pmbank", "verify", str(bad_hdr_path))
+    assert proc_hdr.returncode == 2, proc_hdr.stdout + proc_hdr.stderr
+    halt_hdr = _parse_halt(proc_hdr.stdout, "PMBANK")
+    assert halt_hdr["evidence"]["clause"] == "pmbank_header_invalid"

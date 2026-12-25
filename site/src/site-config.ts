@@ -27,7 +27,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" class="site-footer-link">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.11.0 · 14 experiments closed · 58 core modules · 8,800+ tests',
+    badge: 'v0.11.0 · 14 experiments closed · 59 core modules · 8,800+ tests',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
@@ -140,7 +140,7 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'What exists today',
-          'v0.11.0 ships armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio launcher with --launcher-json), exposing a 16-subcommand CLI over 58 SURFACE modules (57 pure CPython + blender_scene; 59 total in armature_core including cli.py) and an 80-tool tools/ shelf. Recent modules cover multimorph_mocap, garment_sim, glb_clip_scanner, self_collision_ik, foot_head_stabilizer, mocap_quality_gate, wan22_local_driver, arachnid_mocap, and review_desk alongside external_rig, creature_arc, grasp, shotdiag, and the spend/routing/licence gates. See handbook/cli-and-workflow/ for the complete command and module reference.',
+          'v0.11.0 ships armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio launcher with --launcher-json), exposing an 18-subcommand CLI over 59 SURFACE modules (58 pure CPython + blender_scene; 60 total in armature_core including cli.py) and an 80-tool tools/ shelf. Recent modules cover pmbank_inspect, multimorph_mocap, garment_sim, glb_clip_scanner, self_collision_ik, foot_head_stabilizer, mocap_quality_gate, wan22_local_driver, arachnid_mocap, and review_desk alongside external_rig, creature_arc, grasp, shotdiag, and the spend/routing/licence gates. See handbook/cli-and-workflow/ for the complete command and module reference.',
         ],
         [
           'Health & feature passes',

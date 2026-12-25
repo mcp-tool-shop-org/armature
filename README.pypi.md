@@ -43,6 +43,8 @@ armature arachnid --help
 armature mocap-gate --help
 armature wan22 --help
 armature multimorph-mocap --help
+armature clip-scan --help
+armature pmbank --help
 ```
 
 ## What this package is
@@ -53,7 +55,8 @@ of which imports under a plain CPython:
 - **Gates that raise.** `gates`, `route_gates`, `rig_gates`, `donor_gate`, `canon`,
   `canon_census`, `measure_weights`, plus the dual-role gate/solver modules
   `mocap_quality_gate` (Gate `MOCAP_QUALITY`), `arachnid_mocap` (Gate `ARACHNID_MOCAP`),
-  and `multimorph_mocap` (Gate `MULTIMORPH_MOCAP`) — predicates
+  `multimorph_mocap` (Gate `MULTIMORPH_MOCAP`), `glb_clip_scanner` (Gate `CLIP_SCAN`),
+  and `pmbank_inspect` (Gate `PMBANK`) — predicates
   that refuse a bad step *inside* the tool performing it, rather than warning beside it.
 - **Framing, turnaround and shot diagnostics.** `framing`, `turnaround`, `startframe`,
   `shotdiag` — perspective and orthographic camera solves, shared-scale shot-sets, silhouette

@@ -402,11 +402,14 @@ RECORDED_ANDON_CLASSES = [
     # family and their named andons split off as `GateFailure` subclasses (core-solvers, seam 1):
     # 32 -> 35, re-derived on the merged tree.
     "framing.PinnedCameraGate", "glb.GateAtlasUntouched", "glb.ReliftMismatch",
+    "glb_clip_scanner.GlbClipScannerError",
     "grasp.GateGrip", "landmarks.FacingGate", "lift_solve.SolveGate", "measure_weights.MeasureWeightGate",
     "mocap_quality_gate.GateMocapQuality", "multimorph_mocap.GateMultiMorphMocap",
     "parts.GatePartsAccounting",
     "parts.GatePartsDeterminism", "parts.GateRigidArrival", "resample.ResampleGate",
-    "route_gates.PairGate", "route_gates.RouteGate", "startframe.AlphaGate",
+    "route_gates.PairGate", "route_gates.RouteGate",
+    "so3_flow_and_inertializer.PmbankCodecError",
+    "startframe.AlphaGate",
     "startframe.BackdropGate", "startframe.StartFrameGate", "turnaround.TurnaroundAlphaGate",
     "turnaround.TurnaroundCropGate", "turnaround.TurnaroundGate", "walk.CadenceGate",
     "walk.GaitGate",
@@ -1298,8 +1301,9 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # v0.11.0 Sprint 90 multi-morphology mocap: 930 -> 958 (+28 GateMultiMorphMocap in multimorph_mocap).
     # v0.11.0 Sprint 91 + Stage A hardening: 958 -> 993 (+35 across garment_sim, glb_clip_scanner, self_collision_ik, gltf_multiclip_baker, so3_flow_and_inertializer, sprint86_pose_compiler, grasp, review_desk, wan22_local_driver).
     # v0.11.0 Stage C defensive hardening: 993 -> 1038 (+45 across garment_sim, glb_clip_scanner, multimorph_mocap, review_desk, wan22_local_driver, cli).
-    assert total == 1038, (
-        f"{total} family raises in armature_core; this pin asserts 1038, MEASURED on merged tree. "
+    # v0.11.0 Wave 14 feature-execute: 1038 -> 1077 (+39 across pmbank_inspect, glb_clip_scanner, so3_flow_and_inertializer, review_desk, cli).
+    assert total == 1077, (
+        f"{total} family raises in armature_core; this pin asserts 1077, MEASURED on merged tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 

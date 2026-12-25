@@ -116,6 +116,8 @@ happens to have it.
 | `armature mocap-gate` | Gate MOCAP_QUALITY: audit raw SOMA77 .npz lifts |
 | `armature wan22` | Emit validated Split-Expert Wan 2.2 ComfyUI workflow JSON |
 | `armature multimorph-mocap` | Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK |
+| `armature clip-scan` | Gate CLIP_SCAN: deformed-mesh GLB self-collision & floor scanner |
+| `armature pmbank {inspect,verify}` | Gate PMBANK: unified inspector & verifier across all 7 .pmbank formats |
 
 Launcher-only flags (run directly in Node without forwarding to Python):
 
