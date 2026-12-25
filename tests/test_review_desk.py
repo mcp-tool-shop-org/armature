@@ -209,13 +209,15 @@ def test_review_desk_live_localhost_http_range_post_and_security(tmp_path: Path)
             )
             _assert_interactive_controls_labelled(html)
 
-        # GET /favicon.ico must never return a 5xx server error
-        try:
-            with urlopen(f"{base}/favicon.ico", timeout=5) as fav_r:
-                fav_status = fav_r.status
-        except HTTPError as fav_exc:
-            fav_status = fav_exc.code
-        assert fav_status < 500, f"unexpected 5xx on /favicon.ico: {fav_status}"
+        # GET /favicon.ico and /favicon.svg must return HTTP 200 with non-empty SVG/icon body
+        for fav_path in ("/favicon.ico", "/favicon.svg"):
+            with urlopen(f"{base}{fav_path}", timeout=5) as fav_r:
+                fav_body = fav_r.read()
+                fav_ctype = (fav_r.headers.get("Content-Type") or "").lower()
+                assert fav_r.status == 200, f"unexpected status on {fav_path}: {fav_r.status}"
+                assert fav_ctype.startswith("image/"), f"unexpected content-type on {fav_path}: {fav_ctype!r}"
+                assert len(fav_body) > 64, f"unexpectedly small {fav_path} body: {len(fav_body)} B"
+                assert b"<svg" in fav_body or fav_ctype.startswith("image/x-icon"), fav_body[:80]
 
         # GET /api/state
         with urlopen(f"{base}/api/state", timeout=5) as r:

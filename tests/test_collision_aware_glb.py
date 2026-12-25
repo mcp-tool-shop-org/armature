@@ -674,6 +674,8 @@ def test_synthetic_self_collision_ik_twist_dp_outer_shell_bracer_wrist_and_round
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.slow
+@pytest.mark.real_asset
 @_SKIP_NO_WARDEN
 def test_warden_v10_parallel_twist_dp_swivel_outer_shell_ckdtree_and_coat_yield() -> None:
     gltf, meta = GMB.prepare_canonical_identity_rig_glb(
@@ -781,6 +783,8 @@ def test_warden_v10_parallel_twist_dp_swivel_outer_shell_ckdtree_and_coat_yield(
     assert dp_res["max_swivel_vel_deg_per_frame"] <= 1.001, dp_res
 
 
+@pytest.mark.slow
+@pytest.mark.real_asset
 @_SKIP_NO_WARDEN
 def test_warden_v11_wrist_cone_bracer_purification_relaxed_hands_clavicle_and_roundtrip_gate(
     tmp_path: Path,
