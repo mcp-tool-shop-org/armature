@@ -53,9 +53,109 @@ _PYPI_PACKAGE_HINTS = {
 }
 
 
+def _emit_halt_stdlib(prefix, exc, *, tool=None):
+    """Pure-stdlib fallback matching ``parts.emit_halt`` when numpy/parts is unavailable."""
+    import math
+    import traceback
+
+    from .errors import ArmatureError, GateFailure
+
+    def _keysafe(value, _seen=None):
+        if _seen is None:
+            _seen = set()
+        if isinstance(value, (dict, list, tuple)):
+            if id(value) in _seen:
+                return "<circular>"
+            _seen = _seen | {id(value)}
+        if isinstance(value, dict):
+            return {str(k): _keysafe(v, _seen) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [_keysafe(v, _seen) for v in value]
+        if isinstance(value, float) and not math.isfinite(value):
+            return repr(value)
+        return value
+
+    standins = str.maketrans({
+        "\u2264": "<=",
+        "\u2265": ">=",
+        "\u2260": "!=",
+        "\u2026": "...",
+    })
+
+    def _standins(text):
+        return (text if isinstance(text, str) else str(text)).translate(standins)
+
+    def _clause_first(evidence):
+        if not isinstance(evidence, dict) or "clause" not in evidence:
+            return evidence
+        return {
+            "clause": evidence["clause"],
+            **{k: v for k, v in evidence.items() if k != "clause"},
+        }
+
+    def _printable(line):
+        text = line if isinstance(line, str) else str(line)
+        enc = getattr(sys.stdout, "encoding", None)
+        if not isinstance(enc, str) or not enc:
+            return text
+        errors = getattr(sys.stdout, "errors", None)
+        try:
+            text.encode(enc, errors if isinstance(errors, str) and errors else "strict")
+            return text
+        except (UnicodeError, LookupError, TypeError, ValueError):
+            pass
+        try:
+            return text.encode(enc, "backslashreplace").decode(enc, "replace")
+        except (UnicodeError, LookupError, TypeError, ValueError):
+            return text.encode("ascii", "backslashreplace").decode("ascii")
+
+    if isinstance(exc, GateFailure):
+        _code, _outcome = 2, "HALTED \u2014 a gate fired"
+    elif isinstance(exc, ArmatureError):
+        _code, _outcome = 2, "REFUSED \u2014 the tool declined to proceed"
+    else:
+        _code, _outcome = 1, "FAILED \u2014 an unhandled error"
+
+    name = prefix.lower() if tool is None else tool
+    _sentinel = {
+        "tool": name,
+        "outcome": _standins(_outcome),
+        "gate": None,
+        "evidence": None,
+        "error": type(exc).__name__,
+        "message": "the halt line could not be built",
+    }
+    _line = json.dumps(_sentinel)
+    try:
+        if _code == 1:
+            traceback.print_exc()
+        _detail = getattr(exc, "evidence", None)
+        _evidence = _keysafe(_detail) if isinstance(_detail, dict) else None
+        _sentinel = {
+            "tool": name,
+            "outcome": _standins(_outcome),
+            "gate": getattr(exc, "gate", None),
+            "evidence": _clause_first(_evidence),
+            "error": type(exc).__name__,
+            "message": _standins(str(exc)),
+        }
+        _line = json.dumps(_sentinel, default=str, allow_nan=False, ensure_ascii=False)
+    except BaseException:  # noqa: BLE001, S110
+        pass
+    finally:
+        try:
+            print(_printable(prefix + "_HALT " + _line))
+        except BaseException:  # noqa: BLE001, S110
+            pass
+    return _code
+
+
 def _halt(prefix, exc):
     """Print `<PREFIX>_HALT` with the six-key receipt and return the exit code."""
-    from .parts import emit_halt
+    try:
+        from .parts import emit_halt
+    except (ImportError, ModuleNotFoundError):
+        return _emit_halt_stdlib(prefix, exc)
 
     return emit_halt(prefix, exc)
 
@@ -744,7 +844,7 @@ def _cmd_routes_profiles(args):
     fam_w = max((len(str(p["family"] or "-")) for p in profiles), default=6) + 2
     for p in profiles:
         row = (
-            f"  {p['name']:<{prof_w}}{str(p['family'] or '-'):<{fam_w}}"
+            f"  {p['name']:<{prof_w}}{p['family'] or '-'!s:<{fam_w}}"
             f"div={p['dim_divisor']}  frames={p['frame_form']}  max={p['max_frames']}"
         )
         print(row if len(row) <= 80 else _wrap_line(row.strip(), indent="  "))
@@ -869,6 +969,7 @@ def _cmd_donor_check(args):
 def _cmd_review(args):
     """Validate, export Markdown, or launch the local MP4 Review Desk."""
     from pathlib import Path
+
     from . import review_desk as RD
 
     desk = Path(args.desk)
@@ -980,6 +1081,7 @@ def _cmd_mocap_gate_check(args):
 def _cmd_wan22_emit_graph(args):
     """Emit validated Split-Expert Wan 2.2 ComfyUI workflow JSON dry-run."""
     from pathlib import Path
+
     from . import wan22_local_driver as W22
 
     bundle = W22.emit_split_expert_bundle(
@@ -1094,11 +1196,11 @@ class _EpilogUnwrapped(argparse.HelpFormatter):
 #: `test_every_gate_a_surface_module_carries_is_named_in_a_surface_row`. `--json` also
 #: carries a mechanical `gates` list per row.
 SURFACE = [
-    ("gates", "pure predicates that RAISE; no bpy, no I/O — gates: G1, G2, G4, G5, G6, "
-              "R, B, S"),
+    ("gates", ("pure predicates that RAISE; no bpy, no I/O — gates: G1, G2, G4, G5, G6, "
+               "R, B, S")),
     ("route_gates", "graph-level gates: ROUTE, PAIR"),
-    ("canon", "surface-keyed character statement, both-direction router, fail-closed "
-              "spend — Gate CANON"),
+    ("canon", ("surface-keyed character statement, both-direction router, fail-closed "
+               "spend — Gate CANON")),
     ("canon_census", "which subjects have a surfaces file, as data — Gate CANON"),
     ("rig_gates", "rig and skeleton gates: N, P, D"),
     ("donor_gate", "Gate DONOR — is this clip fit to be a baseline before anything is lifted"),
@@ -1106,14 +1208,14 @@ SURFACE = [
     ("subject", "what a subject asset is, as a number rather than as a filename"),
     ("framing", "camera framing and projection, perspective and orthographic — Gate PIN"),
     ("turnaround", "turnaround planning, the projection plan — gates: TURN, ALPHA, CROP"),
-    ("startframe", "start-frame measurement: silhouette extent, mask bbox — "
-                   "gates: WHOLE, ALPHA, BACKDROP"),
+    ("startframe", ("start-frame measurement: silhouette extent, mask bbox — "
+                    "gates: WHOLE, ALPHA, BACKDROP")),
     ("channels", "channel maths: normalization, edge derivation, encoding"),
     ("openpose", "the OpenPose-18 convention"),
     ("aapose", "AAPose stick construction"),
     ("landmarks", "landmark extraction — Gate FACING"),
-    ("lift_solve", "land 33 MediaPipe-topology landmarks on the 22-bone rig, as rotations "
-                   "— Gate SOLVE"),
+    ("lift_solve", ("land 33 MediaPipe-topology landmarks on the 22-bone rig, as rotations "
+                    "— Gate SOLVE")),
     ("joints", "joint and skeleton maths"),
     ("binding", "procedural rigid-per-segment skinning, testable without bpy"),
     ("grasp", "double-wall five-finger binding and bounded two-handed IK — Gate GRASP"),
@@ -1133,8 +1235,8 @@ SURFACE = [
     ("mocap_quality_gate", "multi-cycle ensemble .pmbank distiller and lift audit — Gate MOCAP_QUALITY"),
     ("wan22_local_driver", "pure-stdlib split-expert Wan 2.2 A14B FP8 + LightX2V ComfyUI driver"),
     ("arachnid_mocap", "8-leg overhead tracker, ARACHNID_PMBANK_v1 codec, 6-gate claw IK — Gate ARACHNID_MOCAP"),
-    ("multimorph_mocap", "quadruped, serpent & winged-biped .pmbank codecs, geodesic rigs, "
-                         "and 60 Hz IK — Gate MULTIMORPH_MOCAP"),
+    ("multimorph_mocap", ("quadruped, serpent & winged-biped .pmbank codecs, geodesic rigs, "
+                          "and 60 Hz IK — Gate MULTIMORPH_MOCAP")),
     ("glb_clip_scanner", "all-parts deformed triangle-triangle and floor intersection scanner for rigged GLBs"),
     ("garment_sim", "24-bone radial garment skirt compiler, Verlet coat drape, and VRMC_springBone exporter"),
     ("self_collision_ik", "parallel-leaf arm twist, rigid armor purification, HEMA wrist IK, and round-trip audit — Gate GRASP"),
@@ -1143,11 +1245,11 @@ SURFACE = [
     ("pose_check", "pure-NumPy GLB linear-blend-skinning FK deformation stress tester"),
     ("parts", "split a shell mesh into rigid per-segment parts — gates: PARTS, RIGID, D"),
     ("posearc", "authored performances for the procedural wire subject"),
-    ("walk", "the gait model — a walk, a stop and an emote, as numbers — "
-             "gates: GAIT, CADENCE"),
+    ("walk", ("the gait model — a walk, a stop and an emote, as numbers — "
+              "gates: GAIT, CADENCE")),
     ("resample", "control-sequence resampling — Gate RESAMPLE"),
-    ("assembly", "the assembly graph: frames in, one VIDEO out, no partner credit — "
-                 "gates: ASSEMBLY, CASCADE"),
+    ("assembly", ("the assembly graph: frames in, one VIDEO out, no partner credit — "
+                  "gates: ASSEMBLY, CASCADE")),
     ("sitelist", "the registered site list, as data"),
     ("clipstats", "clip statistics"),
     ("clipcompare", "clip comparison"),
@@ -1157,11 +1259,11 @@ SURFACE = [
     ("creature_arc", "C1-continuous creature motion-arc trajectories and shot-spec builder"),
     ("glb", "GLB reading helpers — gates: ATLAS, RELIFT"),
     ("pngio", "a dependency-free PNG writer"),
-    ("errors", "the exception types the gates raise — gates: G1, G2, G4, G5, G6, R, B, S, "
-               "N, P, D, CANON, ROUTE, PAIR, DONOR, MEASURE_WEIGHT, GRASP, "
-               "MOCAP_QUALITY, ARACHNID_MOCAP, MULTIMORPH_MOCAP"),
-    ("blender_scene", "the only module that imports bpy — needs Blender's interpreter — "
-                      "gates: COMPOSITOR, FRAME"),
+    ("errors", ("the exception types the gates raise — gates: G1, G2, G4, G5, G6, R, B, S, "
+                "N, P, D, CANON, ROUTE, PAIR, DONOR, MEASURE_WEIGHT, GRASP, "
+                "MOCAP_QUALITY, ARACHNID_MOCAP, MULTIMORPH_MOCAP")),
+    ("blender_scene", ("the only module that imports bpy — needs Blender's interpreter — "
+                       "gates: COMPOSITOR, FRAME")),
 ]
 
 
@@ -1171,7 +1273,7 @@ def _version():
         from importlib.metadata import version
 
         return version("armature-studio")
-    except Exception:
+    except Exception:  # noqa: BLE001
         return "0.0.0+source"
 
 
@@ -1193,11 +1295,11 @@ def _gates_carried(name):
                 text = fh.read()
         except OSError:
             return []
-        return sorted(set(
+        return sorted({
             m.group(1) for m in re.finditer(
-                r'^\s*gate\s*=\s*"([A-Z][A-Z0-9_]*)"', text, re.M)
+                r'^\s*gate\s*=\s*"([A-Z][A-Z0-9_]*)"', text, re.MULTILINE)
             if m.group(1) != "G?"
-        ))
+        })
     try:
         mod = importlib.import_module(f"armature_core.{name}")
     except Exception:  # noqa: BLE001 — a broken module still lists as a row with no gates
@@ -1206,13 +1308,13 @@ def _gates_carried(name):
     if name == "errors" and hasattr(mod, "_bind_reexports"):
         mod._bind_reexports()
     return sorted({
-        getattr(obj, "gate")
+        obj.gate
         for obj in vars(mod).values()
         if isinstance(obj, type)
         and issubclass(obj, GateFailure)
         and obj is not GateFailure
         and getattr(obj, "gate", None)
-        and getattr(obj, "gate") != "G?"
+        and obj.gate != "G?"
     })
 
 
@@ -1266,10 +1368,9 @@ def import_roots_by_scope(source, filename="<source>"):
             elif isinstance(child, ast.Import):
                 (nested if depth else at_module_scope).update(
                     a.name.split(".")[0] for a in child.names)
-            elif isinstance(child, ast.ImportFrom):
-                if child.level == 0 and child.module:
-                    (nested if depth else at_module_scope).add(
-                        child.module.split(".")[0])
+            elif isinstance(child, ast.ImportFrom) and child.level == 0 and child.module:
+                (nested if depth else at_module_scope).add(
+                    child.module.split(".")[0])
             stack.append((child, d))
     return {"module_scope": frozenset(at_module_scope),
             "not_module_scope": frozenset(nested)}
@@ -1515,10 +1616,8 @@ def main(argv=None):
     p_gates.add_argument("--json", action="store_true", help="machine-readable output")
 
     # Gate ROUTE / PAIR — load a saved/API graph and run verify (F-656ac783).
-    from .route_gates import (
-        RULED_COMPONENTS as _RULED_COMPONENTS,
-        known_hosted_tiers as _known_hosted_tiers,
-    )
+    from .route_gates import RULED_COMPONENTS as _RULED_COMPONENTS
+    from .route_gates import known_hosted_tiers as _known_hosted_tiers
     _hosted_tier_help = (
         "hosted tier name when the graph carries no pixel latent; "
         f"known: {', '.join(_known_hosted_tiers())}"
@@ -1820,16 +1919,18 @@ def main(argv=None):
         epilog=HALT_EPILOG,
         formatter_class=_EpilogUnwrapped,
     )
-    p_rev.add_argument("--desk", default=".", help="review desk directory holding catalog.json")
-    p_rev.add_argument("--check", action="store_true", help="validate catalog & ledger non-blocking")
-    p_rev.add_argument("--export-md", action="store_true", dest="export_md",
-                       help="export Markdown ledger summary non-blocking")
+    p_rev.add_argument("--desk", default=".", help="review desk directory holding catalog.json (default: .)")
+    rev_mode = p_rev.add_mutually_exclusive_group()
+    rev_mode.add_argument("--check", action="store_true", help="validate catalog & ledger non-blocking")
+    rev_mode.add_argument("--export-md", action="store_true", dest="export_md",
+                          help="export Markdown ledger summary non-blocking")
     p_rev.add_argument("--include-unjudged", action="store_true", dest="include_unjudged",
                        help="include UNJUDGED clips in Markdown export")
     p_rev.add_argument("--out", default=None, help="optional output path when using --export-md")
     p_rev.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     p_rev.add_argument("--port", type=int, default=8792, help="bind port 0..65535 (default: 8792; 0 selects ephemeral port)")
-    p_rev.add_argument("--title", default="Armature · MP4 Review Desk", help="desk page/export title")
+    p_rev.add_argument("--title", default="Armature · MP4 Review Desk",
+                       help="desk page/export title (default: Armature · MP4 Review Desk)")
     p_rev.add_argument("--json", action="store_true", help="machine-readable output")
 
     # Arachnid ARACHNID_PMBANK_v1 inspector & CRC32 verifier.
@@ -1921,17 +2022,21 @@ def main(argv=None):
     p_w22_emit.add_argument("--width", type=int, default=832, help="width divisible by 16 (default: 832)")
     p_w22_emit.add_argument("--height", type=int, default=480, help="height divisible by 16 (default: 480)")
     p_w22_emit.add_argument("--length", type=int, default=81, help="4n+1 frame length (default: 81)")
-    p_w22_emit.add_argument("--seed", type=int, default=880501, help="deterministic noise seed")
+    p_w22_emit.add_argument("--seed", type=int, default=880501, help="deterministic noise seed (default: 880501)")
     p_w22_emit.add_argument("--start-image", default="start.png", dest="start_image",
-                            help="ComfyUI input image filename for i2v/i2v_10s modes")
-    p_w22_emit.add_argument("--tag", default="wan22", help="filename prefix tag")
+                            help="ComfyUI input image filename for i2v/i2v_10s modes (default: start.png)")
+    p_w22_emit.add_argument("--tag", default="wan22", help="filename prefix tag (default: wan22)")
     p_w22_emit.add_argument("--steps", type=int, default=4, help="total sampler steps (default: 4)")
     p_w22_emit.add_argument("--split-step", type=int, default=2, dest="split_step",
                             help="high-to-low expert handoff step (default: 2)")
     p_w22_emit.add_argument("--cfg", type=float, default=1.0, help="CFG scale (default: 1.0)")
     p_w22_emit.add_argument("--shift", type=float, default=None,
                             help="ModelSamplingSD3 shift (default: 8.0 T2V, 5.0 I2V)")
-    p_w22_emit.add_argument("--neg", default="", help="optional negative prompt text")
+    p_w22_emit.add_argument(
+        "--neg",
+        default="",
+        help="optional negative prompt text (default: ''; ignored at CFG=1.0)",
+    )
     p_w22_emit.add_argument("--out", default=None, help="optional path to write workflow JSON bundle")
     p_w22_emit.add_argument("--json", action="store_true", help="machine-readable output")
     p_w22_emit.set_defaults(_wan22_func=_cmd_wan22_emit_graph)
@@ -1988,8 +2093,13 @@ def main(argv=None):
                       help="input rigged .glb path when running --synthesize")
     p_mm.add_argument("--pmbank", nargs="+", action="extend", default=None, metavar="CLIP_NAME=PATH",
                       help="one or more CLIP_NAME=PATH bindings when running --synthesize")
-    p_mm.add_argument("--min-duration-s", type=float, default=2.0, dest="min_duration_s",
-                      help="minimum synthesized clip duration in seconds (default: 2.0)")
+    p_mm.add_argument(
+        "--min-duration-s",
+        type=float,
+        default=2.0,
+        dest="min_duration_s",
+        help="minimum synthesized clip duration in seconds (default: 2.0 for short CLI presets; Python API default is 10.0)",
+    )
     p_mm.add_argument("--max-edge-stretch", type=float, default=8.0, dest="max_edge_stretch",
                       help="maximum deformed-to-rest triangle edge stretch ratio (default: 8.0)")
     p_mm.add_argument("--min-floor-y", type=float, default=-0.05, dest="min_floor_y",

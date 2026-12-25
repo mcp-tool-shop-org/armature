@@ -3440,7 +3440,10 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
         _fail_v11("missing_skin", "Serialized GLB has no skins")
     anim = g.animations[anim_index]
     skin = g.skins[0]
-    jnodes = [int(n) for n in (skin.joints or [])]
+    try:
+        jnodes = [int(n) for n in (skin.joints or [])]
+    except (TypeError, ValueError) as exc:
+        _fail_v11("invalid_joint_node_index", f"Non-integer skin joint node index: {exc}", error=str(exc))
     nodes = g.nodes or []
     N_nodes = len(nodes)
     if not jnodes or any(n < 0 or n >= N_nodes for n in jnodes):
@@ -3479,8 +3482,8 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
                     _fail_v11("timebase_grid_60hz", f"Timestamps off k/60 grid in {anim.name}", max_err_s=t_err)
         max_F = max(max_F, len(ti))
         if ch.target is not None and ch.target.path == "rotation":
-            if vo.ndim != 2 or vo.shape[1] != 4:
-                _fail_v11("invalid_accessor", f"Rotation sampler output shape {tuple(vo.shape)} invalid in {anim.name}", clip=str(anim.name or anim_index))
+            if vo.ndim != 2 or vo.shape[1] != 4 or len(vo) != len(ti):
+                _fail_v11("invalid_accessor", f"Rotation sampler output shape {tuple(vo.shape)} invalid for {len(ti)} timestamps in {anim.name}", clip=str(anim.name or anim_index))
             nrms = np.linalg.norm(vo, axis=1)
             q_err = float(np.max(np.abs(nrms - 1.0)))
             max_quat_norm_err = max(max_quat_norm_err, q_err)
@@ -3492,6 +3495,8 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
                 min_quat_seq_dot = min(min_quat_seq_dot, min_d)
                 if min_d < -1e-6:
                     _fail_v11("quaternion_hemisphere", f"Antipodal quaternion jump in {anim.name}", min_dot=min_d)
+        elif ch.target is not None and ch.target.path == "translation" and (vo.ndim != 2 or vo.shape[1] != 3 or len(vo) != len(ti)):
+            _fail_v11("invalid_accessor", f"Translation sampler output shape {tuple(vo.shape)} invalid for {len(ti)} timestamps in {anim.name}", clip=str(anim.name or anim_index))
 
     F = max_F
     T = np.broadcast_to(
@@ -3616,7 +3621,10 @@ def audit_v11_serialized_glb_roundtrip(
     if not g.skins or g.skins[0] is None or not (g.skins[0].joints):
         _fail_v11("missing_skin", f"Serialized GLB {glb_path} has no skins", glb_path=str(glb_path))
     skin = g.skins[0]
-    jnodes = [int(n) for n in skin.joints]
+    try:
+        jnodes = [int(n) for n in skin.joints]
+    except (TypeError, ValueError) as exc:
+        _fail_v11("invalid_joint_node_index", f"Serialized GLB {glb_path} has non-integer skin joint node index: {exc}", glb_path=str(glb_path), error=str(exc))
     nodes = g.nodes or []
     if any(n < 0 or n >= len(nodes) for n in jnodes):
         _fail_v11("invalid_joint_node_index", f"Serialized GLB {glb_path} has out-of-range skin joint node indices", glb_path=str(glb_path), node_count=len(nodes))

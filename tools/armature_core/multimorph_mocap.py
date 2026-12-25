@@ -3270,10 +3270,15 @@ def audit_multiclip_deformed_mesh(
         W0 = GRC._read_accessor(gltf, blob, pr.attributes.WEIGHTS_0).astype(np.float64)
 
         sk = gltf.skins[0]
-        j_nodes = [int(n) for n in (sk.joints or [])]
-        if not j_nodes or sk.inverseBindMatrices is None:
+        if sk is None or sk.joints is None or sk.inverseBindMatrices is None:
             raise ValueError("skin 0 lacks joints or inverseBindMatrices")
-        j_names = [gltf.nodes[n].name or f"joint_{i}" for i, n in enumerate(j_nodes)]
+        j_nodes = [int(n) for n in sk.joints]
+        if not j_nodes:
+            raise ValueError("skin 0 lacks joints or inverseBindMatrices")
+        nodes = gltf.nodes or []
+        if any(n < 0 or n >= len(nodes) for n in j_nodes):
+            raise ValueError("skin joint node index out of range")
+        j_names = [nodes[n].name or f"joint_{i}" for i, n in enumerate(j_nodes)]
         n_j = len(j_nodes)
         ibm_flat = GRC._read_accessor(gltf, blob, sk.inverseBindMatrices).astype(np.float64)
         IBMs = np.array([ibm_flat[i].reshape((4, 4), order="F") for i in range(n_j)], dtype=np.float64)

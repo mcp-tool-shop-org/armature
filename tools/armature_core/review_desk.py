@@ -100,23 +100,28 @@ def _parse_host_header(host_header: str) -> tuple[str, int | None] | None:
         if end == -1:
             return None
         host = raw[1:end]
+        if not host:
+            return None
         rest = raw[end + 1 :]
         if not rest:
             return host, None
         if not rest.startswith(":"):
             return None
-        try:
-            port = int(rest[1:])
-        except ValueError:
+        port_s = rest[1:]
+        if not port_s.isdigit():
+            return None
+        port = int(port_s)
+        if port < 1 or port > 65535:
             return None
         return host, port
     if ":" in raw:
         if raw.count(":") > 1:
             return None
         host, port_s = raw.rsplit(":", 1)
-        try:
-            port = int(port_s)
-        except ValueError:
+        if not host or not port_s.isdigit():
+            return None
+        port = int(port_s)
+        if port < 1 or port > 65535:
             return None
         return host, port
     return raw, None
@@ -584,15 +589,16 @@ _HTML_TEMPLATE = r"""<!doctype html>
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px; }
-  body { display: grid; grid-template-rows: 54px 1fr; overflow: hidden; }
+  body { display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
   header {
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 0 18px; background: #0f1520; border-bottom: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
+    min-height: 54px; padding: 8px 18px; background: #0f1520; border-bottom: 1px solid var(--border);
   }
-  .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 15px; letter-spacing: 0.2px; }
+  .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; font-weight: 700; font-size: 15px; letter-spacing: 0.2px; }
   .pill-stat { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel2); color: var(--muted); }
   .pill-stat b { color: var(--text); }
-  .hdr-actions { display: flex; align-items: center; gap: 8px; }
+  .hdr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   button {
     cursor: pointer; font-family: inherit; font-size: 13px; border-radius: 7px;
     border: 1px solid var(--border); background: var(--panel2); color: var(--text);
@@ -600,6 +606,7 @@ _HTML_TEMPLATE = r"""<!doctype html>
   }
   button:hover { background: #222e42; border-color: #3a4d6b; }
   button:active { transform: translateY(1px); }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 600; }
   button.primary:hover { background: #2b79f4; }
   main { display: grid; grid-template-columns: 310px 1fr 370px; min-height: 0; overflow: hidden; }
@@ -611,12 +618,13 @@ _HTML_TEMPLATE = r"""<!doctype html>
   .status-pills button { font-size: 11px; padding: 3px 7px; border-radius: 999px; }
   .status-pills button.active { background: var(--accent); color: #08111d; border-color: var(--accent); font-weight: 700; }
   .queue-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-  .q-item { padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
-  .q-item:hover { border-color: #465d82; }
+  .q-item { width: 100%; text-align: left; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .q-item:hover { border-color: #465d82; background: #1c2638; }
   .q-item.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: #1a263b; }
-  .q-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .q-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; }
   .q-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .q-sub { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; }
+  .q-sub { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; width: 100%; }
+  .empty-state { padding: 18px 12px; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 13px; }
   .badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; letter-spacing: 0.3px; }
   .b-UNJUDGED { background: #263246; color: #b7c5d8; }
   .b-PASS { background: rgba(46,160,67,0.22); color: #56d364; border: 1px solid rgba(46,160,67,0.5); }
@@ -627,20 +635,23 @@ _HTML_TEMPLATE = r"""<!doctype html>
   .clip-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   .clip-hdr h1 { margin: 0; font-size: 19px; }
   .clip-meta { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
-  .video-shell { background: #05070b; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative; }
+  .video-shell { background: #05070b; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative; min-height: 180px; }
   video { width: 100%; max-height: 58vh; display: block; background: #000; }
+  .video-error { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; background: rgba(12,16,23,0.88); color: #ffb3ae; font-weight: 600; font-size: 13.5px; }
+  .video-error[hidden] { display: none; }
   .controls-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; }
-  .ctrl-grp { display: flex; align-items: center; gap: 6px; }
+  .ctrl-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .spd.active { background: var(--accent); color: #08111d; border-color: var(--accent); font-weight: 700; }
   .timecode { font-family: Consolas, monospace; font-size: 12.5px; color: #9ecbff; min-width: 118px; }
   .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; }
   .m-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
   .m-k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
   .m-v { font-size: 14.5px; font-weight: 700; margin-top: 2px; font-family: Consolas, monospace; }
-  .shortcuts { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px; }
+  .shortcuts { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px 12px; }
   kbd { background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 11px; color: var(--text); }
   aside.judge { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--border); padding: 14px; gap: 13px; }
-  .sec-lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .sec-lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .sec-lbl label { cursor: pointer; }
   .verdict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
   .v-btn { padding: 10px 8px; font-weight: 700; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); text-align: center; }
   .v-btn small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
@@ -653,47 +664,66 @@ _HTML_TEMPLATE = r"""<!doctype html>
   .star.on { color: #f2cc60; }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; }
   .chip { font-size: 11.5px; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); cursor: pointer; user-select: none; }
-  .chip:hover { border-color: #4f678f; color: var(--text); }
+  .chip:hover { border-color: #4f678f; color: var(--text); background: #161f2e; }
   .chip.on-issue { background: rgba(248,81,73,0.2); border-color: #f85149; color: #ffb3ae; font-weight: 600; }
   .chip.on-tag { background: rgba(88,166,255,0.2); border-color: #58a6ff; color: #a5d6ff; font-weight: 600; }
   input.field, textarea.field { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; font-family: inherit; font-size: 13px; }
   textarea.field { min-height: 110px; resize: vertical; line-height: 1.45; }
   .save-status { font-size: 12px; color: #56d364; min-height: 18px; }
+  .save-status.error { color: #ff7b72; font-weight: 600; }
   .nav-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); }
-  .toast { position: fixed; bottom: 18px; right: 18px; background: #1f6feb; color: #fff; padding: 9px 14px; border-radius: 8px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none; transition: opacity .18s; }
+  .toast { position: fixed; bottom: 18px; right: 18px; background: #1f6feb; color: #fff; padding: 9px 14px; border-radius: 8px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 20; }
   .toast.show { opacity: 1; }
+  @media (max-width: 1100px) {
+    html, body { height: auto; min-height: 100%; }
+    body { overflow-y: auto; grid-template-rows: auto auto; }
+    main { grid-template-columns: 280px 1fr; overflow: visible; }
+    aside.queue { max-height: 75vh; }
+    section.stage { overflow: visible; }
+    aside.judge { grid-column: 1 / -1; border-left: none; border-top: 1px solid var(--border); overflow: visible; }
+  }
+  @media (max-width: 760px) {
+    header { padding: 10px 12px; }
+    main { grid-template-columns: 1fr; }
+    aside.queue { max-height: 36vh; border-right: none; border-bottom: 1px solid var(--border); }
+    section.stage { padding: 12px; }
+    .controls-bar { gap: 8px; }
+  }
 </style>
 </head>
 <body>
 <header>
   <div class="brand">
     <span>__DESK_TITLE__</span>
-    <span class="pill-stat" id="statSummary">Loading...</span>
+    <span class="pill-stat" id="statSummary" role="status" aria-live="polite">Loading...</span>
   </div>
   <div class="hdr-actions">
-    <button id="btnCopyHandoff" class="primary">Copy Markdown Handoff</button>
-    <button id="btnExportJson">Export JSON</button>
-    <button id="btnExportCsv">Export CSV</button>
+    <button type="button" id="btnCopyHandoff" class="primary">Copy Markdown Handoff</button>
+    <button type="button" id="btnExportJson">Export JSON</button>
+    <button type="button" id="btnExportCsv">Export CSV</button>
   </div>
 </header>
 <main>
   <aside class="queue">
     <div class="filters">
-      <input id="qSearch" type="search" placeholder="Search clip, movement, note..." />
+      <label class="sr-only" for="qSearch">Search clips</label>
+      <input id="qSearch" type="search" aria-label="Search clips" placeholder="Search clip, movement, note..." />
       <div class="filter-row">
-        <select id="fChar"><option value="">All Characters</option></select>
-        <select id="fCat"><option value="">All Types</option></select>
+        <label class="sr-only" for="fChar">Filter by character</label>
+        <select id="fChar" aria-label="Filter by character"><option value="">All Characters</option></select>
+        <label class="sr-only" for="fCat">Filter by type</label>
+        <select id="fCat" aria-label="Filter by type"><option value="">All Types</option></select>
       </div>
-      <div class="status-pills" id="statusPills">
-        <button data-st="ALL" class="active">All</button>
-        <button data-st="UNJUDGED">Unjudged</button>
-        <button data-st="PASS">Pass</button>
-        <button data-st="POLISH">Polish</button>
-        <button data-st="FAIL">Fail</button>
-        <button data-st="REASSIGN">Reassign</button>
+      <div class="status-pills" id="statusPills" role="group" aria-label="Filter by verdict status">
+        <button type="button" data-st="ALL" class="active" aria-pressed="true">All</button>
+        <button type="button" data-st="UNJUDGED" aria-pressed="false">Unjudged</button>
+        <button type="button" data-st="PASS" aria-pressed="false">Pass</button>
+        <button type="button" data-st="POLISH" aria-pressed="false">Polish</button>
+        <button type="button" data-st="FAIL" aria-pressed="false">Fail</button>
+        <button type="button" data-st="REASSIGN" aria-pressed="false">Reassign</button>
       </div>
     </div>
-    <div class="queue-list" id="queueList"></div>
+    <div class="queue-list" id="queueList" role="region" aria-label="Clip queue"></div>
   </aside>
   <section class="stage">
     <div class="clip-hdr">
@@ -705,24 +735,25 @@ _HTML_TEMPLATE = r"""<!doctype html>
     </div>
     <div class="video-shell">
       <video id="vid" controls loop playsinline preload="auto"></video>
+      <div id="videoError" class="video-error" role="alert" hidden></div>
     </div>
     <div class="controls-bar">
       <div class="ctrl-grp">
-        <button id="btnPlay">Play / Pause</button>
-        <button id="btnPrevF">-1f</button>
-        <button id="btnNextF">+1f</button>
+        <button type="button" id="btnPlay">Play / Pause</button>
+        <button type="button" id="btnPrevF">-1f</button>
+        <button type="button" id="btnNextF">+1f</button>
         <span class="timecode" id="timecode">0.00s / 0.00s</span>
       </div>
-      <div class="ctrl-grp">
+      <div class="ctrl-grp" role="group" aria-label="Playback speed">
         <span style="font-size:12px;color:var(--muted)">Speed:</span>
-        <button class="spd" data-rate="0.25">0.25x</button>
-        <button class="spd" data-rate="0.5">0.5x</button>
-        <button class="spd" data-rate="0.75">0.75x</button>
-        <button class="spd active" data-rate="1">1.0x</button>
+        <button type="button" class="spd" data-rate="0.25" aria-pressed="false">0.25x</button>
+        <button type="button" class="spd" data-rate="0.5" aria-pressed="false">0.5x</button>
+        <button type="button" class="spd" data-rate="0.75" aria-pressed="false">0.75x</button>
+        <button type="button" class="spd active" data-rate="1" aria-pressed="true">1.0x</button>
       </div>
     </div>
     <div class="metrics-grid" id="metricsGrid"></div>
-    <div class="shortcuts">
+    <div class="shortcuts" aria-label="Keyboard shortcuts">
       <span><kbd>Space</kbd> Play/Pause</span>
       <span><kbd>,</kbd>/<kbd>.</kbd> Frame Step</span>
       <span><kbd>1</kbd> Pass</span>
@@ -735,41 +766,41 @@ _HTML_TEMPLATE = r"""<!doctype html>
   </section>
   <aside class="judge">
     <div>
-      <div class="sec-lbl"><span>Verdict</span><span id="saveStatus" class="save-status"></span></div>
-      <div class="verdict-grid">
-        <button class="v-btn" data-v="PASS">PASS (Canon)<small>Ship as approved bank</small></button>
-        <button class="v-btn" data-v="POLISH">POLISH<small>Keep base, tweak detail</small></button>
-        <button class="v-btn" data-v="FAIL">FAIL (Re-Roll)<small>Reject and recapture</small></button>
-        <button class="v-btn" data-v="REASSIGN">REASSIGN<small>Bank as alt canon slot</small></button>
+      <div class="sec-lbl"><span>Verdict</span><span id="saveStatus" class="save-status" role="status" aria-live="polite"></span></div>
+      <div class="verdict-grid" role="group" aria-label="Clip verdict">
+        <button type="button" class="v-btn" data-v="PASS" aria-pressed="false">PASS (Canon)<small>Ship as approved bank</small></button>
+        <button type="button" class="v-btn" data-v="POLISH" aria-pressed="false">POLISH<small>Keep base, tweak detail</small></button>
+        <button type="button" class="v-btn" data-v="FAIL" aria-pressed="false">FAIL (Re-Roll)<small>Reject and recapture</small></button>
+        <button type="button" class="v-btn" data-v="REASSIGN" aria-pressed="false">REASSIGN<small>Bank as alt canon slot</small></button>
       </div>
     </div>
     <div>
       <div class="sec-lbl"><span>Quality Rating</span><span id="ratingText" style="color:var(--muted)">Unrated</span></div>
-      <div class="stars" id="stars"></div>
+      <div class="stars" id="stars" role="group" aria-label="Quality rating"></div>
     </div>
     <div>
       <div class="sec-lbl"><span>Quick Issue Chips</span></div>
-      <div class="chips" id="issueChips"></div>
+      <div class="chips" id="issueChips" role="group" aria-label="Quick issue chips"></div>
     </div>
     <div>
       <div class="sec-lbl"><span>Use / Role Tags</span></div>
-      <div class="chips" id="tagChips"></div>
+      <div class="chips" id="tagChips" role="group" aria-label="Use and role tags"></div>
     </div>
     <div>
-      <div class="sec-lbl"><span>Alt / Reassign Canon Slot (optional)</span></div>
+      <div class="sec-lbl"><label for="altSlot">Alt / Reassign Canon Slot (optional)</label></div>
       <input id="altSlot" class="field" placeholder="e.g. injured_guard_walk, boss_charge_alt..." />
     </div>
     <div>
-      <div class="sec-lbl"><span>Review Notes</span></div>
+      <div class="sec-lbl"><label for="notes">Review Notes</label></div>
       <textarea id="notes" class="field" placeholder="What looks great, what feels off, exact polish notes..."></textarea>
     </div>
     <div class="nav-row">
-      <button id="btnPrev">Previous</button>
-      <button id="btnNextUnjudged" class="primary">Next Unjudged</button>
+      <button type="button" id="btnPrev">Previous</button>
+      <button type="button" id="btnNextUnjudged" class="primary">Next Unjudged</button>
     </div>
   </aside>
 </main>
-<div class="toast" id="toast">Copied!</div>
+<div class="toast" id="toast" role="status" aria-live="polite">Copied!</div>
 <script>
 const ISSUE_OPTIONS = [
   "Foot Slip", "Ankle / Boot", "Hands / Fingers", "Wrists",
@@ -779,15 +810,108 @@ const ISSUE_OPTIONS = [
 const TAG_OPTIONS = [
   "Hero Ready", "NPC Ready", "Boss Ready", "Injured Alt", "Stealth / Heavy Alt", "Needs Curl Fists"
 ];
+const ALLOWED_VERDICTS = new Set(["UNJUDGED", "PASS", "POLISH", "FAIL", "REASSIGN"]);
+const ALLOWED_STATUS_FILTERS = new Set(["ALL", "UNJUDGED", "PASS", "POLISH", "FAIL", "REASSIGN"]);
+const STORAGE_KEY = `armature_review_desk::${document.title || ""}::${window.location.pathname || "/"}`;
+
 let CATALOG = [];
 let REVIEWS = {};
 let ACTIVE_ID = null;
 let STATUS_FILTER = "ALL";
-let SAVE_TIMER = null;
+let CURRENT_RATE = 1.0;
+let TOAST_TIMER = null;
+const PENDING_TIMERS = new Map();
+const PENDING_PAYLOADS = new Map();
+const SAVE_SEQ = new Map();
+
 const $ = (id) => document.getElementById(id);
 const vid = $("vid");
-function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1800); }
-function getReview(id) { return REVIEWS[id] || { clip_id: id, verdict: "UNJUDGED", rating: 0, issues: [], tags: [], alt_slot: "", notes: "" }; }
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(TOAST_TIMER);
+  TOAST_TIMER = setTimeout(() => { el.classList.remove("show"); TOAST_TIMER = null; }, 1800);
+}
+function setSaveStatus(text, isError = false) {
+  const el = $("saveStatus");
+  el.textContent = text;
+  el.classList.toggle("error", Boolean(isError));
+}
+function loadViewState() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === "object") ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+function saveViewState() {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      activeId: ACTIVE_ID,
+      statusFilter: STATUS_FILTER,
+      search: $("qSearch").value,
+      fChar: $("fChar").value,
+      fCat: $("fCat").value,
+      playbackRate: CURRENT_RATE,
+    }));
+  } catch (_) {}
+}
+function getReview(id) {
+  return REVIEWS[id] || { clip_id: id, verdict: "UNJUDGED", rating: 0, issues: [], tags: [], alt_slot: "", notes: "" };
+}
+function safeVerdictClass(v) { return ALLOWED_VERDICTS.has(v) ? v : "UNJUDGED"; }
+function encodeMediaPath(rel) {
+  return String(rel || "").replace(/\\/g, "/").replace(/^\/+/, "").split("/").filter(Boolean).map(encodeURIComponent).join("/");
+}
+function getClipFrameStep() {
+  const it = CATALOG.find(x => x.id === ACTIVE_ID);
+  const rawFps = (it && (it.fps ?? (it.metrics && it.metrics.fps)));
+  const fps = Number(rawFps);
+  return (Number.isFinite(fps) && fps > 0) ? (1 / fps) : (1 / 30);
+}
+function applyPlaybackRate(rate, persist = true) {
+  const r = Number(rate);
+  if (!Number.isFinite(r) || r <= 0) return;
+  CURRENT_RATE = r;
+  vid.playbackRate = r;
+  document.querySelectorAll(".spd").forEach(x => {
+    const isAct = Math.abs(Number(x.dataset.rate) - r) < 1e-6;
+    x.classList.toggle("active", isAct);
+    x.setAttribute("aria-pressed", isAct ? "true" : "false");
+  });
+  if (persist) saveViewState();
+}
+function applyStatusFilter(st, persist = true) {
+  STATUS_FILTER = ALLOWED_STATUS_FILTERS.has(st) ? st : "ALL";
+  document.querySelectorAll("#statusPills button").forEach(x => {
+    const isAct = x.dataset.st === STATUS_FILTER;
+    x.classList.toggle("active", isAct);
+    x.setAttribute("aria-pressed", isAct ? "true" : "false");
+  });
+  if (persist) saveViewState();
+}
+function resetFilters() {
+  $("qSearch").value = "";
+  $("fChar").value = "";
+  $("fCat").value = "";
+  applyStatusFilter("ALL");
+  renderQueue();
+}
+function setVideoError(msg) {
+  const el = $("videoError");
+  if (msg) {
+    el.textContent = msg;
+    el.hidden = false;
+  } else {
+    el.textContent = "";
+    el.hidden = true;
+  }
+}
 async function init() {
   try {
     const res = await fetch("/api/state");
@@ -800,9 +924,21 @@ async function init() {
     }
     CATALOG = (data.catalog && data.catalog.items) || [];
     REVIEWS = (data.ledger && data.ledger.reviews) || {};
-    populateDropdowns(); buildStaticChips(); renderQueue();
+    populateDropdowns();
+    buildStaticChips();
+    const saved = loadViewState();
+    if (typeof saved.search === "string") $("qSearch").value = saved.search;
+    if (typeof saved.fChar === "string" && [...$("fChar").options].some(o => o.value === saved.fChar)) $("fChar").value = saved.fChar;
+    if (typeof saved.fCat === "string" && [...$("fCat").options].some(o => o.value === saved.fCat)) $("fCat").value = saved.fCat;
+    if (typeof saved.statusFilter === "string") applyStatusFilter(saved.statusFilter, false);
+    if (typeof saved.playbackRate === "number" && [0.25, 0.5, 0.75, 1].some(v => Math.abs(v - saved.playbackRate) < 1e-6)) {
+      applyPlaybackRate(saved.playbackRate, false);
+    }
+    renderQueue();
+    const restored = (typeof saved.activeId === "string") ? CATALOG.find(it => it.id === saved.activeId) : null;
     const firstUnjudged = CATALOG.find(it => getReview(it.id).verdict === "UNJUDGED") || CATALOG[0];
-    if (firstUnjudged) selectClip(firstUnjudged.id);
+    const initial = restored || firstUnjudged;
+    if (initial) selectClip(initial.id);
   } catch (err) {
     const msg = (err && err.message) ? err.message : String(err);
     $("statSummary").textContent = `Load error: ${msg}`;
@@ -810,16 +946,58 @@ async function init() {
   }
 }
 function populateDropdowns() {
-  [...new Set(CATALOG.map(c => c.character))].forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; $("fChar").appendChild(o); });
-  [...new Set(CATALOG.map(c => c.category))].forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; $("fCat").appendChild(o); });
+  const fChar = $("fChar");
+  const fCat = $("fCat");
+  while (fChar.options.length > 1) fChar.remove(1);
+  while (fCat.options.length > 1) fCat.remove(1);
+  [...new Set(CATALOG.map(c => c.character).filter(v => v != null && String(v).trim() !== ""))].forEach(c => {
+    const o = document.createElement("option");
+    o.value = String(c);
+    o.textContent = String(c);
+    fChar.appendChild(o);
+  });
+  [...new Set(CATALOG.map(c => c.category).filter(v => v != null && String(v).trim() !== ""))].forEach(c => {
+    const o = document.createElement("option");
+    o.value = String(c);
+    o.textContent = String(c);
+    fCat.appendChild(o);
+  });
 }
 function buildStaticChips() {
   $("stars").innerHTML = "";
-  for (let i = 1; i <= 5; i++) { const b = document.createElement("button"); b.className = "star"; b.textContent = "\u2605"; b.dataset.star = i; b.onclick = () => setField("rating", getReview(ACTIVE_ID).rating === i ? 0 : i); $("stars").appendChild(b); }
+  for (let i = 1; i <= 5; i++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "star";
+    b.textContent = "\u2605";
+    b.dataset.star = i;
+    b.setAttribute("aria-label", `Rate ${i} of 5 stars`);
+    b.setAttribute("aria-pressed", "false");
+    b.onclick = () => setField("rating", getReview(ACTIVE_ID).rating === i ? 0 : i);
+    $("stars").appendChild(b);
+  }
   $("issueChips").innerHTML = "";
-  ISSUE_OPTIONS.forEach(lbl => { const s = document.createElement("span"); s.className = "chip"; s.textContent = lbl; s.dataset.issue = lbl; s.onclick = () => toggleList("issues", lbl); $("issueChips").appendChild(s); });
+  ISSUE_OPTIONS.forEach(lbl => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.textContent = lbl;
+    b.dataset.issue = lbl;
+    b.setAttribute("aria-pressed", "false");
+    b.onclick = () => toggleList("issues", lbl);
+    $("issueChips").appendChild(b);
+  });
   $("tagChips").innerHTML = "";
-  TAG_OPTIONS.forEach(lbl => { const s = document.createElement("span"); s.className = "chip"; s.textContent = lbl; s.dataset.tag = lbl; s.onclick = () => toggleList("tags", lbl); $("tagChips").appendChild(s); });
+  TAG_OPTIONS.forEach(lbl => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.textContent = lbl;
+    b.dataset.tag = lbl;
+    b.setAttribute("aria-pressed", "false");
+    b.onclick = () => toggleList("tags", lbl);
+    $("tagChips").appendChild(b);
+  });
 }
 function filteredCatalog() {
   const q = $("qSearch").value.trim().toLowerCase(), fc = $("fChar").value, ft = $("fCat").value;
@@ -828,7 +1006,10 @@ function filteredCatalog() {
     if (STATUS_FILTER !== "ALL" && rev.verdict !== STATUS_FILTER) return false;
     if (fc && it.character !== fc) return false;
     if (ft && it.category !== ft) return false;
-    if (q) { const hay = `${it.id} ${it.title} ${it.character} ${it.category} ${it.movement_type} ${rev.notes} ${rev.alt_slot} ${(rev.issues||[]).join(" ")}`.toLowerCase(); if (!hay.includes(q)) return false; }
+    if (q) {
+      const hay = `${it.id ?? ""} ${it.title ?? ""} ${it.character ?? ""} ${it.category ?? ""} ${it.movement_type ?? ""} ${rev.notes ?? ""} ${rev.alt_slot ?? ""} ${(rev.issues||[]).join(" ")}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
 }
@@ -838,14 +1019,34 @@ function updateStats() {
   const judged = CATALOG.length - counts.UNJUDGED;
   $("statSummary").innerHTML = `<b>${judged}/${CATALOG.length}</b> judged · <span style="color:#56d364">${counts.PASS} Pass</span> · <span style="color:#e3b341">${counts.POLISH} Polish</span> · <span style="color:#ff7b72">${counts.FAIL} Fail</span> · <span style="color:#d2a8ff">${counts.REASSIGN} Alt</span>`;
 }
-const ALLOWED_VERDICTS = new Set(["UNJUDGED", "PASS", "POLISH", "FAIL", "REASSIGN"]);
-function safeVerdictClass(v) { return ALLOWED_VERDICTS.has(v) ? v : "UNJUDGED"; }
 function renderQueue() {
   updateStats();
-  const box = $("queueList"); box.textContent = "";
-  filteredCatalog().forEach(it => {
-    const rev = getReview(it.id); const el = document.createElement("div");
+  const box = $("queueList");
+  box.textContent = "";
+  const items = filteredCatalog();
+  if (!items.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    const msg = document.createElement("div");
+    msg.textContent = CATALOG.length ? "No clips match the active filters." : "No clips in catalog.";
+    empty.appendChild(msg);
+    if (CATALOG.length) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "primary";
+      btn.textContent = "Reset filters";
+      btn.onclick = resetFilters;
+      empty.appendChild(btn);
+    }
+    box.appendChild(empty);
+    return;
+  }
+  items.forEach(it => {
+    const rev = getReview(it.id);
+    const el = document.createElement("button");
+    el.type = "button";
     el.className = "q-item" + (it.id === ACTIVE_ID ? " selected" : "");
+    if (it.id === ACTIVE_ID) el.setAttribute("aria-current", "true");
     el.onclick = () => selectClip(it.id);
     const top = document.createElement("div"); top.className = "q-top";
     const titleEl = document.createElement("div"); titleEl.className = "q-title"; titleEl.textContent = String(it.title ?? "");
@@ -861,13 +1062,45 @@ function renderQueue() {
     box.appendChild(el);
   });
 }
+function flushPendingSave(clipId, opts = {}) {
+  if (!clipId) return;
+  const t = PENDING_TIMERS.get(clipId);
+  if (t !== undefined) {
+    clearTimeout(t);
+    PENDING_TIMERS.delete(clipId);
+  }
+  if (PENDING_PAYLOADS.has(clipId)) {
+    const snap = PENDING_PAYLOADS.get(clipId);
+    PENDING_PAYLOADS.delete(clipId);
+    persistReview(clipId, snap, opts);
+  }
+}
+function flushAllPendingSaves(opts = {}) {
+  for (const clipId of [...PENDING_PAYLOADS.keys()]) {
+    flushPendingSave(clipId, opts);
+  }
+}
 function selectClip(id) {
-  ACTIVE_ID = id; const it = CATALOG.find(x => x.id === id); if (!it) return;
+  if (ACTIVE_ID && ACTIVE_ID !== id) flushPendingSave(ACTIVE_ID);
+  ACTIVE_ID = id;
+  saveViewState();
+  const it = CATALOG.find(x => x.id === id);
+  if (!it) return;
   const rev = getReview(id);
-  $("clipTitle").textContent = `${it.title} - ${it.character} (${it.height || ""})`;
+  $("clipTitle").textContent = `${it.title ?? ""} - ${it.character ?? ""} (${it.height || ""})`;
   $("clipMeta").textContent = `${it.sprint || ""} · ${it.category || ""} · ${it.movement_type || ""} · ${it.pipeline || ""}`;
   const b = $("clipBadge"); b.className = `badge b-${safeVerdictClass(rev.verdict)}`; b.textContent = String(rev.verdict ?? "UNJUDGED");
-  const rate = vid.playbackRate || 1.0; vid.src = `/media/${it.mp4_rel}`; vid.playbackRate = rate; vid.play().catch(() => {});
+  setVideoError("");
+  const mediaRel = encodeMediaPath(it.mp4_rel);
+  if (mediaRel) {
+    vid.src = `/media/${mediaRel}`;
+    vid.playbackRate = CURRENT_RATE;
+    vid.play().catch(() => {});
+  } else {
+    vid.removeAttribute("src");
+    vid.load();
+    setVideoError("No video file configured for this clip.");
+  }
   const m = it.metrics || {};
   const cards = [[".pmbank", `${m.pmbank_bytes || 1584} B`], ["CRC32", m.crc32 || "-"], ["Cadence", `${m.cadence_spm ?? "-"} spm`], ["Speed", `${m.speed_mps ?? "-"} m/s`], ["Stride", `${m.stride_m ?? "-"} m`], ["Flight Peak", `${m.flight_peak_mm ?? 0} mm`], ["Rot RMSE", `${m.rot_rmse_deg ?? "-"} deg`], ["Froude Scale", `${m.froude_scale ?? 1.0}x`]];
   const grid = $("metricsGrid"); grid.textContent = "";
@@ -877,60 +1110,179 @@ function selectClip(id) {
     const vEl = document.createElement("div"); vEl.className = "m-v"; vEl.textContent = String(v);
     card.appendChild(kEl); card.appendChild(vEl); grid.appendChild(card);
   });
-  syncJudgePanel(); renderQueue();
+  syncJudgePanel();
+  renderQueue();
 }
 function syncJudgePanel() {
   const rev = getReview(ACTIVE_ID);
-  document.querySelectorAll(".v-btn").forEach(btn => { btn.className = "v-btn" + (btn.dataset.v === rev.verdict ? ` sel-${rev.verdict}` : ""); });
-  document.querySelectorAll(".star").forEach(s => s.classList.toggle("on", Number(s.dataset.star) <= (rev.rating || 0)));
+  document.querySelectorAll(".v-btn").forEach(btn => {
+    const isSel = btn.dataset.v === rev.verdict;
+    btn.className = "v-btn" + (isSel ? ` sel-${rev.verdict}` : "");
+    btn.setAttribute("aria-pressed", isSel ? "true" : "false");
+  });
+  document.querySelectorAll(".star").forEach(s => {
+    const n = Number(s.dataset.star);
+    const isOn = n <= (rev.rating || 0);
+    s.classList.toggle("on", isOn);
+    s.setAttribute("aria-pressed", n === (rev.rating || 0) ? "true" : "false");
+  });
   $("ratingText").textContent = rev.rating ? `${rev.rating} / 5` : "Unrated";
-  document.querySelectorAll("#issueChips .chip").forEach(c => c.classList.toggle("on-issue", (rev.issues || []).includes(c.dataset.issue)));
-  document.querySelectorAll("#tagChips .chip").forEach(c => c.classList.toggle("on-tag", (rev.tags || []).includes(c.dataset.tag)));
-  $("altSlot").value = rev.alt_slot || ""; $("notes").value = rev.notes || "";
-  $("saveStatus").textContent = rev.updated_at ? `Saved ${rev.updated_at.slice(11,19)} UTC` : "";
+  document.querySelectorAll("#issueChips .chip").forEach(c => {
+    const on = (rev.issues || []).includes(c.dataset.issue);
+    c.classList.toggle("on-issue", on);
+    c.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  document.querySelectorAll("#tagChips .chip").forEach(c => {
+    const on = (rev.tags || []).includes(c.dataset.tag);
+    c.classList.toggle("on-tag", on);
+    c.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  $("altSlot").value = rev.alt_slot || "";
+  $("notes").value = rev.notes || "";
+  if (ACTIVE_ID && PENDING_PAYLOADS.has(ACTIVE_ID)) {
+    setSaveStatus("Saving...", false);
+  } else {
+    setSaveStatus(rev.updated_at ? `Saved ${rev.updated_at.slice(11,19)} UTC` : "", false);
+  }
 }
 function setField(k, v, immediate = true) {
-  if (!ACTIVE_ID) return;
-  const rev = { ...getReview(ACTIVE_ID), [k]: v }; REVIEWS[ACTIVE_ID] = rev; syncJudgePanel(); renderQueue();
+  const clipId = ACTIVE_ID;
+  if (!clipId) return;
+  const rev = { ...getReview(clipId), [k]: v };
+  REVIEWS[clipId] = rev;
+  syncJudgePanel();
+  renderQueue();
   const b = $("clipBadge"); b.className = `badge b-${safeVerdictClass(rev.verdict)}`; b.textContent = String(rev.verdict ?? "UNJUDGED");
-  if (immediate) persistReview(ACTIVE_ID, rev);
-  else { clearTimeout(SAVE_TIMER); $("saveStatus").textContent = "Saving..."; SAVE_TIMER = setTimeout(() => persistReview(ACTIVE_ID, rev), 350); }
+  const prevTimer = PENDING_TIMERS.get(clipId);
+  if (prevTimer !== undefined) {
+    clearTimeout(prevTimer);
+    PENDING_TIMERS.delete(clipId);
+  }
+  if (immediate) {
+    PENDING_PAYLOADS.delete(clipId);
+    persistReview(clipId, rev);
+  } else {
+    PENDING_PAYLOADS.set(clipId, rev);
+    setSaveStatus("Saving...", false);
+    const tid = setTimeout(() => {
+      PENDING_TIMERS.delete(clipId);
+      const snap = PENDING_PAYLOADS.get(clipId);
+      PENDING_PAYLOADS.delete(clipId);
+      if (snap) persistReview(clipId, snap);
+    }, 350);
+    PENDING_TIMERS.set(clipId, tid);
+  }
 }
-function toggleList(k, item) { const rev = getReview(ACTIVE_ID); const arr = new Set(rev[k] || []); if (arr.has(item)) arr.delete(item); else arr.add(item); setField(k, [...arr]); }
-async function persistReview(id, rev) {
+function toggleList(k, item) {
+  const rev = getReview(ACTIVE_ID);
+  const arr = new Set(rev[k] || []);
+  if (arr.has(item)) arr.delete(item);
+  else arr.add(item);
+  setField(k, [...arr]);
+}
+async function persistReview(id, rev, opts = {}) {
+  const seq = (SAVE_SEQ.get(id) || 0) + 1;
+  SAVE_SEQ.set(id, seq);
   try {
-    const res = await fetch(`/api/review/${encodeURIComponent(id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rev) });
+    const fetchOpts = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(rev),
+    };
+    if (opts.keepalive) fetchOpts.keepalive = true;
+    const res = await fetch(`/api/review/${encodeURIComponent(id)}`, fetchOpts);
     const body = await res.json().catch(() => ({}));
+    if (SAVE_SEQ.get(id) !== seq) return;
     if (!res.ok) {
       const msg = body.error || `HTTP ${res.status}`;
-      if (id === ACTIVE_ID) $("saveStatus").textContent = `Save failed: ${msg}`;
+      if (id === ACTIVE_ID) setSaveStatus(`Save failed: ${msg}`, true);
       toast(`Save failed: ${msg}`);
       return;
     }
     REVIEWS[id] = body;
     if (id === ACTIVE_ID) {
       const ts = typeof body.updated_at === "string" && body.updated_at.length >= 19 ? body.updated_at.slice(11, 19) : "";
-      $("saveStatus").textContent = ts ? `Saved ${ts} UTC` : "Saved";
+      setSaveStatus(ts ? `Saved ${ts} UTC` : "Saved", false);
     }
   } catch (err) {
+    if (SAVE_SEQ.get(id) !== seq) return;
     const msg = (err && err.message) ? err.message : String(err);
-    if (id === ACTIVE_ID) $("saveStatus").textContent = `Save failed: ${msg}`;
+    if (id === ACTIVE_ID) setSaveStatus(`Save failed: ${msg}`, true);
     toast(`Save failed: ${msg}`);
   }
 }
-function stepClip(delta) { const list = filteredCatalog(); if (!list.length) return; const idx = list.findIndex(x => x.id === ACTIVE_ID); const next = list[(idx + delta + list.length) % list.length]; if (next) selectClip(next.id); }
-function nextUnjudged() { const idx = CATALOG.findIndex(x => x.id === ACTIVE_ID); for (let off = 1; off <= CATALOG.length; off++) { const it = CATALOG[(idx + off) % CATALOG.length]; if (getReview(it.id).verdict === "UNJUDGED") { selectClip(it.id); return; } } toast("All clips judged!"); }
+async function downloadExport(endpoint, filename) {
+  try {
+    const res = await fetch(endpoint);
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      toast(`Export failed: ${errBody.error || `HTTP ${res.status}`}`);
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    const msg = (err && err.message) ? err.message : String(err);
+    toast(`Export failed: ${msg}`);
+  }
+}
+function stepClip(delta) {
+  const list = filteredCatalog();
+  if (!list.length) return;
+  const idx = list.findIndex(x => x.id === ACTIVE_ID);
+  const next = list[(idx + delta + list.length) % list.length];
+  if (next) selectClip(next.id);
+}
+function nextUnjudged() {
+  const idx = CATALOG.findIndex(x => x.id === ACTIVE_ID);
+  for (let off = 1; off <= CATALOG.length; off++) {
+    const it = CATALOG[(idx + off) % CATALOG.length];
+    if (getReview(it.id).verdict === "UNJUDGED") { selectClip(it.id); return; }
+  }
+  toast("All clips judged!");
+}
+function togglePlay() {
+  if (vid.paused) vid.play().catch(() => {});
+  else vid.pause();
+}
+function stepFrame(dir) {
+  const step = getClipFrameStep();
+  vid.pause();
+  const dur = Number.isFinite(vid.duration) ? vid.duration : 5;
+  vid.currentTime = Math.max(0, Math.min(dur, vid.currentTime + dir * step));
+}
+
+vid.onloadeddata = () => setVideoError("");
+vid.onerror = () => {
+  const it = CATALOG.find(x => x.id === ACTIVE_ID);
+  const rel = it ? it.mp4_rel : "";
+  setVideoError(rel ? `Video unavailable or unsupported: ${rel}` : "Video unavailable or unsupported.");
+};
 document.querySelectorAll(".v-btn").forEach(b => b.onclick = () => setField("verdict", b.dataset.v));
-document.querySelectorAll("#statusPills button").forEach(b => { b.onclick = () => { STATUS_FILTER = b.dataset.st; document.querySelectorAll("#statusPills button").forEach(x => x.classList.toggle("active", x === b)); renderQueue(); }; });
-$("qSearch").oninput = renderQueue; $("fChar").onchange = renderQueue; $("fCat").onchange = renderQueue;
+document.querySelectorAll("#statusPills button").forEach(b => {
+  b.onclick = () => { applyStatusFilter(b.dataset.st); renderQueue(); };
+});
+$("qSearch").oninput = () => { saveViewState(); renderQueue(); };
+$("fChar").onchange = () => { saveViewState(); renderQueue(); };
+$("fCat").onchange = () => { saveViewState(); renderQueue(); };
 $("altSlot").oninput = (e) => setField("alt_slot", e.target.value, false);
 $("notes").oninput = (e) => setField("notes", e.target.value, false);
-$("btnPlay").onclick = () => vid.paused ? vid.play() : vid.pause();
-$("btnPrevF").onclick = () => { vid.pause(); vid.currentTime = Math.max(0, vid.currentTime - 1/30); };
-$("btnNextF").onclick = () => { vid.pause(); vid.currentTime = Math.min(vid.duration || 5, vid.currentTime + 1/30); };
-document.querySelectorAll(".spd").forEach(b => { b.onclick = () => { vid.playbackRate = Number(b.dataset.rate); document.querySelectorAll(".spd").forEach(x => x.classList.toggle("active", x === b)); }; });
+$("btnPlay").onclick = togglePlay;
+$("btnPrevF").onclick = () => stepFrame(-1);
+$("btnNextF").onclick = () => stepFrame(1);
+document.querySelectorAll(".spd").forEach(b => {
+  b.onclick = () => applyPlaybackRate(Number(b.dataset.rate));
+});
 vid.ontimeupdate = () => { $("timecode").textContent = `${vid.currentTime.toFixed(2)}s / ${(vid.duration || 0).toFixed(2)}s`; };
-$("btnPrev").onclick = () => stepClip(-1); $("btnNextUnjudged").onclick = nextUnjudged;
+$("btnPrev").onclick = () => stepClip(-1);
+$("btnNextUnjudged").onclick = nextUnjudged;
 $("btnCopyHandoff").onclick = async () => {
   try {
     const res = await fetch("/api/export.md");
@@ -947,18 +1299,26 @@ $("btnCopyHandoff").onclick = async () => {
     toast(`Copy failed: ${msg}`);
   }
 };
-$("btnExportJson").onclick = () => window.location.href = "/api/export.json";
-$("btnExportCsv").onclick = () => window.location.href = "/api/export.csv";
+$("btnExportJson").onclick = () => downloadExport("/api/export.json", "review_ledger.json");
+$("btnExportCsv").onclick = () => downloadExport("/api/export.csv", "review_ledger.csv");
+window.addEventListener("beforeunload", () => flushAllPendingSaves({ keepalive: true }));
+window.addEventListener("pagehide", () => flushAllPendingSaves({ keepalive: true }));
 document.addEventListener("keydown", (e) => {
-  const tag = (e.target.tagName || "").toLowerCase();
-  if (tag === "input" || tag === "textarea" || tag === "select") return;
-  if (e.code === "Space") { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
-  else if (e.key === ",") { vid.pause(); vid.currentTime = Math.max(0, vid.currentTime - 1/30); }
-  else if (e.key === ".") { vid.pause(); vid.currentTime = Math.min(vid.duration || 5, vid.currentTime + 1/30); }
-  else if (e.key === "1" || e.key.toLowerCase() === "p") setField("verdict", "PASS");
-  else if (e.key === "2" || e.key.toLowerCase() === "l") setField("verdict", "POLISH");
-  else if (e.key === "3" || e.key.toLowerCase() === "f") setField("verdict", "FAIL");
-  else if (e.key === "4" || e.key.toLowerCase() === "a") setField("verdict", "REASSIGN");
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const target = e.target;
+  const tag = (target && target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select" || (target && target.isContentEditable)) return;
+  if (e.code === "Space") {
+    if (tag === "button") return;
+    e.preventDefault();
+    togglePlay();
+  }
+  else if (e.key === ",") stepFrame(-1);
+  else if (e.key === ".") stepFrame(1);
+  else if (e.key === "1") setField("verdict", "PASS");
+  else if (e.key === "2") setField("verdict", "POLISH");
+  else if (e.key === "3") setField("verdict", "FAIL");
+  else if (e.key === "4") setField("verdict", "REASSIGN");
   else if (e.key === "[") stepClip(-1);
   else if (e.key === "]") stepClip(1);
   else if (e.key.toLowerCase() === "n") nextUnjudged();
@@ -1171,10 +1531,15 @@ def build_review_handler(
             parsed = urlparse(self.path)
             p = unquote(parsed.path)
             if p.startswith("/api/review/"):
-                # 1. DNS-rebinding guard: Host header must resolve to a loopback host.
+                # 1. DNS-rebinding guard: Host header must resolve to a loopback host (and matching port if specified).
                 host_hdr = self.headers.get("Host", "")
                 parsed_host = _parse_host_header(host_hdr)
-                if parsed_host is None or parsed_host[0] not in _LOOPBACK_HOSTS:
+                srv_port = getattr(self.server, "server_port", None)
+                if (
+                    parsed_host is None
+                    or parsed_host[0] not in _LOOPBACK_HOSTS
+                    or (parsed_host[1] is not None and srv_port is not None and parsed_host[1] != srv_port)
+                ):
                     self._send_json_error(
                         f"forbidden Host header: {host_hdr!r}", status=403
                     )
@@ -1187,10 +1552,16 @@ def build_review_handler(
                     return
                 origin_hdr = (self.headers.get("Origin") or "").strip()
                 if origin_hdr:
-                    o_parsed = urlparse(origin_hdr)
-                    o_host = (o_parsed.hostname or "").lower()
-                    o_port = o_parsed.port if o_parsed.port is not None else (80 if o_parsed.scheme == "http" else None)
-                    srv_port = getattr(self.server, "server_port", None)
+                    try:
+                        o_parsed = urlparse(origin_hdr)
+                        o_host = (o_parsed.hostname or "").lower()
+                        raw_o_port = o_parsed.port
+                    except ValueError:
+                        self._send_json_error(
+                            f"forbidden Origin header: {origin_hdr!r}", status=403
+                        )
+                        return
+                    o_port = raw_o_port if raw_o_port is not None else (80 if o_parsed.scheme == "http" else None)
                     if (
                         o_parsed.scheme != "http"
                         or o_host not in _LOOPBACK_HOSTS

@@ -51,14 +51,17 @@ class ClipIntersectionReport:
     worst_frame_tri_pairs: int
     worst_pair_label: str
     pair_breakdown: Mapping[str, Mapping[str, Any]]
-    floor_min_nonfoot_clearance_mm: float
+    floor_min_nonfoot_clearance_mm: float | None
     floor_worst_frame_60hz: int
     worst_frame_part_a_tris: tuple[int, ...]
     worst_frame_part_b_tris: tuple[int, ...]
 
     @property
     def has_clipping(self) -> bool:
-        return self.worst_frame_tri_pairs > 0 or self.floor_min_nonfoot_clearance_mm < -8.0
+        return self.worst_frame_tri_pairs > 0 or (
+            self.floor_min_nonfoot_clearance_mm is not None
+            and self.floor_min_nonfoot_clearance_mm < -8.0
+        )
 
 
 def _side_token(toks: list[str]) -> str | None:
@@ -84,7 +87,11 @@ def classify_joint_to_part(joint_name: str) -> str:
     if nm.startswith("coat_"):
         return "coat_skirt"
     if "pauldron" in nm:
-        return "pauldron_l" if side == "l" else "pauldron_r"
+        if side == "l":
+            return "pauldron_l"
+        if side == "r":
+            return "pauldron_r"
+        return "torso_head"
 
     # Serpent (spine_0 .. spine_31 without limbs): group into 8 sequential 4-joint sections
     if nm.startswith("spine_"):
@@ -102,13 +109,25 @@ def classify_joint_to_part(joint_name: str) -> str:
 
     # Quadruped limbs
     if nm.startswith(("fore_leg_", "fore_paw_", "front_leg_")):
-        return "fore_l" if side == "l" else "fore_r"
+        if side == "l":
+            return "fore_l"
+        if side == "r":
+            return "fore_r"
+        return "torso_head"
     if nm.startswith(("hind_leg_", "hind_paw_", "hind_foot_", "rear_leg_")):
-        return "hind_l" if side == "l" else "hind_r"
+        if side == "l":
+            return "hind_l"
+        if side == "r":
+            return "hind_r"
+        return "torso_head"
 
     # Wings & tails (winged biped / quadruped)
     if nm.startswith("wing_"):
-        return "wing_l" if side == "l" else "wing_r"
+        if side == "l":
+            return "wing_l"
+        if side == "r":
+            return "wing_r"
+        return "torso_head"
     if nm.startswith("tail"):
         return "tail"
 
@@ -800,7 +819,7 @@ def scan_clip_intersections(
     worst_tris_b: tuple[int, ...] = ()
 
     pair_stats: dict[str, dict[str, Any]] = {}
-    floor_min_clr_mm = 9999.0
+    floor_min_clr_mm: float | None = None
     floor_worst_f = 0
 
     for f in frames_to_scan:
@@ -819,7 +838,7 @@ def scan_clip_intersections(
             # Estimate local ground level at frame f from minimum overall foot/body vertex y if hovering/stairs?
             # Studio ground plane is always y = y_floor (0.0 m)!
             clr_mm = (float(np.min(P_f[nonfoot_v_ids, 1])) - y_floor) * 1000.0
-            if clr_mm < floor_min_clr_mm:
+            if floor_min_clr_mm is None or clr_mm < floor_min_clr_mm:
                 floor_min_clr_mm = clr_mm
                 floor_worst_f = f
 
@@ -945,7 +964,9 @@ def scan_clip_intersections(
         worst_frame_tri_pairs=worst_f_count,
         worst_pair_label=worst_pair_lbl,
         pair_breakdown=pair_stats,
-        floor_min_nonfoot_clearance_mm=round(floor_min_clr_mm, 2),
+        floor_min_nonfoot_clearance_mm=(
+            round(floor_min_clr_mm, 2) if floor_min_clr_mm is not None else None
+        ),
         floor_worst_frame_60hz=floor_worst_f,
         worst_frame_part_a_tris=worst_tris_a,
         worst_frame_part_b_tris=worst_tris_b,

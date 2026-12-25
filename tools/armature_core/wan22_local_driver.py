@@ -22,6 +22,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -718,6 +719,34 @@ def free_comfy_memory(
         sleep_fn(float(settle_s))
 
 
+def _summarize_comfy_status_error(status: Any) -> str:
+    """Extract a concise node/exception summary from ComfyUI ``status['messages']``."""
+    if not isinstance(status, dict):
+        return ""
+    messages = status.get("messages")
+    if not isinstance(messages, list):
+        return ""
+    parts: list[str] = []
+    for entry in messages:
+        if isinstance(entry, (list, tuple)) and len(entry) >= 2:
+            ev_type, detail = entry[0], entry[1]
+            if isinstance(detail, dict):
+                node_type = detail.get("node_type") or detail.get("node_id")
+                exc_msg = detail.get("exception_message") or detail.get("message")
+                exc_type = detail.get("exception_type")
+                if exc_msg or exc_type or node_type:
+                    head = f"{node_type}: " if node_type else ""
+                    body = f"{exc_type}: {exc_msg}" if (exc_type and exc_msg) else str(exc_msg or exc_type or ev_type)
+                    parts.append(f"{head}{body}".strip())
+                    continue
+            if str(ev_type) == "execution_error":
+                parts.append(str(detail).strip())
+        elif isinstance(entry, str) and entry.strip():
+            parts.append(entry.strip())
+    summary = "; ".join(p for p in parts if p)
+    return summary[:400] if len(summary) > 400 else summary
+
+
 def wait_for_comfy(
     comfy_url: str = DEFAULT_COMFY_URL,
     *,
@@ -725,14 +754,18 @@ def wait_for_comfy(
     poll_s: float = 2.0,
     http_fn: HttpJsonFn | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
+    progress_fn: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Poll ``GET /system_stats`` until ComfyUI answers or raise ``Wan22DriverError``."""
     fn = http_fn or (lambda m, p, pay, t: http_json(comfy_url, m, p, pay, t))
+    attempts = max(1, int(max_attempts))
     last_err = ""
-    for _ in range(max(1, int(max_attempts))):
+    for attempt in range(1, attempts + 1):
         try:
             st = fn("GET", "/system_stats", None, 3.0)
             if isinstance(st, dict):
+                if progress_fn is not None:
+                    progress_fn(f"ComfyUI ready at {comfy_url} (attempt {attempt}/{attempts})")
                 return st
         except (
             Wan22DriverError,
@@ -743,6 +776,10 @@ def wait_for_comfy(
             json.JSONDecodeError,
         ) as exc:
             last_err = str(exc)
+            if progress_fn is not None:
+                progress_fn(
+                    f"waiting for ComfyUI at {comfy_url} (attempt {attempt}/{attempts}): {last_err}"
+                )
         if poll_s > 0.0:
             sleep_fn(float(poll_s))
     raise Wan22DriverError(
@@ -753,7 +790,7 @@ def wait_for_comfy(
             "andon": "Wan22DriverError",
             "clause": "wan22_comfy_error",
             "comfy_url": comfy_url,
-            "attempts": int(max_attempts),
+            "attempts": attempts,
             "last_error": last_err,
         },
     )
@@ -766,8 +803,10 @@ def run_prompt(
     comfy_url: str = DEFAULT_COMFY_URL,
     poll_s: float = 1.5,
     max_wait_s: float = 1800.0,
+    max_poll_retries: int = 3,
     http_fn: HttpJsonFn | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
+    progress_fn: Callable[[str], None] | None = None,
 ) -> tuple[dict[str, Any], float]:
     """Submit a ComfyUI API graph and poll ``/history/<prompt_id>`` until completion."""
     fn = http_fn or (lambda m, p, pay, t: http_json(comfy_url, m, p, pay, t))
@@ -785,16 +824,57 @@ def run_prompt(
                 "response": resp,
             },
         )
+    if progress_fn is not None:
+        progress_fn(f"{label}: queued prompt_id={pid}")
+    retry_limit = max(0, int(max_poll_retries))
+    consecutive_poll_errors = 0
     while True:
         if poll_s > 0.0:
             sleep_fn(float(poll_s))
-        hist = fn("GET", f"/history/{pid}", None, 30.0)
+        poll_err_msg: str | None = None
+        poll_err_detail: str | None = None
+        try:
+            hist = fn("GET", f"/history/{pid}", None, 30.0)
+            consecutive_poll_errors = 0
+        except (
+            Wan22DriverError,
+            urllib_error.URLError,
+            TimeoutError,
+            OSError,
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+        ) as exc:
+            consecutive_poll_errors += 1
+            elapsed = time.monotonic() - t0
+            if consecutive_poll_errors <= retry_limit:
+                if progress_fn is not None:
+                    progress_fn(
+                        f"{label}: transient poll error ({consecutive_poll_errors}/{retry_limit}) "
+                        f"for prompt_id={pid} ({elapsed:.1f}s): {exc}"
+                    )
+                if poll_s > 0.0:
+                    sleep_fn(float(poll_s) * consecutive_poll_errors)
+                hist = None
+            else:
+                poll_err_detail = str(exc)
+                poll_err_msg = (
+                    f"failed polling ComfyUI /history/{pid} ({label}) after "
+                    f"{retry_limit} retries (prompt may still be queued/running on {comfy_url}): "
+                    f"{poll_err_detail}"
+                )
+                hist = None
         if isinstance(hist, dict) and pid in hist:
             entry = hist[pid]
             status = entry.get("status", {})
             if status.get("status_str") == "error":
+                detail = _summarize_comfy_status_error(status)
+                err_text = (
+                    f"ComfyUI execution failed for {label} (prompt_id={pid}): {detail}"
+                    if detail
+                    else f"ComfyUI execution failed for {label} (prompt_id={pid})"
+                )
                 raise Wan22DriverError(
-                    f"ComfyUI execution failed for {label}",
+                    err_text,
                     {
                         "gate": None,
                         "andon": "Wan22DriverError",
@@ -804,20 +884,31 @@ def run_prompt(
                         "status": status,
                     },
                 )
-            return entry.get("outputs", {}), time.monotonic() - t0
+            elapsed = time.monotonic() - t0
+            if progress_fn is not None:
+                progress_fn(f"{label}: completed prompt_id={pid} in {elapsed:.1f}s")
+            return entry.get("outputs", {}), elapsed
         elapsed = time.monotonic() - t0
-        if float(max_wait_s) > 0.0 and elapsed >= float(max_wait_s):
-            raise Wan22DriverError(
-                f"timed out after {elapsed:.1f}s waiting for ComfyUI prompt {pid} ({label})",
-                {
-                    "gate": None,
-                    "andon": "Wan22DriverError",
-                    "clause": "wan22_comfy_error",
-                    "label": label,
-                    "prompt_id": pid,
-                    "max_wait_s": float(max_wait_s),
-                },
+        if poll_err_msg is None and progress_fn is not None and hist is not None:
+            progress_fn(f"{label}: polling prompt_id={pid} ({elapsed:.1f}s)")
+        if poll_err_msg is not None or (float(max_wait_s) > 0.0 and elapsed >= float(max_wait_s)):
+            msg = (
+                poll_err_msg
+                if poll_err_msg is not None
+                else f"timed out after {elapsed:.1f}s waiting for ComfyUI prompt {pid} ({label})"
             )
+            ev: dict[str, Any] = {
+                "gate": None,
+                "andon": "Wan22DriverError",
+                "clause": "wan22_comfy_error",
+                "label": label,
+                "prompt_id": pid,
+                "max_wait_s": float(max_wait_s),
+            }
+            if poll_err_detail is not None:
+                ev["last_error"] = poll_err_detail
+                ev["poll_retries"] = retry_limit
+            raise Wan22DriverError(msg, ev)
 
 
 def extract_outputs(outputs: dict[str, Any], key: str, comfy_output_dir: Path) -> list[Path]:
@@ -885,7 +976,7 @@ def extract_outputs(outputs: dict[str, Any], key: str, comfy_output_dir: Path) -
                     },
                 )
             cand = (root / sub / fn if sub else root / fn).resolve()
-            if root != cand and root not in cand.parents:
+            if root not in cand.parents:
                 raise Wan22DriverError(
                     f"ComfyUI output path escapes output directory: {sub!r}/{fn!r}",
                     {
@@ -919,6 +1010,7 @@ def run_split_t2v(
     models: Wan22ModelSpec = DEFAULT_MODELS,
     http_fn: HttpJsonFn | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
+    progress_fn: Callable[[str], None] | None = None,
     poll_s: float = 1.5,
     settle_s: float = 2.5,
 ) -> tuple[list[Path], float]:
@@ -947,6 +1039,7 @@ def run_split_t2v(
         poll_s=poll_s,
         http_fn=http_fn,
         sleep_fn=sleep_fn,
+        progress_fn=progress_fn,
     )
     lat_files = extract_outputs(out_h, "latents", comfy_out)
     if not lat_files:
@@ -985,6 +1078,7 @@ def run_split_t2v(
             poll_s=poll_s,
             http_fn=http_fn,
             sleep_fn=sleep_fn,
+            progress_fn=progress_fn,
         )
         frames = extract_outputs(out_l, "images", comfy_out)
     except BaseException:
@@ -1020,6 +1114,7 @@ def run_split_i2v(
     models: Wan22ModelSpec = DEFAULT_MODELS,
     http_fn: HttpJsonFn | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
+    progress_fn: Callable[[str], None] | None = None,
     poll_s: float = 1.5,
     settle_s: float = 2.5,
 ) -> tuple[list[Path], float]:
@@ -1049,6 +1144,7 @@ def run_split_i2v(
         poll_s=poll_s,
         http_fn=http_fn,
         sleep_fn=sleep_fn,
+        progress_fn=progress_fn,
     )
     lat_files = extract_outputs(out_h, "latents", comfy_out)
     if not lat_files:
@@ -1091,6 +1187,7 @@ def run_split_i2v(
             poll_s=poll_s,
             http_fn=http_fn,
             sleep_fn=sleep_fn,
+            progress_fn=progress_fn,
         )
         frames = extract_outputs(out_l, "images", comfy_out)
     except BaseException:
@@ -1137,71 +1234,70 @@ def encode_frames_to_mp4(
             },
         )
     out_path = Path(out_mp4)
-    tmp_dir = out_path.parent / f"_tmp_enc_{out_path.stem}"
-    shutil.rmtree(tmp_dir, ignore_errors=True)
-    tmp_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        for i, fp in enumerate(frames):
-            shutil.copy2(fp, tmp_dir / f"f_{i:04d}.png")
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(
-            [
-                ffmpeg,
-                "-y",
-                "-framerate",
-                str(int(src_fps)),
-                "-i",
-                str(tmp_dir / "f_%04d.png"),
-                "-c:v",
-                "libx264",
-                "-pix_fmt",
-                "yuv420p",
-                "-crf",
-                "16",
-                "-preset",
-                "medium",
-                "-movflags",
-                "+faststart",
-                str(out_path),
-            ],
-            check=True,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            timeout=180,
-        )
-    except subprocess.CalledProcessError as exc:
-        stderr_raw = exc.stderr or b""
-        stderr_text = (
-            stderr_raw.decode("utf-8", errors="replace")
-            if isinstance(stderr_raw, bytes)
-            else str(stderr_raw)
-        )
-        tail = "\n".join(stderr_text.strip().splitlines()[-8:])
-        raise Wan22DriverError(
-            f"ffmpeg exited with code {exc.returncode} while encoding {out_path}: {tail}",
-            {
-                "gate": None,
-                "andon": "Wan22DriverError",
-                "clause": "wan22_ffmpeg_failed",
-                "out_mp4": str(out_path),
-                "returncode": int(exc.returncode),
-                "stderr_tail": tail,
-            },
-        ) from None
-    except (subprocess.TimeoutExpired, OSError) as exc:
-        raise Wan22DriverError(
-            f"ffmpeg failed while encoding {out_path}: {exc}",
-            {
-                "gate": None,
-                "andon": "Wan22DriverError",
-                "clause": "wan22_ffmpeg_failed",
-                "out_mp4": str(out_path),
-                "error": str(exc),
-            },
-        ) from None
-    finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        prefix=f"_tmp_enc_{out_path.stem}_", dir=out_path.parent
+    ) as tmp_str:
+        tmp_dir = Path(tmp_str)
+        try:
+            for i, fp in enumerate(frames):
+                shutil.copy2(fp, tmp_dir / f"f_{i:04d}.png")
+            subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-framerate",
+                    str(int(src_fps)),
+                    "-i",
+                    str(tmp_dir / "f_%04d.png"),
+                    "-c:v",
+                    "libx264",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-crf",
+                    "16",
+                    "-preset",
+                    "medium",
+                    "-movflags",
+                    "+faststart",
+                    str(out_path),
+                ],
+                check=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                timeout=180,
+            )
+        except subprocess.CalledProcessError as exc:
+            stderr_raw = exc.stderr or b""
+            stderr_text = (
+                stderr_raw.decode("utf-8", errors="replace")
+                if isinstance(stderr_raw, bytes)
+                else str(stderr_raw)
+            )
+            tail = "\n".join(stderr_text.strip().splitlines()[-8:])
+            raise Wan22DriverError(
+                f"ffmpeg exited with code {exc.returncode} while encoding {out_path}: {tail}",
+                {
+                    "gate": None,
+                    "andon": "Wan22DriverError",
+                    "clause": "wan22_ffmpeg_failed",
+                    "out_mp4": str(out_path),
+                    "returncode": int(exc.returncode),
+                    "stderr_tail": tail,
+                },
+            ) from None
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            raise Wan22DriverError(
+                f"ffmpeg failed while encoding {out_path}: {exc}",
+                {
+                    "gate": None,
+                    "andon": "Wan22DriverError",
+                    "clause": "wan22_ffmpeg_failed",
+                    "out_mp4": str(out_path),
+                    "error": str(exc),
+                },
+            ) from None
     return out_path
 
 
@@ -1227,6 +1323,7 @@ def run_wan22_generation(
     encode_fn: Callable[[list[Path], Path, int], Path] | None = None,
     http_fn: HttpJsonFn | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
+    progress_fn: Callable[[str], None] | None = None,
     poll_s: float = 1.5,
     settle_s: float = 2.5,
 ) -> dict[str, Any]:
@@ -1257,7 +1354,14 @@ def run_wan22_generation(
     out_mp4 = Path(output_mp4)
     comfy_in = Path(comfy_root) / "input"
     comfy_in.mkdir(parents=True, exist_ok=True)
-    wait_for_comfy(comfy_url, max_attempts=3, poll_s=min(poll_s, 0.5), http_fn=http_fn, sleep_fn=sleep_fn)
+    wait_for_comfy(
+        comfy_url,
+        max_attempts=3,
+        poll_s=min(poll_s, 0.5),
+        http_fn=http_fn,
+        sleep_fn=sleep_fn,
+        progress_fn=progress_fn,
+    )
 
     run_tag = f"wan22_{out_mp4.stem}_{int(time.time())}"
     all_frames: list[Path] = []
@@ -1283,6 +1387,7 @@ def run_wan22_generation(
             models=models,
             http_fn=http_fn,
             sleep_fn=sleep_fn,
+            progress_fn=progress_fn,
             poll_s=poll_s,
             settle_s=settle_s,
         )

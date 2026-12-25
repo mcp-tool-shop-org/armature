@@ -131,6 +131,10 @@ function hasLauncherJsonFlag(args) {
   return argvBeforeDoubleDash(args).includes("--launcher-json");
 }
 
+function hasNodeSelftestFlag(args) {
+  return argvBeforeDoubleDash(args).includes("--node-selftest");
+}
+
 function hasHelpFlag(args) {
   const pre = argvBeforeDoubleDash(args);
   return pre.includes("--help") || pre.includes("-h");
@@ -621,7 +625,7 @@ function printLauncherHelp(opts = {}) {
   ).join("");
   const subcommandNote = opts.subcommand
     ? `\n  Note: \`armature ${opts.subcommand} --help\` needs the Python toolkit installed\n` +
-      `  (\`pip install ${PYPI}\`) to display subcommand-specific flags.\n`
+      `  (\`python -m pip install ${PYPI}\`) to display subcommand-specific flags.\n`
     : "";
   process.stdout.write(
     `armature — Node launcher for the ${PYPI} Python toolkit.\n\n` +
@@ -633,7 +637,7 @@ function printLauncherHelp(opts = {}) {
       `  Commands (forwarded to ${PYPI} once installed):\n` +
       cmdRows +
       `\n` +
-      `  Install the toolkit:   pip install ${PYPI}\n` +
+      `  Install the toolkit:   python -m pip install ${PYPI}\n` +
       `  Pin an interpreter:\n` +
       `    POSIX (sh/zsh):      export ARMATURE_PYTHON=.venv/bin/python\n` +
       `    PowerShell:          $env:ARMATURE_PYTHON = '.venv\\Scripts\\python.exe'\n` +
@@ -682,7 +686,7 @@ const argv = process.argv.slice(2);
 
 // A self-test that does not need Python present: it proves this file parses, resolves its
 // candidate list and reports honestly. `npm test` runs it in CI where Python may be absent.
-if (argv[0] === "--node-selftest") {
+if (hasNodeSelftestFlag(argv)) {
   const list = candidates();
   if (!Array.isArray(list) || list.length === 0) {
     process.stderr.write("selftest: no interpreter candidates\n");
