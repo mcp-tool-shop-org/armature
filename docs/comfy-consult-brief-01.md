@@ -1,5 +1,6 @@
 # Comfy consult brief #1 — armature E02 (control-sequence → video)
 
+> [!NOTE]
 > **Historical snapshot notice (added 2026-12-25):** This is the sealed 2026-08-10 E02
 > consult brief, preserved unchanged below as a point-in-time record. Several present-tense
 > statements below are superseded (for example, current tool inventory and skeleton/pose

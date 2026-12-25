@@ -5,6 +5,7 @@ D onward are **provisional by construction** — each is shaped by what the phas
 measures. A provisional phase may be re-cut; it may not be *skipped* silently, and a phase
 that gets re-cut records why in this file.
 
+> [!NOTE]
 > **Historical snapshot notice (updated 2026-12-25):** The founding phase narrative below records
 > the initial day-zero plan. For current repository status (experiment arcs E01–E14, 80 top-level
 > `tools/*.py` instruments, 59 `tools/armature_core/*.py` modules, and releases through `v0.10.0`

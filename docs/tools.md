@@ -1,6 +1,9 @@
 # The instruments — every `tools/*.py`, by how it runs
 
-Generated 2026-12-25 from each module's own first docstring line (80 tools: 59 CPython-importable — 58 plain-CPython plus `stage_render.py`, whose render pass runs inside Blender — and 21 top-level `bpy` Blender-side). A tool that imports `bpy` at module top level runs only inside Blender, headless: `blender -b -P tools/<name>.py -- <args>`; `python tools/<name>.py` on one of those fails with `ModuleNotFoundError: No module named 'bpy'`. Every other tool runs on the repo venv: `python tools/<name>.py --help`. Regenerate this page from the docstrings rather than editing a row by hand — a row that drifts from its module is worse than no row.
+Generated 2026-12-25 from each module's own first docstring line (80 tools total). Regenerate this page from the docstrings rather than editing a row by hand — a row that drifts from its module is worse than no row.
+
+- **CPython instruments (59):** 58 plain-CPython plus `stage_render.py` (whose render pass runs inside Blender); run via `python tools/<name>.py --help` on the repo venv.
+- **Blender-side instruments (21):** top-level `bpy` imports; run headless via `blender -b -P tools/<name>.py -- <args>` (running with plain `python` fails with `ModuleNotFoundError: No module named 'bpy'`).
 
 Every tool under `tools/` answers `--help` / `-h` (exiting 0 with usage text), and every CPython instrument routes refusals and crashes through `armature_core.parts.run_tool_main`.
 
@@ -213,8 +216,15 @@ Six runtime environment variables are read directly as user configuration. (`ARM
 
 All 20 gate families exported by `armature_core.errors` emit a `<TOOL>_HALT` JSON line with `gate` and `evidence.clause` on exit code `2`. Map any gate id to its carrying module(s) in `cli.SURFACE` before inspecting the check command below:
 
-```text
+Example halt line (`stderr` / `stdout` JSON payload on exit code `2`):
+
+```json
 ENCODE_CONTROL_HALT {"tool": "encode_control", "outcome": "HALTED — a gate fired", "gate": "G5", "evidence": {"clause": "depth_polarity_mismatch"}, "error": "GateG5Error", "message": "..."}
+```
+
+Map the reported gate id to its carrying module:
+
+```sh
 armature gates --gate=ROUTE
 ```
 

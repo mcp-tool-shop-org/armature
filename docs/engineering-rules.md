@@ -2,6 +2,13 @@
 
 The engineering rules enforced across `tools/`, `tests/`, and `specs/`. Each rule carries a stable anchor, a concise statement of the invariant, and the gate, function, or test that checks it.
 
+## Quick index
+
+- [Scope and Posture](#scope-and-posture) · [Licence Gate](#licence-gate) · [Served Templates Are References](#served-templates-and-gate-route) · [A Licence Row Is Not a Wiring Claim](#licence-row-not-wiring-claim) · [Per-Route Disclosure](#per-route-disclosure)
+- [Credit Ceilings and Registered Seeds](#credit-ceilings-and-seeds) · [Gates Raise Inside the Irreversible Step](#gates-raise-inside-the-step) · [Diagnostics Report; Visual Judgement Rules](#diagnostics-versus-gates) · [Tests Pose the Falsification Question](#fixture-falsification-question) · [Named Compensators](#named-compensators)
+- [Pixel Comparison for Renders](#pixel-comparison-not-file-hash) · [Reproducible Generation Records](#reproducible-generation-records) · [No Global Constant for a Local Feature](#no-global-constant-for-local-feature) · [Grade an Arm Only on What It Can Move](#grade-arm-on-what-it-moves) · [No Placeholders Shaped Like Evidence](#no-placeholder-evidence)
+- [Authored RGBA Alpha Law](#alpha-law) · [Generator-Legal Frames and Dimensions](#generator-legal-frames) · [Neutral Public Prose](#neutral-public-prose) · [Platform and Runtime Environment](#platform-and-runtime-environment) · [Observability, Offline Verification, and Migrations](#observability-offline-and-migrations)
+
 ---
 
 <a id="scope-and-posture"></a>
@@ -144,6 +151,10 @@ Where enforced: `verify.ps1:1`, `tools/fetch_run.py:558-564` (path-confinement c
 
 - Observability and halt inspection: Never discard stderr/stdout or collapse a non-zero exit code when wrapping an instrument. Inspect the emitted `<TOOL>_HALT` JSON payload (`gate`, `evidence.clause`, and `evidence`) and map the gate id to its carrying module with `armature gates --gate=<ID>` (see [docs/tools.md](tools.md)).
 - Offline-safe preflight verification: `armature check`, `armature spec check`, and `armature verify` (along with `armature gates`, `armature weights list`, `armature routes rulings`, and payload builders run with `--dry-run`) execute offline on CPU with zero network egress and zero spent credits.
-- Versioned codec and schema migrations: Any change to binary `.pmbank` framing (`PMBK` `v0x0086` in `tools/armature_core/so3_flow_and_inertializer.py`, `PMBA8V1\x00` `1,052 B` in `tools/armature_core/arachnid_mocap.py`, and `QUADB01\x00` / `SERPB01\x00` / `WINGB01\x00` in `tools/armature_core/multimorph_mocap.py`), `shotspec` (`SPEC_VERSION = 1` in `tools/armature_core/shotspec.py`), or `docs/index/conventions.json` (`record-index-conventions/1`) requires an explicit version or magic bump, byte-length and CRC32 validation before decoding, and explicit refusal of unrecognized versions — never silent field reinterpretation.
+- Versioned codec and schema migrations: Any change to a versioned binary codec or schema below requires an explicit version or magic bump, byte-length and CRC32 validation before decoding, and explicit refusal of unrecognized versions — never silent field reinterpretation.
+  - Humanoid `.pmbank`: `PMBK` `v0x0086` (`tools/armature_core/so3_flow_and_inertializer.py`).
+  - Arachnid `.pmbank`: `PMBA8V1\x00` `1,052 B` (`tools/armature_core/arachnid_mocap.py`).
+  - Multimorph `.pmbank`: `QUADB01\x00` / `SERPB01\x00` / `WINGB01\x00` (`tools/armature_core/multimorph_mocap.py`).
+  - Shot specs & docs index: `shotspec` (`SPEC_VERSION = 1` in `tools/armature_core/shotspec.py`) and `docs/index/conventions.json` (`record-index-conventions/1`).
 
 Where enforced: `tools/armature_core/cli.py`, `tools/armature_core/so3_flow_and_inertializer.py`, `tools/armature_core/arachnid_mocap.py`, `tools/armature_core/multimorph_mocap.py`, `tools/armature_core/shotspec.py`, `docs/index/conventions.json`, and [docs/tools.md](tools.md).
