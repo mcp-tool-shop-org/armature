@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
-
-from conftest import REPO, TOOLS, load_ok_payload
 from armature_core import cli
 from armature_core import wan22_local_driver as W22
+from conftest import REPO, TOOLS, load_ok_payload
 
 
 def test_frame_spec_validation_enforces_16px_and_4n_plus_1_bounds() -> None:
@@ -24,13 +23,13 @@ def test_frame_spec_validation_enforces_16px_and_4n_plus_1_bounds() -> None:
 
     # Invalid frame count 80 (not 4n+1), width not div by 16, height <= 0, bad split_step
     for kwargs in (
-        dict(width=832, height=480, length=80),
-        dict(width=832, height=480, length=4),
-        dict(width=830, height=480, length=81),
-        dict(width=832, height=0, length=81),
-        dict(width=832, height=480, length=81, steps=4, split_step=4),
-        dict(width=832, height=480, length=81, steps=1, split_step=0),
-        dict(width=True, height=480, length=81),
+        {"width": 832, "height": 480, "length": 80},
+        {"width": 832, "height": 480, "length": 4},
+        {"width": 830, "height": 480, "length": 81},
+        {"width": 832, "height": 0, "length": 81},
+        {"width": 832, "height": 480, "length": 81, "steps": 4, "split_step": 4},
+        {"width": 832, "height": 480, "length": 81, "steps": 1, "split_step": 0},
+        {"width": True, "height": 480, "length": 81},
     ):
         with pytest.raises(W22.Wan22DriverError) as exc:
             W22.validate_wan22_frame_spec(**kwargs)
@@ -285,6 +284,9 @@ def test_cli_wan22_emit_graph_subcommand(tmp_path: Path, capsys) -> None:
     out_bad = capsys.readouterr().out
     assert rc_bad == 2
     assert "WAN22_HALT " in out_bad
+    halt_bad = json.loads(out_bad.split("WAN22_HALT ", 1)[1])
+    assert halt_bad["evidence"]["clause"] == "wan22_invalid_frame_spec", halt_bad
+    assert "4n+1" in halt_bad["message"], halt_bad
 
     # Real subprocess check
     proc = subprocess.run(
@@ -294,6 +296,7 @@ def test_cli_wan22_emit_graph_subcommand(tmp_path: Path, capsys) -> None:
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
     assert proc.returncode == 0, proc.stderr
     assert load_ok_payload(proc.stdout, "WAN22_OK")["expected_frames"] == 81

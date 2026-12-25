@@ -281,7 +281,7 @@ def fuzz_glb_clip_scanner(raw: bytes, tmpdir: str) -> None:
         g = ctx.get("gltf")
         if g is not None and getattr(g, "animations", None):
             glb_clip_scanner.scan_clip_intersections(ctx, 0, frame_stride=1)
-    except (glb_clip_scanner.GlbClipScannerError, ArmatureError):
+    except glb_clip_scanner.GlbClipScannerError:
         pass
 
 

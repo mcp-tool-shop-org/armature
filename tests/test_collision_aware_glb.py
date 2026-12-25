@@ -22,12 +22,19 @@ WARDEN_GLB_ENV = "ARMATURE_WARDEN_GLB"
 _WARDEN_ENV_VAL = os.environ.get(WARDEN_GLB_ENV, "").strip()
 WARDEN_GLB: Path | None = Path(_WARDEN_ENV_VAL) if _WARDEN_ENV_VAL else None
 
-_SKIP_NO_WARDEN = pytest.mark.skipif(
-    WARDEN_GLB is None or not WARDEN_GLB.is_file(),
-    reason=(
+_SKIP_WARDEN_REASON = (
+    f"{WARDEN_GLB_ENV}={_WARDEN_ENV_VAL!r} does not exist or is not a file; "
+    f"fix or unset {WARDEN_GLB_ENV}"
+    if _WARDEN_ENV_VAL
+    else (
         "Optional hero GLB fixture not provided; set ARMATURE_WARDEN_GLB to a local hero GLB "
         "path to run the optional real-asset stress extra"
-    ),
+    )
+)
+
+_SKIP_NO_WARDEN = pytest.mark.skipif(
+    WARDEN_GLB is None or not WARDEN_GLB.is_file(),
+    reason=_SKIP_WARDEN_REASON,
 )
 
 
@@ -562,8 +569,8 @@ def test_synthetic_self_collision_ik_twist_dp_outer_shell_bracer_wrist_and_round
         if fnm == "hand_l" or fnm.startswith("finger_l_"):
             G_pen[:, ni[fnm], :3, 3] += shift_in[None, :]
     clr_pen = SCI.evaluate_outer_shell_mesh_clearance(G_pen, meta, outer_cache, frame_step=1)
-    assert clr_pen["min_clr_l_mm"] < -10.0
-    assert int(clr_pen["pen_cnt_l_per_frame"][0]) > 0
+    assert clr_pen["min_clr_l_mm"] < -10.0, clr_pen
+    assert int(clr_pen["pen_cnt_l_per_frame"][0]) > 0, clr_pen
 
     # 4. Whole-clip Viterbi DP swivel velocity bound
     F_dp = 12
@@ -580,7 +587,7 @@ def test_synthetic_self_collision_ik_twist_dp_outer_shell_bracer_wrist_and_round
         wb, ni, arm_bind, "r", R_cl_seq, p_sh_seq, p_wr_seq, R_hd_seq, p_ch_seq, R_ch_seq, p_hint_seq,
         max_step_deg_per_frame=1.0,
     )
-    assert dp_res["max_swivel_vel_deg_per_frame"] <= 1.001
+    assert dp_res["max_swivel_vel_deg_per_frame"] <= 1.001, dp_res
 
     # 5. HEMA wrist cone decomposition + relaxed standing hand + clavicle follow
     anat = SCI.build_anatomical_wrist_bases_v11(wb, ni, cal)
@@ -590,12 +597,12 @@ def test_synthetic_self_collision_ik_twist_dp_outer_shell_bracer_wrist_and_round
         R_hd0 = wb[ni[f"hand_{side}"]][:3, :3]
         Q_flex = B @ MGR._axis_angle_mat3((1.0, 0.0, 0.0), math.radians(18.0)) @ B.T
         wc = SCI.decompose_anatomical_wrist_cone_v11(R_fa0, R_hd0 @ Q_flex, anat[side])
-        assert math.isclose(wc["theta_flex_deg"], 18.0, abs_tol=0.2)
-        assert wc["eta_w"] < 1.0
+        assert math.isclose(wc["theta_flex_deg"], 18.0, abs_tol=0.2), f"{side}: {wc}"
+        assert wc["eta_w"] < 1.0, f"{side}: {wc}"
 
         R_stand = SCI.compute_relaxed_standing_hand_v11(side, wb[ni["chest"]][:3, :3], wb, ni, cal, pronation_rear_deg=18.0)
         n_palm_w = (R_stand @ R_hd0.T) @ (R_hd0 @ np.asarray(cal["n_palm_local"][side], dtype=np.float64))
-        assert float(np.dot(n_palm_w, np.array([-sgn, 0.0, 0.0]))) > 0.90
+        assert float(np.dot(n_palm_w, np.array([-sgn, 0.0, 0.0]))) > 0.90, f"{side}: {n_palm_w}"
 
     # 6. Build a valid 6-frame arm-swing clip -> bake GLB -> positive pass + negative refusals!
     F = 6
@@ -778,7 +785,7 @@ def test_warden_v10_parallel_twist_dp_swivel_outer_shell_ckdtree_and_coat_yield(
         wb, ni, arm_bind, "r", R_cl_seq, p_sh_seq, p_wr_seq, R_hd_seq, p_ch_seq, R_ch_seq, p_hint_seq,
         max_step_deg_per_frame=1.0,
     )
-    assert dp_res["max_swivel_vel_deg_per_frame"] <= 1.001
+    assert dp_res["max_swivel_vel_deg_per_frame"] <= 1.001, dp_res
 
 
 @_SKIP_NO_WARDEN
@@ -815,25 +822,25 @@ def test_warden_v11_wrist_cone_bracer_purification_relaxed_hands_clavicle_and_ro
         # Pure +21 deg flexion around b_flex (col 0)
         Q_flex = B @ MGR._axis_angle_mat3((1.0, 0.0, 0.0), math.radians(21.0)) @ B.T
         wc_flex = SCI.decompose_anatomical_wrist_cone_v11(R_fa0, R_hd0 @ Q_flex, anat[side])
-        assert math.isclose(wc_flex["theta_flex_deg"], 21.0, abs_tol=0.15)
-        assert abs(wc_flex["theta_dev_deg"]) < 0.15
-        assert abs(wc_flex["theta_wr_deg"]) < 0.15
-        assert wc_flex["eta_w"] < 1.0
+        assert math.isclose(wc_flex["theta_flex_deg"], 21.0, abs_tol=0.15), f"{side}: {wc_flex}"
+        assert abs(wc_flex["theta_dev_deg"]) < 0.15, f"{side}: {wc_flex}"
+        assert abs(wc_flex["theta_wr_deg"]) < 0.15, f"{side}: {wc_flex}"
+        assert wc_flex["eta_w"] < 1.0, f"{side}: {wc_flex}"
 
         # Pure +14 deg deviation around b_dev (col 2)
         Q_dev = B @ MGR._axis_angle_mat3((0.0, 0.0, 1.0), math.radians(14.0)) @ B.T
         wc_dev = SCI.decompose_anatomical_wrist_cone_v11(R_fa0, R_hd0 @ Q_dev, anat[side])
-        assert math.isclose(wc_dev["theta_dev_deg"], 14.0, abs_tol=0.15)
-        assert abs(wc_dev["theta_flex_deg"]) < 0.15
-        assert abs(wc_dev["theta_wr_deg"]) < 0.15
-        assert wc_dev["eta_w"] < 1.0
+        assert math.isclose(wc_dev["theta_dev_deg"], 14.0, abs_tol=0.15), f"{side}: {wc_dev}"
+        assert abs(wc_dev["theta_flex_deg"]) < 0.15, f"{side}: {wc_dev}"
+        assert abs(wc_dev["theta_wr_deg"]) < 0.15, f"{side}: {wc_dev}"
+        assert wc_dev["eta_w"] < 1.0, f"{side}: {wc_dev}"
 
         # Pure +48 deg axial pronation/supination around b_twist (col 1) -> 0 deg swing!
         Q_tw = B @ MGR._axis_angle_mat3((0.0, 1.0, 0.0), math.radians(48.0)) @ B.T
         wc_tw = SCI.decompose_anatomical_wrist_cone_v11(R_fa0, R_hd0 @ Q_tw, anat[side])
-        assert math.isclose(wc_tw["theta_wr_deg"], 48.0, abs_tol=0.15)
-        assert wc_tw["theta_swing_deg"] < 0.15
-        assert wc_tw["eta_w"] < 1e-3
+        assert math.isclose(wc_tw["theta_wr_deg"], 48.0, abs_tol=0.15), f"{side}: {wc_tw}"
+        assert wc_tw["theta_swing_deg"] < 0.15, f"{side}: {wc_tw}"
+        assert wc_tw["eta_w"] < 1e-3, f"{side}: {wc_tw}"
 
     # §5.1 Verify E03 relaxed standing hand points palm medially & slightly rearward (NOT supinated palm-up!)
     R_ch_live = wb[ni["chest"]][:3, :3]
@@ -842,7 +849,7 @@ def test_warden_v11_wrist_cone_bracer_purification_relaxed_hands_clavicle_and_ro
         n_palm_w = (R_h_stand @ wb[ni[f"hand_{side}"]][:3, :3].T) @ (
             wb[ni[f"hand_{side}"]][:3, :3] @ np.asarray(cal["n_palm_local"][side], dtype=np.float64)
         )
-        assert float(np.dot(n_palm_w, np.array([-sgn, 0.0, 0.0]))) > 0.90  # Strongly medial!
+        assert float(np.dot(n_palm_w, np.array([-sgn, 0.0, 0.0]))) > 0.90, f"{side}: {n_palm_w}"  # Strongly medial!
         assert float(n_palm_w[2]) < -0.20  # Slightly rearward (-Z), NEVER forward/upward scoop!
         assert abs(float(n_palm_w[1])) < 0.10
 

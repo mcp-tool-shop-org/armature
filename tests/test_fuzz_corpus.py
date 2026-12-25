@@ -127,7 +127,9 @@ def test_shotspec_and_canon_regression_and_corpus(tmp_path):
             "frames": {"count": 5, "fps": 16},
             "channels": ["depth"],
         })
-    assert spec_exc.value.evidence["clause"] == "spec_version_unsupported"
+    assert spec_exc.value.evidence["clause"] == "spec_version_unsupported", (
+        spec_exc.value.evidence
+    )
 
     # 2. canon boolean schema regression (int(True) == 1 in Python)
     p_schema = tmp_path / "bool_schema.json"
@@ -137,7 +139,7 @@ def test_shotspec_and_canon_regression_and_corpus(tmp_path):
     )
     with pytest.raises(GateCanon) as sch_exc:
         canon.load(str(p_schema))
-    assert sch_exc.value.evidence["clause"] == "schema"
+    assert sch_exc.value.evidence["clause"] == "schema", sch_exc.value.evidence
 
     # 3. canon unhashable / non-string surface id regression (used to crash cover() with TypeError)
     for bad_id in (["unhashable"], None, "", 123, {"k": "v"}):
@@ -148,7 +150,9 @@ def test_shotspec_and_canon_regression_and_corpus(tmp_path):
         )
         with pytest.raises(GateCanon) as sid_exc:
             canon.load(str(p_surf))
-        assert sid_exc.value.evidence["clause"] == "surface_needs_id"
+        assert sid_exc.value.evidence["clause"] == "surface_needs_id", (
+            f"{bad_id!r}: {sid_exc.value.evidence}"
+        )
 
     # 4. canon non-string prompt regression (used to crash cover() with AttributeError)
     p_ok = tmp_path / "ok_canon.json"
@@ -164,7 +168,9 @@ def test_shotspec_and_canon_regression_and_corpus(tmp_path):
     for bad_prompt in (123, ["black plate"], {"text": "black plate"}):
         with pytest.raises(GateCanon) as p_exc:
             canon.cover(doc, bad_prompt)
-        assert p_exc.value.evidence["clause"] == "missing_prompt"
+        assert p_exc.value.evidence["clause"] == "missing_prompt", (
+            f"{bad_prompt!r}: {p_exc.value.evidence}"
+        )
 
     # Corpus sweep across shotspec, canon, route_gates, and cli
     d = str(tmp_path)
@@ -354,5 +360,25 @@ def test_deterministic_prng_fuzz_sweep(tmp_path):
         body = rng.randbytes(1584 - 16)
         hdr = struct.pack(
             "<4sHHBBHI", b"PMBK", 0x0086, 0x0003, 40, 8, 1584, zlib.crc32(body) & 0xFFFFFFFF
+        )
+        T.fuzz_pmbank(hdr + body)
+    # Valid-header / valid-CRC32 PRNG mutation sweep for modular v2 (0x0087, 32 B hdr + 304 B body)
+    for _ in range(16):
+        body = rng.randbytes(304)
+        hdr = struct.pack(
+            "<4sHHBBBBBBHIIQ",
+            b"PMBK",
+            0x0087,
+            1,
+            1,
+            2,
+            2,
+            2,
+            8,
+            1,
+            0,
+            32 + len(body),
+            zlib.crc32(body) & 0xFFFFFFFF,
+            0x504D424B_30303837,
         )
         T.fuzz_pmbank(hdr + body)

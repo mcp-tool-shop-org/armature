@@ -880,7 +880,7 @@ def test_every_refusal_this_amend_added_survives_python_optimize():
     alone), because a subprocess inherits the environment and not the parent's flag.
     """
     script = r"""
-import json, os, sys, tempfile
+import json, os, shutil, sys, tempfile
 sys.path.insert(0, os.path.join(os.environ["ARMATURE_REPO"], "tools"))
 assert __debug__ is False or True
 if __debug__:
@@ -893,18 +893,21 @@ try:
 except SpecError:
     fired.append("stage_render_unknown_flag")
 d = tempfile.mkdtemp()
-m = os.path.join(d, "m.json")
-open(m, "w").write(json.dumps({"frames": [
-    {"frame": i, "root": [0.0, 0.0, 0.0],
-     "local": {"hips": [[1.0,0.0,0.0],[0.0,1.0,0.0],[0.0,0.0,1.0]]}} for i in range(4)]}))
 try:
-    resample_motion.main(["--motion=" + m, "--frames=1", "--out=" + os.path.join(d, "r")])
-except resample_motion.ResampleArgError:
-    fired.append("resample_frames_bound")
-try:
-    measure_smoothness._summarisable(None, "b", "A", {"body": [[]]}, m)
-except measure_smoothness.SmoothnessInputError:
-    fired.append("smoothness_summary")
+    m = os.path.join(d, "m.json")
+    open(m, "w").write(json.dumps({"frames": [
+        {"frame": i, "root": [0.0, 0.0, 0.0],
+         "local": {"hips": [[1.0,0.0,0.0],[0.0,1.0,0.0],[0.0,0.0,1.0]]}} for i in range(4)]}))
+    try:
+        resample_motion.main(["--motion=" + m, "--frames=1", "--out=" + os.path.join(d, "r")])
+    except resample_motion.ResampleArgError:
+        fired.append("resample_frames_bound")
+    try:
+        measure_smoothness._summarisable(None, "b", "A", {"body": [[]]}, m)
+    except measure_smoothness.SmoothnessInputError:
+        fired.append("smoothness_summary")
+finally:
+    shutil.rmtree(d, ignore_errors=True)
 print(json.dumps(sorted(fired)))
 """
     env = dict(os.environ, PYTHONOPTIMIZE="1", ARMATURE_REPO=REPO)

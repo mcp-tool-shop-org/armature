@@ -4,18 +4,17 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import threading
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import pytest
-
-from conftest import REPO, TOOLS, load_ok_payload
 from armature_core import cli
 from armature_core import review_desk as RD
+from conftest import REPO, TOOLS, load_ok_payload
 
 
 def _seed_desk(desk_dir: Path) -> Path:
@@ -144,11 +143,18 @@ def test_review_desk_live_localhost_http_range_post_and_security(tmp_path: Path)
     th = threading.Thread(target=srv.serve_forever, daemon=True)
     th.start()
     try:
-        # HTML index escapes title
+        # HTML index escapes title and preserves baseline accessibility invariants
         with urlopen(f"{base}/", timeout=5) as r:
             html = r.read().decode("utf-8")
+            html_low = html.lower()
             assert r.status == 200
+            assert "charset=utf-8" in (r.headers.get("Content-Type") or "").lower()
             assert "Test &lt;Desk&gt;" in html
+            assert 'lang="en"' in html_low
+            assert 'charset="utf-8"' in html_low
+            assert 'name="viewport"' in html_low
+            assert "<main" in html_low
+            assert "aria-live" in html_low
 
         # GET /api/state
         with urlopen(f"{base}/api/state", timeout=5) as r:
@@ -166,7 +172,7 @@ def test_review_desk_live_localhost_http_range_post_and_security(tmp_path: Path)
             saved = json.loads(r.read().decode("utf-8"))
             assert saved["verdict"] == "PASS"
 
-        # Invalid POST verdict -> 400
+        # Invalid POST verdict -> 400 with actionable JSON error body
         bad_req = Request(
             f"{base}/api/review/W01c",
             data=json.dumps({"verdict": "INVALID"}).encode("utf-8"),
@@ -176,6 +182,21 @@ def test_review_desk_live_localhost_http_range_post_and_security(tmp_path: Path)
         with pytest.raises(HTTPError) as exc_400:
             urlopen(bad_req, timeout=5)
         assert exc_400.value.code == 400
+        err_400 = json.loads(exc_400.value.read().decode("utf-8"))
+        assert "INVALID" in err_400["error"] and "PASS" in err_400["error"], err_400
+
+        # Cross-site POST -> 403 with actionable JSON error body
+        csrf_req = Request(
+            f"{base}/api/review/W01c",
+            data=json.dumps({"verdict": "PASS"}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Sec-Fetch-Site": "cross-site"},
+            method="POST",
+        )
+        with pytest.raises(HTTPError) as exc_csrf:
+            urlopen(csrf_req, timeout=5)
+        assert exc_csrf.value.code == 403
+        err_csrf = json.loads(exc_csrf.value.read().decode("utf-8"))
+        assert "cross-site" in err_csrf["error"].lower(), err_csrf
 
         # Exports over HTTP
         for ep in ("/api/export.json", "/api/export.csv", "/api/export.md"):
@@ -194,14 +215,18 @@ def test_review_desk_live_localhost_http_range_post_and_security(tmp_path: Path)
             assert r.headers["Content-Range"].startswith("bytes 4-9/")
             assert r.read() == b"456789"
 
-        # Traversal rejected with 403, missing media with 404
+        # Traversal rejected with 403, missing media with 404 (both with non-empty message)
         with pytest.raises(HTTPError) as exc_403:
             urlopen(f"{base}/media/%2e%2e/%2e%2e/secret.txt", timeout=5)
         assert exc_403.value.code == 403
+        body_403 = exc_403.value.read().decode("utf-8")
+        assert "forbidden" in body_403.lower(), body_403
 
         with pytest.raises(HTTPError) as exc_404:
             urlopen(f"{base}/media/clips/missing.mp4", timeout=5)
         assert exc_404.value.code == 404
+        body_404 = exc_404.value.read().decode("utf-8")
+        assert "not found" in body_404.lower(), body_404
 
         # Uncatalogued files inside desk_dir (e.g. review_ledger.json) are not exposed via /media/
         with pytest.raises(HTTPError) as exc_uncat:
@@ -238,6 +263,9 @@ def test_cli_review_check_and_export_md(tmp_path: Path, capsys) -> None:
     out_halt = capsys.readouterr().out
     assert rc_halt == 2
     assert "REVIEW_HALT " in out_halt
+    halt = json.loads(out_halt.split("REVIEW_HALT ", 1)[1])
+    assert halt["evidence"]["clause"] == "review_desk_dir_missing", halt
+    assert "does not exist" in halt["message"], halt
 
     # Real subprocess check
     proc = subprocess.run(
@@ -247,6 +275,7 @@ def test_cli_review_check_and_export_md(tmp_path: Path, capsys) -> None:
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
     assert proc.returncode == 0, proc.stderr
     assert load_ok_payload(proc.stdout, "REVIEW_OK")["cmd"] == "export-md"
