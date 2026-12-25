@@ -67,24 +67,24 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 2,
       "assigned": 0,
-      "changed": 1,
+      "changed": 40,
       "moved": 0,
-      "parts": 1,
+      "parts": 6,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-25; 1 file changed content.",
+        "sentence": "Nothing structural changed since 2026-12-25; 2 files added and 40 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "77c08e96c83fe3498c66eb74a04938b86cbf635a",
-      "generatedAt": "2026-12-25T11:24:07.978Z"
+      "commit": "c40ee5f82ed32193ccd5f8ab9956365d4cbc749f",
+      "generatedAt": "2026-12-25T12:00:22.919Z"
     },
     "unchanged": true
   },
@@ -169,7 +169,7 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 105 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "c40ee5f82ed32193ccd5f8ab9956365d4cbc749f",
+  "commit": "c0b5950594c70e36f356315f6fec31fcb5ba583a",
   "defaultBranch": "main",
   "derived": "9 parts, mostly Python (393 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
@@ -415,7 +415,7 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-25T12:00:22.919Z",
+  "generatedAt": "2026-12-25T12:54:40.730Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
     "114 writes and 62 reads use paths built at run time and are not named here.",

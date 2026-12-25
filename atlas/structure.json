@@ -218,7 +218,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "829f807e2c1d02c3204e46f2a849f743da997c8d4021afedc01afa3fe9ebe517",
+          "hash": "47e2ca3e3a430e11da616e711d0c83387266f594235e440b743a87f7548bb49e",
           "path": "docs/ROADMAP.md"
         },
         {
@@ -226,11 +226,11 @@
           "path": "docs/assets/E02-identity-sheet.png"
         },
         {
-          "hash": "4ccac30c33c884cd4c81e4bd9ac2c193f035e16292b112f8452ee48d179f614f",
+          "hash": "b467b325fb8693f036e4265a2bafe31322228964d8c86094554c0fd237ada83d",
           "path": "docs/assets/logo-wide.png"
         },
         {
-          "hash": "051dc9fab50f5e0b2002a015a543d243bc86d6dddf2ae0d67629079277387c33",
+          "hash": "a2b6a52b9240ac33ad694d42478fb41d45cd8f8a731cb514757f4c3050f77927",
           "path": "docs/assets/mark-figure.png"
         },
         {
@@ -242,11 +242,11 @@
           "path": "docs/closed-form-two-handed-grasp.md"
         },
         {
-          "hash": "448d6a5d6023eddb935cae75b8cb5212e466e673ee04ccf13099ab857cff88fa",
+          "hash": "50db1aa91cdd377a469fb8b0e0bee3a6b7662f136f4d6cf260011a5e929ef0aa",
           "path": "docs/comfy-consult-brief-01.md"
         },
         {
-          "hash": "963dc1296f01130bfca15a19143bd54ff13359f53962a8c9a05445d4367ada88",
+          "hash": "12b8caa9983554a3964e5a3cf2aad9b2845e4cf201f244beea1d357ea71677ff",
           "path": "docs/engineering-rules.md"
         },
         {
@@ -554,11 +554,11 @@
           "path": "docs/experiments/E14-report.md"
         },
         {
-          "hash": "ca012e28bf2cec135f6c5aea2b4fbe9ee1dab158f169ffe6e14d3f000ea3065d",
+          "hash": "5f38112cb0412cfe23606aa33214252189f1e636074dfbbb31db53d466e3ff7a",
           "path": "docs/index/armature.db"
         },
         {
-          "hash": "eeaab6286661dfd6573d2f2d0ef33e5617cc42559b0bc548be3facdab989424e",
+          "hash": "83722e76f1c1cd63ebf1b037b414e1dd17c0f2e29bfe9b2c7bee14d3ad1f82f3",
           "path": "docs/index/armature.db.cert.json"
         },
         {
@@ -566,7 +566,7 @@
           "path": "docs/index/conventions.json"
         },
         {
-          "hash": "358d516032192d179a12d870373789c28950a2a06783b654bf1dbafb0b69bce1",
+          "hash": "30d47506f5179bf4d768f30d56384ad76d973b02ce5f5cceb59fa557eeee8c85",
           "path": "docs/license-map.md"
         },
         {
@@ -578,7 +578,7 @@
           "path": "docs/random-routes.md"
         },
         {
-          "hash": "5139cb88d799f886df9cd38b8057e67d6eb348d171497a54f1c6131384cbb651",
+          "hash": "f33499553b7b4060e4541caa5be5655dfe8cd9cb5b087873a4fbe8a023bd288b",
           "path": "docs/research-grounding-e08.md"
         },
         {
@@ -594,7 +594,7 @@
           "path": "docs/research-grounding.md"
         },
         {
-          "hash": "391c4d9d85f34e6ba863d8405a890ba1e1ec488650052a711158c7808b6772ba",
+          "hash": "85fb2826f725c83a7d904a86d11d265128c098d93eabef0c21f5ff3faa8977ed",
           "path": "docs/tools.md"
         },
         {
@@ -854,7 +854,7 @@
           "path": "npm/LICENSE"
         },
         {
-          "hash": "40a74ba7bddfc487ef56e431554a7afe44c805e4bec2d492b87b8ff4438738a6",
+          "hash": "5d43343eaa6b88087bc70267191c5da0fe7f186d34f87caf584fa1d447b66ba3",
           "path": "npm/README.md"
         },
         {
@@ -873,39 +873,39 @@
             },
             {
               "kind": "throw",
-              "line": 850
+              "line": 851
             },
             {
               "kind": "throw",
-              "line": 856
+              "line": 857
             },
             {
               "kind": "throw",
-              "line": 859
+              "line": 860
             },
             {
               "kind": "throw",
-              "line": 865
+              "line": 866
             },
             {
               "kind": "throw",
-              "line": 870
+              "line": 871
             },
             {
               "kind": "throw",
-              "line": 878
+              "line": 879
             },
             {
               "kind": "catch",
-              "line": 883
+              "line": 884
             },
             {
               "in": "onSig",
               "kind": "catch",
-              "line": 1088
+              "line": 1089
             }
           ],
-          "hash": "0c994592bdecbe7face9a43d3807838cf4ce6c010e7dc22f45d7ed486956ce73",
+          "hash": "b6184b9417d9383075c181787d5617013378426e9c59980634f80ea8cd78cace",
           "path": "npm/bin/armature.mjs",
           "sequences": []
         },
@@ -956,7 +956,7 @@
           "path": "CODE_OF_CONDUCT.md"
         },
         {
-          "hash": "0b8bb441c2180d40c7397fa4e17de0bdd912a35a0b7cc225ccea78c8d4c5442b",
+          "hash": "ea6985437246426beb2c943c1fd83b8ba0f4b52c273dee74680d31be34146f82",
           "path": "CONTRIBUTING.md"
         },
         {
@@ -992,7 +992,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "b88ae02e77b8f9b32bf735ae4b86cdfac152ca6e0f2be36b42a55660cb1058b4",
+          "hash": "fe37ee90524d5909404724b94ff55a4c59e1e18bde5350131bd7d53853f9bf5d",
           "path": "README.md"
         },
         {
@@ -1000,7 +1000,7 @@
           "path": "README.pt-BR.md"
         },
         {
-          "hash": "c68b5774c076c311e542707751170178747bbdbb840ab3074ea8a3215cec6cbc",
+          "hash": "779b4a7c78cb05f291acdc3f38d04b87edd54a87d767acd3ba5f05543b6f0e19",
           "path": "README.pypi.md"
         },
         {
@@ -1035,79 +1035,79 @@
             {
               "in": "_run_cmd_split",
               "kind": "except",
-              "line": 143
+              "line": 144
             },
             {
               "in": "_run_leg",
               "kind": "except",
-              "line": 186
+              "line": 187
             },
             {
               "in": "_check_python_modules",
               "kind": "except",
-              "line": 237
+              "line": 238
             },
             {
               "in": "_check_python_modules",
               "kind": "except",
-              "line": 243
+              "line": 244
             },
             {
               "in": "_package_pins_satisfied",
               "kind": "except",
-              "line": 317
+              "line": 318
             },
             {
               "in": "_package_pins_satisfied",
               "kind": "except",
-              "line": 323
+              "line": 324
             },
             {
               "in": "_parse_json_stdout",
               "kind": "except",
-              "line": 413
+              "line": 423
             },
             {
               "in": "_leg_package",
               "kind": "except",
-              "line": 520
+              "line": 534
             },
             {
               "in": "_probe_version",
               "kind": "except",
-              "line": 786
+              "line": 800
             },
             {
               "in": "_collect_pinned_report",
               "kind": "except",
-              "line": 849
+              "line": 863
             },
             {
               "in": "_collect_font_report",
               "kind": "except",
-              "line": 896
+              "line": 910
             },
             {
               "in": "_write_receipt",
               "kind": "except",
-              "line": 969
+              "line": 983
             },
             {
               "in": "_write_receipt",
               "kind": "raise",
-              "line": 972
+              "line": 986
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 1092
+              "line": 1111
             },
             {
               "kind": "raise",
-              "line": 1170
+              "line": 1196
             }
           ],
-          "hash": "ff58ab66304c321d02a6a13fd9bd003b985decd9afdf3b26942bec46e4c39557",
+          "hash": "87517412821542ce74b4974e63e688d9588cec35747fbfb083f516b186d2ca3b",
           "path": "verify.py"
         }
       ],
@@ -1133,7 +1133,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "cd0c519db94d3aa3cb6df722a1945a41d482f9699b73a9421a0ddfc2cd03d28d",
+          "hash": "d102ffe0c8e5d279682606777ddecba56d09f33d692c6e4ef0a0ac8a079177e3",
           "importNames": [
             {
               "form": "import",
@@ -1197,35 +1197,43 @@
           "path": "site/package.json"
         },
         {
-          "hash": "ac790ab4d04df281404b2403c573371d3605381b3eb94e0b1fcce463cd830935",
+          "hash": "16841efab3615efa389ed151fd443e3c6aca3a8e25e09a1e44f736ed936bbd06",
           "path": "site/public/apple-touch-icon.png"
         },
         {
-          "hash": "b5697d952540c2e417d74cfc8f15f21c856f1f3eba6adbf4c0c82a124ac58a9b",
+          "hash": "15d6592da538daa8cfded4bb3d3507a74875b7042f4dbeca218fd5c266277cfb",
+          "path": "site/public/favicon-192.png"
+        },
+        {
+          "hash": "4c74ad065f2c6b6eb04bbe0344a0d37b515d2622754517b8cd845514c8df9c7e",
           "path": "site/public/favicon-32.png"
         },
         {
-          "hash": "538b1b61b0ece5d7b12dbf1ac357371ec1017929498b29a3bde0457047514593",
+          "hash": "9b90dbaf8fd9ca78b520f9ac260ac70c02aa40b282fd6595d8f3d2c4400aa7c9",
           "path": "site/public/favicon-512.png"
         },
         {
-          "hash": "7b16058d261b08778d37d7f939d678d61c51d685c817d3268804adfcefdbebbe",
+          "hash": "9b0ea1aa8f6a631f13df213164bb9c84c39c0e5e768fefc706043be17d9a00e5",
           "path": "site/public/favicon-64.png"
         },
         {
-          "hash": "d854ed86bba1f4d9ca086133cb7c4179dbe3b96401e3b5781d0df8959b7a2eb5",
+          "hash": "2f56da7975f2ed75498c813dc3398dcf8488cd6dfec7e852f686308f63f5b47f",
+          "path": "site/public/favicon-maskable-512.png"
+        },
+        {
+          "hash": "38926f99197694ed1803fd5d70861e85d9406afa0115ea297e2b2deb3bd3ef95",
           "path": "site/public/favicon.ico"
         },
         {
-          "hash": "f2f8109f4ba72ac76969a40bb3777789d30bea387a034effe3c748f3f710a422",
+          "hash": "53a70745e469bbe31b29ae617000ad4941c784661fb03244402b2d47c62d5508",
           "path": "site/public/favicon.svg"
         },
         {
-          "hash": "aa5beb5340fbc68723fc95bbc85d5bcf49b72d7f365f181acd3c0d9a6181991d",
+          "hash": "b467b325fb8693f036e4265a2bafe31322228964d8c86094554c0fd237ada83d",
           "path": "site/public/logo-wide.png"
         },
         {
-          "hash": "f7dca55872a0c93dc046d55a7c7b6ca72bbfaa97422099cc395164a594bbee6f",
+          "hash": "e55c79cf39f3f43a3caae44a85915fe000e26cf46b5cc0e4a565cfea96dc3784",
           "path": "site/public/og-card.png"
         },
         {
@@ -1233,11 +1241,11 @@
           "path": "site/public/robots.txt"
         },
         {
-          "hash": "a1cc39aba2c10f168beed26da9d07b21402214754e2c18bf83fdfa9325bef8e8",
+          "hash": "e715f0b343a798a7da4d33a590b562caa2246e315faa11052c0bf0923c6040b9",
           "path": "site/public/site.webmanifest"
         },
         {
-          "hash": "d4541286d1f8db842403cf8a74c92eae7a9d867c57047328b18b9bc1e0de9826",
+          "hash": "a40a2f6904bee70d46e5e1820ff5c037255804b1c48c85c8208e71ff6359bb5a",
           "importsFiles": [
             "site/src/site-config.ts"
           ],
@@ -1299,7 +1307,7 @@
           "path": "site/src/content/docs/handbook/cli-and-workflow.md"
         },
         {
-          "hash": "a631beb358ed498ee03827803c9a962bbf2e876f0f2196cf9e6cd1c99860ba05",
+          "hash": "85031bffa4e9c9a8067f7f0b4d3b43b8d2f16522cad4eaa193d1bb9419ceb8e9",
           "path": "site/src/content/docs/handbook/index.md"
         },
         {
@@ -1311,11 +1319,11 @@
           "path": "site/src/content/docs/handbook/method.md"
         },
         {
-          "hash": "9611ae784583ca829026745e0fba58fb47056be880a00f8ca3fb8b105dbfbd06",
+          "hash": "76a5b62610be84b386e7fb8a5d6c8ffc93ee0f6387cb82d67bebd138897813a3",
           "path": "site/src/content/docs/handbook/reading-a-halt.md"
         },
         {
-          "hash": "8abb94be54c2c0943c703e9ef4c1f727717b1939641160d9adf1b89e90d091ac",
+          "hash": "ce55153ce101e8f825a28608917d0376961ea57f1620278a7ff325cfb47c5d48",
           "path": "site/src/content/docs/handbook/roadmap.md"
         },
         {
@@ -1446,7 +1454,7 @@
           "exports": [
             "withBase"
           ],
-          "hash": "347b1f66fb530cc15f1b2fd877067df2d715aa937902d476d73d274f1cd86800",
+          "hash": "862c730e1282aee557c46eb09b805b47245060b722c7d3f63963beec53d2811f",
           "importNames": [
             {
               "form": "import",
@@ -1471,11 +1479,11 @@
           "path": "site/src/site-config.ts"
         },
         {
-          "hash": "47a3fbd5bbcbec2e30f4533257eff831318d7925b3c9ee4b45e579eb878864cc",
+          "hash": "4e2864225ca15fb56920e3d465368182510948cc170e818cff53d12409ed593f",
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "6e9d9cb77d9da76937e5f07bb4804a5413ed933293bf2aee90a32f6f93679dfb",
+          "hash": "64ad548aa06c011d649cb35b28c948ba00b0a698189c25dab71112fe7415b428",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -24483,7 +24491,7 @@
             "test_the_same_two_arms_under_distinct_labels_still_reach_the_pairing_gate",
             "test_two_distinctly_labelled_good_arms_still_build"
           ],
-          "hash": "693004044b78c8aa792f9202ca2b8dac782bec5f1527a581aa0675a56040f294",
+          "hash": "aab8a0fa922be94cdad5071c650980d2de1c79b7f3a672bce3f57e2b836a318a",
           "importOrder": [
             "tools/make_thesis_sheet.py",
             "tools/sheet_compose.py",
@@ -24873,7 +24881,7 @@
             "test_silhouette_video_tracker_all_three_morphologies_and_refusals",
             "test_winged_biped_double_wall_dc_tail_compile_synthesize_audit_and_gates"
           ],
-          "hash": "3987064bf7b2fee12ee766dfdc81795d5b7f3ba51591ac9320f92a47d04a170c",
+          "hash": "31b5f9fd9ce730dbd7e0eb6d158a572f559eba1e678fdb65b21c3faaa9580c44",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/cli.py",
@@ -25020,6 +25028,7 @@
             "test_the_behavioural_check_can_see_a_teardown_that_does_nothing",
             "test_the_census_goes_RED_on_a_member_without_the_convention",
             "test_the_committed_figures_are_not_ignored",
+            "test_the_committed_figures_exist_on_disk_and_decode_as_png",
             "test_the_container_backstop_is_measured_against_git_itself",
             "test_the_container_census_reads_both_sources_and_is_not_empty",
             "test_the_container_check_goes_red_on_the_list_this_repo_had",
@@ -25046,7 +25055,7 @@
             "test_todays_tree_still_reads_the_way_the_measurement_recorded_it",
             "third_party_roots"
           ],
-          "hash": "3201c7464c95221272a0048ed9117264a38a9db6e31c722639d4ead5c25409ae",
+          "hash": "59831db566d258ca4d5dd969e488d6067c0772edec7c2bc6a15464628bf9b72f",
           "importsFiles": [
             "tests/_census_nodes.py",
             "tests/conftest.py",
@@ -25865,7 +25874,23 @@
             {
               "calls": [
                 {
-                  "line": 2408,
+                  "line": 2412,
+                  "name": "REPO",
+                  "passed": true,
+                  "target": {
+                    "file": "tests/conftest.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_derive_cli_top_level_subcommands"
+            },
+            {
+              "calls": [
+                {
+                  "line": 2444,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25881,7 +25906,7 @@
             {
               "calls": [
                 {
-                  "line": 2438,
+                  "line": 2464,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25897,7 +25922,7 @@
             {
               "calls": [
                 {
-                  "line": 2456,
+                  "line": 2482,
                   "name": "REPO",
                   "passed": true,
                   "target": {
@@ -25909,6 +25934,22 @@
               "invokedAtTopLevel": false,
               "isDefaultExport": false,
               "name": "test_npm_readme_uses_scoped_title_badges_command_table_and_titled_links"
+            },
+            {
+              "calls": [
+                {
+                  "line": 2507,
+                  "name": "REPO",
+                  "passed": true,
+                  "target": {
+                    "file": "tests/conftest.py"
+                  }
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "test_the_committed_figures_exist_on_disk_and_decode_as_png"
             }
           ],
           "spawns": [
@@ -27769,7 +27810,7 @@
             "test_review_desk_catalog_atomic_ledger_exports_and_refusals",
             "test_review_desk_live_localhost_http_range_post_and_security"
           ],
-          "hash": "dca16e84c73085d3841caaa0c55ed8426729de7611d3d9b26eb76e99ab8161b4",
+          "hash": "0524cf0480682c2c7b7444c003d8ecf5c8d278a13be570302a162b93c4f63276",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/cli.py",
@@ -29454,6 +29495,7 @@
         },
         {
           "exports": [
+            "test_all_derived_top_level_cli_subcommands_help_and_halt_wrap",
             "test_armature_check_help_epilog_and_armature_index_options",
             "test_armature_cli_halt_contract_wraps_at_78_cols",
             "test_armature_index_halt_contract_wraps_at_78_cols",
@@ -29461,7 +29503,7 @@
             "test_canon_subjects_and_resolve_wrap_long_reason_lines",
             "test_dynamic_column_widths_align_long_identifiers"
           ],
-          "hash": "744766c131d739468fe21ba10685d271b254f9c8b2c26d2832fb9f62546bf841",
+          "hash": "85dfc733b3f629216cc2d2ff9d93ea3212c31647bcd30c1a08b4ef0041c496ab",
           "importOrder": [
             "tests/conftest.py",
             "tools/armature_index.py",
@@ -31746,7 +31788,7 @@
               "line": 1468
             }
           ],
-          "hash": "9fb6cc93fdd1859a60eb562a8f554c9a7a4789a38f8da1f9417bf5738aed1ff7",
+          "hash": "7ed81d3b8749c8c9b747b9657710d55e06b17dda0ca9375fe786d9864e35b21c",
           "importsFiles": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/arachnid_mocap.py",
@@ -37380,27 +37422,22 @@
             {
               "in": "_validate_clip_id",
               "kind": "raise",
-              "line": 72
+              "line": 83
             },
             {
               "in": "_validate_clip_id",
               "kind": "raise",
-              "line": 82
+              "line": 93
             },
             {
               "in": "_resolve_contained_media",
               "kind": "raise",
-              "line": 148
+              "line": 159
             },
             {
               "in": "load_catalog",
               "kind": "except",
-              "line": 167
-            },
-            {
-              "in": "load_catalog",
-              "kind": "raise",
-              "line": 168
+              "line": 178
             },
             {
               "in": "load_catalog",
@@ -37408,14 +37445,14 @@
               "line": 179
             },
             {
-              "in": "load_ledger",
-              "kind": "except",
-              "line": 198
+              "in": "load_catalog",
+              "kind": "raise",
+              "line": 190
             },
             {
               "in": "load_ledger",
-              "kind": "raise",
-              "line": 199
+              "kind": "except",
+              "line": 209
             },
             {
               "in": "load_ledger",
@@ -37423,14 +37460,14 @@
               "line": 210
             },
             {
-              "in": "validate_catalog",
+              "in": "load_ledger",
               "kind": "raise",
-              "line": 226
+              "line": 221
             },
             {
               "in": "validate_catalog",
               "kind": "raise",
-              "line": 243
+              "line": 237
             },
             {
               "in": "validate_catalog",
@@ -37438,9 +37475,9 @@
               "line": 254
             },
             {
-              "in": "save_review",
+              "in": "validate_catalog",
               "kind": "raise",
-              "line": 298
+              "line": 265
             },
             {
               "in": "save_review",
@@ -37450,27 +37487,27 @@
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 321
+              "line": 320
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 334
+              "line": 332
+            },
+            {
+              "in": "save_review",
+              "kind": "raise",
+              "line": 345
             },
             {
               "in": "save_review",
               "kind": "except",
-              "line": 346
+              "line": 357
             },
             {
               "in": "save_review",
               "kind": "raise",
-              "line": 347
-            },
-            {
-              "in": "save_review",
-              "kind": "raise",
-              "line": 362
+              "line": 358
             },
             {
               "in": "save_review",
@@ -37479,58 +37516,43 @@
             },
             {
               "in": "save_review",
+              "kind": "raise",
+              "line": 384
+            },
+            {
+              "in": "save_review",
               "kind": "except",
-              "line": 439
+              "line": 450
             },
             {
               "in": "export_ledger_markdown",
               "kind": "raise",
-              "line": 459
+              "line": 470
             },
             {
               "in": "export_ledger_csv",
               "kind": "raise",
-              "line": 507
+              "line": 518
             },
             {
               "in": "_send_bytes",
               "kind": "except",
-              "line": 1369
+              "line": 1420
             },
             {
               "in": "_serve_media_range",
               "kind": "except",
-              "line": 1426
+              "line": 1477
             },
             {
               "in": "_serve_media_range",
               "kind": "except",
-              "line": 1441
+              "line": 1492
             },
             {
               "in": "do_GET",
               "kind": "except",
-              "line": 1455
-            },
-            {
-              "in": "do_GET",
-              "kind": "except",
-              "line": 1466
-            },
-            {
-              "in": "do_GET",
-              "kind": "except",
-              "line": 1480
-            },
-            {
-              "in": "do_GET",
-              "kind": "except",
-              "line": 1494
-            },
-            {
-              "in": "do_GET",
-              "kind": "except",
-              "line": 1508
+              "line": 1509
             },
             {
               "in": "do_GET",
@@ -37538,52 +37560,72 @@
               "line": 1520
             },
             {
-              "in": "do_POST",
+              "in": "do_GET",
               "kind": "except",
-              "line": 1559
+              "line": 1534
+            },
+            {
+              "in": "do_GET",
+              "kind": "except",
+              "line": 1548
+            },
+            {
+              "in": "do_GET",
+              "kind": "except",
+              "line": 1562
+            },
+            {
+              "in": "do_GET",
+              "kind": "except",
+              "line": 1574
             },
             {
               "in": "do_POST",
               "kind": "except",
-              "line": 1586
+              "line": 1617
             },
             {
               "in": "do_POST",
               "kind": "except",
-              "line": 1593
-            },
-            {
-              "in": "do_POST",
-              "kind": "except",
-              "line": 1615
-            },
-            {
-              "in": "start_review_desk",
-              "kind": "raise",
               "line": 1644
             },
             {
-              "in": "start_review_desk",
-              "kind": "raise",
-              "line": 1654
+              "in": "do_POST",
+              "kind": "except",
+              "line": 1651
+            },
+            {
+              "in": "do_POST",
+              "kind": "except",
+              "line": 1673
             },
             {
               "in": "start_review_desk",
               "kind": "raise",
-              "line": 1667
+              "line": 1702
+            },
+            {
+              "in": "start_review_desk",
+              "kind": "raise",
+              "line": 1712
+            },
+            {
+              "in": "start_review_desk",
+              "kind": "raise",
+              "line": 1725
             },
             {
               "in": "start_review_desk",
               "kind": "except",
-              "line": 1681
+              "line": 1739
             },
             {
               "in": "start_review_desk",
               "kind": "raise",
-              "line": 1682
+              "line": 1740
             }
           ],
-          "hash": "2e29414a23b6610c9c534897ccd3bc4551d4cd74d617eef2c5b112e4ecdb5913",
+          "hash": "c671a1ee7f4807fb95fb985fef636ba90734b19f410ecbfec731ea8224c23837",
           "importsFiles": [
             "tools/armature_core/errors.py"
           ],
@@ -54395,8 +54437,8 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "c40ee5f82ed32193ccd5f8ab9956365d4cbc749f",
-    "tracked": 597
+    "commit": "c0b5950594c70e36f356315f6fec31fcb5ba583a",
+    "tracked": 599
   },
   "landings": [
     {

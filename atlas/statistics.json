@@ -67,7 +67,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "npm",
-      "qualifyingSourceCommits": 12,
+      "qualifyingSourceCommits": 13,
       "rebaseline": null
     },
     {
@@ -85,7 +85,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "root",
-      "qualifyingSourceCommits": 4,
+      "qualifyingSourceCommits": 5,
       "rebaseline": null
     },
     {
@@ -101,7 +101,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "site",
-      "qualifyingSourceCommits": 19,
+      "qualifyingSourceCommits": 20,
       "rebaseline": null
     },
     {
@@ -133,7 +133,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tests",
-      "qualifyingSourceCommits": 526,
+      "qualifyingSourceCommits": 528,
       "rebaseline": null
     },
     {
@@ -153,7 +153,7 @@
       "confidence": "full",
       "highWater": 1,
       "name": "tools",
-      "qualifyingSourceCommits": 383,
+      "qualifyingSourceCommits": 384,
       "rebaseline": null
     }
   ],
@@ -241,8 +241,8 @@
         "path": "CODE_OF_CONDUCT.md"
       },
       {
-        "commits": 4,
-        "lines": 97,
+        "commits": 6,
+        "lines": 117,
         "path": "CONTRIBUTING.md"
       },
       {
@@ -291,8 +291,8 @@
         "path": "README.ja.md"
       },
       {
-        "commits": 51,
-        "lines": 888,
+        "commits": 53,
+        "lines": 1074,
         "path": "README.md"
       },
       {
@@ -301,8 +301,8 @@
         "path": "README.pt-BR.md"
       },
       {
-        "commits": 12,
-        "lines": 173,
+        "commits": 14,
+        "lines": 229,
         "path": "README.pypi.md"
       },
       {
@@ -326,8 +326,8 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 20,
-        "lines": 522,
+        "commits": 21,
+        "lines": 528,
         "path": "atlas/README.md"
       },
       {
@@ -336,18 +336,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 20,
-        "lines": 2277,
+        "commits": 21,
+        "lines": 2291,
         "path": "atlas/page.json"
       },
       {
-        "commits": 20,
-        "lines": 9416,
+        "commits": 21,
+        "lines": 9472,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 20,
-        "lines": 139507,
+        "commits": 21,
+        "lines": 139511,
         "path": "atlas/structure.json"
       },
       {
@@ -361,8 +361,8 @@
         "path": "build_uploads_payload.py}"
       },
       {
-        "commits": 9,
-        "lines": 342,
+        "commits": 10,
+        "lines": 343,
         "path": "docs/ROADMAP.md"
       },
       {
@@ -371,12 +371,12 @@
         "path": "docs/assets/E02-identity-sheet.png"
       },
       {
-        "commits": 1,
+        "commits": 2,
         "lines": 0,
         "path": "docs/assets/logo-wide.png"
       },
       {
-        "commits": 1,
+        "commits": 2,
         "lines": 0,
         "path": "docs/assets/mark-figure.png"
       },
@@ -466,8 +466,8 @@
         "path": "docs/comfy-consult-9.md"
       },
       {
-        "commits": 3,
-        "lines": 159,
+        "commits": 4,
+        "lines": 160,
         "path": "docs/comfy-consult-brief-01.md"
       },
       {
@@ -616,8 +616,8 @@
         "path": "docs/dispatches/shot-diagnostics-design.md"
       },
       {
-        "commits": 6,
-        "lines": 218,
+        "commits": 7,
+        "lines": 231,
         "path": "docs/engineering-rules.md"
       },
       {
@@ -1021,13 +1021,13 @@
         "path": "docs/grok-consult-4-brief.md"
       },
       {
-        "commits": 15,
+        "commits": 16,
         "lines": 0,
         "path": "docs/index/armature.db"
       },
       {
-        "commits": 15,
-        "lines": 1800,
+        "commits": 16,
+        "lines": 1832,
         "path": "docs/index/armature.db.cert.json"
       },
       {
@@ -1036,8 +1036,8 @@
         "path": "docs/index/conventions.json"
       },
       {
-        "commits": 41,
-        "lines": 704,
+        "commits": 42,
+        "lines": 818,
         "path": "docs/license-map.md"
       },
       {
@@ -1051,8 +1051,8 @@
         "path": "docs/random-routes.md"
       },
       {
-        "commits": 3,
-        "lines": 252,
+        "commits": 4,
+        "lines": 270,
         "path": "docs/research-grounding-e08.md"
       },
       {
@@ -1071,8 +1071,8 @@
         "path": "docs/research-grounding.md"
       },
       {
-        "commits": 12,
-        "lines": 507,
+        "commits": 13,
+        "lines": 521,
         "path": "docs/tools.md"
       },
       {
@@ -1116,13 +1116,13 @@
         "path": "npm/LICENSE"
       },
       {
-        "commits": 7,
-        "lines": 162,
+        "commits": 9,
+        "lines": 216,
         "path": "npm/README.md"
       },
       {
-        "commits": 20,
-        "lines": 1754,
+        "commits": 22,
+        "lines": 1760,
         "path": "npm/bin/armature.mjs"
       },
       {
@@ -1141,8 +1141,8 @@
         "path": "release.yml}"
       },
       {
-        "commits": 5,
-        "lines": 116,
+        "commits": 7,
+        "lines": 120,
         "path": "site/astro.config.mjs"
       },
       {
@@ -1156,33 +1156,43 @@
         "path": "site/package.json"
       },
       {
-        "commits": 2,
+        "commits": 4,
         "lines": 0,
         "path": "site/public/apple-touch-icon.png"
       },
       {
         "commits": 2,
         "lines": 0,
+        "path": "site/public/favicon-192.png"
+      },
+      {
+        "commits": 4,
+        "lines": 0,
         "path": "site/public/favicon-32.png"
       },
       {
-        "commits": 2,
+        "commits": 4,
         "lines": 0,
         "path": "site/public/favicon-512.png"
       },
       {
-        "commits": 2,
+        "commits": 4,
         "lines": 0,
         "path": "site/public/favicon-64.png"
       },
       {
         "commits": 2,
         "lines": 0,
+        "path": "site/public/favicon-maskable-512.png"
+      },
+      {
+        "commits": 4,
+        "lines": 0,
         "path": "site/public/favicon.ico"
       },
       {
-        "commits": 1,
-        "lines": 27,
+        "commits": 3,
+        "lines": 87,
         "path": "site/public/favicon.svg"
       },
       {
@@ -1191,7 +1201,7 @@
         "path": "site/public/logo-wide.png"
       },
       {
-        "commits": 1,
+        "commits": 3,
         "lines": 0,
         "path": "site/public/og-card.png"
       },
@@ -1201,13 +1211,13 @@
         "path": "site/public/robots.txt"
       },
       {
-        "commits": 1,
-        "lines": 25,
+        "commits": 3,
+        "lines": 57,
         "path": "site/public/site.webmanifest"
       },
       {
-        "commits": 7,
-        "lines": 666,
+        "commits": 9,
+        "lines": 706,
         "path": "site/src/components/PageHead.astro"
       },
       {
@@ -1231,8 +1241,8 @@
         "path": "site/src/content/docs/handbook/cli-and-workflow.md"
       },
       {
-        "commits": 26,
-        "lines": 463,
+        "commits": 28,
+        "lines": 533,
         "path": "site/src/content/docs/handbook/index.md"
       },
       {
@@ -1246,13 +1256,13 @@
         "path": "site/src/content/docs/handbook/method.md"
       },
       {
-        "commits": 12,
-        "lines": 309,
+        "commits": 14,
+        "lines": 355,
         "path": "site/src/content/docs/handbook/reading-a-halt.md"
       },
       {
-        "commits": 17,
-        "lines": 349,
+        "commits": 19,
+        "lines": 477,
         "path": "site/src/content/docs/handbook/roadmap.md"
       },
       {
@@ -1276,18 +1286,18 @@
         "path": "site/src/pages/index.astro"
       },
       {
-        "commits": 23,
-        "lines": 394,
+        "commits": 25,
+        "lines": 402,
         "path": "site/src/site-config.ts"
       },
       {
-        "commits": 8,
-        "lines": 156,
+        "commits": 10,
+        "lines": 194,
         "path": "site/src/styles/global.css"
       },
       {
-        "commits": 6,
-        "lines": 93,
+        "commits": 8,
+        "lines": 129,
         "path": "site/src/styles/starlight-custom.css"
       },
       {
@@ -1891,8 +1901,8 @@
         "path": "tests/test_clipstats.py"
       },
       {
-        "commits": 8,
-        "lines": 1757,
+        "commits": 9,
+        "lines": 1772,
         "path": "tests/test_collision_aware_glb.py"
       },
       {
@@ -2326,8 +2336,8 @@
         "path": "tests/test_make_startframe_sheet.py"
       },
       {
-        "commits": 9,
-        "lines": 522,
+        "commits": 11,
+        "lines": 616,
         "path": "tests/test_make_thesis_sheet.py"
       },
       {
@@ -2396,8 +2406,8 @@
         "path": "tests/test_mocap_retarget.py"
       },
       {
-        "commits": 3,
-        "lines": 773,
+        "commits": 5,
+        "lines": 797,
         "path": "tests/test_multimorph_mocap.py"
       },
       {
@@ -2421,8 +2431,8 @@
         "path": "tests/test_pack_pose_pack.py"
       },
       {
-        "commits": 54,
-        "lines": 5807,
+        "commits": 56,
+        "lines": 5951,
         "path": "tests/test_packaging.py"
       },
       {
@@ -2521,8 +2531,8 @@
         "path": "tests/test_retopo_and_bake.py"
       },
       {
-        "commits": 3,
-        "lines": 334,
+        "commits": 5,
+        "lines": 470,
         "path": "tests/test_review_desk.py"
       },
       {
@@ -2661,8 +2671,8 @@
         "path": "tests/test_version_agreement.py"
       },
       {
-        "commits": 3,
-        "lines": 289,
+        "commits": 5,
+        "lines": 403,
         "path": "tests/test_w_core_gates_stage_d.py"
       },
       {
@@ -2781,8 +2791,8 @@
         "path": "tools/armature_core/channels.py"
       },
       {
-        "commits": 27,
-        "lines": 3508,
+        "commits": 29,
+        "lines": 3568,
         "path": "tools/armature_core/cli.py"
       },
       {
@@ -2961,8 +2971,8 @@
         "path": "tools/armature_core/resample.py"
       },
       {
-        "commits": 4,
-        "lines": 2198,
+        "commits": 6,
+        "lines": 2426,
         "path": "tools/armature_core/review_desk.py"
       },
       {
@@ -3486,8 +3496,8 @@
         "path": "verify.ps1"
       },
       {
-        "commits": 7,
-        "lines": 2366,
+        "commits": 9,
+        "lines": 2442,
         "path": "verify.py"
       }
     ]
@@ -3496,9 +3506,9 @@
     "level": "full",
     "reason": "at least 30 qualifying commits, and at least 20 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-25T12:00:22.919Z",
+  "generatedAt": "2026-12-25T12:54:40.730Z",
   "generatedFrom": {
-    "commit": "c40ee5f82ed32193ccd5f8ab9956365d4cbc749f"
+    "commit": "c0b5950594c70e36f356315f6fec31fcb5ba583a"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -3533,72 +3543,72 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "docs/index/armature.db",
       "b": "docs/index/armature.db.cert.json",
-      "either": 10,
-      "shared": 10,
+      "either": 11,
+      "shared": 11,
       "strength": 1
     },
     {
       "a": "site/src/content/docs/handbook/index.md",
       "b": "site/src/content/docs/handbook/roadmap.md",
-      "either": 21,
-      "shared": 11,
-      "strength": 0.52381
+      "either": 22,
+      "shared": 12,
+      "strength": 0.545455
     },
     {
       "a": "site/src/content/docs/handbook/index.md",
       "b": "site/src/site-config.ts",
-      "either": 23,
-      "shared": 15,
-      "strength": 0.652174
+      "either": 24,
+      "shared": 16,
+      "strength": 0.666667
     },
     {
       "a": "site/src/content/docs/handbook/roadmap.md",
       "b": "site/src/site-config.ts",
-      "either": 19,
-      "shared": 11,
-      "strength": 0.578947
+      "either": 20,
+      "shared": 12,
+      "strength": 0.6
     },
     {
       "a": "specs/E08-seeds.json",
@@ -4017,16 +4027,16 @@
     "floor": "strong",
     "floorHeld": false,
     "floorTrigger": null,
-    "headDate": "2026-12-25T06:24:14-05:00",
-    "inScopeFiles": 602,
+    "headDate": "2026-12-25T07:52:49-05:00",
+    "inScopeFiles": 604,
     "pinnedStart": null,
     "priorFloor": "strong",
-    "qualifyingCommits": 809,
+    "qualifyingCommits": 815,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 10,
-    "since": "2026-06-28T11:24:14.000Z",
+    "since": "2026-06-28T12:52:49.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

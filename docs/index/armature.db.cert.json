@@ -1,9 +1,9 @@
 {
   "corpus": {
     "files": 94,
-    "id": "56fd54a42791bd8a19a99b9df96b906cb62161117bd2b73cd46b429683bf7e2c",
+    "id": "d063c514e0b52e88aea01c47fbb3423b170abdb2055a67f541ea7253c7f58327",
     "manifest": {
-      "README.md": "b88ae02e77b8f9b32bf735ae4b86cdfac152ca6e0f2be36b42a55660cb1058b4",
+      "README.md": "fe37ee90524d5909404724b94ff55a4c59e1e18bde5350131bd7d53853f9bf5d",
       "docs/ROADMAP.md": "47e2ca3e3a430e11da616e711d0c83387266f594235e440b743a87f7548bb49e",
       "docs/audit-first-arc.md": "f9ca16180fcb909fb0806ff67d6ed6e8da8c545579cb7e8d53f128b14fe2177e",
       "docs/closed-form-two-handed-grasp.md": "8abdd70ca4bb390574f8cba12b67219992b0255483c7db9b62f9e60cfe5c0006",
@@ -102,7 +102,7 @@
   "db": {
     "bytes": 2818048,
     "path": "armature.db",
-    "sha256": "7bb9f4248e5d047b2a36810fc32a46c76c9927e167a049938aab92a2d151a1cd"
+    "sha256": "5f38112cb0412cfe23606aa33214252189f1e636074dfbbb31db53d466e3ff7a"
   },
   "repo": "armature",
   "schema": "record-index-certificate/1",
@@ -206,7 +206,7 @@
     ""
   ],
   "verb": "build_and_certify",
-  "verified_utc": "2026-12-25T12:51:16Z",
+  "verified_utc": "2026-12-25T12:52:51Z",
   "verify_exit_code": 0,
   "written_by": "record_index.certificate"
 }
