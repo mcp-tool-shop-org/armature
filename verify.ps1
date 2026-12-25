@@ -1,4 +1,4 @@
-#requires -Version 7.4
+﻿#requires -Version 7.4
 
 <#
 .SYNOPSIS
@@ -104,6 +104,11 @@
   summary prints exercised vs not so a green run without this flag cannot be read as
   having cleared the CI pip-audit gate.
 
+.PARAMETER FastOpt
+  Run only CI's 19 assert-stripping marker test files under `python -O` / PYTHONOPTIMIZE=1
+  instead of the full suite on Leg 2. Records `overall = "PASS_PARTIAL"` with a console
+  notice; default verify keeps full-suite `-O` parity.
+
 .PARAMETER Filter
   Optional pytest `-k` expression passed to Leg 1 (`tests`) and Leg 2 (`tests under -O`).
   When non-empty, `overall` in the verification receipt is always `PASS_PARTIAL` (never
@@ -134,6 +139,7 @@ param(
     [switch]$NoSite,
     [switch]$NoPackage,
     [switch]$PipAudit,
+    [switch]$FastOpt,
     [string]$Filter = '',
     [switch]$Json
 )
@@ -144,6 +150,28 @@ $python = Join-Path $repo '.venv\Scripts\python.exe'
 $verifyStartedUtc = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
 $hasFilter = -not [string]::IsNullOrWhiteSpace($Filter)
 if (-not $hasFilter) { $Filter = '' }
+$script:lastSbomComponents = $null
+$fastOptTests = @(
+    'tests/test_amend_w12_core_gates.py',
+    'tests/test_amend_w12_core_solvers.py',
+    'tests/test_amend_w16_core_solvers.py',
+    'tests/test_amend_w3_andons.py',
+    'tests/test_amend_w6_andons.py',
+    'tests/test_assembly.py',
+    'tests/test_cascade.py',
+    'tests/test_ci_workflows.py',
+    'tests/test_donor_gate.py',
+    'tests/test_gate_s.py',
+    'tests/test_gate_survives_optimize.py',
+    'tests/test_instruments_amend_w18.py',
+    'tests/test_instruments_amend_w18_optics.py',
+    'tests/test_instruments_measure_amend_w12.py',
+    'tests/test_instruments_measure_amend_w14.py',
+    'tests/test_instruments_measure_amend_w18.py',
+    'tests/test_lift_solve.py',
+    'tests/test_resample.py',
+    'tests/test_turnaround.py'
+)
 
 $results = [System.Collections.Generic.List[object]]::new()
 
@@ -320,7 +348,8 @@ function Write-VerifyLine {
 
 if (-not (Test-Path $python)) {
     Write-VerifyLine "ANDON: no interpreter at $python" -ForegroundColor Red
-    Write-VerifyLine 'The suite runs on the repo venv (.venv\Scripts\python.exe). Create and populate it first:'
+    Write-VerifyLine 'The suite runs on the repo venv (.venv\Scripts\python.exe).'
+    Write-VerifyLine 'Create and populate it first:'
     Write-VerifyLine ('  py -3 -m {0} .venv' -f 'venv')
     Write-VerifyLine '  .\.venv\Scripts\python.exe -m pip install -e ".[dev,media]"'
     exit 2
@@ -376,7 +405,12 @@ Invoke-Leg -Name 'tests under -O (gates must still raise)' -Body {
     $prior = $env:PYTHONOPTIMIZE
     $env:PYTHONOPTIMIZE = '1'
     try {
-        $pytestArgs = @((Join-Path $repo 'tests'), '-q')
+        if ($FastOpt) {
+            $pytestArgs = @($fastOptTests | ForEach-Object { Join-Path $repo $_ })
+            $pytestArgs += '-q'
+        } else {
+            $pytestArgs = @((Join-Path $repo 'tests'), '-q')
+        }
         if ($hasFilter) { $pytestArgs += @('-k', $Filter) }
         & $python -O -m pytest @pytestArgs
     } finally { $env:PYTHONOPTIMIZE = $prior }
@@ -651,6 +685,34 @@ if ($NoPackage) {
                 $probe = Join-Path $repo '.github/actions/clean-room/lazy_import_probe.py'
                 & $cleanPython $probe
                 if ($LASTEXITCODE -ne 0) { return }
+                # CycloneDX SBOM emitted inside temp cleanroom (never dist/), matching
+                # `.github/actions/clean-room/action.yml`.
+                $sbomEmit = Join-Path $repo '.github/actions/clean-room/sbom_emit.py'
+                if (-not (Test-Path $sbomEmit)) {
+                    $script:lastLegFailure = "missing SBOM emitter script at $sbomEmit"
+                    Write-Host "  missing SBOM emitter script at $sbomEmit" -ForegroundColor Red
+                    $global:LASTEXITCODE = 1
+                    return
+                }
+                $sbomPath = Join-Path $cleanroom "$distName-$version.cdx.json"
+                & $python $sbomEmit $cleanPython $sbomPath --name $distName --version $version
+                if ($LASTEXITCODE -ne 0) { return }
+                if (-not (Test-Path $sbomPath)) {
+                    $script:lastLegFailure = "sbom_emit.py wrote no SBOM at $sbomPath"
+                    Write-Host "  sbom_emit.py wrote no SBOM at $sbomPath" -ForegroundColor Red
+                    $global:LASTEXITCODE = 1
+                    return
+                }
+                $bom = Get-Content -Path $sbomPath -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop
+                $bomComp = $bom.metadata.component
+                $bomCount = @($bom.components).Count
+                if ($bom.bomFormat -ne 'CycloneDX' -or $bomComp.name -ne $distName -or $bomComp.version -ne $version -or $bomCount -lt 1) {
+                    $script:lastLegFailure = "SBOM validation failed (format=$($bom.bomFormat), name=$($bomComp.name), version=$($bomComp.version), components=$bomCount)"
+                    Write-Host "  $($script:lastLegFailure)" -ForegroundColor Red
+                    $global:LASTEXITCODE = 1
+                    return
+                }
+                $script:lastSbomComponents = $bomCount
             } finally {
                 if (Test-Path $cleanroom) {
                     Remove-Item $cleanroom -Recurse -Force -ErrorAction SilentlyContinue
@@ -721,6 +783,23 @@ if ($NoPackage) {
                             if ($LASTEXITCODE -ne 0) { return }
                             & $shim check
                             if ($LASTEXITCODE -ne 0) { return }
+                            $ljRaw = (& $shim --launcher-json | Out-String).Trim()
+                            if ($LASTEXITCODE -ne 0) { return }
+                            $lj = $ljRaw | ConvertFrom-Json -ErrorAction Stop
+                            if ($lj.resolved -ne $true -or $lj.launcher_version -ne $npmPkg.version) {
+                                $script:lastLegFailure = "npm shim --launcher-json mismatch (resolved=$($lj.resolved), launcher_version=$($lj.launcher_version), expected=$($npmPkg.version))"
+                                Write-Host "  $($script:lastLegFailure)" -ForegroundColor Red
+                                $global:LASTEXITCODE = 1
+                                return
+                            }
+                            $lhRaw = (& $shim --launcher-help | Out-String).Trim()
+                            if ($LASTEXITCODE -ne 0) { return }
+                            if ($lhRaw -notmatch '(?i)armature') {
+                                $script:lastLegFailure = 'npm shim --launcher-help produced unexpected output'
+                                Write-Host "  $($script:lastLegFailure)" -ForegroundColor Red
+                                $global:LASTEXITCODE = 1
+                                return
+                            }
                         } finally {
                             if ($null -eq $priorPin) {
                                 Remove-Item Env:ARMATURE_PYTHON -ErrorAction SilentlyContinue
@@ -952,12 +1031,15 @@ for requested, aliases in FONT_ALIASES.items():
 } catch { }
 if ($Json) { [Console]::Error.WriteLine('  fonts (rig vs CI):') } else { Write-Host '  fonts (rig vs CI):' }
 foreach ($line in @($fontReport)) { if ($Json) { [Console]::Error.WriteLine(("    {0}" -f $line)) } else { Write-Host ("    {0}" -f $line) } }
-Write-VerifyLine '  (the legs and their order are ci.yml''s; the runtimes are this rig''s venv and PATH)'
+Write-VerifyLine '  (the legs and their order are ci.yml''s;'
+Write-VerifyLine '    the runtimes are this rig''s venv and PATH)'
 # RELEASE GATES — named here so a green summary cannot be read as "ready to tag". The three
 # pure-shell gates in release.yml's verify job (tag/ref, visibility, pre-release) never run
 # in this script; only a release event or `workflow_dispatch` with rehearse reaches them.
-Write-VerifyLine '  release gates: NOT exercised here (tag/ref, visibility, pre-release — release.yml only)'
-Write-VerifyLine '    rehearse: gh workflow run release.yml --ref <tag-carrying-actions> -f rehearse=true'
+Write-VerifyLine '  release gates: NOT exercised here'
+Write-VerifyLine '    (tag/ref, visibility, pre-release — release.yml only)'
+Write-VerifyLine '    rehearse: gh workflow run release.yml'
+Write-VerifyLine '      --ref <tag-carrying-actions> -f rehearse=true'
 if ($PipAudit) {
     Write-VerifyLine '  python dep audit (pip-audit): exercised in tests leg'
     Write-VerifyLine '    (-PipAudit; same pin as ci.yml / release.yml)'
@@ -967,6 +1049,9 @@ if ($PipAudit) {
 }
 if ($hasFilter) {
     Write-VerifyLine "  pytest filter: -Filter $Filter (PASS_PARTIAL — not full suite)"
+}
+if ($FastOpt) {
+    Write-VerifyLine "  opt mode: -FastOpt ($($fastOptTests.Count) marker files; PASS_PARTIAL)"
 }
 Write-VerifyLine ''
 
@@ -1035,7 +1120,7 @@ foreach ($r in $results) {
 $failed = @($results | Where-Object { $_.Outcome -ne 'PASS' })
 $overall = if ($failed.Count -gt 0) {
     'REFUSED'
-} elseif ($NoSite -or $NoPackage -or $hasFilter) {
+} elseif ($NoSite -or $NoPackage -or $hasFilter -or $FastOpt) {
     'PASS_PARTIAL'
 } else {
     'PASS'
@@ -1058,6 +1143,8 @@ $receipt = [ordered]@{
         Filter    = $Filter
         Json      = [bool]$Json
     }
+    fast_opt      = [bool]$FastOpt
+    sbom_components = $script:lastSbomComponents
     interpreter   = $interpreter
     node          = $nodeReport
     npm           = $npmReport
@@ -1090,16 +1177,29 @@ if ($failed.Count -gt 0) {
     exit 1
 }
 
-if ($hasFilter -or $NoSite -or $NoPackage) {
+if ($hasFilter -or $FastOpt -or $NoSite -or $NoPackage) {
     $skipped = @()
     if ($NoPackage) { $skipped += 'the package build' }
     if ($NoSite) { $skipped += 'the site build' }
+    $optNote = if ($FastOpt) { ' (-FastOpt -O marker subset)' } else { '' }
     Write-VerifyLine ''
     if ($hasFilter) {
-        $skipSuffix = if ($skipped.Count -gt 0) { " ($($skipped -join ' and ') skipped)" } else { '' }
-        Write-VerifyLine "PASS_PARTIAL (-Filter $Filter) — filtered pytest run$skipSuffix. NOT a full verify." -ForegroundColor Yellow
+        Write-VerifyLine "PASS_PARTIAL (-Filter $Filter) — filtered pytest run" -ForegroundColor Yellow
+        if ($skipped.Count -gt 0) {
+            Write-VerifyLine "  ($($skipped -join ' and ') skipped)$optNote." -ForegroundColor Yellow
+        } elseif ($optNote) {
+            Write-VerifyLine "  $($optNote.Trim())." -ForegroundColor Yellow
+        }
+        Write-VerifyLine '  NOT a full verify.' -ForegroundColor Yellow
+    } elseif ($FastOpt) {
+        Write-VerifyLine 'PASS_PARTIAL (-FastOpt) — marker-file -O subset.' -ForegroundColor Yellow
+        if ($skipped.Count -gt 0) {
+            Write-VerifyLine "  ($($skipped -join ' and ') skipped)." -ForegroundColor Yellow
+        }
+        Write-VerifyLine '  NOT a full verify.' -ForegroundColor Yellow
     } else {
-        Write-VerifyLine "All run legs passed. NOT a full verify — $($skipped -join ' and ') was skipped." -ForegroundColor Yellow
+        Write-VerifyLine 'All run legs passed. NOT a full verify —' -ForegroundColor Yellow
+        Write-VerifyLine "  $($skipped -join ' and ') was skipped." -ForegroundColor Yellow
     }
     Write-VerifyLine "receipt: $receiptPath"
     exit 0

@@ -59,7 +59,29 @@ _DEFAULT_CMD_TIMEOUT = 600
 _DEFAULT_TEST_TIMEOUT = 2400
 _DEFAULT_SITE_TIMEOUT = 900
 _DEFAULT_PROBE_TIMEOUT = 60
+_FAST_OPT_TESTS = (
+    "tests/test_amend_w12_core_gates.py",
+    "tests/test_amend_w12_core_solvers.py",
+    "tests/test_amend_w16_core_solvers.py",
+    "tests/test_amend_w3_andons.py",
+    "tests/test_amend_w6_andons.py",
+    "tests/test_assembly.py",
+    "tests/test_cascade.py",
+    "tests/test_ci_workflows.py",
+    "tests/test_donor_gate.py",
+    "tests/test_gate_s.py",
+    "tests/test_gate_survives_optimize.py",
+    "tests/test_instruments_amend_w18.py",
+    "tests/test_instruments_amend_w18_optics.py",
+    "tests/test_instruments_measure_amend_w12.py",
+    "tests/test_instruments_measure_amend_w14.py",
+    "tests/test_instruments_measure_amend_w18.py",
+    "tests/test_lift_solve.py",
+    "tests/test_resample.py",
+    "tests/test_turnaround.py",
+)
 _ACTIVE_TIMEOUT: float | None = None
+_LAST_SBOM_COMPONENTS: int | None = None
 
 
 def _emit(line: str, *, json_mode: bool) -> None:
@@ -343,20 +365,28 @@ def _preflight(python_exe: str, *, no_site: bool, no_package: bool, json_mode: b
         _emit("Pass --python <path> or create and populate .venv first:", json_mode=json_mode)
         if os.name == "nt":
             _emit("  py -3 -m venv .venv", json_mode=json_mode)
-            _emit('  .\\.venv\\Scripts\\python.exe -m pip install -e ".[dev]"', json_mode=json_mode)
+            _emit('  .\\.venv\\Scripts\\python.exe -m pip install -e ".[dev,media]"', json_mode=json_mode)
         else:
             _emit("  python3 -m venv .venv", json_mode=json_mode)
-            _emit('  ./.venv/bin/python -m pip install -e ".[dev]"', json_mode=json_mode)
+            _emit('  ./.venv/bin/python -m pip install -e ".[dev,media]"', json_mode=json_mode)
         return 2
     quoted_py = _quote_cmd_path(resolved_py)
     ok_pytest, missing_pytest = _check_python_modules(resolved_py, ("pytest",))
     if not ok_pytest:
         _emit(
-            f"ANDON: pytest is not installed in {resolved_py} (missing: {', '.join(missing_pytest)})",
+            f"ANDON: pytest is not installed in {resolved_py}",
             json_mode=json_mode,
         )
         _emit(
-            f'Install dev dependencies with: {quoted_py} -m pip install -e ".[dev]"',
+            f"  missing: {', '.join(missing_pytest)}",
+            json_mode=json_mode,
+        )
+        _emit(
+            "Install dev dependencies with:",
+            json_mode=json_mode,
+        )
+        _emit(
+            f'  {quoted_py} -m pip install -e ".[dev,media]"',
             json_mode=json_mode,
         )
         return 2
@@ -364,11 +394,19 @@ def _preflight(python_exe: str, *, no_site: bool, no_package: bool, json_mode: b
         ok_pkg, missing_pkg = _check_python_modules(resolved_py, ("venv", "pip"))
         if not ok_pkg:
             _emit(
-                f"ANDON: packaging prerequisites missing in {resolved_py}: {', '.join(missing_pkg)}",
+                f"ANDON: packaging prerequisites missing in {resolved_py}:",
                 json_mode=json_mode,
             )
             _emit(
-                f"Ensure venv/pip are available (e.g. {quoted_py} -m ensurepip --upgrade) or pass --no-package.",
+                f"  missing: {', '.join(missing_pkg)}",
+                json_mode=json_mode,
+            )
+            _emit(
+                "Ensure venv/pip are available or pass --no-package:",
+                json_mode=json_mode,
+            )
+            _emit(
+                f"  {quoted_py} -m ensurepip --upgrade",
                 json_mode=json_mode,
             )
             return 2
@@ -379,7 +417,11 @@ def _preflight(python_exe: str, *, no_site: bool, no_package: bool, json_mode: b
     if absent:
         _emit(f"ANDON: not on PATH: {', '.join(absent)}", json_mode=json_mode)
         _emit(
-            "Install Node.js/npm or skip those legs by passing both --no-package and --no-site.",
+            "Install Node.js/npm or skip those legs with both",
+            json_mode=json_mode,
+        )
+        _emit(
+            "  --no-package and --no-site.",
             json_mode=json_mode,
         )
         return 2
@@ -469,23 +511,33 @@ def _leg_tests_optimized(
     python_exe: str,
     *,
     filter_expr: str,
+    fast_opt: bool,
     json_mode: bool,
     state: dict[str, int | None],
 ) -> tuple[int, str]:
     env = dict(os.environ)
     env["PYTHONOPTIMIZE"] = "1"
-    cmd = [python_exe, "-O", "-m", "pytest", str(REPO / "tests"), "-q"]
+    if fast_opt:
+        targets = [str(REPO / rel) for rel in _FAST_OPT_TESTS]
+        label = f"  [tests -O] fast-opt ({len(_FAST_OPT_TESTS)} marker files)"
+    else:
+        targets = [str(REPO / "tests")]
+        label = "  [tests -O] python -O -m pytest tests -q"
+    cmd = [python_exe, "-O", "-m", "pytest", *targets, "-q"]
     if filter_expr:
         cmd.extend(["-k", filter_expr])
-    _emit(
-        "  [tests -O] python -O -m pytest tests -q" + (f" -k {filter_expr}" if filter_expr else ""),
-        json_mode=json_mode,
-    )
+        label += f" -k {filter_expr}"
+    _emit(label, json_mode=json_mode)
     with _cmd_timeout(_DEFAULT_TEST_TIMEOUT):
         rc, out = _run_cmd(cmd, env=env, json_mode=json_mode)
     opt_passed = _parse_pass_count(out)
+    state["opt_passed"] = opt_passed
     if rc != 0:
         return rc, f"pytest -O exited {rc}"
+    if fast_opt:
+        if opt_passed is None or opt_passed < 1:
+            return 1, f"-O fast-opt pass count unavailable: opt={opt_passed}"
+        return 0, ""
     plain_passed = state.get("plain_passed")
     if plain_passed is None or opt_passed is None:
         return 1, f"-O pass count parity unavailable: plain={plain_passed}, opt={opt_passed}"
@@ -495,6 +547,8 @@ def _leg_tests_optimized(
 
 
 def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
+    global _LAST_SBOM_COMPONENTS
+    _LAST_SBOM_COMPONENTS = None
     # Intentional CalVer-year ceiling on `trove-classifiers>=2026.6.1.19,<2027` (shared
     # verbatim with `.github/actions/clean-room/action.yml`, `verify.ps1`, and pinned by
     # `tests/test_verify_script.py`). Jan 2027 rollover procedure: bump all four files
@@ -503,13 +557,13 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
     pins_ok, unsat_pins = _package_pins_satisfied(python_exe, _PACKAGE_TOOL_PINS)
     if pins_ok:
         _emit(
-            "  [pkg 1/19] build/twine/trove-classifiers already satisfy pins",
+            "  [pkg 1/20] build/twine/trove-classifiers already satisfy pins",
             json_mode=json_mode,
         )
         _emit("    (skipping pip install)", json_mode=json_mode)
     else:
         _emit(
-            f"  [pkg 1/19] pip install build/twine/trove-classifiers (unsatisfied: {', '.join(unsat_pins)})",
+            f"  [pkg 1/20] pip install build/twine/trove-classifiers (unsatisfied: {', '.join(unsat_pins)})",
             json_mode=json_mode,
         )
         rc, _, err = _run_cmd_split(
@@ -543,7 +597,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             return 1, detail
 
     dist_name, version = _read_dist_meta(REPO)
-    _emit("  [pkg 2/19] python -m build", json_mode=json_mode)
+    _emit("  [pkg 2/20] python -m build", json_mode=json_mode)
     rc, _, err = _run_cmd_split(
         [python_exe, "-m", "build"],
         json_mode=json_mode,
@@ -558,7 +612,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
         if not expected.is_file():
             return 1, f"build produced no {expected.name}"
 
-    _emit("  [pkg 3/19] twine check", json_mode=json_mode)
+    _emit("  [pkg 3/20] twine check", json_mode=json_mode)
     rc, _, err = _run_cmd_split(
         [python_exe, "-m", "twine", "check", str(wheel), str(sdist)],
         json_mode=json_mode,
@@ -573,8 +627,11 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
     probe_script = REPO / ".github" / "actions" / "clean-room" / "lazy_import_probe.py"
     if not probe_script.is_file():
         return 1, f"missing lazy-import probe script at {probe_script}"
+    sbom_script = REPO / ".github" / "actions" / "clean-room" / "sbom_emit.py"
+    if not sbom_script.is_file():
+        return 1, f"missing SBOM emitter script at {sbom_script}"
 
-    _emit("  [pkg 4/19] classifier_gate.py", json_mode=json_mode)
+    _emit("  [pkg 4/20] classifier_gate.py", json_mode=json_mode)
     rc, _, err = _run_cmd_split(
         [python_exe, str(classifier_gate), str(dist_dir)],
         json_mode=json_mode,
@@ -585,7 +642,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
 
     with tempfile.TemporaryDirectory(prefix="armature-verify-sdist-") as tmp_sdist:
         sdist_venv = Path(tmp_sdist) / "venv"
-        _emit("  [pkg 5/19] create sdist clean-room venv", json_mode=json_mode)
+        _emit("  [pkg 5/20] create sdist clean-room venv", json_mode=json_mode)
         rc, _, err = _run_cmd_split(
             [python_exe, "-m", "venv", str(sdist_venv)],
             json_mode=json_mode,
@@ -595,7 +652,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             return rc, err or "failed to create sdist clean-room venv"
         sdist_py = _venv_bin(sdist_venv, "python")
         sdist_cli = _venv_bin(sdist_venv, "armature")
-        _emit("  [pkg 6/19] sdist pip install --no-deps", json_mode=json_mode)
+        _emit("  [pkg 6/20] sdist pip install --no-deps", json_mode=json_mode)
         rc, _, err = _run_cmd_split(
             [str(sdist_py), "-m", "pip", "install", "--no-deps", str(sdist)],
             json_mode=json_mode,
@@ -603,7 +660,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
         )
         if rc != 0:
             return rc, err or "sdist clean-room install failed"
-        _emit("  [pkg 7/19] sdist pip freeze", json_mode=json_mode)
+        _emit("  [pkg 7/20] sdist pip freeze", json_mode=json_mode)
         rc, _, err = _run_cmd_split(
             [str(sdist_py), "-m", "pip", "freeze"],
             json_mode=json_mode,
@@ -613,7 +670,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             return rc, err or "sdist pip freeze failed"
         if not sdist_cli.is_file():
             return 1, f"sdist install provides no armature command at {sdist_cli}"
-        _emit("  [pkg 8/19] sdist armature modules --json", json_mode=json_mode)
+        _emit("  [pkg 8/20] sdist armature modules --json", json_mode=json_mode)
         rc, stdout_text, err = _run_cmd_split(
             [str(sdist_cli), "modules", "--json"],
             json_mode=json_mode,
@@ -627,7 +684,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
 
     with tempfile.TemporaryDirectory(prefix="armature-verify-wheel-") as tmp_wheel:
         wheel_venv = Path(tmp_wheel) / "venv"
-        _emit("  [pkg 9/19] create wheel clean-room venv", json_mode=json_mode)
+        _emit("  [pkg 9/20] create wheel clean-room venv", json_mode=json_mode)
         rc, _, err = _run_cmd_split(
             [python_exe, "-m", "venv", str(wheel_venv)],
             json_mode=json_mode,
@@ -637,7 +694,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             return rc, err or "failed to create wheel clean-room venv"
         wheel_py = _venv_bin(wheel_venv, "python")
         wheel_cli = _venv_bin(wheel_venv, "armature")
-        _emit("  [pkg 10/19] wheel pip install", json_mode=json_mode)
+        _emit("  [pkg 10/20] wheel pip install", json_mode=json_mode)
         rc, _, err = _run_cmd_split(
             [str(wheel_py), "-m", "pip", "install", str(wheel)],
             json_mode=json_mode,
@@ -645,7 +702,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
         )
         if rc != 0:
             return rc, err or "wheel clean-room install failed"
-        _emit("  [pkg 11/19] wheel pip freeze", json_mode=json_mode)
+        _emit("  [pkg 11/20] wheel pip freeze", json_mode=json_mode)
         rc, _, err = _run_cmd_split(
             [str(wheel_py), "-m", "pip", "freeze"],
             json_mode=json_mode,
@@ -655,7 +712,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             return rc, err or "wheel pip freeze failed"
         if not wheel_cli.is_file():
             return 1, f"wheel install provides no armature command at {wheel_cli}"
-        _emit("  [pkg 12/19] wheel armature check --json", json_mode=json_mode)
+        _emit("  [pkg 12/20] wheel armature check --json", json_mode=json_mode)
         rc, stdout_text, err = _run_cmd_split(
             [str(wheel_cli), "check", "--json"],
             json_mode=json_mode,
@@ -666,7 +723,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
         ok, parse_err = _parse_json_stdout("wheel armature check --json", stdout_text)
         if not ok:
             return 1, parse_err
-        _emit("  [pkg 13/19] wheel armature modules --json", json_mode=json_mode)
+        _emit("  [pkg 13/20] wheel armature modules --json", json_mode=json_mode)
         rc, stdout_text, err = _run_cmd_split(
             [str(wheel_cli), "modules", "--json"],
             json_mode=json_mode,
@@ -677,7 +734,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
         ok, parse_err = _parse_json_stdout("wheel armature modules --json", stdout_text)
         if not ok:
             return 1, parse_err
-        _emit("  [pkg 14/19] wheel lazy_import_probe.py", json_mode=json_mode)
+        _emit("  [pkg 14/20] wheel lazy_import_probe.py", json_mode=json_mode)
         rc, _, err = _run_cmd_split(
             [str(wheel_py), str(probe_script)],
             json_mode=json_mode,
@@ -685,12 +742,51 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
         )
         if rc != 0:
             return rc, err or "lazy_import_probe.py failed in wheel clean room"
+        # CycloneDX SBOM emitted to temp dir (never dist/) matching clean-room/action.yml.
+        sbom_path = Path(tmp_wheel) / f"{dist_name}-{version}.cdx.json"
+        _emit("  [pkg 15/20] wheel sbom_emit.py", json_mode=json_mode)
+        rc, _, err = _run_cmd_split(
+            [
+                python_exe,
+                str(sbom_script),
+                str(wheel_py),
+                str(sbom_path),
+                "--name",
+                dist_name,
+                "--version",
+                version,
+            ],
+            json_mode=json_mode,
+            timeout=_DEFAULT_PROBE_TIMEOUT,
+        )
+        if rc != 0:
+            return rc, err or "sbom_emit.py failed in wheel clean room"
+        if not sbom_path.is_file():
+            return 1, f"sbom_emit.py wrote no SBOM at {sbom_path}"
+        try:
+            bom = json.loads(sbom_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            return 1, f"sbom_emit.py wrote invalid JSON: {exc}"
+        root_comp = (bom.get("metadata") or {}).get("component") or {}
+        comps = bom.get("components")
+        if bom.get("bomFormat") != "CycloneDX":
+            return 1, f"SBOM bomFormat mismatch: {bom.get('bomFormat')!r}"
+        if root_comp.get("name") != dist_name or root_comp.get("version") != version:
+            return (
+                1,
+                f"SBOM root component mismatch: {root_comp.get('name')}=={root_comp.get('version')}",
+            )
+        if not isinstance(comps, list) or len(comps) < 1:
+            return 1, "SBOM components list is empty"
+        _LAST_SBOM_COMPONENTS = len(comps)
 
     npm_bin = _resolve_tool("npm")
     if npm_bin is None:
         return 1, "npm executable not found on PATH"
     npm_dir = REPO / "npm"
-    _emit("  [pkg 15/19] npm test (npm/)", json_mode=json_mode)
+    npm_pkg = json.loads((npm_dir / "package.json").read_text(encoding="utf-8"))
+    expected_npm_version = str(npm_pkg["version"])
+    _emit("  [pkg 16/20] npm test (npm/)", json_mode=json_mode)
     rc, _, err = _run_cmd_split(
         [npm_bin, "test"],
         cwd=npm_dir,
@@ -701,7 +797,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
         return rc, err or "npm test failed in npm/"
 
     with tempfile.TemporaryDirectory(prefix="armature-verify-npm-") as tmp_npm:
-        _emit("  [pkg 16/19] npm pack", json_mode=json_mode)
+        _emit("  [pkg 17/20] npm pack", json_mode=json_mode)
         rc, _, err = _run_cmd_split(
             [npm_bin, "pack", "--pack-destination", tmp_npm],
             cwd=npm_dir,
@@ -719,7 +815,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             return 1, err
         with tempfile.TemporaryDirectory(prefix="armature-verify-npmroom-") as tmp_npmroom:
             npmroom = Path(tmp_npmroom)
-            _emit("  [pkg 17/19] npm install packed tarball", json_mode=json_mode)
+            _emit("  [pkg 18/20] npm install packed tarball", json_mode=json_mode)
             rc, _, err = _run_cmd_split(
                 [npm_bin, "install", "--prefix", str(npmroom), str(tarball)],
                 cwd=npm_dir,
@@ -732,7 +828,7 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             shim = npmroom / "node_modules" / ".bin" / shim_name
             if not shim.is_file():
                 return 1, f"installed npm tarball provides no armature shim at {shim}"
-            _emit("  [pkg 18/19] npm shim --node-selftest", json_mode=json_mode)
+            _emit("  [pkg 19/20] npm shim --node-selftest", json_mode=json_mode)
             rc, _, err = _run_cmd_split(
                 [str(shim), "--node-selftest"],
                 cwd=npmroom,
@@ -743,7 +839,10 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
                 return rc, err or "installed npm shim --node-selftest failed"
             shim_env = dict(os.environ)
             shim_env["ARMATURE_PYTHON"] = python_exe
-            _emit("  [pkg 19/19] npm shim --version & check", json_mode=json_mode)
+            _emit(
+                "  [pkg 20/20] npm shim --version, check, launcher flags",
+                json_mode=json_mode,
+            )
             rc, _, err = _run_cmd_split(
                 [str(shim), "--version"],
                 cwd=npmroom,
@@ -762,6 +861,37 @@ def _leg_package(python_exe: str, *, json_mode: bool) -> tuple[int, str]:
             )
             if rc != 0:
                 return rc, err or "installed npm shim check failed"
+            rc, lj_out, err = _run_cmd_split(
+                [str(shim), "--launcher-json"],
+                cwd=npmroom,
+                env=shim_env,
+                json_mode=json_mode,
+                timeout=_DEFAULT_PROBE_TIMEOUT,
+            )
+            if rc != 0:
+                return rc, err or "installed npm shim --launcher-json failed"
+            try:
+                lj = json.loads(lj_out.strip())
+            except json.JSONDecodeError as exc:
+                return 1, f"installed npm shim --launcher-json invalid JSON: {exc}"
+            if lj.get("resolved") is not True:
+                return 1, f"installed npm shim --launcher-json resolved={lj.get('resolved')!r}"
+            if lj.get("launcher_version") != expected_npm_version:
+                return (
+                    1,
+                    f"npm shim launcher_version={lj.get('launcher_version')!r} != {expected_npm_version!r}",
+                )
+            rc, lh_out, err = _run_cmd_split(
+                [str(shim), "--launcher-help"],
+                cwd=npmroom,
+                env=shim_env,
+                json_mode=json_mode,
+                timeout=_DEFAULT_PROBE_TIMEOUT,
+            )
+            if rc != 0:
+                return rc, err or "installed npm shim --launcher-help failed"
+            if "armature" not in lh_out.lower():
+                return 1, "installed npm shim --launcher-help produced unexpected output"
     return 0, ""
 
 
@@ -946,6 +1076,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Run pip-audit at the start of the tests leg.",
     )
     parser.add_argument(
+        "--fast-opt",
+        action="store_true",
+        help="Run only CI's 19 -O marker files under python -O (PASS_PARTIAL).",
+    )
+    parser.add_argument(
         "--filter",
         default="",
         help="Optional pytest -k expression (records overall PASS_PARTIAL).",
@@ -988,11 +1123,14 @@ def _write_receipt(receipt: dict[str, object]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    global _LAST_SBOM_COMPONENTS
     args = _build_parser().parse_args(argv)
     filter_expr = args.filter.strip()
     has_filter = bool(filter_expr)
+    fast_opt = bool(args.fast_opt)
     json_mode = bool(args.json)
     raw_python = args.python.strip() or _default_python()
+    _LAST_SBOM_COMPONENTS = None
 
     pre = _preflight(
         raw_python,
@@ -1008,7 +1146,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     started_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    state: dict[str, int | None] = {"plain_passed": None}
+    state: dict[str, int | None] = {"plain_passed": None, "opt_passed": None}
     legs: list[dict[str, object]] = []
     skipped_legs: list[tuple[str, str]] = []
 
@@ -1031,6 +1169,7 @@ def main(argv: list[str] | None = None) -> int:
             lambda: _leg_tests_optimized(
                 python_exe,
                 filter_expr=filter_expr,
+                fast_opt=fast_opt,
                 json_mode=json_mode,
                 state=state,
             ),
@@ -1067,7 +1206,7 @@ def main(argv: list[str] | None = None) -> int:
     failed = [leg for leg in legs if leg["Outcome"] != "PASS"]
     if failed:
         overall = "REFUSED"
-    elif args.no_site or args.no_package or has_filter:
+    elif args.no_site or args.no_package or has_filter or fast_opt:
         overall = "PASS_PARTIAL"
     else:
         overall = "PASS"
@@ -1095,9 +1234,13 @@ def main(argv: list[str] | None = None) -> int:
             "no_site": bool(args.no_site),
             "no_package": bool(args.no_package),
             "pip_audit": bool(args.pip_audit),
+            "fast_opt": fast_opt,
             "filter": filter_expr,
             "json": json_mode,
         },
+        "plain_passed": state["plain_passed"],
+        "opt_passed": state["opt_passed"],
+        "sbom_components": _LAST_SBOM_COMPONENTS,
         "interpreter": interpreter_report,
         "node": node_report,
         "npm": npm_report,
@@ -1130,7 +1273,11 @@ def main(argv: list[str] | None = None) -> int:
     for line in font_report:
         _emit(f"    {line}", json_mode=json_mode)
     _emit(
-        "  (the legs and their order are ci.yml's; the runtimes are this rig's venv and PATH)",
+        "  (the legs and their order are ci.yml's;",
+        json_mode=json_mode,
+    )
+    _emit(
+        "    the runtimes are this rig's venv and PATH)",
         json_mode=json_mode,
     )
     _emit("  release gates: NOT exercised here", json_mode=json_mode)
@@ -1157,6 +1304,11 @@ def main(argv: list[str] | None = None) -> int:
             f"  pytest filter: --filter {filter_expr} (PASS_PARTIAL -- not full suite)",
             json_mode=json_mode,
         )
+    if fast_opt:
+        _emit(
+            f"  opt mode: --fast-opt ({len(_FAST_OPT_TESTS)} marker files; PASS_PARTIAL)",
+            json_mode=json_mode,
+        )
     _emit("", json_mode=json_mode)
     for leg in legs:
         _emit(
@@ -1179,6 +1331,8 @@ def main(argv: list[str] | None = None) -> int:
         reasons: list[str] = []
         if has_filter:
             reasons.append(f"--filter {filter_expr}")
+        if fast_opt:
+            reasons.append("--fast-opt")
         if args.no_package:
             reasons.append("--no-package")
         if args.no_site:
