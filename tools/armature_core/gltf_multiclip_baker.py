@@ -33,6 +33,11 @@ from scipy.spatial import cKDTree
 from . import glb_rig_compiler as GRC
 from . import grasp as G
 from . import so3_flow_and_inertializer as SFI
+from .errors import ArmatureError
+
+
+class MulticlipBakerError(ArmatureError):
+    """Export invariant refusal in ``gltf_multiclip_baker`` (``gate: None``)."""
 
 
 def _compile_anatomical_5finger_hands_canonical(
@@ -1150,7 +1155,17 @@ def prepare_canonical_identity_rig_glb(
         max_ibm_err = max(max_ibm_err, err)
         ibms_f32_col[ji] = ibm_f32.reshape(16, order="F")
 
-    assert max_ibm_err <= 8.6e-7, f"rest_bind_ibm_max_err={max_ibm_err:.3e} > 8.6e-7!"
+    if max_ibm_err > 8.6e-7:
+        raise MulticlipBakerError(
+            f"rest_bind_ibm_max_err={max_ibm_err:.3e} > 8.6e-7",
+            {
+                "gate": None,
+                "andon": "MulticlipBakerError",
+                "clause": "baker_ibm_residual_exceeded",
+                "rest_bind_ibm_max_err": float(max_ibm_err),
+                "limit": 8.6e-7,
+            },
+        )
     ibm_acc_idx = GRC._overwrite_or_append_accessor(
         gltf, blob_ba, sk.inverseBindMatrices, ibms_f32_col, pygltflib.FLOAT, pygltflib.MAT4
     )
@@ -1239,7 +1254,16 @@ def bake_multiclip_glb(
         pad4(blob)
         arr_f32 = np.ascontiguousarray(arr, dtype="<f4")
         byte_offset = len(blob)
-        assert byte_offset % 4 == 0
+        if byte_offset % 4 != 0:
+            raise MulticlipBakerError(
+                f"accessor byteOffset {byte_offset} is not 4-byte aligned",
+                {
+                    "gate": None,
+                    "andon": "MulticlipBakerError",
+                    "clause": "baker_accessor_unaligned",
+                    "byte_offset": int(byte_offset),
+                },
+            )
         raw = arr_f32.tobytes()
         blob.extend(raw)
         bv_idx = len(gltf.bufferViews)
@@ -1271,13 +1295,46 @@ def bake_multiclip_glb(
     for clip_name, data in clips_dict.items():
         R_all = np.asarray(data["R_local"], dtype=np.float64)  # (F, J, 4) XYZW
         n_frames, n_j = R_all.shape[:2]
-        assert n_frames >= 2, f"Clip {clip_name!r} must have >= 2 frames (avoids UE-240046)."
-        assert n_j == len(joint_node_indices)
+        if n_frames < 2:
+            raise MulticlipBakerError(
+                f"Clip {clip_name!r} must have >= 2 frames (avoids UE-240046), got {n_frames}",
+                {
+                    "gate": None,
+                    "andon": "MulticlipBakerError",
+                    "clause": "baker_clip_too_few_frames",
+                    "clip_name": str(clip_name),
+                    "n_frames": int(n_frames),
+                    "min_frames": 2,
+                },
+            )
+        if n_j != len(joint_node_indices):
+            raise MulticlipBakerError(
+                f"Clip {clip_name!r} joint count {n_j} != expected {len(joint_node_indices)}",
+                {
+                    "gate": None,
+                    "andon": "MulticlipBakerError",
+                    "clause": "baker_joint_count_mismatch",
+                    "clip_name": str(clip_name),
+                    "actual_joints": int(n_j),
+                    "expected_joints": int(len(joint_node_indices)),
+                },
+            )
         fps = float(data.get("fps", 60.0))
         cyclic = bool(data.get("cyclic", False))
 
         times = (np.arange(n_frames, dtype=np.float64) / fps).astype(np.float32)
-        assert np.all(np.diff(times) > 0.0), f"Timestamps in {clip_name!r} must strictly increase."
+        if not bool(np.all(np.diff(times) > 0.0)):
+            raise MulticlipBakerError(
+                f"Timestamps in {clip_name!r} must strictly increase",
+                {
+                    "gate": None,
+                    "andon": "MulticlipBakerError",
+                    "clause": "baker_timestamps_not_increasing",
+                    "clip_name": str(clip_name),
+                    "fps": fps,
+                    "n_frames": int(n_frames),
+                },
+            )
         time_acc = add_f32_accessor(times, pygltflib.SCALAR, with_bounds=True)
 
         samplers: list[pygltflib.AnimationSampler] = []
@@ -1318,8 +1375,29 @@ def bake_multiclip_glb(
                 )
             )
 
-        assert max_norm_drift < 2e-6, f"Quaternion float32 norm drift {max_norm_drift} too large in {clip_name}"
-        assert min_adj_dot >= -1e-6, f"Antipodal hemisphere flip detected in {clip_name}: min_dot={min_adj_dot}"
+        if max_norm_drift >= 2e-6:
+            raise MulticlipBakerError(
+                f"Quaternion float32 norm drift {max_norm_drift} too large in {clip_name}",
+                {
+                    "gate": None,
+                    "andon": "MulticlipBakerError",
+                    "clause": "baker_quaternion_norm_drift",
+                    "clip_name": str(clip_name),
+                    "max_norm_drift": float(max_norm_drift),
+                    "limit": 2e-6,
+                },
+            )
+        if min_adj_dot < -1e-6:
+            raise MulticlipBakerError(
+                f"Antipodal hemisphere flip detected in {clip_name}: min_dot={min_adj_dot}",
+                {
+                    "gate": None,
+                    "andon": "MulticlipBakerError",
+                    "clause": "baker_quaternion_hemisphere_flip",
+                    "clip_name": str(clip_name),
+                    "min_adj_dot": float(min_adj_dot),
+                },
+            )
         gltf.animations.append(pygltflib.Animation(name=str(clip_name), samplers=samplers, channels=channels))
         clip_summaries[str(clip_name)] = {
             "frames": int(n_frames),
@@ -1339,7 +1417,19 @@ def bake_multiclip_glb(
 
     raw_file = out_p.read_bytes()
     magic, ver, total_len = int.from_bytes(raw_file[0:4], "little"), int.from_bytes(raw_file[4:8], "little"), int.from_bytes(raw_file[8:12], "little")
-    assert magic == 0x46546C67 and ver == 2 and total_len == len(raw_file) and (total_len % 4 == 0)
+    if not (magic == 0x46546C67 and ver == 2 and total_len == len(raw_file) and (total_len % 4 == 0)):
+        raise MulticlipBakerError(
+            f"Baked GLB header invalid: magic={magic:#x}, ver={ver}, total_len={total_len}, actual={len(raw_file)}",
+            {
+                "gate": None,
+                "andon": "MulticlipBakerError",
+                "clause": "baker_glb_header_invalid",
+                "magic": int(magic),
+                "version": int(ver),
+                "declared_length": int(total_len),
+                "actual_length": int(len(raw_file)),
+            },
+        )
 
     return {
         "out_glb_path": str(out_p),

@@ -21,16 +21,25 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping
 
 import numpy as np
 import pygltflib
+from scipy.signal import savgol_filter
+from scipy.sparse import coo_matrix, diags
+from scipy.sparse.csgraph import connected_components
+from scipy.sparse.linalg import spsolve
+from scipy.spatial import cKDTree
 
-from tools.armature_core import gltf_multiclip_baker as GMB
-from tools.armature_core import grasp_gltf as GG
-from tools.armature_core import mocap_glb_retarget as MGR
-from tools.armature_core import self_collision_ik as SCI
-from tools.armature_core import so3_flow_and_inertializer as SFI
+from . import glb_clip_scanner as GCS
+from . import mocap_glb_retarget as MGR
+from . import self_collision_ik as SCI
+from . import so3_flow_and_inertializer as SFI
+from .errors import ArmatureError
+
+
+class GarmentSimError(ArmatureError):
+    """Configuration or geometry refusal in ``garment_sim`` (``gate: None``)."""
 
 
 @dataclass(frozen=True)
@@ -76,6 +85,17 @@ def compile_radial_coat_grid(
     glTF 2.0 `JOINTS_0`/`WEIGHTS_0` (top-4 normalized, 0 extra vertex attribute bytes) and refreshes
     `inverseBindMatrices`, `meta`, and `cal` in lockstep.
     """
+    if int(n_rings) < 2:
+        raise GarmentSimError(
+            f"n_rings must be >= 2 for radial coat grid, got {n_rings}",
+            {
+                "gate": None,
+                "andon": "GarmentSimError",
+                "clause": "garment_invalid_ring_count",
+                "n_rings": int(n_rings),
+                "min_rings": 2,
+            },
+        )
     skin = gltf.skins[0]
     jnodes = list(skin.joints)
     jnames = list(meta["joint_names"])
@@ -85,7 +105,6 @@ def compile_radial_coat_grid(
     hips_nid = jnodes[hips_ji]
     p_hips = wb[hips_ji][:3, 3].copy()
     R_hips = wb[hips_ji][:3, :3].copy()
-    M_hips_inv = np.linalg.inv(wb[hips_ji])
 
     # Read mesh 2 vertices & skinning buffers
     verts, j0, w0 = SCI._read_mesh_positions_joints(gltf, mesh_index=hero_mesh_index)
@@ -123,7 +142,16 @@ def compile_radial_coat_grid(
     migrated_count = int(is_thigh_leak.sum())
     coat_v = verts[core_coat_mask]
     if len(coat_v) < 100:
-        raise ValueError(f"Insufficient coat skirt vertices detected ({len(coat_v)}) for radial garment rig")
+        raise GarmentSimError(
+            f"Insufficient coat skirt vertices detected ({len(coat_v)}) for radial garment rig",
+            {
+                "gate": None,
+                "andon": "GarmentSimError",
+                "clause": "garment_insufficient_coat_vertices",
+                "coat_vertex_count": int(len(coat_v)),
+                "min_required": 100,
+            },
+        )
 
     y_top = float(np.percentile(coat_v[:, 1], 99.0))
     y_bot = float(np.percentile(coat_v[:, 1], 1.5))
@@ -131,9 +159,10 @@ def compile_radial_coat_grid(
     y0 = max(belt_y, y_top + 0.055)
     y1 = max(y_bot + 0.14, y0 - float(ring1_drop_m))
     y2 = max(y_bot + 0.015, y1 - 0.185)
-    ring_ys = (round(y0, 4), round(y1, 4), round(y2, 4))[:n_rings]
-    if n_rings == 4:
-        ring_ys = (round(y0, 4), round(y0 - 0.13, 4), round(y0 - 0.26, 4), round(y2, 4))
+    if n_rings == 3:
+        ring_ys = (round(y0, 4), round(y1, 4), round(y2, 4))
+    else:
+        ring_ys = tuple(round(float(v), 4) for v in np.linspace(y0, y2, n_rings))
 
     # Measure empirical median coat radius at each ring altitude so bones sit INSIDE the actual coat shell!
     ring_rads: list[float] = []
@@ -382,11 +411,6 @@ def purify_coat_and_buckle_weights(
        Laplacian transition band via exact `scipy.sparse.linalg.spsolve`, keeping 95%+ of pure outer coat and
        pure trouser vertices bit-identical while eliminating thin stretched spike triangles!
     """
-    from scipy.sparse import coo_matrix, diags
-    from scipy.sparse.csgraph import connected_components
-    from scipy.sparse.linalg import spsolve
-    from scipy.spatial import cKDTree
-
     jnames = list(meta["joint_names"])
     ni = {n: i for i, n in enumerate(jnames)}
     verts, j0, w0 = SCI._read_mesh_positions_joints(gltf, mesh_index=hero_mesh_index)
@@ -738,7 +762,6 @@ def simulate_verlet_coat_grid(
             pos[ci, ri] = p_hp0 + R_hp0 @ bind_rel_hips[ci, ri]
     prev_pos = pos.copy()
 
-    dt_sub = dt / max(1, substeps)
     peak_hand_indent_mm = 0.0
     hand_contact_frames = 0
 
@@ -1178,17 +1201,12 @@ def enforce_zero_clip_coat_over_legs(
     the thigh smoothly without creasing), and updates ONLY the 24 `coat_grid_*` bones (0.000000 mm change
     to any upper-body, arm, wrist, weapon, or leg track!).
     """
-    from scipy.signal import savgol_filter
-    from scipy.spatial import cKDTree
-    from tools.armature_core import glb_clip_scanner as GCS
-
     F = int(G_w.shape[0])
     C, R = coat_grid.n_chains, coat_grid.n_rings
     grid = coat_grid.coat_joint_indices
     hips_ji = coat_grid.hips_joint_index
     wb = cal["world_bind_matrices"]
     p_hips0 = wb[hips_ji][:3, 3]
-    ang_arr = np.asarray(coat_grid.chain_angles_rad, dtype=np.float64)
 
     bind_rel_hips = np.zeros((C, R, 3), dtype=np.float64)
     link_len = np.zeros((C, max(1, R - 1)), dtype=np.float64)
@@ -1278,22 +1296,21 @@ def enforce_zero_clip_coat_over_legs(
             leg_tris_by_frame[(f, si)] = (Tb_f, Tb_f.min(axis=1), Tb_f.max(axis=1))
 
     G_base_coat = G_w.copy()
-    disp_r0 = np.zeros((F, C, 3), dtype=np.float64)
-    disp_r1 = np.zeros((F, C, 3), dtype=np.float64)
-    disp_r2 = np.zeros((F, C, 3), dtype=np.float64)
+    disp_r = np.zeros((R, F, C, 3), dtype=np.float64)
     rem_total = 0
+    iters_run = 0
 
     for it in range(max_iters):
+        iters_run = it + 1
         rem_total = 0
-        step_r0 = np.zeros((F, C, 3), dtype=np.float64)
-        step_r1 = np.zeros((F, C, 3), dtype=np.float64)
-        step_r2 = np.zeros((F, C, 3), dtype=np.float64)
-        cnt_r0 = np.zeros((F, C), dtype=np.float64)
-        cnt_r1 = np.zeros((F, C), dtype=np.float64)
-        cnt_r2 = np.zeros((F, C), dtype=np.float64)
+        step_r = np.zeros((R, F, C, 3), dtype=np.float64)
+        cnt_r = np.zeros((R, F, C), dtype=np.float64)
 
         f_stride = 1 if it >= 3 else 2
-        for f in range(0, F, f_stride):
+        frames_iter = list(range(0, F, f_stride))
+        if f_stride > 1 and F > 0 and frames_iter[-1] != F - 1:
+            frames_iter.append(F - 1)
+        for f in frames_iter:
             S_f = np.matmul(G_w[f], ibms_f64)
             S_T = np.ascontiguousarray(np.transpose(S_f[:, :3, :], (0, 2, 1)))
             M_coat = (
@@ -1380,15 +1397,23 @@ def enforce_zero_clip_coat_over_legs(
                                 if {cc, cn} == {0, C - 1}:
                                     continue
                                 g_eff = gain * min(1.0, 0.45 + w_tot_c)
-                                if c_weights[cc, 0] > 0.04 or c_weights[cc, 1] > 0.10:
-                                    step_r0[f, cn] += g_eff * 0.65 * u_out
-                                    cnt_r0[f, cn] += g_eff
-                                if c_weights[cc, 1] > 0.03 or c_weights[cc, 0] > 0.05 or c_weights[cc, 2] > 0.15:
-                                    step_r1[f, cn] += g_eff * 1.00 * u_out
-                                    cnt_r1[f, cn] += g_eff
-                                if c_weights[cc, 2] > 0.03 or c_weights[cc, 1] > 0.15:
-                                    step_r2[f, cn] += g_eff * 1.15 * u_out
-                                    cnt_r2[f, cn] += g_eff
+                                for ri in range(R):
+                                    if ri == 0:
+                                        hit_ring = c_weights[cc, 0] > 0.04 or (R > 1 and c_weights[cc, 1] > 0.10)
+                                        push_scale = 0.65
+                                    elif ri == R - 1:
+                                        hit_ring = c_weights[cc, ri] > 0.03 or c_weights[cc, ri - 1] > 0.15
+                                        push_scale = 1.15
+                                    else:
+                                        hit_ring = (
+                                            c_weights[cc, ri] > 0.03
+                                            or c_weights[cc, ri - 1] > 0.05
+                                            or c_weights[cc, ri + 1] > 0.15
+                                        )
+                                        push_scale = 1.00
+                                    if hit_ring:
+                                        step_r[ri, f, cn] += g_eff * push_scale * u_out
+                                        cnt_r[ri, f, cn] += g_eff
 
         if rem_total == 0 and f_stride == 1:
             break
@@ -1397,11 +1422,11 @@ def enforce_zero_clip_coat_over_legs(
             continue
 
         ker = np.array([0.35, 0.70, 0.95, 1.0, 0.95, 0.70, 0.35], dtype=np.float64)
-        for arr_s, cnt_s, dst_d, cap_m in (
-            (step_r0, cnt_r0, disp_r0, float(cap_r0_m)),
-            (step_r1, cnt_r1, disp_r1, 0.340),
-            (step_r2, cnt_r2, disp_r2, 0.420),
-        ):
+        for ri in range(R):
+            cap_m = float(cap_r0_m) if ri == 0 else (0.420 if ri == R - 1 else 0.340)
+            arr_s = step_r[ri]
+            cnt_s = cnt_r[ri]
+            dst_d = disp_r[ri]
             normed = np.where(cnt_s[:, :, None] > 1e-6, arr_s / np.maximum(cnt_s[:, :, None], 1e-6), 0.0)
             if f_stride == 2 and F > 2:
                 for odd_f in range(1, F - 1, 2):
@@ -1416,28 +1441,24 @@ def enforce_zero_clip_coat_over_legs(
                 over = nrm > cap_m
                 dst_d[:, ci] = np.where(over, dst_d[:, ci] * (cap_m / np.maximum(nrm, 1e-9)), dst_d[:, ci])
 
-        # Apply 3D disp_r0 (belt-root translation) + inextensible link rotations disp_r1, disp_r2 onto G_w!
+        # Apply 3D disp_r[0] (belt-root translation) + inextensible link rotations disp_r[1..R-1] onto G_w!
         G_w[:] = G_base_coat
         for f in range(F):
             R_hp_d = G_w[f, hips_ji, :3, :3] @ wb[hips_ji][:3, :3].T
             for ci in range(C):
-                d0_v, d1_v, d2_v = disp_r0[f, ci], disp_r1[f, ci], disp_r2[f, ci]
-                if float(np.linalg.norm(d0_v) + np.linalg.norm(d1_v) + np.linalg.norm(d2_v)) <= 1e-6:
+                if float(np.sum(np.linalg.norm(disp_r[:, f, ci], axis=1))) <= 1e-6:
                     continue
-                p0_old = G_w[f, grid[ci][0], :3, 3]
-                p1_old = G_w[f, grid[ci][1], :3, 3]
-                p2_old = G_w[f, grid[ci][2], :3, 3]
-                p0 = p0_old + d0_v
-                v1_raw = (p1_old - p0_old) + d1_v
-                v1_raw[1] = min(float(v1_raw[1]), float(max_slope_r1) * math.hypot(float(v1_raw[0]), float(v1_raw[2])))
-                p1 = p0 + float(link_len[ci, 0]) * MGR._unit(v1_raw)
-                v2_raw = (p2_old - p1_old) + d2_v
-                v2_raw[1] = min(float(v2_raw[1]), float(max_slope_r2) * math.hypot(float(v2_raw[0]), float(v2_raw[2])))
-                p2 = p1 + float(link_len[ci, 1]) * MGR._unit(v2_raw)
-                if p2[1] < 0.10:
-                    p2[1] = 0.10
-                    p2 = p1 + float(link_len[ci, 1]) * MGR._unit(p2 - p1)
-                pts_c = (p0, p1, p2)[:R]
+                p_old = [G_w[f, grid[ci][ri], :3, 3] for ri in range(R)]
+                pts_c: list[np.ndarray] = [p_old[0] + disp_r[0, f, ci]]
+                for ri in range(1, R):
+                    v_raw = (p_old[ri] - p_old[ri - 1]) + disp_r[ri, f, ci]
+                    slope_cap = float(max_slope_r1) if ri == 1 else float(max_slope_r2)
+                    v_raw[1] = min(float(v_raw[1]), slope_cap * math.hypot(float(v_raw[0]), float(v_raw[2])))
+                    p_ri = pts_c[ri - 1] + float(link_len[ci, ri - 1]) * MGR._unit(v_raw)
+                    if ri == R - 1 and p_ri[1] < 0.10:
+                        p_ri[1] = 0.10
+                        p_ri = pts_c[ri - 1] + float(link_len[ci, ri - 1]) * MGR._unit(p_ri - pts_c[ri - 1])
+                    pts_c.append(p_ri)
                 for ri in range(R):
                     ji = grid[ci][ri]
                     G_w[f, ji, :3, 3] = pts_c[ri]
@@ -1450,8 +1471,8 @@ def enforce_zero_clip_coat_over_legs(
                         G_w[f, ji, :3, :3] = G_w[f, grid[ci][ri - 1], :3, :3]
 
     return {
-        "iterations": it + 1,
+        "iterations": iters_run,
         "remaining_coat_leg_tri_pairs": int(rem_total),
-        "max_flare_r1_mm": round(float(np.max(np.linalg.norm(disp_r1, axis=2))) * 1000.0, 1),
-        "max_flare_r2_mm": round(float(np.max(np.linalg.norm(disp_r2, axis=2))) * 1000.0, 1),
+        "max_flare_r1_mm": round(float(np.max(np.linalg.norm(disp_r[1], axis=2))) * 1000.0, 1) if R > 1 else 0.0,
+        "max_flare_r2_mm": round(float(np.max(np.linalg.norm(disp_r[-1], axis=2))) * 1000.0, 1) if R > 2 else 0.0,
     }

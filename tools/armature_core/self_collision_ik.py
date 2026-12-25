@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 import numpy as np
@@ -21,10 +22,11 @@ from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
-from tools.armature_core import gltf_multiclip_baker as GMB
-from tools.armature_core import grasp as G
-from tools.armature_core import mocap_glb_retarget as MGR
-from tools.armature_core import so3_flow_and_inertializer as SFI
+from . import glb_rig_compiler as GRC
+from . import grasp as G
+from . import mocap_glb_retarget as MGR
+from . import so3_flow_and_inertializer as SFI
+from .grasp import GateGrip
 
 
 @dataclass(frozen=True)
@@ -91,38 +93,52 @@ def _append_buffer_bytes(blob: bytearray, data: bytes, align: int = 4) -> tuple[
 def _read_mesh_positions_joints(
     gltf: pygltflib.GLTF2,
     mesh_index: int = 2,
+    prim_index: int = 0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    blob = gltf.binary_blob()
-    prim = gltf.meshes[mesh_index].primitives[0]
+    blob = gltf.binary_blob() or b""
+    if not gltf.meshes or mesh_index < 0 or mesh_index >= len(gltf.meshes):
+        _fail_v11("mesh_index_out_of_range", f"Mesh index {mesh_index} out of range", mesh_index=mesh_index)
+    prims = gltf.meshes[mesh_index].primitives or []
+    if prim_index < 0 or prim_index >= len(prims):
+        _fail_v11("primitive_index_out_of_range", f"Primitive index {prim_index} out of range on mesh {mesh_index}", mesh_index=mesh_index, prim_index=prim_index)
+    prim = prims[prim_index]
+    if prim.attributes.POSITION is None or prim.attributes.JOINTS_0 is None or prim.attributes.WEIGHTS_0 is None:
+        _fail_v11("missing_skinning_attributes", f"Mesh {mesh_index} primitive {prim_index} lacks POSITION/JOINTS_0/WEIGHTS_0", mesh_index=mesh_index, prim_index=prim_index)
 
-    def _rd(acc_idx: int, dtype: Any, cols: int) -> np.ndarray:
-        acc = gltf.accessors[acc_idx]
-        bv = gltf.bufferViews[acc.bufferView]
-        off = (bv.byteOffset or 0) + (acc.byteOffset or 0)
-        return np.frombuffer(
-            blob[off : off + acc.count * cols * np.dtype(dtype).itemsize],
-            dtype=dtype,
-        ).reshape(-1, cols)
-
-    verts = _rd(prim.attributes.POSITION, np.float32, 3).astype(np.float64)
-    j_acc = gltf.accessors[prim.attributes.JOINTS_0]
-    j_dt = np.uint16 if j_acc.componentType == 5123 else np.uint8
-    j0 = _rd(prim.attributes.JOINTS_0, j_dt, 4).astype(np.int32)
-    w0 = _rd(prim.attributes.WEIGHTS_0, np.float32, 4).astype(np.float64)
+    verts = GRC._read_accessor(gltf, blob, prim.attributes.POSITION).astype(np.float64)
+    j0 = GRC._read_accessor(gltf, blob, prim.attributes.JOINTS_0).astype(np.int32)
+    w_acc = gltf.accessors[prim.attributes.WEIGHTS_0]
+    w_raw = GRC._read_accessor(gltf, blob, prim.attributes.WEIGHTS_0)
+    if w_acc.componentType == 5126:
+        w0 = w_raw.astype(np.float64)
+    elif w_acc.componentType == 5121:
+        w0 = w_raw.astype(np.float64) / 255.0
+    elif w_acc.componentType == 5123:
+        w0 = w_raw.astype(np.float64) / 65535.0
+    else:
+        _fail_v11(
+            "unsupported_weights_component_type",
+            f"Unsupported WEIGHTS_0 componentType {w_acc.componentType}",
+            component_type=int(w_acc.componentType),
+        )
     return verts, j0, w0
 
 
-def _read_mesh_triangles(gltf: pygltflib.GLTF2, mesh_index: int = 2) -> np.ndarray:
-    blob = gltf.binary_blob()
-    prim = gltf.meshes[mesh_index].primitives[0]
-    acc = gltf.accessors[prim.indices]
-    bv = gltf.bufferViews[acc.bufferView]
-    off = (bv.byteOffset or 0) + (acc.byteOffset or 0)
-    dt = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32}[acc.componentType]
-    return np.frombuffer(
-        blob[off : off + acc.count * np.dtype(dt).itemsize],
-        dtype=dt,
-    ).reshape(-1, 3).astype(np.int32)
+def _read_mesh_triangles(gltf: pygltflib.GLTF2, mesh_index: int = 2, prim_index: int = 0) -> np.ndarray:
+    blob = gltf.binary_blob() or b""
+    if not gltf.meshes or mesh_index < 0 or mesh_index >= len(gltf.meshes):
+        _fail_v11("mesh_index_out_of_range", f"Mesh index {mesh_index} out of range", mesh_index=mesh_index)
+    prims = gltf.meshes[mesh_index].primitives or []
+    if prim_index < 0 or prim_index >= len(prims):
+        _fail_v11("primitive_index_out_of_range", f"Primitive index {prim_index} out of range on mesh {mesh_index}", mesh_index=mesh_index, prim_index=prim_index)
+    prim = prims[prim_index]
+    if prim.indices is None:
+        if prim.attributes.POSITION is None:
+            _fail_v11("missing_position_accessor", f"Mesh {mesh_index} primitive {prim_index} lacks POSITION", mesh_index=mesh_index, prim_index=prim_index)
+        n_verts = int(gltf.accessors[prim.attributes.POSITION].count)
+        n_tris = n_verts // 3
+        return np.arange(n_tris * 3, dtype=np.int32).reshape(-1, 3)
+    return GRC._read_accessor(gltf, blob, prim.indices).reshape(-1, 3).astype(np.int32)
 
 
 def _compute_area_weighted_vertex_normals(verts: np.ndarray, tris: np.ndarray) -> np.ndarray:
@@ -1925,15 +1941,17 @@ class BracerPurificationSpec:
 
 
 def _fail_v11(clause: str, message: str, **evidence: Any) -> None:
-    """Single-site v11 gate refusal delegating to GraspError (`G._fail`) with structured RIG_V11 evidence."""
-    G._fail(
-        clause,
-        message,
-        tool="audit_v11_gates",
-        outcome="REFUSED",
-        v11_gate="RIG_V11",
-        evidence=evidence,
-    )
+    """Single-site v11 gate refusal raising GateGrip (GRASP / RIG_V11) with flat inline evidence."""
+    ev = {
+        **evidence,
+        "gate": "GRASP",
+        "andon": "GateGrip",
+        "clause": str(clause),
+        "tool": "audit_v11_gates",
+        "outcome": "HALTED",
+        "v11_gate": "RIG_V11",
+    }
+    raise GateGrip(message, ev)
 
 
 def relocate_wrist_pivots_to_bracer_cuff_mouth(
@@ -1956,7 +1974,6 @@ def relocate_wrist_pivots_to_bracer_cuff_mouth(
     for s in ("l", "r"):
         j_fa = ni[f"forearm_{s}"]
         j_hd = ni[f"hand_{s}"]
-        n_fa = int(jnodes[j_fa])
         n_hd = int(jnodes[j_hd])
 
         p_el = wb[j_fa][:3, 3].copy()
@@ -2379,7 +2396,7 @@ def purify_bracer_and_pauldron_weights_v11(
 
     # Collapse any duplicate joint slots per vertex & normalize in float64 -> float32 exact sum 1.0
     for vi in range(len(verts)):
-        if W[vi, 1] == 0.0 and W[vi, 2] == 0.0 and W[vi, 3] == 0.0:
+        if W[vi, 0] > 0.0 and W[vi, 1] == 0.0 and W[vi, 2] == 0.0 and W[vi, 3] == 0.0:
             W[vi, 0] = 1.0
             continue
         acc_v: dict[int, float] = {}
@@ -2665,7 +2682,6 @@ def solve_coupled_bimanual_sword_v11(
     wb = cal["world_bind_matrices"]
     arm_bind = extract_bind_elbow_hinge_axes(wb, ni)
     anat_bases = build_anatomical_wrist_bases_v11(wb, ni, cal)
-    gcal = cal["grasp_calibration"]
 
     p_h_des = p_hilt_des_arr.copy()
     u_b_des = u_blade_des_arr.copy()
@@ -2798,7 +2814,7 @@ def solve_coupled_bimanual_sword_v11(
             ("l", +1.0, cl_p, cl_e, ph_l, gm_l, p_p, v_pock_l, Wh_l_T),
             ("r", -1.0, cr_p, cr_e, ph_r, gm_r, p_h, v_pock_r, Wh_r_T),
         ):
-            j_cl, j_ua, j_fa, j_hd = ni[f"clavicle_{s}"], ni[f"upper_arm_{s}"], ni[f"forearm_{s}"], ni[f"hand_{s}"]
+            j_cl, j_ua, j_hd = ni[f"clavicle_{s}"], ni[f"upper_arm_{s}"], ni[f"hand_{s}"]
             R_prot = MGR._axis_angle_mat3(ch_fwd, sgn * ce) @ MGR._axis_angle_mat3(ch_up, (-sgn) * cp)
             R_cl_base = G_cl_orig[s][f, :3, :3]
             p_cl_base = G_cl_orig[s][f, :3, 3]
@@ -3087,11 +3103,6 @@ def solve_coupled_bimanual_sword_v11(
                 sol_X[f] = res_f.x.copy()
 
         # Write exact 60 Hz FK poses, weapon sockets, 10-finger cylindrical grasp, & 4 twist leaves into G_w
-        bones_l, bones_r = gcal["bones_l"], gcal["bones_r"]
-        tissue_l, tissue_r = float(gcal["tissue_l"]), float(gcal["tissue_r"])
-        G_bind_l, G_bind_r = gcal["G_bind_l"], gcal["G_bind_r"]
-        Gh_r0, Gh_l0 = wb[ni["hand_r"]], wb[ni["hand_l"]]
-
         cyl_ok = 0
         curl_fb = 0
         max_lock_mm = 0.0
@@ -3227,7 +3238,6 @@ def apply_bind_relative_finger_cascade_v11(
     """Section 5.2 Bind-Relative Gentle Finger Delta Table (`2..7 deg` progressive index->pinky cascade
     on top of the mesh's existing ~20 deg sculpted C-curve — zero clench, zero clawing!).
     """
-    F = int(G_w.shape[0])
     jnames = list(meta["joint_names"])
     jnodes = list(meta["joint_node_ids"])
     parent_of = meta["parent_of"]
@@ -3366,18 +3376,18 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
     WHILE verifying quaternion unit-norm (`<= 2e-6`), sequential hemisphere continuity (`q[k].q[k-1] >= 0`),
     and exact `k/60` strictly increasing timestamps (§7.1)!
     """
-    blob = g.binary_blob()
+    blob = g.binary_blob() or b""
+    if not g.animations or anim_index < 0 or anim_index >= len(g.animations):
+        _fail_v11("animation_index_out_of_range", f"Animation index {anim_index} out of range", anim_index=anim_index)
+    if not g.skins:
+        _fail_v11("missing_skin", "Serialized GLB has no skins")
     anim = g.animations[anim_index]
     skin = g.skins[0]
     jnodes = [int(n) for n in skin.joints]
     N_nodes = len(g.nodes)
 
     def _rd_acc(acc_i: int) -> np.ndarray:
-        acc = g.accessors[acc_i]
-        bv = g.bufferViews[acc.bufferView]
-        off = (bv.byteOffset or 0) + (acc.byteOffset or 0)
-        cols = {"SCALAR": 1, "VEC3": 3, "VEC4": 4, "MAT4": 16}[acc.type]
-        return np.frombuffer(blob[off : off + acc.count * cols * 4], dtype=np.float32).reshape(acc.count, cols)
+        return GRC._read_accessor(g, blob, acc_i).astype(np.float64)
 
     # Determine clip frame count F & verify k/60 timestamps across all samplers
     max_F = 1
@@ -3387,8 +3397,10 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
 
     for ch in anim.channels:
         sm = anim.samplers[ch.sampler]
-        ti = _rd_acc(sm.input)[:, 0].astype(np.float64)
-        vo = _rd_acc(sm.output).astype(np.float64)
+        ti = _rd_acc(sm.input)[:, 0]
+        vo = _rd_acc(sm.output)
+        if len(ti) == 0 or len(vo) == 0:
+            _fail_v11("empty_animation_sampler", f"Empty animation sampler in {anim.name}", clip=str(anim.name or anim_index))
         if len(ti) > 1:
             if not np.all(np.diff(ti) > 0.0):
                 _fail_v11("timebase_not_increasing", f"Non-increasing timestamps in {anim.name}")
@@ -3449,12 +3461,17 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
     parent = {int(ch): pi for pi, nd in enumerate(g.nodes) for ch in (nd.children or [])}
     order: list[int] = []
     vis: set[int] = set()
+    visiting: set[int] = set()
 
     def _dfs(u: int) -> None:
         if u in vis:
             return
+        if u in visiting:
+            _fail_v11("cyclic_node_hierarchy", f"Cyclic glTF node parent hierarchy detected at node {u}", node=u)
+        visiting.add(u)
         if u in parent:
             _dfs(parent[u])
+        visiting.remove(u)
         vis.add(u)
         order.append(u)
 
@@ -3511,7 +3528,9 @@ def audit_v11_serialized_glb_roundtrip(
     and zero bare `assert`s. Raises `GateGrip` (`RIG_V11`) if any invariant fails!
     """
     g = pygltflib.GLTF2().load(str(glb_path))
-    blob = g.binary_blob()
+    blob = g.binary_blob() or b""
+    if not g.skins:
+        _fail_v11("missing_skin", f"Serialized GLB {glb_path} has no skins", glb_path=str(glb_path))
     skin = g.skins[0]
     jnodes = [int(n) for n in skin.joints]
     jnames = [g.nodes[n].name for n in jnodes]
@@ -3526,10 +3545,9 @@ def audit_v11_serialized_glb_roundtrip(
     if w_sum_err > 1e-5:
         _fail_v11("weights_partition_of_unity", "Serialized WEIGHTS_0 sum residual exceeded tolerance", max_err=w_sum_err)
 
-    ibm_acc = g.accessors[skin.inverseBindMatrices]
-    ibm_bv = g.bufferViews[ibm_acc.bufferView]
-    ibm_off = (ibm_bv.byteOffset or 0) + (ibm_acc.byteOffset or 0)
-    ibms_col = np.frombuffer(blob[ibm_off : ibm_off + ibm_acc.count * 16 * 4], dtype=np.float32).reshape(ibm_acc.count, 4, 4)
+    if skin.inverseBindMatrices is None or skin.inverseBindMatrices >= len(g.accessors or []):
+        _fail_v11("missing_ibm", f"Serialized GLB {glb_path} skin 0 lacks inverseBindMatrices", glb_path=str(glb_path))
+    ibms_col = GRC._read_accessor(g, blob, skin.inverseBindMatrices).reshape(-1, 4, 4).astype(np.float32)
     ibms_f32 = np.ascontiguousarray(np.transpose(ibms_col, (0, 2, 1)))
 
     wb_f32 = np.stack(wb, axis=0).astype(np.float32)
@@ -3556,6 +3574,8 @@ def audit_v11_serialized_glb_roundtrip(
 
     anat_bases = build_anatomical_wrist_bases_v11(wb, ni, cal)
     arm_np_e = purify_spec.arm_nonplate_edges
+    if len(arm_np_e) == 0:
+        _fail_v11("empty_arm_edge_partition", "Arm non-plate edge partition is empty", arm_edges=0)
     fg_e = purify_spec.finger_knuckle_edges
     br_e = purify_spec.steel_bracer_edges
     pl_e = purify_spec.steel_pauldron_edges
@@ -3672,11 +3692,25 @@ def audit_v11_serialized_glb_roundtrip(
                 r_fg_f = np.linalg.norm(P_eu[fg_e_loc[:, 0]] - P_eu[fg_e_loc[:, 1]], axis=1) / rest_fg_len
                 max_finger_knuckle_stretch = max(max_finger_knuckle_stretch, float(np.max(r_fg_f)))
             if len(br_e) > 0:
-                r_br = np.linalg.norm(P_eu[br_e_loc[:, 0]] - P_eu[br_e_loc[:, 1]], axis=1) / rest_br_len
-                max_plate_strain = max(max_plate_strain, float(np.max(r_br)), float(1.0 / np.min(r_br)))
+                r_br = np.linalg.norm(P_eu[br_e_loc[:, 0]] - P_eu[br_e_loc[:, 1]], axis=1) / np.maximum(rest_br_len, 1e-12)
+                min_r_br = float(np.min(r_br))
+                if min_r_br <= 1e-9:
+                    _fail_v11(
+                        "armor_plate_rigidity",
+                        f"{cname} steel bracer edge collapsed to near-zero length (min_edge_ratio={min_r_br:.3e})",
+                        clip=cname, frame=f, plate="bracer", min_edge_ratio=min_r_br,
+                    )
+                max_plate_strain = max(max_plate_strain, float(np.max(r_br)), float(1.0 / max(min_r_br, 1e-12)))
             if len(pl_e) > 0:
-                r_pl = np.linalg.norm(P_eu[pl_e_loc[:, 0]] - P_eu[pl_e_loc[:, 1]], axis=1) / rest_pl_len
-                max_plate_strain = max(max_plate_strain, float(np.max(r_pl)), float(1.0 / np.min(r_pl)))
+                r_pl = np.linalg.norm(P_eu[pl_e_loc[:, 0]] - P_eu[pl_e_loc[:, 1]], axis=1) / np.maximum(rest_pl_len, 1e-12)
+                min_r_pl = float(np.min(r_pl))
+                if min_r_pl <= 1e-9:
+                    _fail_v11(
+                        "armor_plate_rigidity",
+                        f"{cname} steel pauldron edge collapsed to near-zero length (min_edge_ratio={min_r_pl:.3e})",
+                        clip=cname, frame=f, plate="pauldron", min_edge_ratio=min_r_pl,
+                    )
+                max_plate_strain = max(max_plate_strain, float(np.max(r_pl)), float(1.0 / max(min_r_pl, 1e-12)))
 
         p999_arm = float(np.percentile(worst_per_arm_edge, 99.9))
         max_arm = float(np.max(worst_per_arm_edge))

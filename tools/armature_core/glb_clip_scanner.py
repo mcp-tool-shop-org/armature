@@ -19,13 +19,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+import re
+from typing import Any, Mapping
 
 import numpy as np
 import pygltflib
 from scipy.spatial import cKDTree
 
-from tools.armature_core import self_collision_ik as SCI
+from . import glb_rig_compiler as GRC
+from . import self_collision_ik as SCI
+from .errors import ArmatureError
+
+
+class GlbClipScannerError(ArmatureError):
+    """Input or geometry refusal in ``glb_clip_scanner`` (``gate: None``)."""
 
 
 @dataclass(frozen=True)
@@ -51,56 +58,69 @@ class ClipIntersectionReport:
         return self.worst_frame_tri_pairs > 0 or self.floor_min_nonfoot_clearance_mm < -8.0
 
 
+def _side_token(toks: list[str]) -> str | None:
+    """Return ``'l'`` or ``'r'`` when joint name tokens unambiguously carry a side token."""
+    has_l = "l" in toks or "left" in toks
+    has_r = "r" in toks or "right" in toks
+    if has_l and not has_r:
+        return "l"
+    if has_r and not has_l:
+        return "r"
+    return None
+
+
 def classify_joint_to_part(joint_name: str) -> str:
     """Map any studio rig joint name (humanoid, knight, arachnid, quadruped, serpent, winged biped)
     to its distinct collision partition.
     """
     nm = joint_name.lower()
+    toks = [t for t in re.split(r"[_\.\-\s]+", nm) if t]
+    side = _side_token(toks)
     if nm.startswith("socket_") or nm in ("root",):
         return "ignore"
     if nm.startswith("coat_"):
         return "coat_skirt"
     if "pauldron" in nm:
-        return "pauldron_l" if nm.endswith("_l") else "pauldron_r"
+        return "pauldron_l" if side == "l" else "pauldron_r"
 
     # Serpent (spine_0 .. spine_31 without limbs): group into 8 sequential 4-joint sections
     if nm.startswith("spine_"):
-         tail_num = nm.split("_")[-1]
-         if tail_num.isdigit():
-             idx = int(tail_num)
-             if idx >= 4:
-                 return f"serpent_sec_{idx // 4}"
+        tail_num = nm.split("_")[-1]
+        if tail_num.isdigit():
+            idx = int(tail_num)
+            if idx >= 4:
+                return f"serpent_sec_{idx // 4}"
 
     # Arachnid legs: leg_0_{l,r}_* (pedipalps/mouthparts), leg_1..4_{l,r}_* (8 walking legs)
     if nm.startswith("leg_"):
-        toks = nm.split("_")
-        if len(toks) >= 3 and toks[1].isdigit() and toks[2] in ("l", "r"):
-            return f"arach_leg_{toks[1]}_{toks[2]}"
+        raw_toks = nm.split("_")
+        if len(raw_toks) >= 3 and raw_toks[1].isdigit() and raw_toks[2] in ("l", "r"):
+            return f"arach_leg_{raw_toks[1]}_{raw_toks[2]}"
 
     # Quadruped limbs
     if nm.startswith("fore_leg_") or nm.startswith("fore_paw_") or nm.startswith("front_leg_"):
-        return "fore_l" if ("_l_" in nm or nm.endswith("_l")) else "fore_r"
+        return "fore_l" if side == "l" else "fore_r"
     if nm.startswith("hind_leg_") or nm.startswith("hind_paw_") or nm.startswith("hind_foot_") or nm.startswith("rear_leg_"):
-        return "hind_l" if ("_l_" in nm or nm.endswith("_l")) else "hind_r"
+        return "hind_l" if side == "l" else "hind_r"
 
     # Wings & tails (winged biped / quadruped)
     if nm.startswith("wing_"):
-        return "wing_l" if ("_l_" in nm or nm.endswith("_l")) else "wing_r"
+        return "wing_l" if side == "l" else "wing_r"
     if nm.startswith("tail"):
         return "tail"
 
     # Humanoid / Gargoyle arms & hands
-    if any(k in nm for k in ("upper_arm", "forearm", "hand", "finger", "wrist", "arm_")):
-        if "_l" in nm:
+    if any(k in nm for k in ("upper_arm", "forearm", "hand", "finger", "wrist")) or "arm" in toks:
+        if side == "l":
             return "arm_l"
-        if "_r" in nm:
+        if side == "r":
             return "arm_r"
 
     # Humanoid / Gargoyle legs & boots
     if any(k in nm for k in ("thigh", "shin", "calf", "foot", "toe", "ankle")):
-        if "_l" in nm:
+        if side == "l":
             return "leg_l"
-        if "_r" in nm:
+        if side == "r":
             return "leg_r"
 
     # Torso / head / spine / pelvis / clavicles
@@ -110,7 +130,8 @@ def classify_joint_to_part(joint_name: str) -> str:
 def are_parts_anatomically_adjacent(part_a: str, part_b: str) -> tuple[bool, float]:
     """Return `(skip_completely, bind_seam_tol_m)` for a pair of semantic parts `(part_a, part_b)`.
 
-    - Returns `(True, 0.0)` only for identical parts or direct neighboring serpent sections `|a - b| <= 1`.
+    - Returns `(True, 0.0)` only for identical parts or direct neighboring serpent sections `|a - b| <= 1`
+      (including `torso_head` <-> `serpent_sec_1`).
     - For garment-vs-limb pairs (`coat_skirt` vs `leg_*` or `arm_*`), uses a tight `0.010 m` (`10 mm`)
       bind-pose seam exclusion (only excluding the actual belt weld at the waist!), catching 100% of
       thigh, knee, shin, boot, forearm, and hand penetrations through the coat!
@@ -123,6 +144,9 @@ def are_parts_anatomically_adjacent(part_a: str, part_b: str) -> tuple[bool, flo
     if part_a == part_b or "ignore" in (part_a, part_b):
         return True, 0.0
     pair = frozenset((part_a, part_b))
+
+    if pair == frozenset(("torso_head", "serpent_sec_1")):
+        return True, 0.0
 
     if part_a.startswith("serpent_sec_") and part_b.startswith("serpent_sec_"):
         ia = int(part_a.split("_")[-1])
@@ -237,17 +261,26 @@ def _select_primary_skinned_meshes(g: pygltflib.GLTF2) -> list[int]:
     """Return skinned mesh indices excluding tiny facial eye-wetness/teeth submeshes and hair cards."""
     skip_tokens = ("hair", "eyelash", "eyeocclusion", "lacrimal", "sclera", "teeth", "gumstongue", "icosphere")
     selected: list[int] = []
-    for mi, m in enumerate(g.meshes):
+    for mi, m in enumerate(g.meshes or []):
         nm = (m.name or "").lower()
         if any(tok in nm for tok in skip_tokens):
             continue
-        prim = m.primitives[0]
-        if prim.attributes.POSITION is not None and prim.attributes.JOINTS_0 is not None and prim.attributes.WEIGHTS_0 is not None:
+        if not m.primitives:
+            continue
+        if any(
+            prim.attributes.POSITION is not None
+            and prim.attributes.JOINTS_0 is not None
+            and prim.attributes.WEIGHTS_0 is not None
+            for prim in m.primitives
+        ):
             selected.append(mi)
     return selected
 
 
-def _build_outer_triangle_mask(verts: np.ndarray, tris: np.ndarray) -> np.ndarray:
+def _build_outer_triangle_mask(
+    verts: np.ndarray,
+    tris: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Filter out internal hollow dual-contouring cavity triangles (such as inner lining tubes 3 mm inside
     double-walled TRELLIS/Pixal3D shells) via 26-direction surface visibility ray-binning while preserving
     100% of external clothing, trouser, boot, hand, armor, wing, tail, and creature surfaces!
@@ -272,29 +305,76 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
     """
     p = Path(glb_path)
     g = pygltflib.GLTF2().load(str(p))
-    blob = g.binary_blob()
+    blob = g.binary_blob() or b""
+    if not g.skins:
+        raise GlbClipScannerError(
+            f"GLB {p} contains no skins",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_missing_skin",
+                "glb_path": str(p),
+            },
+        )
     skin = g.skins[0]
-    jnodes = [int(n) for n in skin.joints]
+    jnodes = [int(n) for n in (skin.joints or [])]
+    if not jnodes:
+        raise GlbClipScannerError(
+            f"GLB {p} skin 0 has no joints",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_missing_skin",
+                "glb_path": str(p),
+            },
+        )
     jnames = [g.nodes[n].name or f"joint_{i}" for i, n in enumerate(jnodes)]
     jparts = [classify_joint_to_part(nm) for nm in jnames]
 
-    ibm_acc = g.accessors[skin.inverseBindMatrices]
-    ibm_bv = g.bufferViews[ibm_acc.bufferView]
-    ibm_off = (ibm_bv.byteOffset or 0) + (ibm_acc.byteOffset or 0)
-    ibms_col = np.frombuffer(blob[ibm_off : ibm_off + ibm_acc.count * 16 * 4], dtype=np.float32).reshape(ibm_acc.count, 4, 4)
+    if skin.inverseBindMatrices is None or skin.inverseBindMatrices >= len(g.accessors or []):
+        raise GlbClipScannerError(
+            f"GLB {p} skin 0 is missing inverseBindMatrices",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_missing_ibm",
+                "glb_path": str(p),
+            },
+        )
+    ibms_col = GRC._read_accessor(g, blob, skin.inverseBindMatrices).reshape(-1, 4, 4)
     ibms_f64 = np.ascontiguousarray(np.transpose(ibms_col, (0, 2, 1))).astype(np.float64)
 
     mesh_ids = _select_primary_skinned_meshes(g)
     v_list, j_list, w_list, t_list = [], [], [], []
     v_offset = 0
     for mi in mesh_ids:
-        vm, jm, wm = SCI._read_mesh_positions_joints(g, mesh_index=mi)
-        tm = SCI._read_mesh_triangles(g, mesh_index=mi) + v_offset
-        v_list.append(vm)
-        j_list.append(jm)
-        w_list.append(wm)
-        t_list.append(tm)
-        v_offset += len(vm)
+        for pi, prim in enumerate(g.meshes[mi].primitives or []):
+            if (
+                prim.attributes.POSITION is None
+                or prim.attributes.JOINTS_0 is None
+                or prim.attributes.WEIGHTS_0 is None
+            ):
+                continue
+            vm, jm, wm = SCI._read_mesh_positions_joints(g, mesh_index=mi, prim_index=pi)
+            tm = SCI._read_mesh_triangles(g, mesh_index=mi, prim_index=pi) + v_offset
+            if len(vm) == 0 or len(tm) == 0:
+                continue
+            v_list.append(vm)
+            j_list.append(jm)
+            w_list.append(wm)
+            t_list.append(tm)
+            v_offset += len(vm)
+
+    if not v_list:
+        raise GlbClipScannerError(
+            f"No primary skinned meshes with triangles found in {p}",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_no_skinned_meshes",
+                "glb_path": str(p),
+            },
+        )
 
     verts = np.vstack(v_list)
     j0 = np.vstack(j_list)
@@ -381,7 +461,15 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
     # Active union of vertices referenced by kept part triangles -> fast LBS subset!
     active_parts = sorted(part_tris_global.keys())
     if not active_parts:
-        raise ValueError(f"No skinned part triangles extracted from {p}")
+        raise GlbClipScannerError(
+            f"No skinned part triangles extracted from {p}",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_no_part_triangles",
+                "glb_path": str(p),
+            },
+        )
 
     all_kept_tri_rows = np.concatenate([part_tris_global[pt] for pt in active_parts])
     active_tris_v = tris[all_kept_tri_rows]
@@ -447,8 +535,30 @@ def scan_clip_intersections(
     3D triangle-triangle intersection and non-foot floor clearance.
     """
     g: pygltflib.GLTF2 = ctx["gltf"]
+    if not g.animations or anim_index < 0 or anim_index >= len(g.animations):
+        raise GlbClipScannerError(
+            f"Animation index {anim_index} out of range for GLB with {len(g.animations or [])} animations",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_invalid_animation_index",
+                "anim_index": int(anim_index),
+                "animation_count": len(g.animations or []),
+            },
+        )
     cname, G_w, _ = SCI._reconstruct_clip_world_poses_from_serialized_glb(g, anim_index)
     F = int(G_w.shape[0])
+    if F <= 0:
+        raise GlbClipScannerError(
+            f"Animation clip {cname!r} has zero frames",
+            {
+                "gate": None,
+                "andon": "GlbClipScannerError",
+                "clause": "scanner_empty_animation_clip",
+                "clip_name": str(cname),
+                "n_frames": F,
+            },
+        )
     ibms_f64 = ctx["ibms_f64"]
     Vh_sub = ctx["Vh_sub"]
     J_sub = ctx["J_sub"]
@@ -538,8 +648,8 @@ def scan_clip_intersections(
             if len(in_box_b) == 0:
                 continue
 
-            Ta_s, ca_s, ra_s, mna_s, mxa_s = Ta[in_box_a], ca[in_box_a], ra_v[in_box_a], mna[in_box_a], mxa[in_box_a]
-            Tb_s, cb_s, rb_s, mnb_s, mxb_s = Tb[in_box_b], cb[in_box_b], rb_v[in_box_b], mnb[in_box_b], mxb[in_box_b]
+            ca_s, ra_s, mna_s, mxa_s = ca[in_box_a], ra_v[in_box_a], mna[in_box_a], mxa[in_box_a]
+            cb_s, rb_s, mnb_s, mxb_s = cb[in_box_b], rb_v[in_box_b], mnb[in_box_b], mxb[in_box_b]
 
             # Separate rare large triangles (r > 30 mm) from normal fine triangles (r <= 30 mm) so ball radius stays tiny!
             big_a = ra_s > 0.030

@@ -34,6 +34,11 @@ from . import glb_rig_compiler as GRC
 from . import gltf_multiclip_baker as GMB
 from . import grasp as G
 from . import so3_flow_and_inertializer as SFI
+from .errors import ArmatureError
+
+
+class PoseCompilerError(ArmatureError):
+    """Pose-compilation invariant refusal in ``sprint86_pose_compiler`` (``gate: None``)."""
 
 
 def _orthonormal_limb_frame(u_down: np.ndarray, h_lat_hint: np.ndarray) -> np.ndarray:
@@ -1511,7 +1516,17 @@ def generate_biped_clip_120hz(
         # Repeat/extrapolate final frame cleanly to hit exact n_60 count
         G_last = G_world_120[-1:].copy()
         G_world_60 = np.concatenate([G_60_open, G_last], axis=0)
-    assert G_world_60.shape[0] == n_60
+    if G_world_60.shape[0] != n_60:
+        raise PoseCompilerError(
+            f"Compiled 60 Hz clip frame count {G_world_60.shape[0]} != expected {n_60}",
+            {
+                "gate": None,
+                "andon": "PoseCompilerError",
+                "clause": "pose_compiler_frame_count_mismatch",
+                "actual_frames": int(G_world_60.shape[0]),
+                "expected_frames": int(n_60),
+            },
+        )
 
     T_loc_60, R_loc_60 = GMB.world_poses_to_local_trs(G_world_60, jnodes, parent_of)
     translations_60: dict[int, np.ndarray] = {}

@@ -342,7 +342,7 @@ def render_arm(glb, tag, out_dir, targets=None):
     inset_scale = height * INSET_HEIGHT_FRACTION
     out = {"targets": targets, "max_displacement": arc["max_vertex_motion"],
            "arc": arc,
-           "articulated_side": side_rec, "panels": {}}
+           "articulated_side": side_rec, "engine": engine, "panels": {}}
 
     for frame in (1,) + tuple(ARC_FRAMES):
         scene.frame_set(frame)
@@ -374,7 +374,7 @@ def main():
     spec = {
         "tool": "make_binding_sheet",
         "blender": blender_scene.blender_provenance(),
-        "engine": engine,
+        "engine": a["engine"],
         "out": out,
         "filename": "E07-binding-comparison.png",
         "title": "E07 — the two bindings, for the maintainer's eye",

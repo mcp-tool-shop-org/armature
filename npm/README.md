@@ -84,6 +84,11 @@ happens to have it.
 | `armature weights {check,list}` | Gate MEASURE_WEIGHT: verify measurement weights or list licence rulings |
 | `armature shot measure --frames <dir>` | Tier A shot diagnostics: camera error and masked identity |
 | `armature routes {check-weight,profiles,rulings,attribution}` | Inspect route_gates rulings, G1/hosted profiles, and attribution |
+| `armature review --desk <dir> [--check \| --export-md]` | MP4 Review Desk: check, export Markdown, or serve locally |
+| `armature arachnid` | Gate ARACHNID_MOCAP: inspect/verify ARACHNID_PMBANK_v1 |
+| `armature mocap-gate` | Gate MOCAP_QUALITY: audit raw SOMA77 .npz lifts |
+| `armature wan22` | Emit validated Split-Expert Wan 2.2 ComfyUI workflow JSON |
+| `armature multimorph-mocap` | Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK |
 
 Launcher-only flags (run directly in Node without forwarding to Python):
 

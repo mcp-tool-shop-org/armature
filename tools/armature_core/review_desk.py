@@ -22,6 +22,8 @@ import json
 import os
 from pathlib import Path
 import re
+import tempfile
+import threading
 from typing import Any, Mapping
 from urllib.parse import unquote, urlparse
 
@@ -32,6 +34,20 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8792
 DEFAULT_TITLE = "Armature · MP4 Review Desk"
 VALID_VERDICTS: tuple[str, ...] = ("UNJUDGED", "PASS", "POLISH", "FAIL", "REASSIGN")
+MAX_REVIEW_BODY_BYTES = 1_048_576
+_LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
+_LEDGER_LOCKS_GUARD = threading.Lock()
+_LEDGER_LOCKS: dict[Path, threading.Lock] = {}
+
+
+def _desk_lock(root: Path) -> threading.Lock:
+    key = root.resolve()
+    with _LEDGER_LOCKS_GUARD:
+        lock = _LEDGER_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _LEDGER_LOCKS[key] = lock
+        return lock
 _MEDIA_CONTENT_TYPES: dict[str, str] = {
     ".mp4": "video/mp4",
     ".webm": "video/webm",
@@ -227,6 +243,17 @@ def save_review(
                 "desk_dir": str(root),
             },
         )
+    if not isinstance(payload, Mapping):
+        raise ReviewDeskError(
+            f"review payload must be a JSON object, got {type(payload).__name__}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_payload",
+                "clip_id": clip_id,
+                "payload_type": type(payload).__name__,
+            },
+        )
     verdict = str(payload.get("verdict", "UNJUDGED")).upper()
     if verdict not in VALID_VERDICTS:
         raise ReviewDeskError(
@@ -240,52 +267,121 @@ def save_review(
                 "valid_verdicts": list(VALID_VERDICTS),
             },
         )
-    rating_raw = int(payload.get("rating", 0) or 0)
+    raw_rating = payload.get("rating", 0)
+    if isinstance(raw_rating, bool):
+        raise ReviewDeskError(
+            "review rating must be an integer, not bool",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_payload",
+                "clip_id": clip_id,
+                "field": "rating",
+            },
+        )
+    try:
+        rating_raw = int(raw_rating or 0)
+    except (TypeError, ValueError) as exc:
+        raise ReviewDeskError(
+            f"review rating must be an integer: {exc}",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_payload",
+                "clip_id": clip_id,
+                "field": "rating",
+            },
+        ) from exc
     rating = max(0, min(5, rating_raw))
 
-    ledger = load_ledger(root)
-    now = _utc_now()
-    prev = ledger.setdefault("reviews", {}).get(clip_id, {})
-    history = list(prev.get("history", []))
-    entry: dict[str, Any] = {
-        "clip_id": clip_id,
-        "verdict": verdict,
-        "rating": rating,
-        "issues": [str(x) for x in payload.get("issues", [])],
-        "tags": [str(x) for x in payload.get("tags", [])],
-        "alt_slot": str(payload.get("alt_slot", "")).strip(),
-        "notes": str(payload.get("notes", "")).strip(),
-        "updated_at": now,
-    }
-    if prev and (
-        prev.get("verdict") != entry["verdict"]
-        or prev.get("notes") != entry["notes"]
-        or prev.get("alt_slot") != entry["alt_slot"]
-    ):
-        history.append(
+    raw_issues = payload.get("issues", [])
+    raw_tags = payload.get("tags", [])
+    if isinstance(raw_issues, (str, bytes)) or not isinstance(raw_issues, list):
+        raise ReviewDeskError(
+            "review issues must be a list",
             {
-                "verdict": prev.get("verdict"),
-                "rating": prev.get("rating", 0),
-                "issues": prev.get("issues", []),
-                "alt_slot": prev.get("alt_slot", ""),
-                "notes": prev.get("notes", ""),
-                "updated_at": prev.get("updated_at"),
-            }
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_payload",
+                "clip_id": clip_id,
+                "field": "issues",
+            },
         )
-    entry["history"] = history[-10:]
-    ledger["reviews"][clip_id] = entry
-    ledger["updated_at"] = now
-
-    led_path = _ledger_path(root)
-    tmp = led_path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(ledger, indent=2), encoding="utf-8")
-    os.replace(tmp, led_path)
-
-    ev_path = _events_path(root)
-    with ev_path.open("a", encoding="utf-8") as fh:
-        fh.write(
-            json.dumps({"ts": now, **{k: v for k, v in entry.items() if k != "history"}}) + "\n"
+    if isinstance(raw_tags, (str, bytes)) or not isinstance(raw_tags, list):
+        raise ReviewDeskError(
+            "review tags must be a list",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_invalid_payload",
+                "clip_id": clip_id,
+                "field": "tags",
+            },
         )
+
+    with _desk_lock(root):
+        ledger = load_ledger(root)
+        now = _utc_now()
+        prev = ledger.setdefault("reviews", {}).get(clip_id, {})
+        history = list(prev.get("history", []))
+        entry: dict[str, Any] = {
+            "clip_id": clip_id,
+            "verdict": verdict,
+            "rating": rating,
+            "issues": [str(x) for x in raw_issues],
+            "tags": [str(x) for x in raw_tags],
+            "alt_slot": str(payload.get("alt_slot", "")).strip(),
+            "notes": str(payload.get("notes", "")).strip(),
+            "updated_at": now,
+        }
+        if prev and (
+            prev.get("verdict") != entry["verdict"]
+            or prev.get("notes") != entry["notes"]
+            or prev.get("alt_slot") != entry["alt_slot"]
+        ):
+            history.append(
+                {
+                    "verdict": prev.get("verdict"),
+                    "rating": prev.get("rating", 0),
+                    "issues": prev.get("issues", []),
+                    "alt_slot": prev.get("alt_slot", ""),
+                    "notes": prev.get("notes", ""),
+                    "updated_at": prev.get("updated_at"),
+                }
+            )
+        entry["history"] = history[-10:]
+        ledger["reviews"][clip_id] = entry
+        ledger["updated_at"] = now
+
+        led_path = _ledger_path(root)
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=str(root),
+                prefix=".review_ledger_",
+                suffix=".tmp",
+                delete=False,
+            ) as tmp_fh:
+                tmp_path = Path(tmp_fh.name)
+                tmp_fh.write(json.dumps(ledger, indent=2))
+                tmp_fh.flush()
+                os.fsync(tmp_fh.fileno())
+            os.replace(tmp_path, led_path)
+            tmp_path = None
+        finally:
+            if tmp_path is not None and tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
+
+        ev_path = _events_path(root)
+        with ev_path.open("a", encoding="utf-8") as fh:
+            fh.write(
+                json.dumps({"ts": now, **{k: v for k, v in entry.items() if k != "history"}}) + "\n"
+            )
     return entry
 
 
@@ -644,14 +740,26 @@ function updateStats() {
   const judged = CATALOG.length - counts.UNJUDGED;
   $("statSummary").innerHTML = `<b>${judged}/${CATALOG.length}</b> judged · <span style="color:#56d364">${counts.PASS} Pass</span> · <span style="color:#e3b341">${counts.POLISH} Polish</span> · <span style="color:#ff7b72">${counts.FAIL} Fail</span> · <span style="color:#d2a8ff">${counts.REASSIGN} Alt</span>`;
 }
+const ALLOWED_VERDICTS = new Set(["UNJUDGED", "PASS", "POLISH", "FAIL", "REASSIGN"]);
+function safeVerdictClass(v) { return ALLOWED_VERDICTS.has(v) ? v : "UNJUDGED"; }
 function renderQueue() {
   updateStats();
-  const box = $("queueList"); box.innerHTML = "";
+  const box = $("queueList"); box.textContent = "";
   filteredCatalog().forEach(it => {
     const rev = getReview(it.id); const el = document.createElement("div");
     el.className = "q-item" + (it.id === ACTIVE_ID ? " selected" : "");
     el.onclick = () => selectClip(it.id);
-    el.innerHTML = `<div class="q-top"><div class="q-title">${it.title}</div><span class="badge b-${rev.verdict}">${rev.verdict}</span></div><div class="q-sub"><span>${it.character} · ${it.category}</span><span>${rev.rating ? "\u2605".repeat(rev.rating) : (it.round || "")}</span></div>`;
+    const top = document.createElement("div"); top.className = "q-top";
+    const titleEl = document.createElement("div"); titleEl.className = "q-title"; titleEl.textContent = String(it.title ?? "");
+    const badge = document.createElement("span"); badge.className = `badge b-${safeVerdictClass(rev.verdict)}`; badge.textContent = String(rev.verdict ?? "UNJUDGED");
+    top.appendChild(titleEl); top.appendChild(badge);
+    const sub = document.createElement("div"); sub.className = "q-sub";
+    const subLeft = document.createElement("span"); subLeft.textContent = `${it.character ?? ""} · ${it.category ?? ""}`;
+    const subRight = document.createElement("span");
+    const rCount = Math.max(0, Math.min(5, Number(rev.rating) || 0));
+    subRight.textContent = rCount ? "\u2605".repeat(rCount) : String(it.round || "");
+    sub.appendChild(subLeft); sub.appendChild(subRight);
+    el.appendChild(top); el.appendChild(sub);
     box.appendChild(el);
   });
 }
@@ -660,11 +768,17 @@ function selectClip(id) {
   const rev = getReview(id);
   $("clipTitle").textContent = `${it.title} - ${it.character} (${it.height || ""})`;
   $("clipMeta").textContent = `${it.sprint || ""} · ${it.category || ""} · ${it.movement_type || ""} · ${it.pipeline || ""}`;
-  const b = $("clipBadge"); b.className = `badge b-${rev.verdict}`; b.textContent = rev.verdict;
+  const b = $("clipBadge"); b.className = `badge b-${safeVerdictClass(rev.verdict)}`; b.textContent = String(rev.verdict ?? "UNJUDGED");
   const rate = vid.playbackRate || 1.0; vid.src = `/media/${it.mp4_rel}`; vid.playbackRate = rate; vid.play().catch(() => {});
   const m = it.metrics || {};
   const cards = [[".pmbank", `${m.pmbank_bytes || 1584} B`], ["CRC32", m.crc32 || "-"], ["Cadence", `${m.cadence_spm ?? "-"} spm`], ["Speed", `${m.speed_mps ?? "-"} m/s`], ["Stride", `${m.stride_m ?? "-"} m`], ["Flight Peak", `${m.flight_peak_mm ?? 0} mm`], ["Rot RMSE", `${m.rot_rmse_deg ?? "-"} deg`], ["Froude Scale", `${m.froude_scale ?? 1.0}x`]];
-  $("metricsGrid").innerHTML = cards.map(([k, v]) => `<div class="m-card"><div class="m-k">${k}</div><div class="m-v">${v}</div></div>`).join("");
+  const grid = $("metricsGrid"); grid.textContent = "";
+  cards.forEach(([k, v]) => {
+    const card = document.createElement("div"); card.className = "m-card";
+    const kEl = document.createElement("div"); kEl.className = "m-k"; kEl.textContent = String(k);
+    const vEl = document.createElement("div"); vEl.className = "m-v"; vEl.textContent = String(v);
+    card.appendChild(kEl); card.appendChild(vEl); grid.appendChild(card);
+  });
   syncJudgePanel(); renderQueue();
 }
 function syncJudgePanel() {
@@ -870,12 +984,37 @@ def build_review_handler(
             p = unquote(parsed.path)
             if p.startswith("/api/review/"):
                 clip_id = p[len("/api/review/") :]
-                n = int(self.headers.get("Content-Length", "0"))
+                raw_len = self.headers.get("Content-Length", "0")
+                try:
+                    n = int(raw_len)
+                except (TypeError, ValueError):
+                    self._send_bytes(
+                        json.dumps({"error": "invalid Content-Length"}).encode("utf-8"),
+                        "application/json; charset=utf-8",
+                        status=400,
+                    )
+                    return
+                if n < 0:
+                    self._send_bytes(
+                        json.dumps({"error": "negative Content-Length"}).encode("utf-8"),
+                        "application/json; charset=utf-8",
+                        status=400,
+                    )
+                    return
+                if n > MAX_REVIEW_BODY_BYTES:
+                    self._send_bytes(
+                        json.dumps(
+                            {"error": f"request body too large (max {MAX_REVIEW_BODY_BYTES} bytes)"}
+                        ).encode("utf-8"),
+                        "application/json; charset=utf-8",
+                        status=413,
+                    )
+                    return
                 raw = self.rfile.read(n) if n > 0 else b"{}"
                 try:
                     payload = json.loads(raw.decode("utf-8"))
                     saved = save_review(desk_path, clip_id, payload)
-                except (json.JSONDecodeError, ReviewDeskError) as exc:
+                except (UnicodeDecodeError, json.JSONDecodeError, ReviewDeskError) as exc:
                     self._send_bytes(
                         json.dumps({"error": str(exc)}).encode("utf-8"),
                         "application/json; charset=utf-8",
@@ -909,6 +1048,20 @@ def start_review_desk(
                 "andon": "ReviewDeskError",
                 "clause": "review_desk_dir_missing",
                 "desk_dir": str(root),
+            },
+        )
+    host_norm = str(host).strip().lower()
+    if host_norm.startswith("[") and host_norm.endswith("]"):
+        host_norm = host_norm[1:-1]
+    if host_norm not in _LOOPBACK_HOSTS:
+        raise ReviewDeskError(
+            f"review desk host {host!r} is not a loopback address; allowed: 127.0.0.1, localhost, ::1",
+            {
+                "gate": None,
+                "andon": "ReviewDeskError",
+                "clause": "review_non_loopback_host",
+                "host": str(host),
+                "allowed_hosts": sorted(_LOOPBACK_HOSTS),
             },
         )
     handler = build_review_handler(root, title=title)

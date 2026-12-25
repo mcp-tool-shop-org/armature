@@ -27,6 +27,7 @@ import subprocess
 import time
 from typing import Any, Callable
 from urllib import request
+from urllib.parse import urlparse
 
 from .errors import ArmatureError
 
@@ -642,11 +643,24 @@ def http_json(
     timeout: float = 30.0,
 ) -> Any:
     """Issue a JSON HTTP request against a local ComfyUI endpoint."""
+    parsed = urlparse(comfy_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise Wan22DriverError(
+            f"invalid ComfyUI URL {comfy_url!r}: only http/https URLs with a hostname are allowed",
+            {
+                "gate": None,
+                "andon": "Wan22DriverError",
+                "clause": "wan22_invalid_url_scheme",
+                "comfy_url": comfy_url,
+                "scheme": parsed.scheme,
+                "hostname": parsed.hostname,
+            },
+        )
     url = f"{comfy_url.rstrip('/')}{path}"
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     headers = {"Content-Type": "application/json"} if data is not None else {}
-    req = request.Request(url, data=data, headers=headers, method=method)
-    with request.urlopen(req, timeout=timeout) as resp:
+    req = request.Request(url, data=data, headers=headers, method=method)  # noqa: S310 — scheme validated above
+    with request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 — scheme validated above
         raw = resp.read().decode("utf-8")
         return json.loads(raw) if raw.strip() else {}
 

@@ -1133,6 +1133,9 @@ SURFACE = [
     ("arachnid_mocap", "8-leg overhead tracker, ARACHNID_PMBANK_v1 codec, 6-gate claw IK — Gate ARACHNID_MOCAP"),
     ("multimorph_mocap", "quadruped, serpent & winged-biped .pmbank codecs, geodesic rigs, "
                          "and 60 Hz IK — Gate MULTIMORPH_MOCAP"),
+    ("glb_clip_scanner", "all-parts deformed triangle-triangle and floor intersection scanner for rigged GLBs"),
+    ("garment_sim", "24-bone radial garment skirt compiler, Verlet coat drape, and VRMC_springBone exporter"),
+    ("self_collision_ik", "parallel-leaf arm twist, rigid armor purification, HEMA wrist IK, and round-trip audit — Gate GRASP"),
     ("review_desk", "localhost-only stdlib HTTP MP4 review desk and atomic ledger exporter"),
     ("rig_audit", "character GLB rig readiness grader and multi-backend comparison"),
     ("pose_check", "pure-NumPy GLB linear-blend-skinning FK deformation stress tester"),
