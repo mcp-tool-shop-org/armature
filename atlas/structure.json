@@ -15383,7 +15383,7 @@
             "test_warden_v10_parallel_twist_dp_swivel_outer_shell_ckdtree_and_coat_yield",
             "test_warden_v11_wrist_cone_bracer_purification_relaxed_hands_clavicle_and_roundtrip_gate"
           ],
-          "hash": "232ef53d7c5631d4b0d870a088632a60fcfe3ffb0c184af0aa3577164cf8194b",
+          "hash": "3c49a0b9a243e6316c3b08ef448686e3ea69106a3f326eeec840bf3ee74ae03a",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/garment_sim.py",
@@ -15392,11 +15392,9 @@
             "tools/armature_core/mocap_glb_retarget.py",
             "tools/armature_core/self_collision_ik.py",
             "tools/armature_core/sprint86_pose_compiler.py",
-            "tools/armature_core/errors.py",
-            "tests/conftest.py"
+            "tools/armature_core/errors.py"
           ],
           "importsFiles": [
-            "tests/conftest.py",
             "tools/armature_core/__init__.py",
             "tools/armature_core/errors.py",
             "tools/armature_core/garment_sim.py",
@@ -53782,7 +53780,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "35913a6982b748c4b49b9e2b0c3d26d384a74394",
+    "commit": "902cd465f940e06060b425541829249b9b613990",
     "tracked": 597
   },
   "landings": [

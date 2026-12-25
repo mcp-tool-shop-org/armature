@@ -18,22 +18,15 @@ from armature_core import mocap_glb_retarget as MGR
 from armature_core import self_collision_ik as SCI
 from armature_core import sprint86_pose_compiler as SPC
 from armature_core.errors import ArmatureError
-from conftest import repo_file
-
-
 WARDEN_GLB_ENV = "ARMATURE_WARDEN_GLB"
 _WARDEN_ENV_VAL = os.environ.get(WARDEN_GLB_ENV, "").strip()
-WARDEN_GLB = (
-    Path(_WARDEN_ENV_VAL)
-    if _WARDEN_ENV_VAL
-    else Path(repo_file("outputs/banked/warden_hero_sprint86_multiclip.glb"))
-)
+WARDEN_GLB: Path | None = Path(_WARDEN_ENV_VAL) if _WARDEN_ENV_VAL else None
 
 _SKIP_NO_WARDEN = pytest.mark.skipif(
-    not WARDEN_GLB.is_file(),
+    WARDEN_GLB is None or not WARDEN_GLB.is_file(),
     reason=(
-        "Banked Warden hero GLB not mounted; set ARMATURE_WARDEN_GLB to a local hero GLB "
-        "path (outputs/ is gitignored) to run the optional banked extra"
+        "Optional hero GLB fixture not provided; set ARMATURE_WARDEN_GLB to a local hero GLB "
+        "path to run the optional real-asset stress extra"
     ),
 )
 
