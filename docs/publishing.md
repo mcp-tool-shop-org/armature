@@ -14,7 +14,7 @@ abandoned `1.0.0-alpha4`), which is why the PyPI project carries the `-studio` s
 
 ## ⚠ PyPI Trusted Publishing — the config the CI must match
 
-Registered on PyPI 2026-08-10 as a **pending Trusted Publisher**:
+Registered on PyPI 2026-08-10 as a Trusted Publisher (live since 2026-08-15):
 
 | Field | Value |
 |---|---|
@@ -43,6 +43,27 @@ suite on both CI Pythons, the two clean rooms, the classifier gate; its three pu
 pre-release) run immediately after `setup-python`, so a dispatch from a branch is refused in seconds rather than after
 two suite runs and three clean installs (reordered 2026-09-06) — before the publish job runs. A rehearsal that
 skips (1) tests the workflow on a tree the rig never verified.
+
+### Partial-failure and rollback
+
+- **Asymmetric publish failure (PyPI succeeds, npm fails — or vice versa):** Neither registry
+  allows overwriting an already-published version. If the failing job stopped *before*
+  uploading, fix the blocker (or transient registry outage) and re-run only the failed job on
+  the same tag/release. If an uploaded version itself is defective, publish a patch bump on
+  both registries so PyPI and npm versions stay aligned.
+- **OIDC rejection after a workflow rename, branch dispatch, or environment mismatch:** PyPI
+  Trusted Publishing validates the exact repository, owner, workflow filename
+  (`.github/workflows/release.yml`), and environment. Never rename `release.yml` or dispatch
+  from a non-tag branch without updating the PyPI publisher configuration first; `release.yml`
+  runs its tag/ref, visibility, and pre-release shell checks first so invalid dispatches fail
+  within seconds.
+- **Pulling back a bad release (registry immutability):**
+  - **PyPI:** Published files cannot be replaced or re-uploaded. Use **yank** on PyPI to hide
+    a broken version from new installs while preserving existing pinned lockfiles, then ship a
+    fixed patch release.
+  - **npm:** `npm unpublish` is restricted to npm's 72-hour policy window and dependent-package
+    checks. Outside that window (or to avoid breaking consumers), run `npm deprecate
+    @mcptoolshop/armature-studio@<version> "<reason>"` and ship a fixed patch release.
 
 ## Standing rules that apply here
 
