@@ -93,9 +93,7 @@ geometry. **Structured prompting is the control surface of this route.**
 **OPEN — no generations spent, no ceiling assigned.** It rides a spare generation. It is not
 scheduled against E03, E04, or the `control_masks` work, and it blocks nothing.
 
-**Licence:** core `WanFirstLastFrameToVideo` is **ASSUMED-FROM-CATEGORY, not verified** — a row
-gets retrieved before it runs. `FL_WanFirstLastFrameToVideo` (Fill Nodes) is **UNVERIFIED → NO**;
-do not substitute it.
+**Licence:** core `WanFirstLastFrameToVideo` is **resolved YES (ComfyUI core GPL-3.0, narrow output clause)** — fetched 2026-08-11 and filed under *Services and tools* in [license-map.md](license-map.md) (struck out in the UNVERIFIED table). `FL_WanFirstLastFrameToVideo` (Fill Nodes) remains **UNVERIFIED → NO**; do not substitute it.
 
 ---
 
