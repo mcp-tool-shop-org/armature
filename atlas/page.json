@@ -67,26 +67,48 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 3,
       "assigned": 0,
-      "changed": 18,
+      "changed": 30,
       "moved": 0,
-      "parts": 3,
+      "parts": 7,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "door",
+        "sentence": "ci's pull request trigger now also names `docs/procedural-mocap-arc0-baseline.md`.",
+        "subjects": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "ci's push trigger now also names `docs/procedural-mocap-arc0-baseline.md`.",
+        "subjects": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "docs/procedural-mocap-arc0-baseline.md is now read by docs/index/armature.db.cert.json.",
+        "subjects": [
+          "docs/procedural-mocap-arc0-baseline.md",
+          "docs/index/armature.db.cert.json"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-25; 18 files changed content.",
+        "sentence": "3 files added and 30 changed content, across 7 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "d26bdb441186565debef2d8a2c0d08a5667d5ea3",
-      "generatedAt": "2026-12-25T17:07:59.609Z"
+      "commit": "8a1bd2da70f961d5a864ec16fde8decf0b0338c0",
+      "generatedAt": "2026-12-25T18:52:08.772Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
@@ -169,9 +191,9 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 105 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "8a1bd2da70f961d5a864ec16fde8decf0b0338c0",
+  "commit": "640a696cf064b9a7c82f84c9c5e599e069f9241a",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (395 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "9 parts, mostly Python (397 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -198,12 +220,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 245
+          "files": 246
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 144
+          "files": 145
         },
         {
           "boundary": "fuzz",
@@ -228,8 +250,8 @@
       "sends": [],
       "stages": [],
       "triggers": [
-        "on a pull request touching 55 paths",
-        "on a push touching 55 paths",
+        "on a pull request touching 56 paths",
+        "on a push touching 56 paths",
         "or by hand"
       ]
     },
@@ -248,12 +270,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 245
+          "files": 246
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 144
+          "files": 145
         },
         {
           "boundary": "fuzz",
@@ -375,7 +397,7 @@
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 34
+          "files": 36
         }
       ],
       "runs": [
@@ -415,12 +437,12 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-25T18:52:08.772Z",
+  "generatedAt": "2026-12-25T22:45:11.004Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
     "114 writes and 63 reads use paths built at run time and are not named here.",
     "1 write goes to places this repository does not track, so it is not listed as generated.",
-    "103 writes and 189 reads go to a path their caller passes, not to this repository.",
+    "105 writes and 191 reads go to a path their caller passes, not to this repository.",
     "4 writes and 2 reads go to the directory the command is run in, not to this repository.",
     "4 commands are built at run time and not followed."
   ],
@@ -676,10 +698,10 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 265,
+  "testFiles": 266,
   "testedBy": {
     "npm": 1,
-    "tools": 231
+    "tools": 232
   },
   "testedByScript": [
     "npm"

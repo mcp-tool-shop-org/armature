@@ -27,7 +27,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" class="site-footer-link">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.11.0 · 14 experiments closed · 59 core modules · 8,800+ tests',
+    badge: 'v0.12.0 · 14 experiments closed · 60 core modules · 8,800+ tests',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
@@ -87,9 +87,9 @@ export const config: DefaultSiteConfig = {
     {
       kind: 'features',
       id: 'external-handoff',
-      title: 'External rigs, grasp, zero-clip IK, Wan 2.2 local mocap & .pmbank canons (v0.7.0–v0.11.0)',
+      title: 'External rigs, grasp, zero-clip IK, Wan 2.2 local mocap & procedural motion (v0.7.0–v0.12.0)',
       subtitle:
-        'Zero-bpy inspection, closed-form grasp, zero-clip auditing, local Wan 2.2 mocap, and .pmbank procedural math connecting facet v0.12.3 assets straight into Blender 5.2 LTS and game engines.',
+        'Zero-bpy inspection, closed-form grasp, zero-clip auditing, local Wan 2.2 mocap, .pmbank canons, and symbolic SO(3) procedural motion distillation connecting facet assets straight into Blender 5.2 LTS and game engines.',
       features: [
         {
           title: 'Multi-limb, hero, rig-audit & zero-clip scanning',
@@ -112,7 +112,7 @@ export const config: DefaultSiteConfig = {
       title: 'Where this is',
       subtitle:
         'armature was founded on 2026-08-10. The thesis it exists to test — does a CG-rendered control sequence hold a character through a video model — is now measured at product level across fourteen closed experiments (E01–E14, with E05 withdrawn un-run on a falsified premise), judged by the maintainer’s eye, and a negative result remains a full success here. The counters below are dated; README.md in the repo carries the live ones.',
-      columns: ['Counter', 'As of v0.11.0'],
+      columns: ['Counter', 'As of v0.12.0'],
       rows: [
         [
           'Experiments',
@@ -140,11 +140,11 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'What exists today',
-          'v0.11.0 ships armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio launcher with --launcher-json), exposing an 18-subcommand CLI over 59 SURFACE modules (58 pure CPython + blender_scene; 60 total in armature_core including cli.py) and an 80-tool tools/ shelf. Recent modules cover pmbank_inspect, multimorph_mocap, garment_sim, glb_clip_scanner, self_collision_ik, foot_head_stabilizer, mocap_quality_gate, wan22_local_driver, arachnid_mocap, and review_desk alongside external_rig, creature_arc, grasp, shotdiag, and the spend/routing/licence gates. See handbook/cli-and-workflow/ for the complete command and module reference.',
+          'v0.12.0 ships armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio launcher with --launcher-json), exposing a 19-subcommand CLI over 60 SURFACE modules (59 pure CPython + blender_scene; 61 total in armature_core including cli.py) and an 80-tool tools/ shelf. Recent modules cover procedural (symbolic SO(3) motion distillation & CUBICSPLINE compilation under Gate PROCEDURAL), pmbank_inspect, multimorph_mocap, garment_sim, glb_clip_scanner, self_collision_ik, foot_head_stabilizer, mocap_quality_gate, wan22_local_driver, arachnid_mocap, and review_desk alongside external_rig, creature_arc, grasp, shotdiag, and the spend/routing/licence gates. See handbook/cli-and-workflow/ for the complete command and module reference.',
         ],
         [
           'Health & feature passes',
-          'The suite progressed from v0.4.0 (28 dogfood-swarm waves, 832 findings fixed, 7,538 tests) through v0.6.0–v0.10.0 (shot diagnostics, 16-wave health pass, fuzz/ corpus, OpenSSF Scorecard #17830, external GLB ingestion, weapon grasp, Wan 2.2 local driver, arachnid mocap, and Review Desk). v0.11.0 adds multi-morphology .pmbank codecs (quadruped, serpent, winged biped), garment_sim, glb_clip_scanner, and self_collision_ik (8,800+ tests, 97% patch coverage). See handbook/roadmap/ for the full per-version ledger.',
+          'The suite progressed from v0.4.0 (28 dogfood-swarm waves, 832 findings fixed, 7,538 tests) through v0.6.0–v0.11.0 (shot diagnostics, 16-wave health pass, fuzz/ corpus, OpenSSF Scorecard #17830, external GLB ingestion, weapon grasp, Wan 2.2 local driver, arachnid & multi-morphology mocap, garment_sim, glb_clip_scanner, and self_collision_ik). v0.12.0 adds Arc 0 + Arc 1 symbolic SO(3) procedural motion distillation, pre-download mocap backend license gating, immutable parameter tuning, and CUBICSPLINE GLB compilation (9,000+ tests). See handbook/roadmap/ for the full per-version ledger.',
         ],
       ],
     },

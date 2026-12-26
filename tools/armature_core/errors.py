@@ -339,6 +339,7 @@ _REEXPORTS = {
     "GateMultiMorphMocap": ("armature_core.multimorph_mocap", "GateMultiMorphMocap"),
     "GlbClipScannerError": ("armature_core.glb_clip_scanner", "GlbClipScannerError"),
     "PmbankCodecError": ("armature_core.so3_flow_and_inertializer", "PmbankCodecError"),
+    "GateProceduralMocap": ("armature_core.procedural", "GateProceduralMocap"),
 }
 
 

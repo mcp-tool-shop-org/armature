@@ -45,6 +45,7 @@ armature wan22 --help
 armature multimorph-mocap --help
 armature clip-scan --help
 armature pmbank --help
+armature procedural --help
 ```
 
 ## What this package is
@@ -56,20 +57,20 @@ of which imports under a plain CPython:
   `canon_census`, `measure_weights`, plus the dual-role gate/solver modules
   `mocap_quality_gate` (Gate `MOCAP_QUALITY`), `arachnid_mocap` (Gate `ARACHNID_MOCAP`),
   `multimorph_mocap` (Gate `MULTIMORPH_MOCAP`), `glb_clip_scanner` (Gate `CLIP_SCAN`),
-  and `pmbank_inspect` (Gate `PMBANK`) — predicates
+  `pmbank_inspect` (Gate `PMBANK`), and `procedural` (Gate `PROCEDURAL`) — predicates
   that refuse a bad step *inside* the tool performing it, rather than warning beside it.
 - **Framing, turnaround and shot diagnostics.** `framing`, `turnaround`, `startframe`,
   `shotdiag` — perspective and orthographic camera solves, shared-scale shot-sets, silhouette
   extent, frame-clearance checks, and camera/identity shot diagnostics.
 - **Control channels.** `channels`, `openpose`, `aapose`, `landmarks`, `lift_solve`,
   `resample` — channel maths, pose conventions and motion resampling for driving a video model.
-- **Rig, grasp, locomotion & baking (v0.7.0–v0.11.0).** `joints`, `binding`, `parts`,
+- **Rig, grasp, locomotion & baking (v0.7.0–v0.12.0).** `joints`, `binding`, `parts`,
   `posearc`, `walk`, `glb`, `external_rig`, `creature_arc`, `rig_audit`, `pose_check`,
   `grasp`, `grasp_gltf`, `glb_rig_compiler`, `gltf_multiclip_baker`,
   `so3_flow_and_inertializer`, `sprint86_pose_compiler`, `mocap_retarget`,
   `mocap_glb_retarget`, `foot_head_stabilizer`, `wan22_local_driver`, `review_desk`,
-  `garment_sim`, `glb_clip_scanner`, `self_collision_ik`, `gate_smoothness_sparc_ldlj`,
-  `gate_gait_naturalness`, `mesh_extremity_gate` (plus the three dual-role mocap and
+  `garment_sim`, `glb_clip_scanner`, `self_collision_ik`, `procedural`,
+  `gate_smoothness_sparc_ldlj`, `gate_gait_naturalness`, `mesh_extremity_gate` (plus the dual-role mocap and
   locomotion modules listed under *Gates that raise* above).
 - **Contracts, CLI and records.** `cli`, `shotspec`, `subject`, `sitelist`, `assembly`,
   `clipstats`, `clipcompare`, `pngio`, `errors`.

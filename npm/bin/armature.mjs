@@ -45,6 +45,7 @@ const CLI_SUBCOMMANDS = [
   ["multimorph-mocap", "Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK"],
   ["clip-scan", "Gate CLIP_SCAN: scan GLB clips for self-clip & floor"],
   ["pmbank", "Gate PMBANK: inspect or verify any studio .pmbank file"],
+  ["procedural", "Gate PROCEDURAL: distill, tune, verify, or compile procedural mocap"],
 ];
 
 /**

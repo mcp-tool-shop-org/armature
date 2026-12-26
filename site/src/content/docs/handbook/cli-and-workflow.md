@@ -1,6 +1,6 @@
 ---
 title: CLI & workflow
-description: Reference for all 18 installed armature CLI commands, npm launcher flags, the staged GLB-to-footage workflow, and shotdiag interpretation.
+description: Reference for all 19 installed armature CLI commands, npm launcher flags, the staged GLB-to-footage workflow, and shotdiag interpretation.
 sidebar:
   order: 3.5
 ---
@@ -9,7 +9,7 @@ armature's installable surface is `armature_core` (on PyPI as `armature-studio`,
 
 The deliverable across the whole workflow is **shot footage** — film, cutscenes, character performance, or any shot image-to-video can produce from a staged GLB scene. A game is one consumer of that footage, never the boundary.
 
-## Installed CLI commands (18 subcommands)
+## Installed CLI commands (19 subcommands)
 
 Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) contract: exit `0` (`<PREFIX>_OK {json}` or raw JSON under `--json`), exit `2` on a deliberate refusal (`<PREFIX>_HALT {json}` with `evidence.clause`), and exit `1` on an unhandled crash or broken install (`check`).
 
@@ -33,12 +33,13 @@ Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) c
 | 16 | [`multimorph-mocap`](#16-armature-multimorph-mocap---inspect-pmbank----pack-preset----rig-glb----track-video----synthesize----audit-glb---json) | `MULTIMORPH_MOCAP` | Yes | Offline CPython |
 | 17 | [`clip-scan`](#17-armature-clip-scan-glb---max-tri-pairs-0---min-floor-mm--20---stride-2---include-tris---json) | `CLIP_SCAN` | Yes | Offline CPython |
 | 18 | [`pmbank`](#18-armature-pmbank-inspectverify-file---json) | `PMBANK` | Yes | Offline CPython |
+| 19 | [`procedural`](#19-armature-procedural-license-checkfitverifytunecompile-options) | `PROCEDURAL` | Yes | Offline CPython |
 
 *(Note: `self_collision_ik` and `garment_sim` ship as pure-CPython `armature_core` Python solver modules rather than separate CLI subcommands; see [Local mocap, Wan 2.2, zero-clip auditing & Review Desk](#local-mocap-wan-22-zero-clip-auditing--review-desk) below.)*
 
 ### 1. `armature check [--json]`
 
-Imports every module listed in `armature_core.cli.SURFACE` (59 modules — 58 pure CPython + `blender_scene`; `cli` itself is the 60th module in `armature_core`, adding `garment_sim`, `glb_clip_scanner`, `self_collision_ik`, `multimorph_mocap`, and `pmbank_inspect` in v0.11.0 alongside v0.10.0's `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk` and v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
+Imports every module listed in `armature_core.cli.SURFACE` (60 modules — 59 pure CPython + `blender_scene`; `cli` itself is the 61st module in `armature_core`, adding `procedural` in v0.12.0 alongside v0.11.0's `garment_sim`, `glb_clip_scanner`, `self_collision_ik`, `multimorph_mocap`, and `pmbank_inspect`, v0.10.0's `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk`, and v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
 
 - `blender_scene` is reported as `needs-blender` outside Blender (expected).
 - Any missing module or unresolved function-local dependency prints `UNRESOLVED: ...` and exits `1`. This is a non-gate probe (it does not emit `CHECK_OK` or `CHECK_HALT`).
@@ -46,7 +47,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (59 modules — 58 pu
 
 ```json
 {
-  "version": "0.11.0",
+  "version": "0.12.0",
   "modules": {"gates": "ok", "blender_scene": "needs-blender"},
   "module_rows": [
     {"module": "gates", "status": "ok", "error": null, "message": null, "missing_root": null}
@@ -57,7 +58,7 @@ Imports every module listed in `armature_core.cli.SURFACE` (59 modules — 58 pu
 
 ### 2. `armature modules [--json]`
 
-Lists all 59 `SURFACE` modules in `armature_core` and what each one owns.
+Lists all 60 `SURFACE` modules in `armature_core` and what each one owns.
 
 - `--json` returns an array of `{"module": "<name>", "purpose": "<summary>", "gates": ["<GATE_ID>", ...]}` objects derived from the `GateFailure` subclasses each module exposes.
 
@@ -69,7 +70,7 @@ Prints where the handbook site, GitHub repository, and headless Blender render s
 
 ### 4. `armature gates [--gate ID] [--json]`
 
-Reverse lookup from a halt receipt's `"gate"` field across all 41 `SURFACE` gate IDs (`ALPHA`, `ARACHNID_MOCAP`, `ASSEMBLY`, `ATLAS`, `B`, `BACKDROP`, `CADENCE`, `CANON`, `CASCADE`, `CLIP_SCAN`, `COMPOSITOR`, `CROP`, `D`, `DONOR`, `FACING`, `FRAME`, `G1`, `G2`, `G4`, `G5`, `G6`, `GAIT`, `GRASP`, `MEASURE_WEIGHT`, `MOCAP_QUALITY`, `MULTIMORPH_MOCAP`, `N`, `P`, `PAIR`, `PARTS`, `PIN`, `PMBANK`, `R`, `RELIFT`, `RESAMPLE`, `RIGID`, `ROUTE`, `S`, `SOLVE`, `TURN`, `WHOLE`) to the `SURFACE` module(s) that raise it. (The four spend/network tool-level gates — `SUBMIT`, `CEILING_BUDGET`, `UPLOAD`, and `ROUTES` — live under `tools/` rather than `SURFACE` and are documented in the workflow below.)
+Reverse lookup from a halt receipt's `"gate"` field across all 42 `SURFACE` gate IDs (`ALPHA`, `ARACHNID_MOCAP`, `ASSEMBLY`, `ATLAS`, `B`, `BACKDROP`, `CADENCE`, `CANON`, `CASCADE`, `CLIP_SCAN`, `COMPOSITOR`, `CROP`, `D`, `DONOR`, `FACING`, `FRAME`, `G1`, `G2`, `G4`, `G5`, `G6`, `GAIT`, `GRASP`, `MEASURE_WEIGHT`, `MOCAP_QUALITY`, `MULTIMORPH_MOCAP`, `N`, `P`, `PAIR`, `PARTS`, `PIN`, `PMBANK`, `PROCEDURAL`, `R`, `RELIFT`, `RESAMPLE`, `RIGID`, `ROUTE`, `S`, `SOLVE`, `TURN`, `WHOLE`) to the `SURFACE` module(s) that raise it. (The four spend/network tool-level gates — `SUBMIT`, `CEILING_BUDGET`, `UPLOAD`, and `ROUTES` — live under `tools/` rather than `SURFACE` and are documented in the workflow below.)
 
 - Omit `--gate` to list every registered gate ID and its module(s).
 - Pass `--gate <ID>` to resolve a single gate ID; an unknown ID exits `2` (`{"error": "unknown_gate", "gate": "...", "known": [...]}` under `--json`).
@@ -199,6 +200,16 @@ Runs **Gate `CLIP_SCAN`** (`armature_core.glb_clip_scanner`, `CLIP_SCAN_OK` / `C
 ### 18. `armature pmbank {inspect,verify} <file> [--json]`
 
 Runs **Gate `PMBANK`** (`armature_core.pmbank_inspect`, `PMBANK_OK` / `PMBANK_HALT`) to auto-detect, inspect, and IEEE CRC32-verify any of the seven studio `.pmbank` formats (`humanoid v0x0086`, `modular v0x0087`, `ARACHNID_PMBANK_v1`, `QUADRUPED_PMBANK_v1`, `SERPENT_PMBANK_v1`, `WINGED_BIPED_PMBANK_v1`, or `FACE_PMBANK_v1`).
+
+### 19. `armature procedural {license-check,fit,verify,tune,compile} [options]`
+
+Runs **Gate `PROCEDURAL`** and the symbolic `SO(3)` procedural motion distillation / tuning / glTF `CUBICSPLINE` compilation pipeline (`armature_core.procedural`, `PROCEDURAL_OK` / `PROCEDURAL_HALT`):
+
+- `license-check --backend BACKEND [--detector DETECTOR] [--offline-only] [--block-smplx] [--receipt JSON_OR_PATH] [--json]`: pre-download / pre-inference commercial license check for mocap backends (`recorded_licensed_clip`, `anny`, `gemx_soma_cached_boxes`; refuses banned `rtmlib_rtmw3d`, `yolox_humanart`, `smpl_family`, and `motionagformer_h36m`).
+- `fit --track PATH --out SPEC.proc.json [--backend BACKEND] [--receipt JSON_OR_PATH] [--hermite-tol-deg 1.0] [--max-harmonics 5] [--residual-threshold-deg 2.0] [--json]`: cleans canonical tracks (Hampel MAD despiking + zero-phase `SO(3)` tangent filtering + soft-pelvis leg IK) and fits symbolic `ProceduralMotionSpec` representations.
+- `verify --spec SPEC.proc.json [--json]`: verifies `ProceduralMotionSpec` schema, SHA-256 content digest, and embedded license receipt.
+- `tune --spec SPEC.proc.json --out TUNED.proc.json [--cadence-hz HZ] [--stride-scale S] [--amplitude-scale A] [--fluidity-blend B] [--spring-damping ZETA] [--enforce-loop] [--json]`: applies symbolic parameter mutations and re-runs leg-IK floor/reach compliance to mint a new immutable spec.
+- `compile --spec SPEC.proc.json --target-glb IN.glb --out-glb OUT.glb [--out-pmbank OUT.pmbank] [--zero-clip-gate] [--json]`: injects glTF 2.0 Appendix C `CUBICSPLINE` tracks into `IN.glb` (preserving `bin_sha256` mesh/rig provenance), optionally writes a `1,584 B` `v0x0086` `.pmbank`, and optionally runs `Gate CLIP_SCAN` (`--zero-clip-gate`).
 
 ### npm launcher flags (`@mcptoolshop/armature-studio`)
 
@@ -341,7 +352,7 @@ All `.pmbank` binary formats recognized by `armature pmbank inspect|verify` (`pm
 | `SERPENT_PMBANK_v1` | `SERPB01\x00` | `1,184 B` | `armature multimorph-mocap --inspect-pmbank\|--pack-preset` | `serpent_slither`, `serpent_sidewind`, `serpent_strike` (33-joint rig) |
 | `WINGED_BIPED_PMBANK_v1` | `WINGB01\x00` | `1,408 B` | `armature multimorph-mocap --inspect-pmbank\|--pack-preset` | `winged_stalk`, `winged_wair`, `winged_hover` (31-joint rig) |
 
-### Key halt prefixes & refusal clauses (commands 12–18)
+### Key halt prefixes & refusal clauses (commands 12–19)
 
 | Halt sentinel | Representative `evidence.clause` values |
 |---|---|
@@ -352,3 +363,4 @@ All `.pmbank` binary formats recognized by `armature pmbank inspect|verify` (`pm
 | `MULTIMORPH_MOCAP_HALT` | `multimorph_input_missing`, `multimorph_invalid_rig_glb`, `multimorph_deformed_edge_stretch`, `multimorph_floor_penetration` |
 | `CLIP_SCAN_HALT` | `clip_intersection_violation`, `clip_floor_violation`, `scanner_no_animations`, `scanner_invalid_threshold`, `scanner_glb_missing`, `scanner_invalid_glb` |
 | `PMBANK_HALT` | `pmbank_crc_mismatch`, `pmbank_byte_len`, `pmbank_header_invalid`, `pmbank_non_finite`, `pmbank_truncated`, `pmbank_unknown_magic`, `pmbank_file_missing`, `pmbank_file_unreadable` |
+| `PROCEDURAL_HALT` | `mocap_noncommercial_training_data`, `mocap_noncommercial_detector`, `mocap_banned_body_or_weights`, `mocap_anny_online_download_blocked`, `mocap_missing_license_receipt`, `mocap_unverified_checkpoint_terms`, `procedural_spec_hash_mismatch`, `procedural_invalid_tune_param` |

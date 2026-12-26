@@ -71,6 +71,7 @@ armature wan22 --help
 armature multimorph-mocap --help
 armature clip-scan --help
 armature pmbank --help
+armature procedural --help
 ```
 
 The installable package is **`armature_core`** — the gates, the framing and turnaround solvers,
@@ -126,20 +127,21 @@ monorepo — experiments prove paths, no route is canon by momentum ([docs/engin
 | Licence map | Every adopted dependency carries a **retrieved licence document** (UNVERIFIED = NO); third-party tiers add **per-route disclosure** (maintainer decision, 2026-08-12). |
 | Spend gates | **Gate CANON** refuses paid submissions whose subject cannot be matched against a machine-readable canon, firing **before** the output directory is created. |
 | Tests | Last measured full-suite baseline (`v0.6.2`, 2026-12-19): **8631 passing** (`78` skipped, `83.01%` line coverage across `tools/`); CI enforces `>=80%` on Python `3.13` and `-O` parity. |
-| Status | **v0.11.0** (manifest target, pending tag cut; `v0.10.0` is the latest cut git tag) — 18-subcommand CLI targeting 59 `SURFACE` modules (`58` CPython + `blender_scene`). |
+| Status | **v0.12.0** (manifest target, pending tag cut; `v0.11.0` is the latest cut git tag) — 19-subcommand CLI targeting 60 `SURFACE` modules (`59` CPython + `blender_scene`). |
 
 - **Experiments detail:** control arc (`E01–E06`), rig repair + skeleton approval (`E07`), **first painted shot** (`E08`), clean-chain baseline (`E09`), densified driving (`E10`), no-control hard fail (`E11`), **free-route world** at 6.0 / `uni_pc` (`E12`), **composed route** identity lock (`E13`, dispatched, halted at zero spend, repaired, re-armed, run, and closed inside one date; reference grounds steer model-decided worlds), and **LoRA scene-lever** bake-off (`E14`: both style LoRAs bind on derivative weights; figure holds on `technically_color` and fails on the photo-real pair; winner carries an unresolvable served-file tier and a credit obligation).
 - **Routes detail:** **driven route** (rig-rendered AAPose sticks → Animate; proven at shot level, parked, licence-clear for unpark), **free route** (GLB-authored start frame → camera tier at 6.0 / `uni_pc`; identity holds unanchored, handed world holds on two seeds, LoRA scene-lever measured in E14), **composed route** (authored references into a hosted identity-lock tier — identity-locked, model-decided cinematography with worlds steered by references; disclosure note in spec).
 - **Gate CANON detail:** checks both directions (prompt covers canon; everything in prompt *is* canon), treating a null occupant as a **hole rather than an absence**, inside each of the seven payload builders. `--no-canon` on a subject that *has* canon is refused; every spend prints `[canon] ARMED: <subject>` or `[canon] UNGATED: <subject> — <census row reason>` and records the verdict under `gates.CANON`.
-- **Tests detail:** `8631` is up from `8602` at `v0.6.0` after adding `v0.6.1` `fuzz/` corpus tests and `v0.6.2` `verify.py`, cross-platform `curl`, and front-door parity tests. Post-`v0.6.2` suites (`external_rig`, `creature_arc`, `rig_audit`, `pose_check`, `grasp`, `mocap_*`, `arachnid_mocap`, `multimorph_mocap`, `wan22_local_driver`, `review_desk`, and Sprint 91 collision tests) are re-measured by CI / serial verify before tagging `v0.11.0`; rig-local assets skip visibly.
-- **Status detail:** adds Sprint 91 zero-clip GLB collision suite, multi-morph/arachnid/humanoid locomotion & mocap gates, local Wan 2.2 driver, and OpenSSF `#17830` / `80%` CI coverage ratchet. Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open. See below, [CHANGELOG.md](CHANGELOG.md), and [docs/tools.md](docs/tools.md).
+- **Tests detail:** `8631` is up from `8602` at `v0.6.0` after adding `v0.6.1` `fuzz/` corpus tests and `v0.6.2` `verify.py`, cross-platform `curl`, and front-door parity tests. Post-`v0.6.2` suites (`external_rig`, `creature_arc`, `rig_audit`, `pose_check`, `grasp`, `mocap_*`, `arachnid_mocap`, `multimorph_mocap`, `wan22_local_driver`, `review_desk`, Sprint 91 collision tests, and `procedural`) are re-measured by CI / serial verify before tagging `v0.12.0`; rig-local assets skip visibly.
+- **Status detail:** adds Arc 0 + Arc 1 symbolic `SO(3)` procedural motion distillation & `CUBICSPLINE` compiler (`procedural`), Sprint 91 zero-clip GLB collision suite, multi-morph/arachnid/humanoid locomotion & mocap gates, local Wan 2.2 driver, and OpenSSF `#17830` / `80%` CI coverage ratchet. Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open. See below, [CHANGELOG.md](CHANGELOG.md), and [docs/tools.md](docs/tools.md).
 
-### Current capabilities (`v0.11.0` manifest target)
+### Current capabilities (`v0.12.0` manifest target)
 
+- **Procedural AI-mocap distillation & `CUBICSPLINE` compilation (Arc 0 + Arc 1):** pre-download/pre-inference mocap backend license gate (`Gate PROCEDURAL`), geodesic `SO(3)` Fréchet-mean + shared-phase Fourier / adaptive cubic Hermite / spring-damper symbolic motion distillation (`ProceduralMotionSpec`), immutable symbolic parameter tuning (`tune`), and glTF 2.0 Appendix C `CUBICSPLINE` + `v0x0086` `.pmbank` compilation (`procedural` / `armature procedural {license-check,fit,verify,tune,compile}`).
 - **Collision & garment simulation (Sprint 91):** all-parts deformed-mesh GLB triangle intersection scanner (`glb_clip_scanner` / `armature clip-scan`, Gate `CLIP_SCAN`), purified 24-bone coat/buckle/crease drape + `enforce_zero_clip_coat_over_legs` (`garment_sim`), and `100%` rigid bracer/pauldron coupled `SO(3)xR^3` HEMA wrist-cone IK (`self_collision_ik`).
 - **Multi-morphology & arachnid locomotion:** quadruped/serpent/winged-biped `.pmbank` codecs (`1,280 B` / `1,184 B` / `1,408 B`), silhouette video kinematics tracker, geodesic dual-contouring rig compilers (`FACET-DOGFOOD-04..07`), 60 Hz Hard-IK multi-clip synthesizers + deformed-mesh LBS auditor (`multimorph_mocap`, Gate `MULTIMORPH_MOCAP`), and 8-leg arachnid mocap + `ARACHNID_PMBANK_v1` (`1,052 B`) + 6-gate radial claw IK (`arachnid_mocap`, Gate `ARACHNID_MOCAP`).
 - **Humanoid mocap, rig auditing & baking:** 3-rocker reverse-foot solver & vestibulo-ocular head stabilization (`foot_head_stabilizer`), Gate `MOCAP_QUALITY` + multi-cycle ensemble `.pmbank` distiller (`mocap_quality_gate`), multi-backend character rig grading (`rig_audit`), LBS FK deformation stress testing (`pose_check`), closed-form five-finger cylindrical weapon grasp (`grasp`, `grasp_gltf`, Gate `GRASP`), C2 `SO(3)` flow / 60 Hz multi-clip glTF baking / `1,584 B` Troje `K=8` `.pmbank` procedural math (`so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`), hybrid UE5 / `SOMA77` video-lift retargeting (`mocap_glb_retarget`, `mocap_retarget`), external GLB rig ingestion (`external_rig`), and C1 creature/ship motion arcs (`creature_arc`).
-- **Local studio tooling & engineering hygiene:** pure-stdlib Split-Expert local Wan 2.2 A14B driver (`wan22_local_driver`), localhost MP4 Review Desk with synchronized A/B compare & `B` frame bookmarks (`review_desk`), unified 7-format `.pmbank` inspector/verifier (`pmbank_inspect` / `armature pmbank`, Gate `PMBANK`), cross-platform `curl` + stdlib `verify.py`, OpenSSF `#17830`, `80%` CI coverage ratchet, `fuzz/` corpus, and 18-subcommand CLI targeting 59 `SURFACE` modules (`58` CPython + `blender_scene`).
+- **Local studio tooling & engineering hygiene:** pure-stdlib Split-Expert local Wan 2.2 A14B driver (`wan22_local_driver`), localhost MP4 Review Desk with synchronized A/B compare & `B` frame bookmarks (`review_desk`), unified 7-format `.pmbank` inspector/verifier (`pmbank_inspect` / `armature pmbank`, Gate `PMBANK`), cross-platform `curl` + stdlib `verify.py`, OpenSSF `#17830`, `80%` CI coverage ratchet, `fuzz/` corpus, and 19-subcommand CLI targeting 60 `SURFACE` modules (`59` CPython + `blender_scene`).
 
 ### What is measured (the current arc)
 
@@ -356,8 +358,8 @@ The short form:
   Deliberate refusals do not: every gate raises a typed error carrying the measurement that
   fired it, and **none of them is an `assert`** — the suite runs a second time under `-O` in CI
   to prove they still raise.
-- **Support status** — `main` is the only supported state. Tagged releases exist (`v0.11.0`
-  is the current manifest target, pending tag cut; `v0.10.0` is the latest cut git tag); there is no backport policy and no SLA.
+- **Support status** — `main` is the only supported state. Tagged releases exist (`v0.12.0`
+  is the current manifest target, pending tag cut; `v0.11.0` is the latest cut git tag); there is no backport policy and no SLA.
 
 **Governance & community.** [GOVERNANCE.md](GOVERNANCE.md) documents maintainer authority,
 release signing, and the OpenSSF Best Practices (`projects/17830`) / OSPS Baseline evidence map.

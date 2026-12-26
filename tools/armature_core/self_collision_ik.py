@@ -3461,11 +3461,14 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
     min_quat_seq_dot = 1.0
     max_time_grid_err = 0.0
 
+    from . import glb as _GLB_READER
+
     samplers = anim.samplers or []
     for ch in anim.channels or []:
         if ch.sampler is None or ch.sampler < 0 or ch.sampler >= len(samplers):
             _fail_v11("invalid_accessor", f"Animation sampler index {ch.sampler} out of range in {anim.name}", clip=str(anim.name or anim_index))
         sm = samplers[ch.sampler]
+        is_cubic = str(sm.interpolation or "LINEAR").upper() == "CUBICSPLINE"
         ti_raw = _rd_acc(sm.input)
         ti = ti_raw[:, 0] if ti_raw.ndim > 1 else ti_raw.reshape(-1)
         vo = _rd_acc(sm.output)
@@ -3474,28 +3477,33 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
         if len(ti) > 1:
             if not np.all(np.diff(ti) > 0.0):
                 _fail_v11("timebase_not_increasing", f"Non-increasing timestamps in {anim.name}")
-            if len(ti) > 2:
+            if not is_cubic and len(ti) > 2:
                 expected_t = np.arange(len(ti), dtype=np.float64) / 60.0
                 t_err = float(np.max(np.abs(ti - expected_t)))
                 max_time_grid_err = max(max_time_grid_err, t_err)
                 if t_err > 1e-4:
                     _fail_v11("timebase_grid_60hz", f"Timestamps off k/60 grid in {anim.name}", max_err_s=t_err)
-        max_F = max(max_F, len(ti))
+        if is_cubic:
+            max_F = max(max_F, max(2, int(round(float(ti[-1]) * 60.0)) + 1))
+        else:
+            max_F = max(max_F, len(ti))
+        expected_vo_len = 3 * len(ti) if is_cubic else len(ti)
+        val_vo = vo[1::3] if is_cubic else vo
         if ch.target is not None and ch.target.path == "rotation":
-            if vo.ndim != 2 or vo.shape[1] != 4 or len(vo) != len(ti):
+            if vo.ndim != 2 or vo.shape[1] != 4 or len(vo) != expected_vo_len:
                 _fail_v11("invalid_accessor", f"Rotation sampler output shape {tuple(vo.shape)} invalid for {len(ti)} timestamps in {anim.name}", clip=str(anim.name or anim_index))
-            nrms = np.linalg.norm(vo, axis=1)
+            nrms = np.linalg.norm(val_vo, axis=1)
             q_err = float(np.max(np.abs(nrms - 1.0)))
             max_quat_norm_err = max(max_quat_norm_err, q_err)
             if q_err > 2e-6:
                 _fail_v11("quaternion_unit_norm", f"Quaternion norm error {q_err} > 2e-6 in {anim.name}", max_err=q_err)
-            if len(vo) >= 2:
-                dots = np.sum(vo[1:] * vo[:-1], axis=1)
+            if len(val_vo) >= 2:
+                dots = np.sum(val_vo[1:] * val_vo[:-1], axis=1)
                 min_d = float(np.min(dots))
                 min_quat_seq_dot = min(min_quat_seq_dot, min_d)
                 if min_d < -1e-6:
                     _fail_v11("quaternion_hemisphere", f"Antipodal quaternion jump in {anim.name}", min_dot=min_d)
-        elif ch.target is not None and ch.target.path == "translation" and (vo.ndim != 2 or vo.shape[1] != 3 or len(vo) != len(ti)):
+        elif ch.target is not None and ch.target.path == "translation" and (vo.ndim != 2 or vo.shape[1] != 3 or len(vo) != expected_vo_len):
             _fail_v11("invalid_accessor", f"Translation sampler output shape {tuple(vo.shape)} invalid for {len(ti)} timestamps in {anim.name}", clip=str(anim.name or anim_index))
 
     F = max_F
@@ -3517,6 +3525,7 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
         if ch.target is None or ch.target.node is None:
             continue
         sm = samplers[ch.sampler]
+        is_cubic = str(sm.interpolation or "LINEAR").upper() == "CUBICSPLINE"
         ti_raw = _rd_acc(sm.input)
         ti = (ti_raw[:, 0] if ti_raw.ndim > 1 else ti_raw.reshape(-1)).astype(np.float64)
         vo = _rd_acc(sm.output).astype(np.float64)
@@ -3524,13 +3533,25 @@ def _reconstruct_clip_world_poses_from_serialized_glb(
         if ni_nd < 0 or ni_nd >= N_nodes:
             _fail_v11("invalid_joint_node_index", f"Animation channel target node {ni_nd} out of range (nodes={N_nodes})", node=ni_nd, node_count=N_nodes)
         if ch.target.path == "translation":
-            if len(ti) == F:
+            if is_cubic:
+                ti_l, vo_l = ti.tolist(), vo.tolist()
+                T[:, ni_nd, :] = np.array(
+                    [_GLB_READER._sample_channel(ti_l, vo_l, float(tv), "translation", "CUBICSPLINE") for tv in t_grid],
+                    dtype=np.float64,
+                )
+            elif len(ti) == F:
                 T[:, ni_nd, :] = vo
             else:
                 for k in range(3):
                     T[:, ni_nd, k] = np.interp(t_grid, ti, vo[:, k])
         elif ch.target.path == "rotation":
-            if len(ti) == F:
+            if is_cubic:
+                ti_l, vo_l = ti.tolist(), vo.tolist()
+                R[:, ni_nd, :] = np.array(
+                    [_GLB_READER._sample_channel(ti_l, vo_l, float(tv), "rotation", "CUBICSPLINE") for tv in t_grid],
+                    dtype=np.float64,
+                )
+            elif len(ti) == F:
                 R[:, ni_nd, :] = vo
             elif len(ti) == 2 and float(np.max(np.abs(vo[1] - vo[0]))) < 1e-7:
                 R[:, ni_nd, :] = vo[0][None, :]
