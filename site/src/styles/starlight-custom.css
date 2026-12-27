@@ -32,6 +32,16 @@
   --sl-color-text: #e4e4e7;
   --sl-color-text-accent: #67e8f9;
   --sl-color-text-invert: #09090b;
+
+  /* Expressive Code — @mcptoolshop/site-theme@2.4.0 Carbon Raised parity */
+  --ec-codeBg: #18181b;
+  --ec-frm-edBg: #18181b;
+  --ec-frm-trmBg: #18181b;
+  --ec-frm-trmTtbBg: #111114;
+  --ec-frm-edTabBarBg: #111114;
+  --ec-brdCol: #27272a;
+  --ec-brdRad: 12px;
+  --ec-frm-frameBoxShdCssVal: none;
 }
 
 :root[data-theme='light'],
@@ -60,6 +70,83 @@
   --sl-color-text: #27272a;
   --sl-color-text-accent: #0c627a;
   --sl-color-text-invert: #ffffff;
+
+  /* Expressive Code — Light parity */
+  --ec-codeBg: #f4f4f5;
+  --ec-frm-edBg: #f4f4f5;
+  --ec-frm-trmBg: #f4f4f5;
+  --ec-frm-trmTtbBg: #e4e4e7;
+  --ec-frm-edTabBarBg: #e4e4e7;
+  --ec-brdCol: #d4d4d8;
+  --ec-brdRad: 12px;
+  --ec-frm-frameBoxShdCssVal: none;
+}
+
+.expressive-code .frame {
+  border-radius: var(--ec-brdRad);
+  overflow: hidden;
+}
+
+/* WCAG 1.4.11 (>= 3.0:1) interactive borders on Starlight Search and Expressive Code Copy controls */
+:root:not([data-theme='light']) site-search button[data-open-modal],
+:root:not([data-theme='light']) .expressive-code .copy button {
+  border-color: #71717a;
+}
+
+:root[data-theme='light'] site-search button[data-open-modal],
+:root[data-theme='light'] .expressive-code .copy button {
+  border-color: #52525b;
+}
+
+/* Handbook quick-jump CTA bar */
+.arm-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1.25rem 0 1.75rem;
+}
+
+.arm-btn-primary,
+.arm-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  padding: 0.6rem 1.15rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.arm-btn-primary {
+  background-color: var(--sl-color-white);
+  color: var(--sl-color-black);
+}
+
+.arm-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.arm-btn-secondary {
+  border: 1px solid #71717a;
+  background-color: transparent;
+  color: var(--sl-color-text);
+}
+
+:root[data-theme='light'] .arm-btn-secondary {
+  border-color: #52525b;
+}
+
+.arm-btn-secondary:hover {
+  background-color: var(--sl-color-gray-6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arm-btn-primary,
+  .arm-btn-secondary {
+    transition: none;
+  }
 }
 
 :root:not([data-theme='light']) #starlight__search {

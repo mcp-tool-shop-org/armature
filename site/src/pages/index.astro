@@ -42,7 +42,7 @@ const quickstartSteps = [
 
 const links = [
   { href: withBase('handbook/'), label: 'Handbook', desc: 'The thesis, the method, the CLI, the license gate, the roadmap.' },
-  { href: withBase('handbook/cli-and-workflow/'), label: 'CLI & workflow', desc: 'All 18 armature CLI commands (including review, arachnid, mocap-gate, wan22, multimorph-mocap, clip-scan, and pmbank), npm launcher flags, the GLB-to-footage pipeline, and shotdiag.' },
+  { href: withBase('handbook/cli-and-workflow/'), label: 'CLI & workflow', desc: 'All 19 armature CLI commands (including procedural, review, arachnid, mocap-gate, wan22, multimorph-mocap, clip-scan, and pmbank), npm launcher flags, the GLB-to-footage pipeline, and shotdiag.' },
   { href: withBase('handbook/reading-a-halt/'), label: 'Reading a halt', desc: 'Exit codes, the six-key halt JSON record, registered clauses, environment levers, and CLI flags.' },
   { href: withBase('handbook/license-gate/'), label: 'The license gate', desc: 'No non-commercial weights anywhere, the six gated weight families, per-route disclosures, and the lightx2v waiver boundary.' },
   { href: `${repo}/blob/main/docs/tools.md`, label: 'Tools shelf (80)', desc: 'All 58 plain-CPython instruments, stage_render.py, and 21 Blender-side bpy scripts.' },
@@ -61,13 +61,14 @@ const links = [
   logoBadge={config.logoBadge}
   brandName={config.brandName}
   repoUrl={config.repoUrl}
+  handbookUrl={config.handbookUrl}
   packageUrl={config.packageUrl}
   packageLabel={config.packageLabel}
   footerText={config.footerText}
   nav={nav}
 >
   <Fragment slot="head">
-    <PageHead title={config.title} description={config.description} enhanceCopy={true} />
+    <PageHead title={config.title} description={config.description} />
   </Fragment>
   <Hero {...config.hero} />
 
@@ -81,8 +82,19 @@ const links = [
     </p>
     <div class="mt-6 grid gap-4 lg:grid-cols-3">
       {quickstartSteps.map((item) => (
-        <div data-quickstart-card class="min-w-0 rounded-2xl border border-edge bg-surface/60 p-5">
-          <p class="text-xs font-medium uppercase tracking-wider text-accent">{item.step}</p>
+        <div data-quickstart-card data-copy-card class="min-w-0 rounded-2xl border border-edge bg-surface/60 p-5">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-medium uppercase tracking-wider text-accent">{item.step}</p>
+            <button
+              type="button"
+              data-site-theme-copy
+              data-copy-title={item.title}
+              aria-label={`Copy ${item.title} command`}
+              class="shrink-0 cursor-pointer rounded-lg border border-edge-interactive px-2 py-0.5 text-xs text-muted transition-colors hover:bg-surface-raised hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            >
+              Copy
+            </button>
+          </div>
           <h3 class="mt-2 text-base font-semibold text-heading">{item.title}</h3>
           <p class="mt-1 text-sm text-dim">{item.desc}</p>
           <pre
@@ -94,12 +106,53 @@ const links = [
         </div>
       ))}
     </div>
+
+    <div class="mt-6 grid gap-4 md:grid-cols-2">
+      <div class="rounded-2xl border border-edge bg-surface/60 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-medium uppercase tracking-wider text-accent">Preflight pass · exit 0</p>
+          <span class="rounded-md border border-edge bg-surface-raised px-2 py-0.5 font-mono text-[11px] text-body">VERIFY_OK</span>
+        </div>
+        <p class="mt-1.5 text-xs text-dim">
+          Clean graphs and shot specs earn a one-line JSON sentinel before Blender renders or cloud credits are touched.
+        </p>
+        <pre
+          tabindex="0"
+          role="region"
+          aria-label="Example passing preflight receipt"
+          class="mt-3 overflow-x-auto rounded-xl border border-edge bg-surface-raised p-3 text-xs leading-relaxed text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        ><code>{`VERIFY_OK {"family":"wan","frames":[832,480,81],"banned":0,"unverified":0}`}</code></pre>
+      </div>
+      <div class="rounded-2xl border border-edge bg-surface/60 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-medium uppercase tracking-wider text-muted">Named gate refusal · exit 2</p>
+          <span class="rounded-md border border-edge-interactive bg-surface-raised px-2 py-0.5 font-mono text-[11px] text-heading">VERIFY_HALT</span>
+        </div>
+        <p class="mt-1.5 text-xs text-dim">
+          Every refusal prints one six-key JSON halt record naming the gate, clause, measured value, and what to change — leaving zero partial output on disk.
+        </p>
+        <pre
+          tabindex="0"
+          role="region"
+          aria-label="Example named gate refusal receipt"
+          class="mt-3 overflow-x-auto rounded-xl border border-edge bg-surface-raised p-3 text-xs leading-relaxed text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        ><code>{`VERIFY_HALT {"tool":"verify","outcome":"HALTED — a gate fired","gate":"ROUTE","error":"RouteGate","message":"banned non-commercial weight in graph","evidence":{"clause":"banned_weight_in_graph"}}`}</code></pre>
+      </div>
+    </div>
+
     <div class="mt-6 flex flex-wrap gap-4 text-sm">
       <a
         href={withBase('handbook/cli-and-workflow/')}
         class="inline-flex items-center gap-1.5 rounded-lg font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
       >
-        <span>Full 18-command CLI &amp; GLB-to-footage workflow</span>
+        <span>Full 19-command CLI &amp; GLB-to-footage workflow</span>
+        <span aria-hidden="true">→</span>
+      </a>
+      <a
+        href={withBase('handbook/reading-a-halt/')}
+        class="inline-flex items-center gap-1.5 rounded-lg text-muted underline-offset-4 hover:text-heading hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+      >
+        <span>Reading a halt contract</span>
         <span aria-hidden="true">→</span>
       </a>
       <a
@@ -118,7 +171,16 @@ const links = [
   {config.sections.map((s) => (
     <Section id={s.id} title={s.title} subtitle={s.subtitle}>
       {s.kind === 'features' && <FeatureGrid features={s.features} />}
-      {s.kind === 'data-table' && <DataTable columns={s.columns} rows={s.rows} />}
+      {s.kind === 'data-table' && (
+        <div
+          tabindex="0"
+          role="region"
+          aria-label={s.title}
+          class="mt-2 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        >
+          <DataTable columns={s.columns} rows={s.rows} />
+        </div>
+      )}
     </Section>
   ))}
 

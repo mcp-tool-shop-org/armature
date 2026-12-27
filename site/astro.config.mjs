@@ -31,7 +31,7 @@ export default defineConfig({
       // hard config error, not a deprecation warning. The autogenerate config
       // now has to sit inside an `items` array.
       sidebar: [
-        { label: 'Overview', link: '/' },
+        { label: '← Armature Home', link: '/' },
         {
           label: 'Handbook',
           items: [{ autogenerate: { directory: 'handbook' } }],

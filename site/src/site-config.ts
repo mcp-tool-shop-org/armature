@@ -21,18 +21,19 @@ export const config: DefaultSiteConfig = {
   logoBadge: 'AR',
   brandName: 'armature',
   repoUrl: 'https://github.com/mcp-tool-shop-org/armature',
+  handbookUrl: withBase('handbook/'),
   packageUrl: 'https://pypi.org/project/armature-studio/',
   packageLabel: 'PyPI · armature-studio',
   footerText:
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" class="site-footer-link">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.12.0 · 14 experiments closed · 60 core modules · 8,800+ tests',
+    badge: 'v0.12.0 · 14 experiments closed · 60 core modules · 19 CLI commands',
     headline: 'armature —',
     headlineAccent: 'You block the shot. The model shoots it.',
     description:
       'Image-to-video with a GLB instead of an image. Spatial previz, control sequences, and gates for video diffusion across film, cutscenes, character performance, and any shot at all. A game is one consumer, never the boundary.',
-    primaryCta: { href: '#where-this-is', label: 'Where this actually is' },
+    primaryCta: { href: '#quickstart', label: 'First shot in 3 commands' },
     secondaryCta: { href: withBase('handbook/'), label: 'Read the handbook' },
     previews: [
       { label: 'PyPI · armature-studio', code: 'pip install armature-studio' },
