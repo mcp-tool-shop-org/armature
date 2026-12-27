@@ -1,6 +1,6 @@
 ---
 title: The armature handbook
-description: What armature is, the measured thesis, and the honest measured state of the repo.
+description: What armature is, install & quick verification, the measured thesis, and the honest measured state of the repo at v0.12.0.
 sidebar:
   order: 1
 ---
@@ -19,6 +19,78 @@ is footage: film, cutscenes, character performance, any shot at all. A game is o
 that footage, not the boundary of the tool.
 
 The previz scene is ground truth. The video model paints life over it.
+
+<div class="arm-cta-row not-content">
+  <a href="/armature/handbook/cli-and-workflow/" class="arm-btn-primary">19-Command CLI Reference</a>
+  <a href="/armature/handbook/reading-a-halt/" class="arm-btn-secondary">Reading a Halt</a>
+</div>
+
+## Install & quick verification
+
+**Prerequisites:** Python `>=3.11,<3.15` for PyPI/npm installs; headless Blender 5.2+ and a cloned repository are required for `tools/*.py` rendering scripts.
+
+```bash
+pip install armature-studio
+```
+
+Or install the npm launcher, which forwards the same `armature` command to your Python environment:
+
+```bash
+npm install -g @mcptoolshop/armature-studio
+```
+
+Quick verification commands:
+
+```bash
+armature check
+armature modules
+armature where
+armature gates
+armature --launcher-json   # npm launcher diagnostics (requires Node)
+```
+
+Expected healthy probe (`armature check --json`, exit `0` outside Blender):
+
+```json
+{
+  "version": "0.12.0",
+  "modules": { "gates": "ok", "procedural": "ok", "blender_scene": "needs-blender" },
+  "missing": []
+}
+```
+
+Any deliberate gate refusal exits `2` with one six-key `<PREFIX>_HALT {json}` line naming the gate, clause, and what to change — see [Reading a halt](./reading-a-halt/).
+
+Inspect individual gate, workflow, and diagnostic subcommands (`19` subcommands across `60` `SURFACE` modules and `42` `SURFACE` gates):
+
+```bash
+armature canon --help
+armature verify --help
+armature spec --help
+armature donor check --help
+armature weights --help
+armature shot measure --help
+armature routes --help
+armature review --help
+armature arachnid --help
+armature mocap-gate --help
+armature wan22 --help
+armature multimorph-mocap --help
+armature clip-scan --help
+armature pmbank --help
+armature procedural --help
+```
+
+For complete flag schemas, `--json` contracts, and the five-stage GLB-to-footage pipeline across
+film, cutscenes, and character performance, see [CLI & workflow](./cli-and-workflow/).
+
+What installs is `armature_core` — the gates, the framing and turnaround solvers, the
+shot-spec contract, the channel maths and the payload builders — every one of which imports
+under a plain CPython. **The rendering scripts are deliberately not console entry points:**
+they run inside Blender's own interpreter (`blender -b -P tools/render_turnaround.py -- …`),
+where a script on your Python could not import `bpy` at all, and shipping one would be a
+promise the package cannot keep. The npm package is a launcher, not a port — a second copy of
+a threshold in a second language is how a threshold drifts.
 
 ## Read this part first
 
@@ -43,75 +115,23 @@ a refusal that names what it measured and what to change, a progress line for ev
 waits, `--help` on every instrument, a suite that grew from 1,359 tests to 7,538. What an
 operator now reads on screen is on its own page — [Reading a halt](./reading-a-halt/).
 
-**v0.6.0–v0.11.0 (2026-12-04 → 12-25):**
+**v0.6.0–v0.12.0 (2026-12-04 → 12-25):**
 
-- **v0.6.0 (2026-12-04)** — Closes a 16-wave Stages A–D health pass (207 findings fixed) and 15-feature pass atop post-v0.5.0 diagnostics and routing. Sanctioned cloud-boundary tools sit on `tools/build_submit_payload.py` (dry-run / ceiling-gated submission), `tools/build_uploads_payload.py` (content-addressed or `curl.exe` uploads under `Gate UPLOAD`), and `tools/build_routes_payload.py` (`specs/routes.json` route catalog and dispatcher under `Gate ROUTES` — no live credits in the suite). Added `shotdiag` / `tools/measure_shot.py` / `measure_weights` (Tier A camera diagnostics and `Gate MEASURE_WEIGHT`-gated DINOv2 masked identity measurement), structured `CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), and licence-gate hardening. At v0.6.0, the CLI exposed 11 subcommands (`check`, `modules`, `where`, `gates`, `canon`, `verify`, `spec`, `donor check`, `weights`, `shot measure`, `routes` — expanded to 18 by v0.11.0; see [CLI & workflow](./cli-and-workflow/)), growing the suite to **8,602 passing tests** (up from 8,051 passed / 59 skipped at the 2026-09-07 v0.5.0 tag; identical under `-O`).
+- **v0.6.0 (2026-12-04)** — Closes a 16-wave Stages A–D health pass (207 findings fixed) and 15-feature pass atop post-v0.5.0 diagnostics and routing. Sanctioned cloud-boundary tools sit on `tools/build_submit_payload.py` (dry-run / ceiling-gated submission), `tools/build_uploads_payload.py` (content-addressed or `curl.exe` uploads under `Gate UPLOAD`), and `tools/build_routes_payload.py` (`specs/routes.json` route catalog and dispatcher under `Gate ROUTES` — no live credits in the suite). Added `shotdiag` / `tools/measure_shot.py` / `measure_weights` (Tier A camera diagnostics and `Gate MEASURE_WEIGHT`-gated DINOv2 masked identity measurement), structured `CONDITIONAL` rulings (`by`, `date`, `scope`, `licence_clause`), and licence-gate hardening. At v0.6.0, the CLI exposed 11 subcommands (expanded to 19 by v0.12.0; see [CLI & workflow](./cli-and-workflow/)), growing the suite to **8,602 passing tests** (identical under `-O`).
 - **v0.6.1 (2026-12-08)** — Added OpenSSF Scorecard and Python/Atheris `fuzz/` harnesses.
 - **v0.6.2 (2026-12-19)** — Added cross-platform `curl` resolution, stdlib `verify.py`, `GOVERNANCE.md` / `CODE_OF_CONDUCT.md`, the `80%` Python `3.13` coverage ratchet, and automated front-door version parity.
 - **v0.7.0 (2026-12-19)** — Opened the external GLB handoff with `armature_core.external_rig` and `armature_core.creature_arc` for zero-`bpy` external rig ingestion and C1-continuous motion arcs.
-- **v0.8.0 (2026-12-20)** — Extended both across exotic multi-limb subtypes (`arachnid`, `serpentine`, `multi_arm`, `tentacled`), `30`-phalange / `jaw` / `socket_eye_{l,r}` / morph-target inspection, `socket_asset` ships and wearables, `bin_sha256` immutability + `0x20` JSON padding guards, and four exotic/ship C1 presets (**8,615 passed / 132 skipped** in Python `3.13` Linux CI, `83.23%` line coverage; `1,117 passed / 8 skipped` under `-O`).
+- **v0.8.0 (2026-12-20)** — Extended both across exotic multi-limb subtypes (`arachnid`, `serpentine`, `multi_arm`, `tentacled`), `30`-phalange / `jaw` / `socket_eye_{l,r}` / morph-target inspection, `socket_asset` ships and wearables, `bin_sha256` immutability + `0x20` JSON padding guards, and four exotic/ship C1 presets.
 - **v0.9.0 (2026-12-22)** — Added `rig_audit`, `pose_check`, closed-form five-finger cylindrical weapon grasp (`grasp`, `grasp_gltf`), C2 `SO(3)` flow / `1,584 B` `.pmbank` procedural math, and UE5 / `SOMA77` video-lift retargeting.
 - **v0.10.0 (2026-12-23)** — Added humanoid 3-rocker reverse-foot IK and vestibulo-ocular head stabilization (`foot_head_stabilizer`), Gate `MOCAP_QUALITY` + multi-cycle ensemble distillation (`mocap_quality_gate`), a pure-stdlib Split-Expert local `Wan 2.2 A14B` driver (`wan22_local_driver`), 8-leg arachnid mocap + `ARACHNID_PMBANK_v1` (`1,052 B`) + 6-gate radial claw IK (`arachnid_mocap`), and the localhost MP4 Review Desk (`review_desk`).
-- **v0.11.0 (2026-12-25)** — Added multi-morphology quadruped (`QUADRUPED_PMBANK_v1` `1,280 B`), serpentine (`SERPENT_PMBANK_v1` `1,184 B`), and winged-biped (`WINGED_BIPED_PMBANK_v1` `1,408 B`) `.pmbank` codecs, video silhouette kinematics tracking, geodesic dual-contouring rig compilers (`FACET-DOGFOOD-04..07`), and 60 Hz Hard-IK multi-clip synthesizers + deformed-mesh LBS auditing (`multimorph_mocap`, Gate `MULTIMORPH_MOCAP`), alongside `garment_sim` (24-bone skirt compiler, Verlet coat drape, `VRMC_springBone` export), `glb_clip_scanner` (`armature clip-scan` all-parts deformed triangle/floor clip scanner), `pmbank_inspect` (`armature pmbank` unified 7-format `.pmbank` inspector & CRC32 verifier), and `self_collision_ik` (parallel-leaf arm twist, rigid armor purification, HEMA wrist IK), expanding the installed CLI to **18 subcommands** over **59 `SURFACE` modules** (58 pure CPython + `blender_scene`; 60 total in `armature_core` including `cli.py`).
+- **v0.11.0 (2026-12-25)** — Added multi-morphology quadruped (`QUADRUPED_PMBANK_v1` `1,280 B`), serpentine (`SERPENT_PMBANK_v1` `1,184 B`), and winged-biped (`WINGED_BIPED_PMBANK_v1` `1,408 B`) `.pmbank` codecs, video silhouette kinematics tracking, geodesic dual-contouring rig compilers (`FACET-DOGFOOD-04..07`), and 60 Hz Hard-IK multi-clip synthesizers + deformed-mesh LBS auditing (`multimorph_mocap`, Gate `MULTIMORPH_MOCAP`), alongside `garment_sim` (24-bone skirt compiler, Verlet coat drape, `VRMC_springBone` export), `glb_clip_scanner` (`armature clip-scan`), `pmbank_inspect` (`armature pmbank`), and `self_collision_ik`.
+- **v0.12.0 (2026-12-25)** — Added Arc 0 + Arc 1 symbolic `SO(3)` procedural motion distillation (`armature_core.procedural`, `armature procedural`, Gate `PROCEDURAL`), pre-download commercial mocap backend license gating, immutable parameter tuning (`cadence`, `stride`, `amplitude`, `fluidity`, `spring_damping`), and glTF 2.0 Appendix C `CUBICSPLINE` GLB compilation with `bin_sha256` provenance preservation — bringing the installed CLI to **19 subcommands** over **60 `SURFACE` modules** (`59` pure CPython + `blender_scene`; `61` total in `armature_core` including `cli.py`) and **42 `SURFACE` gates**.
 
 Not 1.0.0: `filled` is still open.
 
-## Install
-
-**Prerequisites:** Python `>=3.11,<3.15` for PyPI/npm installs; headless Blender 5.2+ and a cloned repository are required for `tools/*.py` rendering scripts.
-
-```bash
-pip install armature-studio
-```
-
-Or install the npm launcher, which forwards the same `armature` command to your Python environment:
-
-```bash
-npm install -g @mcptoolshop/armature-studio
-```
-
-Quick verification commands:
-
-```bash
-armature check
-armature modules
-armature where
-armature gates
-armature --launcher-json   # npm launcher diagnostics (requires Node)
-```
-
-Inspect individual gate, workflow, and diagnostic subcommands:
-
-```bash
-armature canon --help
-armature verify --help
-armature spec --help
-armature donor check --help
-armature weights --help
-armature shot measure --help
-armature routes --help
-armature review --help
-armature arachnid --help
-armature mocap-gate --help
-armature wan22 --help
-armature multimorph-mocap --help
-armature clip-scan --help
-armature pmbank --help
-```
-
-For complete flag schemas, `--json` contracts, and the five-stage GLB-to-footage pipeline across
-film, cutscenes, and character performance, see [CLI & workflow](./cli-and-workflow/).
-
-What installs is `armature_core` — the gates, the framing and turnaround solvers, the
-shot-spec contract, the channel maths and the payload builders — every one of which imports
-under a plain CPython. **The rendering scripts are deliberately not console entry points:**
-they run inside Blender's own interpreter (`blender -b -P tools/render_turnaround.py -- …`),
-where a script on your Python could not import `bpy` at all, and shipping one would be a
-promise the package cannot keep. The npm package is a launcher, not a port — a second copy of
-a threshold in a second language is how a threshold drifts.
-
-| Counter | Measured, as of v0.11.0 |
+| Counter | Measured, as of v0.12.0 |
 |---|---|
+| Installed surface (v0.12.0) | **19 CLI subcommands** over **60 `SURFACE` modules** (`59` pure CPython + `blender_scene`), **42 `SURFACE` gates**, and **80 tools** under `tools/`; PyPI `armature-studio` + npm `@mcptoolshop/armature-studio` |
 | External rigs & arcs (v0.7.0–v0.8.0) | **Gate C3 PASS** on real `facet v0.11.0` GLBs in Blender `5.2.6 LTS`: `lane9` ship (`6/6` `socket_*` flags, `ship_gentle_roll` symmetric `±0.0305385z` C1 wave), `lane10` `39j` arachnid (`arachnid_skitter`, `38` bones matched, `0` NaN, `max_mid_angle_deg: 15.9912`), `lane11` `52j` hero (`30/30` phalanges, `6` morph targets, `idle_breathe`, `0` NaN, `max_mid_angle_deg: 3.85`), `lane12b` `socket_asset`; `BIN` SHA-256 identical and `0x20`-padded |
 | Experiments closed | **14** (one more withdrawn un-run on a falsified premise) — the control arc · rig repair and skeleton approval · **the first painted shot** · the clean-chain baseline · densified driving · the no-control route's instructive hard fail · **the free route's first held world** · **the composed route's identity verdict** (E13, its whole dispatch–halt–repair–run arc inside one date) · **the LoRA scene-lever priced live** (E14 — the character holds on `technically_color`, fails on the photo-real pair; zero partner credits) |
 | Routes | the **driven route** (rig-rendered pose → Animate; proven at shot level, parked — licence-clear for its unpark) · the **free route** (authored start frame → camera tier at the 6.0 / uni_pc baseline; LoRA scene-lever measured live — E14) · the **composed route**, graduated by E13: identity-locked, model-decided cinematography from authored references, worlds steered by what the references carry |
@@ -204,7 +224,7 @@ Named because each is a plausible-sounding drift that would eat the project:
   and what the measured evidence actually says.
 - [Method](./method/) — three roles, spec → report → ruling, and why the
   discipline exists.
-- [CLI & workflow](./cli-and-workflow/) — all 16 installed CLI commands, npm launcher flags,
+- [CLI & workflow](./cli-and-workflow/) — all 19 installed CLI commands, npm launcher flags,
   the GLB-to-footage pipeline, and `shotdiag` interpretation.
 - [Reading a halt](./reading-a-halt/) — exit codes, the six-key halt line,
   the three refusal families, `--help`, and how to run the suite.

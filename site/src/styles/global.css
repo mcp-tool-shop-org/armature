@@ -51,77 +51,9 @@ main > section:first-of-type p code {
   overflow-wrap: anywhere;
 }
 
-/* Reserve button row height and trailing space before DOMContentLoaded enhancement
- * so inserting .copy-snippet-btn causes zero post-paint layout shift.
- */
-main > section:first-of-type .grid > div:has(p code) > p:first-child,
-main [data-snippet-card] > p:first-child,
-main [data-quickstart-card] > p:first-child {
-  display: flex;
-  align-items: center;
-  min-height: 1.75rem;
-}
-
-html.has-copy-btn main > section:first-of-type .grid > div:has(p code) > p:first-child,
-html.has-copy-btn main [data-snippet-card] > p:first-child,
-html.has-copy-btn main [data-quickstart-card] > p:first-child {
-  padding-right: 5rem;
-}
-
-.snippet-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 1.75rem;
-}
-
-.snippet-card-header > p:first-child {
-  display: flex;
-  align-items: center;
-  min-height: 1.75rem;
-}
-
-.copy-snippet-btn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 4.25rem;
-  height: 1.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--color-dim) 65%, var(--color-surface-raised));
-  background-color: var(--color-surface-raised);
-  padding: 0 0.6rem;
-  font-size: 0.75rem;
-  line-height: 1.25rem;
-  font-weight: 500;
-  color: var(--color-body);
-  cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-}
-
-.copy-snippet-btn:hover {
-  background-color: var(--color-surface-strong);
-  border-color: var(--color-dim);
-  color: var(--color-heading);
-}
-
-.copy-snippet-btn[data-copied='true'] {
+[data-site-theme-copy][data-copied='true'] {
   border-color: var(--color-accent);
-  background-color: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface-raised));
   color: var(--color-accent);
-}
-
-.copy-snippet-btn[data-copy-error='true'] {
-  border-color: #d97706;
-  background-color: color-mix(in srgb, #d97706 14%, var(--color-surface-raised));
-  color: var(--color-heading);
-}
-
-.copy-snippet-btn:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
 }
 
 .site-footer-link {
@@ -143,7 +75,7 @@ html.has-copy-btn main [data-quickstart-card] > p:first-child {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .copy-snippet-btn,
+  [data-site-theme-copy],
   .site-footer-link,
   .transition-colors {
     transition: none;

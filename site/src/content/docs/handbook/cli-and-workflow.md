@@ -15,29 +15,33 @@ Every gate-bearing subcommand follows the [Reading a halt](../reading-a-halt/) c
 
 | # | Command | Prefix | `--json` | Mode |
 |---|---|---|---|---|
-| 1 | [`check`](#1-armature-check---json) | *(probe)* | Yes | Offline CPython |
-| 2 | [`modules`](#2-armature-modules---json) | *(list)* | Yes | Offline CPython |
-| 3 | [`where`](#3-armature-where---json) | *(paths)* | Yes | Offline CPython |
-| 4 | [`gates`](#4-armature-gates---gate-id---json) | *(lookup)* | Yes | Offline CPython |
-| 5 | [`canon`](#5-armature-canon-resolvecoveragecheckspendsubjects---roots-dir----census-path---json) | `CANON` | Yes | Offline CPython |
-| 6 | [`verify`](#6-armature-verify-graph-options) | `VERIFY` | Yes | Offline CPython |
-| 7 | [`spec`](#7-armature-spec-checkschema) | `SPEC` | Yes | Offline CPython |
-| 8 | [`donor check`](#8-armature-donor-check---frames-dir---detection-json---json) | `DONOR` | Yes | Offline CPython |
-| 9 | [`weights`](#9-armature-weights-checklist) | `MEASURE_WEIGHT` | Yes | Offline CPython |
+| 1 | [`check`](#1-armature-check) | *(probe)* | Yes | Offline CPython |
+| 2 | [`modules`](#2-armature-modules) | *(list)* | Yes | Offline CPython |
+| 3 | [`where`](#3-armature-where) | *(paths)* | Yes | Offline CPython |
+| 4 | [`gates`](#4-armature-gates) | *(lookup)* | Yes | Offline CPython |
+| 5 | [`canon`](#5-armature-canon) | `CANON` | Yes | Offline CPython |
+| 6 | [`verify`](#6-armature-verify) | `VERIFY` | Yes | Offline CPython |
+| 7 | [`spec`](#7-armature-spec) | `SPEC` | Yes | Offline CPython |
+| 8 | [`donor check`](#8-armature-donor-check) | `DONOR` | Yes | Offline CPython |
+| 9 | [`weights`](#9-armature-weights) | `MEASURE_WEIGHT` | Yes | Offline CPython |
 | 10 | [`shot measure`](#10-armature-shot-measure) | `MEASURE_SHOT` | Yes | Offline CPython |
-| 11 | [`routes`](#11-armature-routes-check-weightprofilesrulingsattribution---json) | `ROUTE` | Yes | Offline CPython |
-| 12 | [`review`](#12-armature-review---desk-dir---check----export-md-options) | `REVIEW` | Yes | Local check / localhost HTTP |
-| 13 | [`arachnid`](#13-armature-arachnid-inspectverify-path---json) | `ARACHNID` | Yes | Offline CPython |
-| 14 | [`mocap-gate`](#14-armature-mocap-gate-check-npz_path---json) | `MOCAP_GATE` | Yes | Offline CPython |
-| 15 | [`wan22`](#15-armature-wan22-emit-graph---mode-t2vi2vt2v_10si2v_10s---out-path---json) | `WAN22` | Yes | Dry-run emitter (no GPU) |
-| 16 | [`multimorph-mocap`](#16-armature-multimorph-mocap---inspect-pmbank----pack-preset----rig-glb----track-video----synthesize----audit-glb---json) | `MULTIMORPH_MOCAP` | Yes | Offline CPython |
-| 17 | [`clip-scan`](#17-armature-clip-scan-glb---max-tri-pairs-0---min-floor-mm--20---stride-2---include-tris---json) | `CLIP_SCAN` | Yes | Offline CPython |
-| 18 | [`pmbank`](#18-armature-pmbank-inspectverify-file---json) | `PMBANK` | Yes | Offline CPython |
-| 19 | [`procedural`](#19-armature-procedural-license-checkfitverifytunecompile-options) | `PROCEDURAL` | Yes | Offline CPython |
+| 11 | [`routes`](#11-armature-routes) | `ROUTE` | Yes | Offline CPython |
+| 12 | [`review`](#12-armature-review) | `REVIEW` | Yes | Local check / localhost HTTP |
+| 13 | [`arachnid`](#13-armature-arachnid) | `ARACHNID` | Yes | Offline CPython |
+| 14 | [`mocap-gate`](#14-armature-mocap-gate) | `MOCAP_GATE` | Yes | Offline CPython |
+| 15 | [`wan22`](#15-armature-wan22) | `WAN22` | Yes | Dry-run emitter (no GPU) |
+| 16 | [`multimorph-mocap`](#16-armature-multimorph-mocap) | `MULTIMORPH_MOCAP` | Yes | Offline CPython |
+| 17 | [`clip-scan`](#17-armature-clip-scan) | `CLIP_SCAN` | Yes | Offline CPython |
+| 18 | [`pmbank`](#18-armature-pmbank) | `PMBANK` | Yes | Offline CPython |
+| 19 | [`procedural`](#19-armature-procedural) | `PROCEDURAL` | Yes | Offline CPython |
 
 *(Note: `self_collision_ik` and `garment_sim` ship as pure-CPython `armature_core` Python solver modules rather than separate CLI subcommands; see [Local mocap, Wan 2.2, zero-clip auditing & Review Desk](#local-mocap-wan-22-zero-clip-auditing--review-desk) below.)*
 
-### 1. `armature check [--json]`
+### 1. `armature check`
+
+```bash
+armature check [--json]
+```
 
 Imports every module listed in `armature_core.cli.SURFACE` (60 modules — 59 pure CPython + `blender_scene`; `cli` itself is the 61st module in `armature_core`, adding `procedural` in v0.12.0 alongside v0.11.0's `garment_sim`, `glb_clip_scanner`, `self_collision_ik`, `multimorph_mocap`, and `pmbank_inspect`, v0.10.0's `foot_head_stabilizer`, `mocap_quality_gate`, `wan22_local_driver`, `arachnid_mocap`, and `review_desk`, and v0.9.0's `rig_audit`, `pose_check`, `grasp`, `grasp_gltf`, `so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`, `mocap_glb_retarget`, and `mocap_retarget`) and resolves function-local imports (`cv2`, `matplotlib`, `PIL`, `numpy`, `scipy`, `pygltflib`) without executing render bodies.
 
@@ -56,26 +60,42 @@ Imports every module listed in `armature_core.cli.SURFACE` (60 modules — 59 pu
 }
 ```
 
-### 2. `armature modules [--json]`
+### 2. `armature modules`
+
+```bash
+armature modules [--json]
+```
 
 Lists all 60 `SURFACE` modules in `armature_core` and what each one owns.
 
 - `--json` returns an array of `{"module": "<name>", "purpose": "<summary>", "gates": ["<GATE_ID>", ...]}` objects derived from the `GateFailure` subclasses each module exposes.
 
-### 3. `armature where [--json]`
+### 3. `armature where`
+
+```bash
+armature where [--json]
+```
 
 Prints where the handbook site, GitHub repository, and headless Blender render scripts live.
 
 - `--json` returns `{"docs": "...", "repo": "...", "render": "blender -b -P tools/render_turnaround.py -- --glb X.glb --out D"}`.
 
-### 4. `armature gates [--gate ID] [--json]`
+### 4. `armature gates`
+
+```bash
+armature gates [--gate ID] [--json]
+```
 
 Reverse lookup from a halt receipt's `"gate"` field across all 42 `SURFACE` gate IDs (`ALPHA`, `ARACHNID_MOCAP`, `ASSEMBLY`, `ATLAS`, `B`, `BACKDROP`, `CADENCE`, `CANON`, `CASCADE`, `CLIP_SCAN`, `COMPOSITOR`, `CROP`, `D`, `DONOR`, `FACING`, `FRAME`, `G1`, `G2`, `G4`, `G5`, `G6`, `GAIT`, `GRASP`, `MEASURE_WEIGHT`, `MOCAP_QUALITY`, `MULTIMORPH_MOCAP`, `N`, `P`, `PAIR`, `PARTS`, `PIN`, `PMBANK`, `PROCEDURAL`, `R`, `RELIFT`, `RESAMPLE`, `RIGID`, `ROUTE`, `S`, `SOLVE`, `TURN`, `WHOLE`) to the `SURFACE` module(s) that raise it. (The four spend/network tool-level gates — `SUBMIT`, `CEILING_BUDGET`, `UPLOAD`, and `ROUTES` — live under `tools/` rather than `SURFACE` and are documented in the workflow below.)
 
 - Omit `--gate` to list every registered gate ID and its module(s).
 - Pass `--gate <ID>` to resolve a single gate ID; an unknown ID exits `2` (`{"error": "unknown_gate", "gate": "...", "known": [...]}` under `--json`).
 
-### 5. `armature canon {resolve,coverage,check,spend,subjects} [--roots DIR ...] [--census PATH] [--json]`
+### 5. `armature canon`
+
+```bash
+armature canon {resolve,coverage,check,spend,subjects} [--roots DIR ...] [--census PATH] [--json]
+```
 
 Command-line interface to **Gate CANON** (`CANON_OK` / `CANON_HALT`), using the same library checks that fire before output directory creation inside the seven `canon_spend` payload builders. Shared flags `--roots` (repeatable canon directory) and `--census` (override census JSON) apply across all five sub-actions:
 
@@ -87,7 +107,7 @@ Command-line interface to **Gate CANON** (`CANON_OK` / `CANON_HALT`), using the 
 | `spend` | `--prompt <text> [--subject <id>] [--no-canon] [--canon-prompt <text>] [--out <dir>] [--json]` | Runs `canon.gate_write`. Refuses missing `--subject`, `--no-canon` on a subject with ratified canon, `--canon-prompt` mismatching `--prompt` (`gated_text_is_not_shipped_text`), or a non-empty `--out` directory (`out_dir_not_empty`, writing nothing to disk). |
 | `subjects` | `[--json]` | Lists all census subjects from `gate_census_table`, showing `ARMED` vs `IDENTITY_ONLY`, surface paths, and reasons. |
 
-### 6. `armature verify <graph> [options]`
+### 6. `armature verify`
 
 Runs **Gate ROUTE / PAIR** (`route_gates.verify`) on a saved or API-format ComfyUI workflow JSON under pure CPython (`VERIFY_OK` / `VERIFY_HALT`):
 
@@ -108,7 +128,11 @@ armature verify graph.json \
 - `--attribution JSON` / `--attribution-file PATH`: mutually exclusive inputs supplying a JSON object or list of attribution records (`{"component", "creditor", "source", "text"}`, optional `"kind"`) required for `CONDITIONAL` components. Missing or unreadable files fail closed via `RouteGate`. Build entries from the graph with `armature routes attribution <graph>`.
 - `--carries-no-sampler`: asserts the graph intentionally contains no sampler node.
 
-### 7. `armature spec {check,schema}`
+### 7. `armature spec`
+
+```bash
+armature spec {check,schema} [options]
+```
 
 Preflights shot-spec JSON files under pure CPython before launching Blender (`SPEC_OK` / `SPEC_HALT`).
 
@@ -119,11 +143,19 @@ Preflights shot-spec JSON files under pure CPython before launching Blender (`SP
   - `--show-normalised`: emits the full normalised spec (internal `_`-prefixed helper fields stripped, preserving the explicit `passthrough_keys` list).
 - `armature spec schema [--json]`: prints `SPEC_KEYS`, `KNOWN_CHANNELS`, `KNOWN_CAMERA_TYPES`, `KNOWN_ENGINES`, `ANIMATION_MODES`, and `DEFAULTS`.
 
-### 8. `armature donor check --frames <dir> --detection <json> [--json]`
+### 8. `armature donor check`
+
+```bash
+armature donor check --frames <dir> --detection <json> [--json]
+```
 
 Runs **Gate DONOR** (`donor_gate.check_donor_clip`, `DONOR_OK` / `DONOR_HALT`) to grade a clip for baseline fitness before lifting. Reads numerically named PNG frames and a detection JSON (`{"rows": [...]}` from `lift_clip.py` `detection_raw.json`, or a bare list of detection rows) without running MediaPipe.
 
-### 9. `armature weights {check,list}`
+### 9. `armature weights`
+
+```bash
+armature weights {check,list} [options]
+```
 
 CLI interface to **Gate MEASURE_WEIGHT** (`armature_core.measure_weights`, `MEASURE_WEIGHT_OK` / `MEASURE_WEIGHT_HALT`). Strictly offline with zero bypass flags for `BANNED` or `UNVERIFIED` weights.
 
@@ -147,7 +179,11 @@ armature shot measure \
 
 See [Reading shotdiag & measure_shot output](#reading-shotdiag--measure_shot-output) below for contract rules (`NO THRESHOLD — CALIBRATION NOT YET RUN`, `t_unobservable`, and `identity_without_camera_block`).
 
-### 11. `armature routes {check-weight,profiles,rulings,attribution} [--json]`
+### 11. `armature routes`
+
+```bash
+armature routes {check-weight,profiles,rulings,attribution} [--json]
+```
 
 Offline inspection of `route_gates` licence rules, generator envelopes, and graph obligations:
 
@@ -158,7 +194,11 @@ Offline inspection of `route_gates` licence rules, generator envelopes, and grap
 | `rulings` | `[--advisory-only] [--as-of YYYY-MM-DD] [--json]` | `RULED_COMPONENTS` and `GATED_WEIGHT_FAMILIES` with 90-day `LICENCE_ADVISORY_DAYS` aging status. |
 | `attribution <graph>` | `[--json]` | Builds `attribution_entry_for(k)` payloads for `conditional_component_keys(graph)` without auto-crediting `verify`. |
 
-### 12. `armature review [--desk DIR] [--check | --export-md] [options]`
+### 12. `armature review`
+
+```bash
+armature review [--desk DIR] [--check | --export-md] [options]
+```
 
 Validates or serves a localhost-only MP4 Review Desk (`armature_core.review_desk`, `REVIEW_OK` / `REVIEW_HALT`):
 
@@ -167,22 +207,38 @@ Validates or serves a localhost-only MP4 Review Desk (`armature_core.review_desk
 - `--export-md [--include-unjudged] [--out PATH]`: non-blocking Markdown ledger summary export.
 - `--host HOST` (default `127.0.0.1`) / `--port PORT` (default `8792`) / `--title TITLE`: launches the stdlib HTTP Range-streaming review server with path-traversal confinement and atomic ledger persistence.
 
-### 13. `armature arachnid {inspect,verify} <path> [--json]`
+### 13. `armature arachnid`
+
+```bash
+armature arachnid {inspect,verify} <path> [--json]
+```
 
 Inspects or verifies an `ARACHNID_PMBANK_v1` (`1,052 B` little-endian CRC32 binary) 8-leg creature locomotion bank (`armature_core.arachnid_mocap`, `ARACHNID_OK` / `ARACHNID_HALT`):
 
 - `inspect <path>`: validates magic, `1,052`-byte size, and IEEE CRC32, then prints `L_span_m`, `stride_period_s`, `cadence_hz`, `stride_length_m`, `speed_mps`, `froude_number`, `per_leg_beta` (`L1..L4`, `R1..R4`), and `per_leg_phi`.
 - `verify <path>`: runs strict CRC32 and schema/range validation under Gate `ARACHNID_MOCAP`.
 
-### 14. `armature mocap-gate check <npz_path> [--json]`
+### 14. `armature mocap-gate`
+
+```bash
+armature mocap-gate check <npz_path> [--json]
+```
 
 Runs **Gate `MOCAP_QUALITY`** (`armature_core.mocap_quality_gate`, `MOCAP_GATE_OK` / `MOCAP_GATE_HALT`) over a lifted `SOMA77` `.npz` capture to detect single-frame ankle speed/acceleration teleport spikes, hip-travel drops, and contralateral arm-phase inversions ahead of multi-cycle ensemble `.pmbank` distillation. Key flags: `--max-speed` (`3.8`), `--max-accel` (`78.0`), `--min-hip-travel` (`0.35`), `--min-contralateral-corr` (`-0.25`), `--allow-partial`, `--report-only`.
 
-### 15. `armature wan22 emit-graph [--mode {t2v,i2v,t2v_10s,i2v_10s}] [--out PATH] [--json]`
+### 15. `armature wan22`
+
+```bash
+armature wan22 emit-graph [--mode {t2v,i2v,t2v_10s,i2v_10s}] [--out PATH] [--json]
+```
 
 Emits validated Watchdog-safe **Split-Expert `Wan 2.2 A14B FP8 + 4-Step LightX2V`** ComfyUI API workflow JSON bundles (`SaveLatent -> POST /free -> LoadLatent + VAEDecodeTiled`) under pure CPython without touching a GPU (`WAN22_OK` / `WAN22_HALT`). Enforces `16`-pixel spatial alignment and `4n + 1` temporal frame counts (`81` / `161` at `16 fps`), defaults `ModelSamplingSD3` `shift=8.0` for T2V and `shift=5.0` for I2V, and flags that `CFG=1.0` LightX2V ignores negative prompts. See the local per-route disclosure on [The license gate](../license-gate/#per-route-disclosure).
 
-### 16. `armature multimorph-mocap (--inspect-pmbank | --pack-preset | --rig-glb | --track-video | --synthesize | --audit-glb) [--json]`
+### 16. `armature multimorph-mocap`
+
+```bash
+armature multimorph-mocap (--inspect-pmbank | --pack-preset | --rig-glb | --track-video | --synthesize | --audit-glb) [--json]
+```
 
 Multi-morphology `.pmbank` packaging, video silhouette tracking, geodesic dual-contouring rig compilation, 60 Hz Hard-IK multi-clip synthesis, and deformed-mesh LBS auditing (`armature_core.multimorph_mocap`, `MULTIMORPH_MOCAP_OK` / `MULTIMORPH_MOCAP_HALT`, Gate `MULTIMORPH_MOCAP`):
 
@@ -193,15 +249,27 @@ Multi-morphology `.pmbank` packaging, video silhouette tracking, geodesic dual-c
 - `--synthesize --morphology {quadruped,serpentine,winged_beast} --glb RIGGED.glb --pmbank CLIP_NAME=PATH [...] --out MOCAP.glb [--min-duration-s 2.0] [--json]`: bakes 60 Hz `LINEAR` Hard-IK clips (`<= 162 deg` interior limb extension gate).
 - `--audit-glb MOCAP.glb [--max-edge-stretch 8.0] [--json]`: audits deformed LBS vertices across all baked clips for edge stretch and floor clearance.
 
-### 17. `armature clip-scan <glb> [--max-tri-pairs 0] [--min-floor-mm -2.0] [--stride 2] [--include-tris] [--json]`
+### 17. `armature clip-scan`
+
+```bash
+armature clip-scan <glb> [--max-tri-pairs 0] [--min-floor-mm -2.0] [--stride 2] [--include-tris] [--json]
+```
 
 Runs **Gate `CLIP_SCAN`** (`armature_core.glb_clip_scanner`, `CLIP_SCAN_OK` / `CLIP_SCAN_HALT`) across every animation clip in a rigged GLB, checking non-adjacent deformed LBS triangle-triangle intersections and non-foot floor clearance. Exits `2` on `clip_intersection_violation` or `clip_floor_violation`.
 
-### 18. `armature pmbank {inspect,verify} <file> [--json]`
+### 18. `armature pmbank`
+
+```bash
+armature pmbank {inspect,verify} <file> [--json]
+```
 
 Runs **Gate `PMBANK`** (`armature_core.pmbank_inspect`, `PMBANK_OK` / `PMBANK_HALT`) to auto-detect, inspect, and IEEE CRC32-verify any of the seven studio `.pmbank` formats (`humanoid v0x0086`, `modular v0x0087`, `ARACHNID_PMBANK_v1`, `QUADRUPED_PMBANK_v1`, `SERPENT_PMBANK_v1`, `WINGED_BIPED_PMBANK_v1`, or `FACE_PMBANK_v1`).
 
-### 19. `armature procedural {license-check,fit,verify,tune,compile} [options]`
+### 19. `armature procedural`
+
+```bash
+armature procedural {license-check,fit,verify,tune,compile} [options]
+```
 
 Runs **Gate `PROCEDURAL`** and the symbolic `SO(3)` procedural motion distillation / tuning / glTF `CUBICSPLINE` compilation pipeline (`armature_core.procedural`, `PROCEDURAL_OK` / `PROCEDURAL_HALT`):
 
