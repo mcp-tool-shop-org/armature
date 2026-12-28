@@ -1155,7 +1155,7 @@ SOMA77_TO_UE5_MAP: dict[str, str] = {
 
 
 def load_gemx_soma_npz(
-    npz_path: Path,
+    npz_path: Path | str,
     *,
     frame_start: int | None = None,
     frame_end: int | None = None,
@@ -1167,18 +1167,42 @@ def load_gemx_soma_npz(
     mirror_x: bool = False,
 ) -> dict[str, Any]:
     """Load an ``NVlabs/GEM-X`` + ``SOMA77`` world-transform ``.npz`` into the exact canonical mocap clip dict."""
-    d = np.load(str(npz_path), allow_pickle=True)
-    W_all = np.asarray(d["W_src"], dtype=np.float64)    # (L, 77, 4, 4)
-    W_bind_all = np.asarray(d["W_bind"], dtype=np.float64)  # (77, 4, 4)
-    jnames = [str(x) for x in d["joint_names"]]
-    fps_src = float(np.asarray(d["fps"]).reshape(-1)[0]) if "fps" in d else 30.0
+    path = Path(npz_path)
+    loaded = np.load(str(path), allow_pickle=False)
+    if not isinstance(loaded, np.lib.npyio.NpzFile):
+        raise ValueError(
+            f"mocap input {path.name} is not a .npz archive (got {type(loaded).__name__})"
+        )
+    with loaded as d:
+        required_keys = ("W_src", "W_bind", "joint_names")
+        missing_keys = [k for k in required_keys if k not in d.files]
+        if missing_keys:
+            raise ValueError(
+                f"mocap .npz {path.name} missing required arrays: {missing_keys}"
+            )
+        try:
+            W_all = np.asarray(d["W_src"], dtype=np.float64)    # (L, 77, 4, 4)
+            W_bind_all = np.asarray(d["W_bind"], dtype=np.float64)  # (77, 4, 4)
+            jnames = [
+                x.decode("utf-8") if isinstance(x, (bytes, np.bytes_)) else str(x)
+                for x in d["joint_names"]
+            ]
+            fps_src = (
+                float(np.asarray(d["fps"], dtype=np.float64).reshape(-1)[0])
+                if "fps" in d.files
+                else 30.0
+            )
+        except ValueError as exc:
+            raise ValueError(
+                f"unable to load mocap .npz {path.name} with allow_pickle=False: {exc}"
+            ) from None
     sni = {n: i for i, n in enumerate(jnames)}
 
     L_raw = int(W_all.shape[0])
     f0 = 0 if frame_start is None else max(0, int(frame_start))
     f1 = L_raw if frame_end is None else min(L_raw, int(frame_end))
     if f1 - f0 < 4:
-        raise ValueError(f"Window [{f0}:{f1}] too short for {npz_path.name}")
+        raise ValueError(f"Window [{f0}:{f1}] too short for {path.name}")
     W_seg = W_all[f0:f1].copy()
     L_seg = int(W_seg.shape[0])
 
@@ -1278,7 +1302,7 @@ def load_gemx_soma_npz(
         W_named = W_mir
 
     return {
-        "source_file": str(npz_path),
+        "source_file": str(path),
         "fps": float(target_fps),
         "n_frames": n_out,
         "cyclic": bool(cyclic_loop),

@@ -34,6 +34,7 @@ def _write_synthetic_soma77_walk_npz(
     fps: float = 30.0,
     tilt_deg: float = 4.0,
     yaw_deg: float = 32.0,
+    joint_names_dtype: str | None = None,
 ) -> Path:
     """Write a synthetic 77-joint SOMA walking .npz with camera pitch tilt and heading yaw."""
     mapped_soma = list(MGR.SOMA77_TO_UE5_MAP.values())
@@ -113,11 +114,18 @@ def _write_synthetic_soma77_walk_npz(
         W_src[:, j, :3, :3] = np.matmul(R_cam[None], W_src[:, j, :3, :3])
         W_src[:, j, :3, 3] = np.matmul(W_src[:, j, :3, 3], R_cam.T) + origin[None]
 
+    if joint_names_dtype is not None and joint_names_dtype.startswith("S"):
+        jn_arr = np.array([nm.encode("utf-8") for nm in joint_names], dtype=joint_names_dtype)
+    elif joint_names_dtype is not None:
+        jn_arr = np.array(joint_names, dtype=joint_names_dtype)
+    else:
+        jn_arr = np.array(joint_names)
+
     np.savez(
         str(out_path),
         W_src=W_src.astype(np.float32),
         W_bind=W_bind.astype(np.float32),
-        joint_names=np.array(joint_names),
+        joint_names=jn_arr,
         fps=np.array([fps], dtype=np.float32),
     )
     return out_path
@@ -506,3 +514,49 @@ def test_k8_fourier_periodic_continuity_and_distill_synthesize_pmbank_v86(
     assert np.all(np.isfinite(synth["R_local"]))
     assert synth["diagnostics"]["source_pmbank_bytes"] == 1584
     assert synth["diagnostics"]["pelvis_travel_z_m"] > 0.8
+
+
+def test_load_gemx_soma_npz_refuses_pickled_object_npy_missing_keys_and_decodes_bytes(
+    tmp_path: Path,
+) -> None:
+    """load_gemx_soma_npz refuses pickled object arrays and .npy files (CWE-502) while decoding S16 byte joint_names."""
+    # 1. Harmless .npz containing pickled object-dtype joint_names -> raises ValueError
+    pickled_npz = tmp_path / "pickled_soma.npz"
+    np.savez(
+        str(pickled_npz),
+        W_src=np.broadcast_to(np.eye(4, dtype=np.float32), (8, 1, 4, 4)).copy(),
+        W_bind=np.broadcast_to(np.eye(4, dtype=np.float32), (1, 4, 4)).copy(),
+        joint_names=np.array(["Hips"], dtype=object),
+        fps=np.array([30.0], dtype=np.float32),
+    )
+    with pytest.raises(ValueError, match="allow_pickle=False"):
+        MGR.load_gemx_soma_npz(pickled_npz)
+
+    # 2. Non-archive .npy file -> raises ValueError
+    raw_npy = tmp_path / "not_an_archive.npy"
+    np.save(str(raw_npy), np.zeros((8, 3, 4, 4), dtype=np.float32))
+    with pytest.raises(ValueError, match=r"not a \.npz archive"):
+        MGR.load_gemx_soma_npz(raw_npy)
+
+    # 3. Archive missing required keys -> raises ValueError
+    missing_npz = tmp_path / "missing_keys.npz"
+    np.savez(
+        str(missing_npz),
+        W_src=np.broadcast_to(np.eye(4, dtype=np.float32), (8, 1, 4, 4)).copy(),
+        joint_names=np.array(["Hips"]),
+    )
+    with pytest.raises(ValueError, match="missing required arrays"):
+        MGR.load_gemx_soma_npz(missing_npz)
+
+    # 4. Byte-string (dtype="S16") joint_names + float32 transforms -> decodes cleanly and maps all 30 bones
+    bytes_npz = _write_synthetic_soma77_walk_npz(
+        tmp_path / "soma77_s16.npz",
+        n_frames=61,
+        fps=30.0,
+        joint_names_dtype="S16",
+    )
+    clip_bytes = MGR.load_gemx_soma_npz(bytes_npz, target_fps=60.0)
+    assert clip_bytes["fps"] == 60.0
+    assert clip_bytes["n_frames"] == 121
+    assert set(clip_bytes["W_src"].keys()) == set(MGR.SOMA77_TO_UE5_MAP.keys())
+    assert set(clip_bytes["W_bind"].keys()) == set(MGR.SOMA77_TO_UE5_MAP.keys())
