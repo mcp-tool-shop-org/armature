@@ -707,11 +707,19 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
 
     part_tris_local_v: dict[str, np.ndarray] = {}
     part_tris_orig_mesh_tri_idx: dict[str, np.ndarray] = {}
+    part_vert_local_ids: dict[str, np.ndarray] = {}
+    part_tri_centers: dict[str, np.ndarray] = {}
+    part_vert_trees: dict[str, cKDTree] = {}
     keep_tri_orig_indices = np.flatnonzero(keep_tri)
     for pt in active_parts:
         rows = part_tris_global[pt]
-        part_tris_local_v[pt] = np.searchsorted(u_vids, tris[rows])
+        t_vids = tris[rows]
+        part_tris_local_v[pt] = np.searchsorted(u_vids, t_vids)
         part_tris_orig_mesh_tri_idx[pt] = keep_tri_orig_indices[rows]
+        u_pt_global = np.unique(t_vids.ravel())
+        part_vert_local_ids[pt] = np.searchsorted(u_vids, u_pt_global)
+        part_tri_centers[pt] = tri_centers[rows]
+        part_vert_trees[pt] = cKDTree(verts[u_pt_global])
 
     # Precompute bind-pose seam-free masks for every non-adjacent part pair `(pt_a, pt_b)`!
     pair_specs: list[tuple[str, str, np.ndarray, np.ndarray]] = []
@@ -721,12 +729,8 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
             skip, seam_tol = are_parts_anatomically_adjacent(pa, pb)
             if skip:
                 continue
-            ca = tri_centers[part_tris_global[pa]]
-            cb = tri_centers[part_tris_global[pb]]
-            vb_pts = verts[np.unique(tris[part_tris_global[pb]].ravel())]
-            va_pts = verts[np.unique(tris[part_tris_global[pa]].ravel())]
-            da, _ = cKDTree(vb_pts).query(ca, k=1)
-            db, _ = cKDTree(va_pts).query(cb, k=1)
+            da, _ = part_vert_trees[pb].query(part_tri_centers[pa], k=1)
+            db, _ = part_vert_trees[pa].query(part_tri_centers[pb], k=1)
             ma = np.flatnonzero(da >= seam_tol)
             mb = np.flatnonzero(db >= seam_tol)
             if len(ma) > 0 and len(mb) > 0:
@@ -749,6 +753,7 @@ def prepare_glb_scanner_context(glb_path: str | Path, *, max_tris_per_part: int 
         "u_vids": u_vids,
         "active_parts": active_parts,
         "part_tris_local_v": part_tris_local_v,
+        "part_vert_local_ids": part_vert_local_ids,
         "part_tris_orig_idx": part_tris_orig_mesh_tri_idx,
         "pair_specs": pair_specs,
         "y_floor_bind": y_floor_bind,
@@ -818,9 +823,15 @@ def scan_clip_intersections(
     J_sub = ctx["J_sub"]
     W_sub = ctx["W_sub"]
     part_tris_loc = ctx["part_tris_local_v"]
+    part_vert_loc_raw = ctx.get("part_vert_local_ids")
+    if part_vert_loc_raw is not None:
+        part_vert_loc: Mapping[str, np.ndarray] = part_vert_loc_raw
+    else:
+        part_vert_loc = {pt: np.unique(t_loc.ravel()) for pt, t_loc in part_tris_loc.items()}
     part_tris_orig = ctx["part_tris_orig_idx"]
     pair_specs = ctx["pair_specs"]
     y_floor = float(ctx["y_floor_bind"])
+    paired_parts = sorted({pt for pa, pb, _, _ in pair_specs for pt in (pa, pb)})
 
     nonfoot_parts = [
         pt for pt in ctx["active_parts"]
@@ -865,15 +876,25 @@ def scan_clip_intersections(
                 floor_min_clr_mm = clr_mm
                 floor_worst_f = f
 
-        # Precompute deformed triangles, centroids, & per-triangle circumradii per active part at frame f
+        # Lightweight per-part vertex AABB bounds at frame f; full triangle geometry is built lazily on overlap.
+        part_aabb: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        for pt in paired_parts:
+            pts_p = P_f[part_vert_loc[pt]]
+            part_aabb[pt] = (pts_p.min(axis=0), pts_p.max(axis=0))
+
         part_geom: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
-        for pt, t_loc in part_tris_loc.items():
-            T_p = P_f[t_loc]  # (Nt, 3, 3)
-            c_p = T_p.mean(axis=1)
-            r_vec = np.max(np.linalg.norm(T_p - c_p[:, None, :], axis=2), axis=1)
-            mn_p = T_p.min(axis=1)
-            mx_p = T_p.max(axis=1)
-            part_geom[pt] = (T_p, c_p, r_vec, mn_p, mx_p)
+
+        def _get_part_geom(pt: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+            geom = part_geom.get(pt)
+            if geom is None:
+                T_p = P_f[part_tris_loc[pt]]  # (Nt, 3, 3)
+                c_p = T_p.mean(axis=1)
+                r_vec = np.max(np.linalg.norm(T_p - c_p[:, None, :], axis=2), axis=1)
+                mn_p = T_p.min(axis=1)
+                mx_p = T_p.max(axis=1)
+                geom = (T_p, c_p, r_vec, mn_p, mx_p)
+                part_geom[pt] = geom
+            return geom
 
         frame_tot = 0
         frame_best_pair = "none"
@@ -882,13 +903,19 @@ def scan_clip_intersections(
         frame_tb: set[int] = set()
 
         for pa, pb, ma, mb in pair_specs:
-            Ta_all, ca_all, ra_all, mna_all, mxa_all = part_geom[pa]
-            Tb_all, cb_all, rb_all, mnb_all, mxb_all = part_geom[pb]
+            # Fast full-part vertex AABB reject before constructing triangle geometry or slicing masked arrays
+            pmna, pmxa = part_aabb[pa]
+            pmnb, pmxb = part_aabb[pb]
+            if np.any(np.minimum(pmxa, pmxb) < np.maximum(pmna, pmnb)):
+                continue
 
-            Ta, ca, ra_v, mna, mxa = Ta_all[ma], ca_all[ma], ra_all[ma], mna_all[ma], mxa_all[ma]
-            Tb, cb, rb_v, mnb, mxb = Tb_all[mb], cb_all[mb], rb_all[mb], mnb_all[mb], mxb_all[mb]
+            Ta_all, ca_all, ra_all, mna_all, mxa_all = _get_part_geom(pa)
+            Tb_all, cb_all, rb_all, mnb_all, mxb_all = _get_part_geom(pb)
 
-            # Fast global part AABB reject
+            mna, mxa = mna_all[ma], mxa_all[ma]
+            mnb, mxb = mnb_all[mb], mxb_all[mb]
+
+            # Masked global part AABB reject
             g_min = np.maximum(mna.min(axis=0), mnb.min(axis=0))
             g_max = np.minimum(mxa.max(axis=0), mxb.max(axis=0))
             if np.any(g_max < g_min):
@@ -902,8 +929,10 @@ def scan_clip_intersections(
             if len(in_box_b) == 0:
                 continue
 
-            ca_s, ra_s, mna_s, mxa_s = ca[in_box_a], ra_v[in_box_a], mna[in_box_a], mxa[in_box_a]
-            cb_s, rb_s, mnb_s, mxb_s = cb[in_box_b], rb_v[in_box_b], mnb[in_box_b], mxb[in_box_b]
+            ma_in = ma[in_box_a]
+            mb_in = mb[in_box_b]
+            ca_s, ra_s, mna_s, mxa_s = ca_all[ma_in], ra_all[ma_in], mna[in_box_a], mxa[in_box_a]
+            cb_s, rb_s, mnb_s, mxb_s = cb_all[mb_in], rb_all[mb_in], mnb[in_box_b], mxb[in_box_b]
 
             # Separate rare large triangles (r > 30 mm) from normal fine triangles (r <= 30 mm) so ball radius stays tiny!
             big_a = ra_s > 0.030
@@ -951,14 +980,16 @@ def scan_clip_intersections(
             ia_arr = ia_arr[aabb_ok]
             ib_arr = ib_arr[aabb_ok]
 
-            tri_hit = exact_triangle_pairs_intersect(Ta[ia_arr], Tb[ib_arr])
+            ma_cand = ma[ia_arr]
+            mb_cand = mb[ib_arr]
+            tri_hit = exact_triangle_pairs_intersect(Ta_all[ma_cand], Tb_all[mb_cand])
             n_hit = int(np.sum(tri_hit))
             if n_hit > 0:
                 lbl = f"{pa} <-> {pb}"
                 frame_tot += n_hit
                 total_pairs_clip += n_hit
-                orig_a = part_tris_orig[pa][ma[ia_arr[tri_hit]]]
-                orig_b = part_tris_orig[pb][mb[ib_arr[tri_hit]]]
+                orig_a = part_tris_orig[pa][ma_cand[tri_hit]]
+                orig_b = part_tris_orig[pb][mb_cand[tri_hit]]
                 frame_ta.update(int(x) for x in orig_a)
                 frame_tb.update(int(x) for x in orig_b)
                 if n_hit > frame_best_cnt:

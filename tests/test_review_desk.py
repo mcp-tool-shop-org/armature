@@ -345,3 +345,284 @@ def test_cli_review_check_and_export_md(tmp_path: Path, capsys) -> None:
     )
     assert proc.returncode == 0, proc.stderr
     assert load_ok_payload(proc.stdout, "REVIEW_OK")["cmd"] == "export-md"
+
+
+def test_review_desk_loopback_host_header_enforcement(tmp_path: Path) -> None:
+    """Insight 39e5a47b: reject non-loopback, missing, malformed, and wrong-port Host headers
+    across all GET and POST routes while permitting valid loopback Host headers.
+    """
+    import http.client
+
+    desk = _seed_desk(tmp_path / "host_guard_desk")
+    RD.save_review(desk, "W01c", {"verdict": "PASS", "rating": 5, "notes": "Canary secret note"})
+    srv = RD.start_review_desk(desk, host="127.0.0.1", port=0, serve_forever=False)
+    port = srv.server_port
+    wrong_port = port + 1 if port < 65535 else port - 1
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    try:
+        get_routes = (
+            "/",
+            "/index.html",
+            "/favicon.ico",
+            "/favicon.svg",
+            "/api/state",
+            "/api/export.json",
+            "/api/export.csv",
+            "/api/export.md",
+            "/media/clips/walk_01.mp4",
+        )
+        bad_hosts = (
+            f"evil.example:{port}",
+            f"rebind.example:{port}",
+            "evil.example",
+            f"127.0.0.1:{wrong_port}",
+            f"localhost:{wrong_port}",
+            f"[::1]:{wrong_port}",
+            "",
+            "[::1",
+            "127.0.0.1:notaport",
+        )
+
+        # 1. Every GET route rejects every bad Host header with HTTP 403
+        for bad_host in bad_hosts:
+            for route in get_routes:
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                try:
+                    conn.putrequest("GET", route, skip_host=True)
+                    conn.putheader("Host", bad_host)
+                    conn.endheaders()
+                    resp = conn.getresponse()
+                    raw = resp.read()
+                    assert resp.status == 403, f"expected 403 for GET {route} Host={bad_host!r}, got {resp.status}"
+                    if route.startswith("/api/"):
+                        payload = json.loads(raw.decode("utf-8"))
+                        assert "forbidden host header" in payload["error"].lower(), payload
+                    else:
+                        assert b"forbidden host header" in raw.lower(), raw
+                finally:
+                    conn.close()
+
+        # 2. Missing Host header altogether -> HTTP 403 across all GET routes and POST
+        for route in get_routes:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                conn.putrequest("GET", route, skip_host=True)
+                conn.endheaders()
+                resp = conn.getresponse()
+                raw = resp.read()
+                assert resp.status == 403, f"expected 403 for missing Host on GET {route}, got {resp.status}"
+                assert b"forbidden host header" in raw.lower(), raw
+            finally:
+                conn.close()
+
+        # 3. POST routes (/api/review/* and non-API) also enforce Host check
+        for post_route in ("/api/review/W01c", "/unknown"):
+            body = json.dumps({"verdict": "PASS"}).encode("utf-8")
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                conn.putrequest("POST", post_route, skip_host=True)
+                conn.putheader("Host", f"evil.example:{port}")
+                conn.putheader("Content-Type", "application/json")
+                conn.putheader("Content-Length", str(len(body)))
+                conn.endheaders(body)
+                resp = conn.getresponse()
+                raw = resp.read()
+                assert resp.status == 403, f"expected 403 for POST {post_route}, got {resp.status}"
+                assert b"forbidden host header" in raw.lower(), raw
+            finally:
+                conn.close()
+
+        # 4. Valid loopback Host headers (with matching port and with omitted port) pass on GET routes
+        valid_hosts = (
+            f"127.0.0.1:{port}",
+            f"localhost:{port}",
+            f"[::1]:{port}",
+            "127.0.0.1",
+            "localhost",
+            "[::1]",
+        )
+        for good_host in valid_hosts:
+            for route in ("/", "/api/state", "/api/export.json", "/media/clips/walk_01.mp4"):
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                try:
+                    conn.putrequest("GET", route, skip_host=True)
+                    conn.putheader("Host", good_host)
+                    conn.endheaders()
+                    resp = conn.getresponse()
+                    raw = resp.read()
+                    assert resp.status == 200, (
+                        f"expected 200 for GET {route} Host={good_host!r}, got {resp.status}: {raw!r}"
+                    )
+                finally:
+                    conn.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_review_desk_media_allowlist_stat_cache_invalidation_and_security(tmp_path: Path) -> None:
+    """Insight 68e52328: steady-state O(1) media allowlist lookup keyed by catalog.json stat,
+    live reload on catalog changes, corrupt catalog recovery, symlink escape rejection,
+    and concurrent ThreadingHTTPServer Range reads.
+    """
+    import http.client
+    from concurrent.futures import ThreadPoolExecutor
+    from unittest import mock
+
+    desk = tmp_path / "cache_desk"
+    clips_dir = desk / "clips"
+    clips_dir.mkdir(parents=True)
+    n_clips = 250
+    items = []
+    for i in range(n_clips):
+        rel = f"clips/clip_{i:04d}.mp4"
+        (desk / rel).write_bytes(f"CLIP-{i:04d}-0123456789ABCDEF".encode("ascii"))
+        items.append(
+            {
+                "id": f"C{i:04d}",
+                "title": f"Clip {i}",
+                "sprint": "S92",
+                "character": "Warden",
+                "category": "Walk",
+                "movement_type": "walk",
+                "pipeline": "pmbank",
+                "mp4_rel": rel,
+            }
+        )
+    cat_path = desk / "catalog.json"
+    cat_path.write_text(json.dumps({"version": 1, "items": items}), encoding="utf-8")
+
+    srv = RD.start_review_desk(desk, host="127.0.0.1", port=0, serve_forever=False)
+    port = srv.server_port
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    try:
+        # 1. Cold warm-up populates the stat-keyed cache
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/media/clips/clip_0000.mp4", headers={"Range": "bytes=0-8"})
+        r0 = conn.getresponse()
+        assert r0.status == 206 and r0.read() == b"CLIP-0000"
+
+        # 2. Warm steady-state: 0 load_catalog calls and <= 1 Path.resolve call per hit (0 on miss)
+        resolve_calls = 0
+        orig_resolve = Path.resolve
+
+        def _counting_resolve(self: Path, *args, **kwargs):
+            nonlocal resolve_calls
+            resolve_calls += 1
+            return orig_resolve(self, *args, **kwargs)
+
+        with (
+            mock.patch.object(RD, "load_catalog", wraps=RD.load_catalog) as spy_load,
+            mock.patch.object(Path, "resolve", _counting_resolve),
+        ):
+            for k in range(20):
+                idx = (k * 11) % n_clips
+                conn.request("GET", f"/media/clips/clip_{idx:04d}.mp4", headers={"Range": "bytes=0-8"})
+                resp = conn.getresponse()
+                body = resp.read()
+                assert resp.status == 206
+                assert body == f"CLIP-{idx:04d}".encode("ascii")
+            assert spy_load.call_count == 0, f"expected 0 warm catalog reloads, got {spy_load.call_count}"
+            assert resolve_calls == 20, f"expected 1 Path.resolve/hit (20 total), got {resolve_calls}"
+
+            # Uncatalogued miss executes 0 load_catalog calls and 0 Path.resolve calls
+            resolve_calls = 0
+            conn.request("GET", "/media/clips/uncatalogued.mp4")
+            r_miss = conn.getresponse()
+            r_miss.read()
+            assert r_miss.status == 404
+            assert spy_load.call_count == 0
+            assert resolve_calls == 0
+
+        # 3. Live cache invalidation when catalog.json adds/removes clips without server restart
+        (clips_dir / "clip_added.mp4").write_bytes(b"ADDED-CLIP-DATA")
+        updated_items = items[1:] + [
+            {
+                "id": "C_ADDED",
+                "title": "Added Clip",
+                "mp4_rel": "clips/clip_added.mp4",
+            }
+        ]
+        # Atomic replace changes inode + size + mtime_ns immediately
+        tmp_cat = desk / "catalog.json.tmp"
+        tmp_cat.write_text(json.dumps({"version": 1, "items": updated_items}), encoding="utf-8")
+        os.replace(tmp_cat, cat_path)
+
+        conn.request("GET", "/media/clips/clip_added.mp4")
+        r_add = conn.getresponse()
+        assert r_add.status == 200 and r_add.read() == b"ADDED-CLIP-DATA"
+
+        conn.request("GET", "/media/clips/clip_0000.mp4")
+        r_rem = conn.getresponse()
+        r_rem.read()
+        assert r_rem.status == 404
+
+        # 4. Corrupt catalog returns 500 and is NOT cached; fixing catalog recovers automatically
+        cat_path.write_text("{corrupt_json", encoding="utf-8")
+        conn.request("GET", "/media/clips/clip_added.mp4")
+        r_500 = conn.getresponse()
+        err_500 = json.loads(r_500.read().decode("utf-8"))
+        assert r_500.status == 500 and "error" in err_500
+
+        cat_path.write_text(json.dumps({"version": 1, "items": updated_items}), encoding="utf-8")
+        conn.request("GET", "/media/clips/clip_added.mp4")
+        r_rec = conn.getresponse()
+        assert r_rec.status == 200 and r_rec.read() == b"ADDED-CLIP-DATA"
+
+        # 5. Absent catalog.json returns 404 and reloads when recreated
+        cat_path.unlink()
+        conn.request("GET", "/media/clips/clip_added.mp4")
+        r_abs = conn.getresponse()
+        r_abs.read()
+        assert r_abs.status == 404
+
+        cat_path.write_text(json.dumps({"version": 1, "items": updated_items}), encoding="utf-8")
+        conn.request("GET", "/media/clips/clip_added.mp4")
+        r_reborn = conn.getresponse()
+        assert r_reborn.status == 200 and r_reborn.read() == b"ADDED-CLIP-DATA"
+
+        # 6. Post-cache symlink/escape check: containment runs live on every hit
+        outside_secret = tmp_path / "outside_secret.mp4"
+        outside_secret.write_bytes(b"SECRET-OUTSIDE-DESK")
+        escaped_resolve = outside_secret.resolve()
+        orig_res = Path.resolve
+
+        def _fake_symlink_escape(self: Path, *args, **kwargs):
+            if self.name == "clip_added.mp4":
+                return escaped_resolve
+            return orig_res(self, *args, **kwargs)
+
+        with mock.patch.object(Path, "resolve", _fake_symlink_escape):
+            conn.request("GET", "/media/clips/clip_added.mp4")
+            r_esc = conn.getresponse()
+            r_esc.read()
+            assert r_esc.status == 404
+
+        conn.close()
+
+        # 7. Concurrent ThreadingHTTPServer Range reads stay consistent and fast
+        def _worker(worker_id: int) -> list[bytes]:
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            out: list[bytes] = []
+            try:
+                for step in range(10):
+                    idx = 1 + ((worker_id * 13 + step) % (n_clips - 1))
+                    c.request("GET", f"/media/clips/clip_{idx:04d}.mp4", headers={"Range": "bytes=0-8"})
+                    resp = c.getresponse()
+                    data = resp.read()
+                    assert resp.status == 206
+                    assert data == f"CLIP-{idx:04d}".encode("ascii")
+                    out.append(data)
+            finally:
+                c.close()
+            return out
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futs = [pool.submit(_worker, wid) for wid in range(8)]
+            results = [f.result() for f in futs]
+        assert sum(len(x) for x in results) == 80
+    finally:
+        srv.shutdown()
+        srv.server_close()
