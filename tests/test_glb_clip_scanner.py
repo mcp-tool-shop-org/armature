@@ -484,3 +484,355 @@ def test_malformed_unskinned_and_animationless_glb_refusals(tmp_path) -> None:
     with pytest.raises(GCS.GlbClipScannerError) as exc_animless:
         GCS.scan_clip_intersections(ctx_animless, 0, frame_stride=1)
     assert exc_animless.value.evidence["clause"] == "scanner_invalid_animation_index"
+
+
+def _build_multipart_synthetic_glb(
+    tmp_path,
+    *,
+    filename: str,
+    n_parts: int = 12,
+    tris_per_part: int = 16,
+    n_frames: int = 6,
+    colliding: bool = False,
+    include_large_tris: bool = False,
+) -> str:
+    """Build a synthetic multi-part rigged GLB with ``n_parts`` distinct non-adjacent parts."""
+    all_part_joints = [
+        "thigh_l",
+        "thigh_r",
+        "upper_arm_l",
+        "upper_arm_r",
+        "head",
+        "coat_grid_c00_r01",
+        "tail_0",
+        "wing_l_0",
+        "wing_r_0",
+        "pauldron_l_0",
+        "pauldron_r_0",
+        "leg_0_l_femur",
+        "leg_0_r_femur",
+        "leg_1_l_femur",
+        "leg_1_r_femur",
+        "leg_2_l_femur",
+    ]
+    part_joints = all_part_joints[:n_parts]
+    verts_list: list[list[float]] = []
+    idx_list: list[int] = []
+    joints_list: list[list[int]] = []
+    weights_list: list[list[float]] = []
+    centers: list[list[float]] = []
+
+    v_off = 0
+    for pi in range(n_parts):
+        gx = (pi % 4) * 0.45 - 0.675
+        gy = 0.60 + (pi // 4) * 0.45
+        gz = 0.0
+        centers.append([gx, gy, gz])
+
+        for ti in range(tris_per_part):
+            ang = (ti / max(1, tris_per_part)) * 2.0 * math.pi
+            rad = 0.02 + 0.015 * (ti % 4) / 4.0
+            cx = gx + rad * math.cos(ang)
+            cy = gy + rad * math.sin(ang)
+            cz = gz + 0.008 * ((ti % 5) - 2) / 2.0
+            if include_large_tris and ti == 0 and pi in (0, 1):
+                # Large triangle (circumradius > 30 mm) exercising big_a / big_b broadphase branches
+                if pi == 0:
+                    p0 = [gx - 0.055, gy - 0.045, gz]
+                    p1 = [gx + 0.055, gy - 0.045, gz]
+                    p2 = [gx, gy + 0.055, gz]
+                else:
+                    p0 = [gx, gy - 0.045, gz - 0.055]
+                    p1 = [gx, gy - 0.045, gz + 0.055]
+                    p2 = [gx, gy + 0.055, gz]
+            elif pi % 2 == 0:
+                # XY-plane triangle
+                p0 = [cx - 0.010, cy - 0.008, cz]
+                p1 = [cx + 0.010, cy - 0.008, cz]
+                p2 = [cx, cy + 0.010, cz]
+            else:
+                # YZ-plane triangle so colliding pairs cleanly pierce XY triangles
+                p0 = [cx, cy - 0.008, cz - 0.012]
+                p1 = [cx, cy - 0.008, cz + 0.012]
+                p2 = [cx, cy + 0.010, cz]
+            verts_list.extend([p0, p1, p2])
+            idx_list.extend([v_off, v_off + 1, v_off + 2])
+            joints_list.extend([[pi, 0, 0, 0]] * 3)
+            weights_list.extend([[1.0, 0.0, 0.0, 0.0]] * 3)
+            v_off += 3
+
+    verts = np.asarray(verts_list, dtype=np.float32)
+    indices = np.asarray(idx_list, dtype=np.uint32)
+    joints = np.asarray(joints_list, dtype=np.uint16)
+    weights = np.asarray(weights_list, dtype=np.float32)
+
+    nodes: list[pygltflib.Node] = []
+    ibms = np.zeros((n_parts, 4, 4), dtype=np.float32)
+    for pi, nm in enumerate(part_joints):
+        nodes.append(pygltflib.Node(name=nm, translation=centers[pi]))
+        wb = np.eye(4, dtype=np.float64)
+        wb[:3, 3] = centers[pi]
+        ibms[pi] = np.linalg.inv(wb).astype(np.float32)
+    mesh_nid = len(nodes)
+    nodes.append(pygltflib.Node(name="MultiPartBenchMesh", mesh=0, skin=0))
+    ibms_col = np.ascontiguousarray(np.transpose(ibms, (0, 2, 1)))
+
+    times = np.arange(n_frames, dtype=np.float32) / 60.0
+    t_tracks: list[np.ndarray] = []
+    for pi in range(n_parts):
+        base = np.asarray(centers[pi], dtype=np.float32)
+        tr = np.tile(base, (n_frames, 1))
+        if colliding and pi in (0, 1, 2, 3):
+            # Move pair (0, 1) and pair (2, 3) into exact center overlap on middle frames
+            frac = np.sin(np.linspace(0.0, math.pi, n_frames, dtype=np.float32))
+            if pi % 2 == 0:
+                tr[:, 0] += 0.225 * frac
+            else:
+                tr[:, 0] -= 0.225 * frac
+        else:
+            # Small Z wobble keeping all part AABBs strictly disjoint
+            tr[:, 2] += 0.01 * np.sin(np.linspace(0.0, math.pi, n_frames, dtype=np.float32) + pi)
+        t_tracks.append(tr)
+
+    blob = bytearray()
+    bvs: list[pygltflib.BufferView] = []
+    accs: list[pygltflib.Accessor] = []
+
+    def _add(arr: np.ndarray, ctype: int, atype: str, with_mm: bool = False) -> int:
+        while len(blob) % 4 != 0:
+            blob.append(0)
+        off = len(blob)
+        raw = np.ascontiguousarray(arr).tobytes()
+        blob.extend(raw)
+        bvi = len(bvs)
+        bvs.append(pygltflib.BufferView(buffer=0, byteOffset=off, byteLength=len(raw)))
+        ac = pygltflib.Accessor(bufferView=bvi, byteOffset=0, componentType=ctype, count=len(arr), type=atype)
+        if with_mm:
+            if arr.ndim == 1:
+                ac.min, ac.max = [float(arr.min())], [float(arr.max())]
+            else:
+                ac.min = [float(x) for x in arr.min(axis=0)]
+                ac.max = [float(x) for x in arr.max(axis=0)]
+        aci = len(accs)
+        accs.append(ac)
+        return aci
+
+    a_pos = _add(verts, pygltflib.FLOAT, pygltflib.VEC3, with_mm=True)
+    a_idx = _add(indices, pygltflib.UNSIGNED_INT, pygltflib.SCALAR)
+    a_j0 = _add(joints, pygltflib.UNSIGNED_SHORT, pygltflib.VEC4)
+    a_w0 = _add(weights, pygltflib.FLOAT, pygltflib.VEC4)
+    a_ibm = _add(ibms_col, pygltflib.FLOAT, pygltflib.MAT4)
+    a_time = _add(times, pygltflib.FLOAT, pygltflib.SCALAR, with_mm=True)
+
+    samplers: list[pygltflib.AnimationSampler] = []
+    channels: list[pygltflib.AnimationChannel] = []
+    for pi in range(n_parts):
+        a_tr = _add(t_tracks[pi], pygltflib.FLOAT, pygltflib.VEC3)
+        samplers.append(pygltflib.AnimationSampler(input=a_time, output=a_tr, interpolation="LINEAR"))
+        channels.append(
+            pygltflib.AnimationChannel(
+                sampler=pi,
+                target=pygltflib.AnimationChannelTarget(node=pi, path="translation"),
+            )
+        )
+
+    g = pygltflib.GLTF2(
+        scene=0,
+        scenes=[pygltflib.Scene(nodes=list(range(n_parts)) + [mesh_nid])],
+        nodes=nodes,
+        meshes=[
+            pygltflib.Mesh(
+                name="MultiPartBenchMesh",
+                primitives=[
+                    pygltflib.Primitive(
+                        attributes=pygltflib.Attributes(POSITION=a_pos, JOINTS_0=a_j0, WEIGHTS_0=a_w0),
+                        indices=a_idx,
+                    )
+                ],
+            )
+        ],
+        skins=[pygltflib.Skin(joints=list(range(n_parts)), inverseBindMatrices=a_ibm)],
+        animations=[pygltflib.Animation(name="multipart_clip", samplers=samplers, channels=channels)],
+        buffers=[pygltflib.Buffer(byteLength=len(blob))],
+        bufferViews=bvs,
+        accessors=accs,
+    )
+    g.set_binary_blob(bytes(blob))
+    out_path = tmp_path / filename
+    g.save_binary(str(out_path))
+    return str(out_path)
+
+
+def test_prepare_glb_scanner_context_linear_ckdtree_and_unique_builds(tmp_path) -> None:
+    """Insight 229684ea: prepare_glb_scanner_context builds P cKDTree indexes and P per-part
+    unique vertex arrays instead of P*(P-1), while preserving all public context keys.
+    """
+    from unittest import mock
+
+    glb_path = _build_multipart_synthetic_glb(
+        tmp_path, filename="rig12_setup.glb", n_parts=12, tris_per_part=16, n_frames=4
+    )
+    with (
+        mock.patch.object(GCS, "cKDTree", wraps=GCS.cKDTree) as spy_kd,
+        mock.patch.object(GCS.np, "unique", wraps=np.unique) as spy_unique,
+    ):
+        ctx = GCS.prepare_glb_scanner_context(glb_path)
+
+    n_active = len(ctx["active_parts"])
+    assert n_active == 12
+    assert len(ctx["pair_specs"]) == 66
+    # Exactly P cKDTree builds (vs P*(P-1) = 132 before fix)
+    assert spy_kd.call_count == n_active, f"expected {n_active} cKDTree builds, got {spy_kd.call_count}"
+    # 1 global u_vids unique + P per-part unique calls (vs 1 + 132 before fix)
+    assert spy_unique.call_count == n_active + 1, (
+        f"expected {n_active + 1} np.unique calls, got {spy_unique.call_count}"
+    )
+
+    # Public schema contract preserved + additive part_vert_local_ids verified
+    for required_key in (
+        "glb_path",
+        "gltf",
+        "ibms_f64",
+        "Vh_sub",
+        "J_sub",
+        "W_sub",
+        "u_vids",
+        "active_parts",
+        "part_tris_local_v",
+        "part_vert_local_ids",
+        "part_tris_orig_idx",
+        "pair_specs",
+        "y_floor_bind",
+    ):
+        assert required_key in ctx, f"missing ctx key {required_key!r}"
+    for pt in ctx["active_parts"]:
+        expected_vids = np.unique(ctx["part_tris_local_v"][pt].ravel())
+        assert np.array_equal(ctx["part_vert_local_ids"][pt], expected_vids)
+    for spec in ctx["pair_specs"]:
+        assert len(spec) == 4
+
+
+def test_scan_clip_intersections_lazy_geom_skips_disjoint_frames_and_legacy_ctx(tmp_path) -> None:
+    """Insight 229684ea: disjoint frames construct zero full-part triangle geometry entries
+    (no circumradius/centroid passes or exact triangle tests) and legacy ctx dicts without
+    ``part_vert_local_ids`` still work cleanly.
+    """
+    from unittest import mock
+
+    glb_path = _build_multipart_synthetic_glb(
+        tmp_path, filename="rig12_disjoint.glb", n_parts=12, tris_per_part=16, n_frames=6, colliding=False
+    )
+    ctx = GCS.prepare_glb_scanner_context(glb_path)
+
+    with (
+        mock.patch.object(np.linalg, "norm", wraps=np.linalg.norm) as spy_norm,
+        mock.patch.object(
+            GCS, "exact_triangle_pairs_intersect", wraps=GCS.exact_triangle_pairs_intersect
+        ) as spy_exact,
+    ):
+        rep = GCS.scan_clip_intersections(ctx, 0, frame_stride=1)
+
+    assert rep.worst_frame_tri_pairs == 0
+    assert rep.total_intersecting_tri_pairs_across_clip == 0
+    assert spy_norm.call_count == 0, (
+        f"expected 0 per-part circumradius norm calls on disjoint frames, got {spy_norm.call_count}"
+    )
+    assert spy_exact.call_count == 0
+
+    # Legacy ctx dict omitting additive part_vert_local_ids must fall back cleanly with identical output
+    legacy_ctx = {k: v for k, v in ctx.items() if k != "part_vert_local_ids"}
+    rep_legacy = GCS.scan_clip_intersections(legacy_ctx, 0, frame_stride=1)
+    assert rep_legacy == rep
+
+
+def test_scan_clip_intersections_bit_for_bit_parity_against_eager_reference(tmp_path) -> None:
+    """Insight 229684ea: verify bit-for-bit identical ClipIntersectionReport outputs against
+    an independent brute-force eager reference across colliding multi-part frames (including
+    both fine and large triangles > 30 mm circumradius).
+    """
+    from armature_core import self_collision_ik as SCI
+
+    glb_path = _build_multipart_synthetic_glb(
+        tmp_path,
+        filename="rig12_colliding.glb",
+        n_parts=12,
+        tris_per_part=16,
+        n_frames=6,
+        colliding=True,
+        include_large_tris=True,
+    )
+    ctx = GCS.prepare_glb_scanner_context(glb_path)
+    rep = GCS.scan_clip_intersections(ctx, 0, frame_stride=1)
+    assert rep.has_clipping is True
+    assert rep.total_intersecting_tri_pairs_across_clip > 0
+    assert len(rep.pair_breakdown) >= 2
+
+    # Independent eager brute-force reference over every pair_spec and every frame
+    _cname, G_w, _ = SCI._reconstruct_clip_world_poses_from_serialized_glb(ctx["gltf"], 0)
+    ibms_f64 = ctx["ibms_f64"]
+    Vh_sub, J_sub, W_sub = ctx["Vh_sub"], ctx["J_sub"], ctx["W_sub"]
+    part_tris_loc = ctx["part_tris_local_v"]
+    part_tris_orig = ctx["part_tris_orig_idx"]
+
+    ref_total = 0
+    ref_worst_f = 0
+    ref_worst_cnt = 0
+    ref_worst_lbl = "none"
+    ref_worst_ta: tuple[int, ...] = ()
+    ref_worst_tb: tuple[int, ...] = ()
+    ref_pair_stats: dict[str, dict[str, int]] = {}
+
+    for f in range(G_w.shape[0]):
+        S_f = np.matmul(G_w[f], ibms_f64)
+        S_T = np.ascontiguousarray(np.transpose(S_f[:, :3, :], (0, 2, 1)))
+        M_sub = (
+            W_sub[:, 0, None, None] * S_T[J_sub[:, 0]]
+            + W_sub[:, 1, None, None] * S_T[J_sub[:, 1]]
+            + W_sub[:, 2, None, None] * S_T[J_sub[:, 2]]
+            + W_sub[:, 3, None, None] * S_T[J_sub[:, 3]]
+        )
+        P_f = np.matmul(Vh_sub[:, None, :], M_sub)[:, 0, :]
+
+        frame_tot = 0
+        frame_best_pair = "none"
+        frame_best_cnt = 0
+        frame_ta: set[int] = set()
+        frame_tb: set[int] = set()
+        for pa, pb, ma, mb in ctx["pair_specs"]:
+            Ta = P_f[part_tris_loc[pa]][ma]
+            Tb = P_f[part_tris_loc[pb]][mb]
+            ia_idx, ib_idx = np.meshgrid(np.arange(len(Ta)), np.arange(len(Tb)), indexing="ij")
+            ia_flat = ia_idx.ravel()
+            ib_flat = ib_idx.ravel()
+            hits = GCS.exact_triangle_pairs_intersect(Ta[ia_flat], Tb[ib_flat])
+            n_hit = int(np.sum(hits))
+            if n_hit > 0:
+                lbl = f"{pa} <-> {pb}"
+                frame_tot += n_hit
+                ref_total += n_hit
+                frame_ta.update(int(x) for x in part_tris_orig[pa][ma[ia_flat[hits]]])
+                frame_tb.update(int(x) for x in part_tris_orig[pb][mb[ib_flat[hits]]])
+                if n_hit > frame_best_cnt:
+                    frame_best_cnt = n_hit
+                    frame_best_pair = lbl
+                st = ref_pair_stats.setdefault(
+                    lbl, {"peak_tri_pairs": 0, "peak_frame_60hz": f, "frames_with_hits": 0}
+                )
+                st["frames_with_hits"] += 1
+                if n_hit > st["peak_tri_pairs"]:
+                    st["peak_tri_pairs"] = n_hit
+                    st["peak_frame_60hz"] = f
+        if frame_tot > ref_worst_cnt:
+            ref_worst_cnt = frame_tot
+            ref_worst_f = f
+            ref_worst_lbl = frame_best_pair
+            ref_worst_ta = tuple(sorted(frame_ta))
+            ref_worst_tb = tuple(sorted(frame_tb))
+
+    assert rep.total_intersecting_tri_pairs_across_clip == ref_total
+    assert rep.worst_frame_60hz == ref_worst_f
+    assert rep.worst_frame_tri_pairs == ref_worst_cnt
+    assert rep.worst_pair_label == ref_worst_lbl
+    assert rep.pair_breakdown == ref_pair_stats
+    assert rep.worst_frame_part_a_tris == ref_worst_ta
+    assert rep.worst_frame_part_b_tris == ref_worst_tb

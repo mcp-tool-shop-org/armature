@@ -151,9 +151,8 @@ def _events_path(desk_dir: Path | str) -> Path:
     return Path(desk_dir) / "review_events.jsonl"
 
 
-def _resolve_contained_media(desk_dir: Path, rel: str) -> Path:
-    """Resolve ``rel`` inside ``desk_dir`` or raise ``ReviewDeskError`` on traversal."""
-    root = desk_dir.resolve()
+def _resolve_contained_media_from_root(root: Path, rel: str) -> Path:
+    """Resolve ``rel`` inside an already-resolved ``root`` or raise ``ReviewDeskError``."""
     clean_rel = str(rel).replace("\\", "/").lstrip("/")
     target = (root / clean_rel).resolve()
     if root != target and root not in target.parents:
@@ -167,6 +166,11 @@ def _resolve_contained_media(desk_dir: Path, rel: str) -> Path:
             },
         )
     return target
+
+
+def _resolve_contained_media(desk_dir: Path, rel: str) -> Path:
+    """Resolve ``rel`` inside ``desk_dir`` or raise ``ReviewDeskError`` on traversal."""
+    return _resolve_contained_media_from_root(desk_dir.resolve(), rel)
 
 
 def load_catalog(desk_dir: Path | str) -> dict[str, Any]:
@@ -1718,6 +1722,46 @@ def build_review_handler(
     """Build a parameterized ``BaseHTTPRequestHandler`` subclass bound to ``desk_dir``."""
     desk_path = Path(desk_dir).resolve()
     html_bytes = render_html_page(title=title).encode("utf-8")
+    cat_file = _catalog_path(desk_path)
+    media_cache_lock = threading.Lock()
+    _absent_stat: tuple[Any, ...] = ("absent",)
+    cached_stat: tuple[Any, ...] | None = None
+    cached_media_keys: frozenset[str] = frozenset()
+
+    def _catalog_stat_sig() -> tuple[Any, ...] | None:
+        try:
+            st = cat_file.stat()
+            return (st.st_mtime_ns, st.st_size, st.st_ino)
+        except FileNotFoundError:
+            return _absent_stat
+        except OSError:
+            return None
+
+    def _get_media_allowlist() -> frozenset[str]:
+        nonlocal cached_stat, cached_media_keys
+        sig = _catalog_stat_sig()
+        if sig is not None:
+            with media_cache_lock:
+                if cached_stat == sig:
+                    return cached_media_keys
+        try:
+            cat_items = load_catalog(desk_path).get("items", [])
+        except ReviewDeskError:
+            with media_cache_lock:
+                cached_stat = None
+            raise
+        keys = frozenset(
+            item_rel
+            for item in cat_items
+            if isinstance(item, Mapping)
+            and (item_rel := str(item.get("mp4_rel", "")).replace("\\", "/").lstrip("/"))
+        )
+        sig_after = _catalog_stat_sig()
+        if sig is not None and sig_after == sig:
+            with media_cache_lock:
+                cached_stat = sig_after
+                cached_media_keys = keys
+        return keys
 
     class ReviewDeskHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
@@ -1779,6 +1823,32 @@ def build_review_handler(
                 "application/json; charset=utf-8",
                 status=status,
             )
+
+        def _check_loopback_host(self, route_path: str) -> bool:
+            """Reject missing, malformed, non-loopback, or wrong-port Host headers."""
+            host_hdr = self.headers.get("Host", "")
+            parsed_host = _parse_host_header(host_hdr)
+            srv_port = getattr(self.server, "server_port", None)
+            if (
+                parsed_host is None
+                or parsed_host[0] not in _LOOPBACK_HOSTS
+                or (
+                    parsed_host[1] is not None
+                    and srv_port is not None
+                    and parsed_host[1] != srv_port
+                )
+            ):
+                msg = f"forbidden Host header: {host_hdr!r}"
+                if route_path.startswith("/api/"):
+                    self._send_json_error(msg, status=403)
+                else:
+                    self._send_bytes(
+                        msg.encode("utf-8"),
+                        "text/plain; charset=utf-8",
+                        status=403,
+                    )
+                return False
+            return True
 
         def _serve_media_range(self, file_path: Path) -> None:
             if not file_path.exists() or not file_path.is_file():
@@ -1848,6 +1918,8 @@ def build_review_handler(
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             p = unquote(parsed.path)
+            if not self._check_loopback_host(p):
+                return
             if p in ("/", "/index.html"):
                 self._send_bytes(html_bytes, "text/html; charset=utf-8")
                 return
@@ -1911,23 +1983,20 @@ def build_review_handler(
                     return
                 clean_key = "/".join(parts)
                 try:
-                    cat_items = load_catalog(desk_path).get("items", [])
+                    allow_keys = _get_media_allowlist()
                 except ReviewDeskError as exc:
                     self._send_json_error(str(exc), status=500)
                     return
-                allow: dict[str, Path] = {}
-                for item in cat_items:
-                    if not isinstance(item, Mapping):
-                        continue
-                    item_rel = str(item.get("mp4_rel", "")).replace("\\", "/").lstrip("/")
-                    if not item_rel:
-                        continue
-                    try:
-                        allow[item_rel] = _resolve_contained_media(desk_path, item_rel)
-                    except ReviewDeskError:
-                        continue
-                target = allow.get(clean_key)
-                if target is None:
+                if clean_key not in allow_keys:
+                    self._send_bytes(
+                        b"Not found: clip media is not catalogued",
+                        "text/plain; charset=utf-8",
+                        404,
+                    )
+                    return
+                try:
+                    target = _resolve_contained_media_from_root(desk_path, clean_key)
+                except ReviewDeskError:
                     self._send_bytes(
                         b"Not found: clip media is not catalogued",
                         "text/plain; charset=utf-8",
@@ -1941,20 +2010,10 @@ def build_review_handler(
         def do_POST(self) -> None:
             parsed = urlparse(self.path)
             p = unquote(parsed.path)
+            if not self._check_loopback_host(p):
+                return
             if p.startswith("/api/review/"):
-                # 1. DNS-rebinding guard: Host header must resolve to a loopback host (and matching port if specified).
-                host_hdr = self.headers.get("Host", "")
-                parsed_host = _parse_host_header(host_hdr)
                 srv_port = getattr(self.server, "server_port", None)
-                if (
-                    parsed_host is None
-                    or parsed_host[0] not in _LOOPBACK_HOSTS
-                    or (parsed_host[1] is not None and srv_port is not None and parsed_host[1] != srv_port)
-                ):
-                    self._send_json_error(
-                        f"forbidden Host header: {host_hdr!r}", status=403
-                    )
-                    return
 
                 # 2. Cross-site / CSRF guard: reject cross-site Sec-Fetch-Site or mismatched Origin.
                 sec_fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
