@@ -87,9 +87,17 @@ jobs:
         working-directory: site
         run: npm ci
 
+      - name: check site types
+        working-directory: site
+        run: npm run check
+
       - name: build site
         working-directory: site
         run: npm run build
+
+      - name: verify site links and output
+        working-directory: site
+        run: npm run verify
 
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:

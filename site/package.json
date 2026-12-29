@@ -8,7 +8,9 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "check": "astro check",
     "build": "astro build",
+    "verify": "node scripts/verify-site.mjs",
     "preview": "astro preview"
   },
   "dependencies": {
@@ -22,5 +24,9 @@
     "css-what": "^8.1.0",
     "domutils": "^4.1.2",
     "postcss-selector-parser": "^7.2.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
   }
 }

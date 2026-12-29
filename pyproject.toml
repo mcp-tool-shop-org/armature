@@ -183,6 +183,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
+    "pytest-xdist>=3.6,<4",
     "opencv-python-headless==5.0.0.93",
     "matplotlib==3.11.2",
     "build>=1.5,<2",
@@ -194,7 +195,11 @@ dev = [
     # are, at the same string ci.yml and release.yml install; the ceiling because the release job
     # must not pick up a new major on the day it runs.
     "requests>=2.32,<3",
-    "coverage>=7.6,<8",
+    "coverage>=7.10,<8",
+    # Pre-installed ahead of pytest in ci.yml and release.yml so all `@needs_trove`
+    # classifier-gate tests execute in CI instead of skipping. CalVer-bounded to match
+    # `.github/actions/clean-room/action.yml` and `verify.ps1`.
+    "trove-classifiers>=2026.6.1.19,<2027",
     # WAVE 35: ci.yml `python-tests` and release.yml `verify` install this in the
     # `audit Python dependencies` step before the suite runs. The suite-dependency
     # census walks every `pip install` ahead of pytest, so the pin lives here with
@@ -263,6 +268,12 @@ include = ["armature_core*"]
 # resolve from a source checkout and be absent from every installed wheel.
 [tool.setuptools.package-data]
 armature_core = ["canon/*.json"]
+
+[tool.coverage.run]
+# Instrument pytest-xdist worker subprocesses automatically under `coverage run --parallel-mode`
+# (requires coverage>=7.10,<8). Without this, xdist workers execute outside the controller's
+# tracer and `coverage combine` sees only controller collection frames.
+patch = ["subprocess"]
 
 [tool.pytest.ini_options]
 # MANIFEST.in prunes `tests/`; the sdist ships NO tests. This `testpaths` entry is for the
