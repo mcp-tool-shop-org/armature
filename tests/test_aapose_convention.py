@@ -535,6 +535,9 @@ ENVIRONMENTS_VERIFIED_2026_09_05 = (
     {"python": "3.13.15", "numpy": "2.5.2", "cv2": "5.0.0",
      "cv2 distribution": "opencv-python-headless 5.0.0.93",
      "where": "ubuntu-latest, ci.yml python-tests (3.13), run 33998757157"},
+    {"python": "3.13.18", "numpy": "2.6.0", "cv2": "5.0.0",
+     "cv2 distribution": "opencv-python-headless 5.0.0.93",
+     "where": "ubuntu-latest, ci.yml python-tests (3.13), run 52412364086 (2026-12-29)"},
 )
 
 VERSION_AXES = ("python", "numpy", "cv2")

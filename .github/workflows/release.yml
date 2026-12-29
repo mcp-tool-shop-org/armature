@@ -383,7 +383,7 @@ jobs:
         # every copy of it to one string, so the constraint still cannot fork.
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest numpy pillow "scipy>=1.11,<2" pygltflib==1.16.5 opencv-python-headless==5.0.0.93 matplotlib==3.11.2 "build>=1.5,<2" "requests>=2.32,<3" "coverage>=7.6,<8" "imageio-ffmpeg==0.6.0"
+          python -m pip install pytest "pytest-xdist>=3.6,<4" numpy pillow "scipy>=1.11,<2" pygltflib==1.16.5 opencv-python-headless==5.0.0.93 matplotlib==3.11.2 "build>=1.5,<2" "requests>=2.32,<3" "coverage>=7.10,<8" "imageio-ffmpeg==0.6.0" "trove-classifiers>=2026.6.1.19,<2027"
       # Same Python dep audit as ci.yml's python-tests, before the suite / clean-room spend.
       # `pip-audit` fails on any known advisory (no severity floor flag upstream); tool
       # ceiling matches ci.yml so the auditor cannot pick up a new major on release day.
@@ -401,7 +401,9 @@ jobs:
       # it runs, `release: published` has fired and both registries are waiting.
       - uses: ./.github/actions/sheet-fonts
       - name: Suite
-        run: python -m pytest -q
+        env:
+          ARMATURE_STRICT_CI: "1"
+        run: python -m pytest -q -n auto --dist=loadscope
       # THE ENV VAR IS THE HALF THAT REACHES A CHILD, and this leg had only the flag.
       # ci.yml's twin sets `PYTHONOPTIMIZE: "1"` beside its `-O` (its
       # `run tests under -O (gates must still raise)` step) and verify.ps1's leg 2 exports it

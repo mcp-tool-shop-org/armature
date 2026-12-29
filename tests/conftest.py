@@ -31,10 +31,17 @@ Suite selection (wave 34, F-19d81931; wave 37, F-4b60724b) — registered in
   subprocess, slow, and real_asset); short local pre-commit loop
 - `--suite-speed=full` — entire suite (default when the option is omitted)
 
-pytest-xdist (parallel workers) is OUT-OF-DOMAIN for this task — ci-packaging owns the
-dependency install; this harness only owns the mark/partition scheme.
+Parallel execution uses `pytest-xdist` (`-n auto --dist=loadscope`); fixtures isolate
+module stubs and in-process upload maps per worker process.
 
 Operator levers (defaults are this rig's paths; set them on any other machine):
+
+- `ARMATURE_STRICT_CI` — when truthy (`1`/`true`/`yes`/`on`), fails the pytest session if
+  any collected test skips with a reason matching `ARMATURE_STRICT_FORBID` (defaults to
+  CI-installed dependencies such as `trove`, `trove-classifiers`, `build`, and
+  `armature-studio[media]`) so missing CI dependencies cannot turn a run silently green
+- `ARMATURE_STRICT_FORBID` — optional comma-separated case-insensitive skip-reason tokens
+  forbidden while `ARMATURE_STRICT_CI=1` (e.g. `ARMATURE_BLENDER` for a Blender CI tier)
 
 - `ARMATURE_BLENDER` — Blender executable; default
   `C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe`
@@ -815,10 +822,88 @@ SUITE_MARKERS = (
 _ITEM_SLOW_MARKERS = frozenset({"slow", "real_asset"})
 _FAST_EXCLUDED_MODULE_MARKERS = frozenset({"blender", "paid", "amend", "subprocess"})
 
+#: Skip-reason substrings forbidden when `ARMATURE_STRICT_CI=1` and `ARMATURE_STRICT_FORBID`
+#: is unset. Covers dependencies pre-installed by CI `python-tests` and `release.yml`
+#: `verify` so a dropped install cannot silently turn tests into green skips.
+DEFAULT_STRICT_FORBID_TOKENS = (
+    "trove",
+    "trove-classifiers",
+    "the `build` module is not installed",
+    "optional extra armature-studio[media]",
+)
+
+
+def _strict_ci_enabled() -> bool:
+    return os.environ.get("ARMATURE_STRICT_CI", "").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+
+
+def _parse_strict_forbid_tokens() -> tuple[str, ...]:
+    raw = os.environ.get("ARMATURE_STRICT_FORBID", "").strip()
+    if not raw:
+        return DEFAULT_STRICT_FORBID_TOKENS
+    tokens = tuple(part.strip() for part in raw.split(",") if part.strip())
+    return tokens or DEFAULT_STRICT_FORBID_TOKENS
+
+
+def _extract_skip_reason(report) -> str:
+    longrepr = getattr(report, "longrepr", None)
+    if isinstance(longrepr, tuple) and len(longrepr) >= 3:
+        return str(longrepr[2])
+    if longrepr is None:
+        return ""
+    return str(longrepr)
+
+
+class _StrictSkipGuard:
+    """Controller-side pytest plugin that fails closed on disallowed CI skips."""
+
+    def __init__(self, forbid_tokens: tuple[str, ...]):
+        self.forbid_tokens = forbid_tokens
+        self.forbidden_skips: list[tuple[str, str, str]] = []
+
+    def pytest_runtest_logreport(self, report):
+        if not getattr(report, "skipped", False):
+            return
+        # xfail reports also have report.skipped=True with wasxfail set; ignore xfails.
+        if hasattr(report, "wasxfail"):
+            return
+        reason = _extract_skip_reason(report)
+        lowered = reason.lower()
+        for token in self.forbid_tokens:
+            if token.lower() in lowered:
+                self.forbidden_skips.append((report.nodeid, token, reason))
+                break
+
+    def pytest_sessionfinish(self, session, exitstatus):
+        if self.forbidden_skips and exitstatus == 0:
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+    def pytest_terminal_summary(self, terminalreporter, exitstatus, config):
+        if not self.forbidden_skips:
+            return
+        terminalreporter.write_sep(
+            "=",
+            f"ARMATURE_STRICT_CI: {len(self.forbidden_skips)} disallowed skip(s) detected",
+            red=True,
+        )
+        for nodeid, token, reason in self.forbidden_skips:
+            terminalreporter.write_line(
+                f"DISALLOWED SKIP [{token}] {nodeid}: {reason}"
+            )
+
 
 def pytest_configure(config):
     for name, doc in SUITE_MARKERS:
         config.addinivalue_line("markers", f"{name}: {doc}")
+    # Register on the main/controller process only; under pytest-xdist, worker reports
+    # stream back to the controller's pytest_runtest_logreport hook.
+    if _strict_ci_enabled() and not hasattr(config, "workerinput"):
+        config.pluginmanager.register(
+            _StrictSkipGuard(_parse_strict_forbid_tokens()),
+            name="armature_strict_skip_guard",
+        )
 
 
 def pytest_addoption(parser):
