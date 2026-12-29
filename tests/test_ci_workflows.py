@@ -1925,7 +1925,7 @@ ARRIVALS = [
         {
             "github.event_name": "push",
             "github.ref": "refs/heads/main",
-            "needs": {"changes": {"outputs": {"site": "true"}}},
+            "needs.changes.outputs.site": "true",
         },
     ),
     (
@@ -1933,7 +1933,7 @@ ARRIVALS = [
         {
             "github.event_name": "pull_request",
             "github.ref": "refs/pull/7/merge",
-            "needs": {"changes": {"outputs": {"site": "true"}}},
+            "needs.changes.outputs.site": "true",
         },
     ),
     (
@@ -1941,7 +1941,7 @@ ARRIVALS = [
         {
             "github.event_name": "workflow_dispatch",
             "github.ref": "refs/heads/main",
-            "needs": {"changes": {"outputs": {"site": "true"}}},
+            "needs.changes.outputs.site": "true",
         },
     ),
 ]
@@ -5943,7 +5943,9 @@ def test_ci_deduplicates_triggers_and_stays_within_six_job_cap() -> None:
     site_only_pr = {
         "github.event_name": "pull_request",
         "github.ref": "refs/pull/99/merge",
-        "needs": {"changes": {"outputs": {"site": "true", "python": "false", "launcher": "false"}}},
+        "needs.changes.outputs.site": "true",
+        "needs.changes.outputs.python": "false",
+        "needs.changes.outputs.launcher": "false",
     }
     assert _eval_if(_job_if(CI, "site-build"), site_only_pr) is True
     assert _eval_if(_job_if(CI, "python-tests"), site_only_pr) is False
@@ -5953,7 +5955,9 @@ def test_ci_deduplicates_triggers_and_stays_within_six_job_cap() -> None:
     py_only_pr = {
         "github.event_name": "pull_request",
         "github.ref": "refs/pull/99/merge",
-        "needs": {"changes": {"outputs": {"site": "false", "python": "true", "launcher": "true"}}},
+        "needs.changes.outputs.site": "false",
+        "needs.changes.outputs.python": "true",
+        "needs.changes.outputs.launcher": "true",
     }
     assert _eval_if(_job_if(CI, "site-build"), py_only_pr) is False
     assert _eval_if(_job_if(CI, "python-tests"), py_only_pr) is True
