@@ -13,6 +13,19 @@ installs.
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-29
+
+**Security hardening (CWE-502 `SOMA77` `.npz` pickle disallow + Review Desk `GET` loopback `Host` guard), Review Desk & Clip Scanner performance (`O(1)` stat-cached media allowlist `9.2x–43.1x` faster; `cKDTree` + lazy AABB broadphase deferral `1.89x` faster with bit-for-bit parity), `@mcptoolshop/site-theme@2.4.0` UX & handbook parity, and parallel `pytest-xdist` CI + Astro site verification.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target).
+
+### Security
+- **Disallow pickle deserialization in `SOMA77` `.npz` loaders (CWE-502, `#57`):** Switched `np.load(..., allow_pickle=False)` in `tools/armature_core/mocap_glb_retarget.py` and `tools/armature_core/mocap_quality_gate.py`, returning explicit structured refusals on object-dtype / pickled archives instead of executing arbitrary pickled payloads (`tests/test_mocap_glb_retarget_and_omni_lift.py`, `tests/test_mocap_quality_gate.py`).
+- **Enforce loopback `Host` guard on Review Desk `GET` endpoints (`#58`):** Extended `review_desk.py`'s DNS-rebinding `Host`-header guard to cover `GET` routes alongside `POST`, rejecting non-loopback `Host` headers before serving media or ledger endpoints (`tests/test_review_desk.py`).
+
+### Changed
+- **Review Desk & Clip Scanner hot-path speedups (`#58`):** Replaced per-request recursive directory scans in `tools/armature_core/review_desk.py` with a stat-keyed `O(1)` media allowlist cache (`9.2x–43.1x` faster on repeated requests while preserving live mtime invalidation), and precomputed `scipy.spatial.cKDTree` + deferred AABB broadphase construction in `tools/armature_core/glb_clip_scanner.py` (`1.89x` faster with bit-for-bit parity, `tests/test_glb_clip_scanner.py`).
+- **Site theme, Stitch UX & handbook parity (`#56`):** Upgraded `site/` to `@mcptoolshop/site-theme@2.4.0` with updated monogram accessibility, copyable quickstart blocks, handbook navigation, and `v0.12.0` CLI/module reference parity.
+- **Parallel CI & Astro site verification (`#59`):** Parallelized `ci.yml` and `release.yml` pytest legs with `pytest-xdist` (`-n auto --dist=loadscope`, cutting Python `3.13` coverage runs from `61m` to `~24m` across `8,772 passed / 130 skipped` at `85.89%` coverage), deduplicated push/PR runs via path-gated `changes`, pre-installed `trove-classifiers` with `ARMATURE_STRICT_CI=1`, recorded verified `Python 3.13 / numpy 2.6.0 / cv2 5.0.0` AAPose parity, and gated `site/` PRs with `astro check` + `site/scripts/verify-site.mjs`.
+
 ## [0.12.0] - 2026-12-25
 
 **Procedural AI-Mocap Arc 0 + Arc 1 (`armature_core.procedural`, `armature procedural {license-check,fit,verify,tune,compile}`, Gate `PROCEDURAL`): pre-download/pre-inference mocap backend license gate, geodesic `SO(3)` Fréchet-mean + shared-phase Fourier / adaptive cubic Hermite / spring-damper symbolic motion distillation (`ProceduralMotionSpec`), immutable symbolic mutation (`tune`), glTF 2.0 `CUBICSPLINE` + `v0x0086` `.pmbank` compiler with reader-writer parity and optional `Gate CLIP_SCAN` zero-clip verification.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target).

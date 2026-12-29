@@ -64,7 +64,7 @@ of which imports under a plain CPython:
   extent, frame-clearance checks, and camera/identity shot diagnostics.
 - **Control channels.** `channels`, `openpose`, `aapose`, `landmarks`, `lift_solve`,
   `resample` — channel maths, pose conventions and motion resampling for driving a video model.
-- **Rig, grasp, locomotion & baking (v0.7.0–v0.12.0).** `joints`, `binding`, `parts`,
+- **Rig, grasp, locomotion & baking (v0.7.0–v0.12.1).** `joints`, `binding`, `parts`,
   `posearc`, `walk`, `glb`, `external_rig`, `creature_arc`, `rig_audit`, `pose_check`,
   `grasp`, `grasp_gltf`, `glb_rig_compiler`, `gltf_multiclip_baker`,
   `so3_flow_and_inertializer`, `sprint86_pose_compiler`, `mocap_retarget`,

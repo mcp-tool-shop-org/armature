@@ -64,12 +64,12 @@ on:
   # Do NOT cut a live public version tag solely to rehearse. Prefer an existing release
   # tag that already carries the actions (see STATUS) or a throwaway `rehearse-*` tag.
   #
-  # STATUS: RUN 34098347849 at tag rehearse-390b688 on 2026-09-07 (workflow_dispatch,
-  # rehearse=true; verify success; pypi+npm skipped — no publish jobs created). That run
-  # exercised `audit Python dependencies` (setuptools>=83.0.0,<85 + pip-audit). A live
-  # `release: published` refuses while STATUS is NOT YET RUN, STALE, or still names
-  # run 34073888719 (pre-pip-audit; STATUS clause in the pre-release gate; ci.yml mirrors it).
-  # Re-dispatch after any change to this workflow or to
+  # STATUS: RUN 52436035172 at tag rehearse-be09d1c on 2026-12-29 (workflow_dispatch,
+  # rehearse=true; verify success in 26m46s; pypi+npm skipped). That run exercised the
+  # xdist-parallelized Suite + ARMATURE_STRICT_CI=1 + trove-classifiers + pip-audit +
+  # both clean rooms. A live `release: published` refuses while STATUS is NOT YET RUN, STALE,
+  # or still names run 34073888719 (pre-pip-audit; STATUS clause in the pre-release gate;
+  # ci.yml mirrors it). Re-dispatch after any change to this workflow or to
   # `.github/actions/{clean-room,npm-clean-room,sheet-fonts}`, then rewrite as:
   #   STATUS: RUN <id> at tag <tag> on <date> (workflow_dispatch, rehearse=true; ...)
   workflow_dispatch:
