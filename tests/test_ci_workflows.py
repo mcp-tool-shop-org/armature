@@ -349,7 +349,7 @@ def _job_lines(text, name):
 #: asserted against this table, so a job that starts or stops checking out is a failure here
 #: rather than a silent change in what the check below covers.
 CHECKOUT_JOBS = {
-    "ci.yml": ["launcher", "python-tests", "site-build"],
+    "ci.yml": ["changes", "launcher", "python-tests", "site-build"],
     "pages.yml": ["build"],
     "release.yml": ["npm", "verify"],
     "scorecard.yml": ["analysis"],
@@ -1920,9 +1920,30 @@ def site_jobs():
 
 
 ARRIVALS = [
-    ("a push to main", {"github.event_name": "push", "github.ref": "refs/heads/main"}),
-    ("a push to a branch", {"github.event_name": "push", "github.ref": "refs/heads/topic"}),
-    ("a pull request", {"github.event_name": "pull_request", "github.ref": "refs/pull/7/merge"}),
+    (
+        "a push to main",
+        {
+            "github.event_name": "push",
+            "github.ref": "refs/heads/main",
+            "needs": {"changes": {"outputs": {"site": "true"}}},
+        },
+    ),
+    (
+        "a pull request",
+        {
+            "github.event_name": "pull_request",
+            "github.ref": "refs/pull/7/merge",
+            "needs": {"changes": {"outputs": {"site": "true"}}},
+        },
+    ),
+    (
+        "a workflow dispatch",
+        {
+            "github.event_name": "workflow_dispatch",
+            "github.ref": "refs/heads/main",
+            "needs": {"changes": {"outputs": {"site": "true"}}},
+        },
+    ),
 ]
 
 
@@ -2215,7 +2236,9 @@ def test_the_pinning_census_is_every_external_action_in_the_tree():
     #: 22 as of the OpenSSF Scorecard workflow (2026-12-07): scorecard.yml gained four
     #: SHA-pinned external rows (`actions/checkout`, `ossf/scorecard-action`,
     #: `actions/upload-artifact`, `github/codeql-action/upload-sarif`).
-    assert len(ALL_USES) == 22, [(r[0], r[1]) for r in ALL_USES]
+    #: 23 as of the ci.yml path-gating `changes` job (2026-12-29): ci.yml gained one
+    #: SHA-pinned `actions/checkout` in `changes` (zero third-party actions added).
+    assert len(ALL_USES) == 23, [(r[0], r[1]) for r in ALL_USES]
     assert sorted(r[1] for r in THIRD_PARTY) == [
         "github/codeql-action/upload-sarif",
         "ossf/scorecard-action",
@@ -2902,6 +2925,10 @@ GUARDED_TODAY = [
     "npm/bin/armature.mjs",
     "npm/package.json",
     "pyproject.toml",
+    # Site verification census: opened by `test_site_build_and_pages_verify_astro_types_and_links`,
+    # covered by `site/**` on both `push` and `pull_request` in ci.yml.
+    "site/package.json",
+    "site/scripts/verify-site.mjs",
     # WAVE 12 (F-387eb031): the same widening brought fifteen more members in, every one of
     # them already covered by an existing `specs/**`, `tests/**` or `tools/**` filter — they
     # were invisible for the same reason and were never a trigger gap.
@@ -5876,7 +5903,7 @@ def test_the_gate_and_work_predicates_do_not_read_each_other():
 
 
 def test_python_tests_measures_coverage_with_ratchet_floor_on_one_matrix_leg() -> None:
-    """One python-tests matrix leg measures coverage with a calibrated --fail-under floor."""
+    """One python-tests matrix leg measures parallel coverage with a calibrated --fail-under floor."""
     job_lines = _job_lines(CI, "python-tests")
     steps = {_step_label(s): s for s in _step_blocks("\n".join(job_lines))}
     cov_step = steps.get("run tests with coverage")
@@ -5884,10 +5911,147 @@ def test_python_tests_measures_coverage_with_ratchet_floor_on_one_matrix_leg() -
     assert "matrix.python-version == '3.13'" in "\n".join(cov_step)
     assert "matrix.python-version != '3.13'" in "\n".join(steps["run tests"])
     script = _code_only(_run_script_of(cov_step))
-    assert "coverage run --source=tools -m pytest tests -q" in script
+    assert "coverage run --parallel-mode --source=tools -m pytest tests -q -n auto --dist=loadscope" in script
+    assert "coverage combine" in script
     match = re.search(r"coverage report\b[^\n]*--fail-under=(\d+)", script)
     assert match is not None and int(match.group(1)) == 80
     assert "--fail-under" in script
+    assert "-n auto --dist=loadscope" in _code_only(_run_script_of(steps["run tests"]))
+    assert PYPROJECT.get("tool", {}).get("coverage", {}).get("run", {}).get("patch") == ["subprocess"]
+
+
+def test_ci_deduplicates_triggers_and_stays_within_six_job_cap() -> None:
+    """ci.yml scopes push to main, deduplicates concurrency, gates site-only PRs, and stays <= 6 jobs."""
+    triggers = _on_block(CI)
+    assert triggers["push"].get("branches") == ["main"], triggers["push"]
+    assert "group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}" in CI
+
+    # Matrix job census: changes (1) + site-build (1) + python-tests (2) + launcher (2) = 6 <= 6.
+    assert sorted(job_names(CI)) == ["changes", "launcher", "python-tests", "site-build"]
+    py_matrix = re.search(r"python-version:\s*\[([^\]]+)\]", "\n".join(_job_lines(CI, "python-tests")))
+    node_matrix = re.search(r"node-version:\s*\[([^\]]+)\]", "\n".join(_job_lines(CI, "launcher")))
+    assert py_matrix and node_matrix
+    total_jobs = (
+        1
+        + 1
+        + len([x for x in py_matrix.group(1).split(",") if x.strip()])
+        + len([x for x in node_matrix.group(1).split(",") if x.strip()])
+    )
+    assert total_jobs <= 6, f"ci.yml expands to {total_jobs} jobs (> 6-job studio cap)"
+
+    # Site-only PR runs site-build and skips python-tests + launcher.
+    site_only_pr = {
+        "github.event_name": "pull_request",
+        "github.ref": "refs/pull/99/merge",
+        "needs": {"changes": {"outputs": {"site": "true", "python": "false", "launcher": "false"}}},
+    }
+    assert _eval_if(_job_if(CI, "site-build"), site_only_pr) is True
+    assert _eval_if(_job_if(CI, "python-tests"), site_only_pr) is False
+    assert _eval_if(_job_if(CI, "launcher"), site_only_pr) is False
+
+    # Python-only PR runs python-tests + launcher and skips site-build.
+    py_only_pr = {
+        "github.event_name": "pull_request",
+        "github.ref": "refs/pull/99/merge",
+        "needs": {"changes": {"outputs": {"site": "false", "python": "true", "launcher": "true"}}},
+    }
+    assert _eval_if(_job_if(CI, "site-build"), py_only_pr) is False
+    assert _eval_if(_job_if(CI, "python-tests"), py_only_pr) is True
+    assert _eval_if(_job_if(CI, "launcher"), py_only_pr) is True
+
+
+def test_ci_and_release_preinstall_xdist_and_trove_with_strict_ci_guard() -> None:
+    """Both suite-running workflows pre-install pytest-xdist + trove-classifiers and enable ARMATURE_STRICT_CI."""
+    for workflow, job in (("ci.yml", "python-tests"), ("release.yml", "verify")):
+        tokens = _suite_install_tokens(workflow, job)
+        assert "pytest-xdist>=3.6,<4" in tokens, (workflow, job, tokens)
+        assert "trove-classifiers>=2026.6.1.19,<2027" in tokens, (workflow, job, tokens)
+        body = "\n".join(_job_lines(_text(workflow), job))
+        assert 'ARMATURE_STRICT_CI: "1"' in body, (workflow, job)
+        assert "-n auto --dist=loadscope" in _code_only(body), (workflow, job)
+
+
+def test_site_build_and_pages_verify_astro_types_and_links() -> None:
+    """Astro check and linear HTML link verification run in both ci.yml:site-build and pages.yml:build."""
+    site_pkg_path = os.path.join(REPO, "site", "package.json")
+    with open(site_pkg_path, encoding="utf-8") as fh:
+        site_pkg = json.load(fh)
+    scripts = site_pkg.get("scripts", {})
+    assert scripts.get("check") == "astro check", scripts
+    assert scripts.get("verify") == "node scripts/verify-site.mjs", scripts
+
+    verifier_path = os.path.join(REPO, "site", "scripts", "verify-site.mjs")
+    assert os.path.isfile(verifier_path), verifier_path
+    with open(verifier_path, encoding="utf-8") as fh:
+        verifier_src = fh.read()
+    # Guard against CodeQL js/bad-tag-filter / js/incomplete-multi-character-sanitization regexes.
+    assert "<!--" not in re.sub(r"'<!--'|\"<!--\"", "", verifier_src) or "/<!--" not in verifier_src
+    assert re.search(r"/<script|/<style|/<!--", verifier_src) is None
+
+    for workflow, job in (("ci.yml", "site-build"), ("pages.yml", "build")):
+        code = _code_only("\n".join(_job_lines(_text(workflow), job)))
+        assert "npm run check" in code, (workflow, job)
+        assert "npm run verify" in code, (workflow, job)
+
+
+def test_strict_ci_skip_guard_fails_closed_on_disallowed_skip(tmp_path) -> None:
+    """ARMATURE_STRICT_CI=1 turns forbidden skips into non-zero exit while keeping local defaults ergonomic."""
+    probe = tmp_path / "test_strict_skip_probe.py"
+    probe.write_text(
+        "import pytest\n"
+        "@pytest.mark.skipif(True, reason='the classifier gate reads PyPI through trove-classifiers')\n"
+        "def test_skipped_trove():\n"
+        "    assert True\n",
+        encoding="utf-8",
+    )
+    ini = tmp_path / "pytest.ini"
+    ini.write_text("[pytest]\n", encoding="utf-8")
+    base_env = dict(os.environ)
+    base_env.pop("ARMATURE_STRICT_CI", None)
+    base_env.pop("ARMATURE_STRICT_FORBID", None)
+    existing_pp = base_env.get("PYTHONPATH", "")
+    base_env["PYTHONPATH"] = TESTS_DIR + (os.pathsep + existing_pp if existing_pp else "")
+    base_cmd = [
+        sys.executable, "-m", "pytest",
+        "-c", str(ini),
+        "--rootdir", str(tmp_path),
+        "--noconftest",
+        "-p", "conftest",
+        "-q",
+    ]
+
+    # Local default: skips gracefully with exit 0.
+    local_run = subprocess.run(
+        base_cmd + [str(probe)],
+        capture_output=True, text=True, cwd=str(tmp_path), env=base_env, timeout=60,
+    )
+    assert local_run.returncode == 0, local_run.stdout + local_run.stderr
+
+    # Strict CI: fails closed and names the disallowed skip + token.
+    strict_env = dict(base_env, ARMATURE_STRICT_CI="1")
+    strict_run = subprocess.run(
+        base_cmd + [str(probe)],
+        capture_output=True, text=True, cwd=str(tmp_path), env=strict_env, timeout=60,
+    )
+    assert strict_run.returncode != 0, strict_run.stdout + strict_run.stderr
+    assert "DISALLOWED SKIP [trove]" in strict_run.stdout, strict_run.stdout
+
+    # Custom forbid token (e.g., future Blender CI tier): ARMATURE_STRICT_FORBID=ARMATURE_BLENDER.
+    blender_probe = tmp_path / "test_strict_blender_probe.py"
+    blender_probe.write_text(
+        "import pytest\n"
+        "@pytest.mark.skipif(True, reason='Blender not found; set ARMATURE_BLENDER')\n"
+        "def test_skipped_blender():\n"
+        "    assert True\n",
+        encoding="utf-8",
+    )
+    blender_env = dict(base_env, ARMATURE_STRICT_CI="1", ARMATURE_STRICT_FORBID="ARMATURE_BLENDER")
+    blender_run = subprocess.run(
+        base_cmd + [str(blender_probe)],
+        capture_output=True, text=True, cwd=str(tmp_path), env=blender_env, timeout=60,
+    )
+    assert blender_run.returncode != 0, blender_run.stdout + blender_run.stderr
+    assert "DISALLOWED SKIP [ARMATURE_BLENDER]" in blender_run.stdout, blender_run.stdout
 
 
 def test_run_scripts_in_reads_folded_scalars_and_leading_dash_run(tmp_path, monkeypatch):

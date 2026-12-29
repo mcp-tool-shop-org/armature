@@ -26,6 +26,7 @@ name: ci
 
 on:
   push:
+    branches: [main]
     paths:
       - "site/**"
       - "tools/**"
@@ -240,7 +241,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 # Stated, not inherited. This is the workflow that executes the most third-party code —
@@ -257,6 +258,86 @@ permissions:
   contents: read
 
 jobs:
+  # Pure-shell path classifier (zero third-party actions, zero signalling pipelines).
+  # Keeps total matrix jobs at 6 (changes + site-build + python-tests x2 + launcher x2)
+  # while ensuring site-only PRs skip python-tests and launcher.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      site: ${{ steps.filter.outputs.site }}
+      python: ${{ steps.filter.outputs.python }}
+      launcher: ${{ steps.filter.outputs.launcher }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: classify changed paths
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          SITE=false
+          PYTHON=false
+          LAUNCHER=false
+          CHANGED_FILE="${RUNNER_TEMP:-/tmp}/changed_paths.txt"
+          : > "$CHANGED_FILE"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            SITE=true
+            PYTHON=true
+            LAUNCHER=true
+          else
+            DIFF_OK=false
+            if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ]; then
+              if git diff --name-only "$PR_BASE_SHA...$HEAD_SHA" > "$CHANGED_FILE" 2>/dev/null; then
+                DIFF_OK=true
+              fi
+            elif [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              if git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null && git diff --name-only "$PUSH_BEFORE_SHA" "$HEAD_SHA" > "$CHANGED_FILE" 2>/dev/null; then
+                DIFF_OK=true
+              fi
+            fi
+
+            if [ "$DIFF_OK" = "false" ]; then
+              SITE=true
+              PYTHON=true
+              LAUNCHER=true
+            else
+              while IFS= read -r changed_path; do
+                [ -z "$changed_path" ] && continue
+                case "$changed_path" in
+                  .github/workflows/*|.github/actions/*|.github/dependabot.yml)
+                    SITE=true
+                    PYTHON=true
+                    LAUNCHER=true
+                    ;;
+                  site/*)
+                    SITE=true
+                    ;;
+                  npm/*|atlas/*)
+                    LAUNCHER=true
+                    PYTHON=true
+                    ;;
+                  *)
+                    PYTHON=true
+                    LAUNCHER=true
+                    ;;
+                esac
+              done < "$CHANGED_FILE"
+            fi
+          fi
+
+          echo "site=$SITE" >> "$GITHUB_OUTPUT"
+          echo "python=$PYTHON" >> "$GITHUB_OUTPUT"
+          echo "launcher=$LAUNCHER" >> "$GITHUB_OUTPUT"
+          echo "Classified changes: site=$SITE python=$PYTHON launcher=$LAUNCHER"
+
   # Skipped only where another job already covers the same bytes: on a push to MAIN,
   # pages.yml builds site/ before deploying it, and it now runs the dependency scan too.
   #
@@ -269,7 +350,8 @@ jobs:
   # built nowhere at all until a PR was opened. tests/test_ci_workflows.py now evaluates this
   # very expression against each way a lockfile change can arrive.
   site-build:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+    needs: changes
+    if: (github.event_name != 'push' || github.ref != 'refs/heads/main') && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.site == 'true')
     runs-on: ubuntu-latest
     # npm audit + ci + site build: minutes on a warm runner; 15 bounds a hung install.
     # Platform default without this key is 360 (docs.github.com, fetched 2026-09-06).
@@ -317,9 +399,17 @@ jobs:
         working-directory: site
         run: npm ci
 
+      - name: check site types
+        working-directory: site
+        run: npm run check
+
       - name: build site
         working-directory: site
         run: npm run build
+
+      - name: verify site links and output
+        working-directory: site
+        run: npm run verify
 
   # E01's suite. The Blender-dependent tests carry
   # `pytest.mark.skipif(not os.path.isfile(BLENDER))`, so on a runner with no
@@ -327,6 +417,8 @@ jobs:
   # the log is the honest record of what this runner could not exercise.
   # Blender-side coverage is the rig's job, not CI's.
   python-tests:
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     # Suite ONCE, then the -O leg over the 19 assert-stripping files, plus two clean
     # rooms. Until 2026-09-07 the suite ran TWICE per cell; the -O leg alone was 22.2 min
@@ -395,7 +487,7 @@ jobs:
       # nothing else here would have noticed the sdist regressing. The specifier is the
       # clean-room action's, character for character; a test holds every copy to one string.
       - name: install test dependencies
-        run: python -m pip install --upgrade pip numpy pillow pytest "scipy>=1.11,<2" pygltflib==1.16.5 opencv-python-headless==5.0.0.93 matplotlib==3.11.2 "build>=1.5,<2" "requests>=2.32,<3" "coverage>=7.6,<8" "imageio-ffmpeg==0.6.0"
+        run: python -m pip install --upgrade pip numpy pillow pytest "pytest-xdist>=3.6,<4" "scipy>=1.11,<2" pygltflib==1.16.5 opencv-python-headless==5.0.0.93 matplotlib==3.11.2 "build>=1.5,<2" "requests>=2.32,<3" "coverage>=7.10,<8" "imageio-ffmpeg==0.6.0" "trove-classifiers>=2026.6.1.19,<2027"
 
       # Python dependency audit on the environment that mirrors `[project] dependencies` /
       # the `[dev]` pins just installed. site/'s `npm audit --audit-level=high` is the npm
@@ -442,14 +534,18 @@ jobs:
 
       - name: run tests
         if: matrix.python-version != '3.13'
-        run: python -m pytest tests -q
+        env:
+          ARMATURE_STRICT_CI: "1"
+        run: python -m pytest tests -q -n auto --dist=loadscope
 
       - name: run tests with coverage
         if: matrix.python-version == '3.13'
         env:
           COVERAGE_FILE: ${{ runner.temp }}/.coverage
+          ARMATURE_STRICT_CI: "1"
         run: |
-          python -m coverage run --source=tools -m pytest tests -q
+          python -m coverage run --parallel-mode --source=tools -m pytest tests -q -n auto --dist=loadscope
+          python -m coverage combine
           python -m coverage report --precision=2 --fail-under=80
 
       # The ANDON tests assert that G1 still raises under `python -O` and
@@ -523,6 +619,8 @@ jobs:
   # a second axis on python-tests and keeps the file inside the studio 6-job cap: site-build,
   # python-tests x2, launcher x2.
   launcher:
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.launcher == 'true'
     runs-on: ubuntu-latest
     # Node self-test only; minutes. Platform default without this key is 360
     # (fetched 2026-09-06).
