@@ -22,6 +22,8 @@ from __future__ import annotations
 import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
+import zipfile
+import zlib
 
 import numpy as np
 import pygltflib
@@ -83,39 +85,44 @@ def audit_soma77_mocap_quality(
             },
         )
     try:
-        d = np.load(str(path), allow_pickle=False)
-    except Exception:
-        try:
-            d = np.load(str(path), allow_pickle=True)
-        except Exception as exc:
-            raise GateMocapQuality(
-                f"unable to load mocap .npz {path.name}: {exc}",
-                {
-                    "gate": "MOCAP_QUALITY",
-                    "andon": "GateMocapQuality",
-                    "clause": "mocap_input_unreadable",
-                    "path": str(path),
-                    "error": str(exc),
-                },
-            ) from None
-
-    required_keys = ("joint_names", "W_src", "fps")
-    missing_keys = [k for k in required_keys if k not in d.files]
-    if missing_keys:
+        loaded = np.load(str(path), allow_pickle=False)
+        if not isinstance(loaded, np.lib.npyio.NpzFile):
+            raise ValueError(
+                f"mocap input {path.name} is not a .npz archive (got {type(loaded).__name__})"
+            )
+        with loaded as d:
+            required_keys = ("joint_names", "W_src", "fps")
+            missing_keys = [k for k in required_keys if k not in d.files]
+            if missing_keys:
+                raise GateMocapQuality(
+                    f"mocap .npz {path.name} missing required arrays: {missing_keys}",
+                    {
+                        "gate": "MOCAP_QUALITY",
+                        "andon": "GateMocapQuality",
+                        "clause": "mocap_input_unreadable",
+                        "path": str(path),
+                        "missing_keys": missing_keys,
+                    },
+                )
+            jn = [
+                x.decode("utf-8") if isinstance(x, (bytes, np.bytes_)) else str(x)
+                for x in d["joint_names"]
+            ]
+            T = np.asarray(d["W_src"], dtype=np.float64)
+            fps_arr = np.asarray(d["fps"], dtype=np.float64).reshape(-1)
+    except GateMocapQuality:
+        raise
+    except (ValueError, OSError, zipfile.BadZipFile, EOFError, zlib.error, TypeError) as exc:
         raise GateMocapQuality(
-            f"mocap .npz {path.name} missing required arrays: {missing_keys}",
+            f"unable to load mocap .npz {path.name}: {exc}",
             {
                 "gate": "MOCAP_QUALITY",
                 "andon": "GateMocapQuality",
                 "clause": "mocap_input_unreadable",
                 "path": str(path),
-                "missing_keys": missing_keys,
+                "error": str(exc),
             },
-        )
-
-    jn = [str(x) for x in d["joint_names"]]
-    T = np.asarray(d["W_src"], dtype=np.float64)
-    fps_arr = np.asarray(d["fps"], dtype=np.float64).reshape(-1)
+        ) from None
     if T.ndim != 4 or T.shape[0] < 5 or T.shape[2:] != (4, 4) or fps_arr.size == 0:
         raise GateMocapQuality(
             f"mocap .npz {path.name} has invalid W_src shape {tuple(T.shape)} or fps",

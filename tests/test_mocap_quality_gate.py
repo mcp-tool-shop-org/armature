@@ -37,6 +37,7 @@ def _write_soma77_npz(
     speed_mps: float = 1.15,
     glitch_frame: int | None = None,
     invert_arms: bool = False,
+    joint_names_dtype: str | None = None,
 ) -> Path:
     mapped_soma = list(MGR.SOMA77_TO_UE5_MAP.values())
     joint_names = mapped_soma + [f"ExtraJoint_{i:02d}" for i in range(77 - len(mapped_soma))]
@@ -104,11 +105,18 @@ def _write_soma77_npz(
         # Inject a single-frame leg-swap teleport (> 5 m/s, > 180 m/s^2)
         W_src[glitch_frame, sni["LeftFoot"], :3, 3] += np.array([-0.22, 0.05, 0.28])
 
+    if joint_names_dtype is not None and joint_names_dtype.startswith("S"):
+        jn_arr = np.array([nm.encode("utf-8") for nm in joint_names], dtype=joint_names_dtype)
+    elif joint_names_dtype is not None:
+        jn_arr = np.array(joint_names, dtype=joint_names_dtype)
+    else:
+        jn_arr = np.array(joint_names)
+
     np.savez(
         str(out_path),
         W_src=W_src.astype(np.float32),
         W_bind=W_bind.astype(np.float32),
-        joint_names=np.array(joint_names),
+        joint_names=jn_arr,
         fps=np.array([fps], dtype=np.float32),
     )
     return out_path
@@ -415,3 +423,102 @@ def test_cli_mocap_gate_subcommand_ok_json_and_halt(tmp_path: Path, capsys) -> N
     )
     assert proc.returncode == 0, proc.stderr
     assert load_ok_payload(proc.stdout, "MOCAP_GATE_OK")["passed_full_clip"] is True
+
+
+def test_mocap_quality_gate_refuses_pickled_object_npz_and_npy_and_accepts_bytes_joint_names(
+    tmp_path: Path,
+) -> None:
+    # 1. Harmless .npz containing a pickled object-dtype joint_names array -> refused (CWE-502)
+    pickled_npz = tmp_path / "pickled_joint_names.npz"
+    np.savez(
+        str(pickled_npz),
+        joint_names=np.array(["Hips"], dtype=object),
+        W_src=np.broadcast_to(np.eye(4, dtype=np.float32), (10, 1, 4, 4)).copy(),
+        fps=np.array([30.0], dtype=np.float32),
+    )
+    with pytest.raises(GateMocapQuality) as exc_pkl:
+        MQG.audit_soma77_mocap_quality(pickled_npz)
+    assert_gate(exc_pkl, "MOCAP_QUALITY", clause="mocap_input_unreadable")
+    assert "allow_pickle=False" in exc_pkl.value.evidence["error"]
+
+    # 2. Pickled object-dtype W_src array -> refused
+    pickled_w = tmp_path / "pickled_w_src.npz"
+    np.savez(
+        str(pickled_w),
+        joint_names=np.array(["Hips", "LeftFoot", "RightFoot"]),
+        W_src=np.array([{"bad": 1}], dtype=object),
+        fps=np.array([30.0], dtype=np.float32),
+    )
+    with pytest.raises(GateMocapQuality) as exc_pw:
+        MQG.audit_soma77_mocap_quality(pickled_w)
+    assert_gate(exc_pw, "MOCAP_QUALITY", clause="mocap_input_unreadable")
+    assert exc_pw.value.evidence["clause"] == "mocap_input_unreadable"
+    assert "allow_pickle=False" in exc_pw.value.evidence["error"]
+
+    # 3. Non-archive .npy file -> refused cleanly as mocap_input_unreadable
+    raw_npy = tmp_path / "not_an_archive.npy"
+    np.save(str(raw_npy), np.zeros((10, 3, 4, 4), dtype=np.float32))
+    with pytest.raises(GateMocapQuality) as exc_npy:
+        MQG.audit_soma77_mocap_quality(raw_npy)
+    assert_gate(exc_npy, "MOCAP_QUALITY", clause="mocap_input_unreadable")
+    assert "not a .npz archive" in exc_npy.value.evidence["error"]
+
+    # 4. Corrupt zip header (BadZipFile) -> refused cleanly as mocap_input_unreadable
+    bad_zip = tmp_path / "bad_zip.npz"
+    bad_zip.write_bytes(b"PK\x03\x04corrupt")
+    with pytest.raises(GateMocapQuality) as exc_zip:
+        MQG.audit_soma77_mocap_quality(bad_zip)
+    assert_gate(exc_zip, "MOCAP_QUALITY", clause="mocap_input_unreadable")
+    assert exc_zip.value.evidence["clause"] == "mocap_input_unreadable"
+
+    # 5. Byte-string (dtype="S16") joint_names + float32 transforms -> decoded cleanly and passes
+    bytes_npz = _write_soma77_npz(
+        tmp_path / "clean_s16.npz", n_frames=120, speed_mps=1.15, joint_names_dtype="S16"
+    )
+    rep_bytes = MQG.gate_mocap_quality(bytes_npz)
+    assert rep_bytes["passed_full_clip"] is True
+    assert rep_bytes["n_bad_frames"] == 0
+
+    # 6. Real CLI subprocess refuses pickled .npz & .npy with exit 2 and accepts S16 .npz with exit 0
+    env = {**__import__("os").environ, "PYTHONPATH": TOOLS}
+    proc_pkl = subprocess.run(
+        [sys.executable, "-m", "armature_core.cli", "mocap-gate", "check", str(pickled_npz)],
+        cwd=REPO,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc_pkl.returncode == 2, proc_pkl.stdout + proc_pkl.stderr
+    halt_lines = [ln for ln in proc_pkl.stdout.splitlines() if ln.startswith("MOCAP_GATE_HALT ")]
+    assert len(halt_lines) == 1, proc_pkl.stdout
+    halt_doc = json.loads(halt_lines[0][len("MOCAP_GATE_HALT ") :])
+    assert halt_doc["gate"] == "MOCAP_QUALITY"
+    assert halt_doc["evidence"]["clause"] == "mocap_input_unreadable"
+
+    proc_npy = subprocess.run(
+        [sys.executable, "-m", "armature_core.cli", "mocap-gate", "check", str(raw_npy)],
+        cwd=REPO,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc_npy.returncode == 2, proc_npy.stdout + proc_npy.stderr
+    halt_npy_lines = [ln for ln in proc_npy.stdout.splitlines() if ln.startswith("MOCAP_GATE_HALT ")]
+    assert len(halt_npy_lines) == 1, proc_npy.stdout
+    assert json.loads(halt_npy_lines[0][len("MOCAP_GATE_HALT ") :])["evidence"]["clause"] == "mocap_input_unreadable"
+
+    proc_s16 = subprocess.run(
+        [sys.executable, "-m", "armature_core.cli", "mocap-gate", "check", str(bytes_npz)],
+        cwd=REPO,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc_s16.returncode == 0, proc_s16.stdout + proc_s16.stderr
+    assert load_ok_payload(proc_s16.stdout, "MOCAP_GATE_OK")["passed_full_clip"] is True
