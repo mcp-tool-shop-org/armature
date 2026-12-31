@@ -1305,8 +1305,9 @@ def test_the_widened_census_examines_the_whole_core_and_not_a_naming_convention(
     # v0.11.0 Stage C defensive hardening: 993 -> 1038 (+45 across garment_sim, glb_clip_scanner, multimorph_mocap, review_desk, wan22_local_driver, cli).
     # v0.11.0 Wave 14 feature-execute: 1038 -> 1077 (+39 across pmbank_inspect, glb_clip_scanner, so3_flow_and_inertializer, review_desk, cli).
     # v0.12.0 Arc 0+1 procedural mocap: 1077 -> 1121 (+44 GateProceduralMocap in procedural.py).
-    assert total == 1121, (
-        f"{total} family raises in armature_core; this pin asserts 1121, MEASURED on merged tree. "
+    # Offline motion takes add one shared ArmatureError refusal site in mocap_take.py.
+    assert total == 1122, (
+        f"{total} family raises in armature_core; this pin asserts 1122, MEASURED on this tree. "
         f"This is the denominator every ratio below is quoted against — re-measure it "
         f"deliberately")
 

@@ -1,11 +1,11 @@
 ---
 title: The armature handbook
-description: What armature is, install & quick verification, the measured thesis, and the honest measured state of the repo at v0.12.0.
+description: Install Armature, check the motion tools and trace a walk into a sprint.
 sidebar:
   order: 1
 ---
 
-**You block the shot. The model shoots it.**
+[Watch the crossing and trace the walk-to-sprint transition](./crossing/).
 
 A video model can produce motion, light and life that no renderer can. It cannot be told
 *who is on screen and where they are standing*. armature supplies exactly that: a canonical
@@ -53,7 +53,7 @@ Expected healthy probe (`armature check --json`, exit `0` outside Blender):
 
 ```json
 {
-  "version": "0.12.0",
+  "version": "0.13.0",
   "modules": { "gates": "ok", "procedural": "ok", "blender_scene": "needs-blender" },
   "missing": []
 }

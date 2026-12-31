@@ -3774,6 +3774,22 @@ def audit_v11_serialized_glb_roundtrip(
         el_flex_min = {"l": 180.0, "r": 180.0}
         el_flex_max = {"l": 0.0, "r": 0.0}
         max_pommel_err_mm = 0.0
+        if cname in sword_set:
+            if any(jnames.count(n) != 1 for n in ("SOCKET_weapon_r", "SOCKET_pommel_l")):
+                _fail_v11("two_hand_sockets", f"{cname} requires two unique weapon sockets", clip=cname)
+            if not np.isfinite(l_grip) or l_grip <= 0:
+                _fail_v11("two_hand_spacing", "Expected a positive grip spacing in metres", clip=cname)
+            # Sideways drift can preserve the distance between the two hands.
+            # Test the point on the weapon with the existing float32 allowance.
+            mount = G.measure_mount(
+                G_w[:, ni["SOCKET_weapon_r"]], G_w[:, ni["SOCKET_pommel_l"], :3, 3],
+                [0., l_grip, 0.], times_s=np.arange(F) / 60., tolerance_mm=0.0005 + 0.0001)
+            max_pommel_err_mm = mount["worst"]["error_mm"]
+            if not mount["pass"]:
+                first = mount["first_failure"]
+                _fail_v11("two_hand_pommel_lock",
+                          f"{cname} frame {first['sample']} pommel drift {first['error_mm']:.6f} mm",
+                          clip=cname, frame=first["sample"], err_mm=first["error_mm"], mount=mount)
 
         worst_per_arm_edge = np.zeros(len(arm_np_e), dtype=np.float64)
         max_finger_knuckle_stretch = 1.0
@@ -3807,15 +3823,6 @@ def audit_v11_serialized_glb_roundtrip(
                 el_flex_max[s] = max(el_flex_max[s], ef_deg)
                 if ef_deg < 12.0 - 1e-4 or ef_deg > 142.0 + 1e-4:
                     _fail_v11("elbow_flexion_bounds", f"{cname} frame {f} elbow_{s} flexion {ef_deg:.2f} outside [12, 142]", clip=cname, frame=f, side=s, flex_deg=round(ef_deg, 2))
-
-            if cname in sword_set and "SOCKET_weapon_r" in ni and "SOCKET_pommel_l" in ni:
-                p_sr = G_w[f, ni["SOCKET_weapon_r"], :3, 3]
-                p_sl = G_w[f, ni["SOCKET_pommel_l"], :3, 3]
-                d_grip = float(np.linalg.norm(p_sr - p_sl))
-                err_mm = abs(d_grip - float(l_grip)) * 1000.0
-                max_pommel_err_mm = max(max_pommel_err_mm, err_mm)
-                if err_mm > 0.0005 + 1e-4:
-                    _fail_v11("two_hand_pommel_lock", f"{cname} frame {f} pommel lock drift {err_mm:.6f} mm > 0.0005 mm", clip=cname, frame=f, err_mm=err_mm)
 
             # Deform all arm/wrist/bracer/pauldron vertices over exact float32-quantized serialized buffers
             # using float64 accumulation so 9 m root translation in R01 never suffers float32 subtraction ULP noise!

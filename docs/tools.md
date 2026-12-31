@@ -99,9 +99,9 @@ Every tool under `tools/` answers `--help` / `-h` (exiting 0 with usage text), a
 
 The halt contract every one of these follows — exit codes, the `<TOOL>_HALT` line, the success sentinel — is in [Reading a halt](../README.md#reading-a-halt).
 
-## Core package modules (`tools/armature_core/*.py`, 60 modules)
+## Core package modules (`tools/armature_core/*.py`, 62 modules)
 
-Excluding `__init__.py`, `tools/armature_core/` contains **60 modules**: **59 registered in `cli.SURFACE`** (58 CPython + `blender_scene`, the only module importing `bpy`) and **1 unregistered** (`cli`, the CLI entrypoint itself).
+Excluding `__init__.py`, `tools/armature_core/` contains **62 modules**, with **61 registered in `cli.SURFACE`** (60 CPython + `blender_scene`, the only module importing `bpy`) and **1 unregistered** (`cli`, the CLI entrypoint itself).
 
 | module | `cli.SURFACE` | summary |
 |---|---|---|
@@ -140,6 +140,7 @@ Excluding `__init__.py`, `tools/armature_core/` contains **60 modules**: **59 re
 | `mocap_glb_retarget` | yes | hybrid 3D mocap, GEM-X/SOMA77 lift, and `.pmbank` retargeter |
 | `mocap_quality_gate` | yes | multi-cycle ensemble `.pmbank` distiller and lift audit — Gate `MOCAP_QUALITY` |
 | `mocap_retarget` | yes | chord-compensated 120 Hz mocap retargeting maths for UniRig GLBs |
+| `mocap_take` | yes | [Offline VACE control bundles and paired takes](mocap-takes.md) |
 | `multimorph_mocap` | yes | quadruped, serpent & winged-biped `.pmbank` codecs, geodesic rigs, and 60 Hz IK — Gate `MULTIMORPH_MOCAP` |
 | `openpose` | yes | the OpenPose-18 convention |
 | `parts` | yes | split a shell mesh into rigid per-segment parts — gates: `PARTS`, `RIGID`, `D` |
@@ -147,6 +148,7 @@ Excluding `__init__.py`, `tools/armature_core/` contains **60 modules**: **59 re
 | `pngio` | yes | a dependency-free PNG writer |
 | `pose_check` | yes | pure-NumPy GLB linear-blend-skinning FK deformation stress tester |
 | `posearc` | yes | authored performances for the procedural wire subject |
+| `procedural` | yes | Motion fitting, retiming and CUBICSPLINE compilation — Gate `PROCEDURAL` |
 | `production_round2` | yes | real-asset trajectory conversion and serialized audits |
 | `production_round2_driver` | yes | staged Round-2 multi-asset certification entry point |
 | `resample` | yes | control-sequence resampling — Gate `RESAMPLE` |
@@ -202,7 +204,7 @@ Workflow guides:
 | `armature routes` | `check-weight`, `profiles`, `rulings`, `attribution` | inspect route licence rulings, generator/hosted profiles, and graph attribution |
 | `armature review` | `--check`, `--export-md`, or serve (`--host`, `--port`) | MP4 Review Desk: validate catalog, export Markdown ledger, or serve locally |
 | `armature arachnid` | `inspect`, `verify` | Gate `ARACHNID_MOCAP`: inspect or verify an `ARACHNID_PMBANK_v1` binary file |
-| `armature mocap-gate` | `check` | Gate `MOCAP_QUALITY`: audit a raw SOMA77 `.npz` lift for physical gait integrity |
+| `armature mocap-gate` | `prepare`, `compare`, `contact`, `check` | Stage and compare private video controls, measure prop drift or audit a SOMA77 walking capture |
 | `armature wan22` | `emit-graph` | emit validated Split-Expert Wan 2.2 A14B ComfyUI workflow JSON (dry-run) |
 | `armature multimorph-mocap` | `--inspect-pmbank`, `--pack-preset`, `--rig-glb`, `--track-video`, `--synthesize`, `--audit-glb` | Gate `MULTIMORPH_MOCAP`: quadruped, serpent & winged-biped `.pmbank`, rigs, and 60 Hz IK |
 | `armature clip-scan` | `<glb> [--json]` | Scan all non-adjacent LBS part pairs and non-foot floor clearance for intersections (halt prefix: `CLIP_SCAN_HALT`) |
@@ -210,11 +212,11 @@ Workflow guides:
 
 ## Execution boundaries
 
-All 80 `tools/*.py` instruments and 60 `tools/armature_core/*.py` modules fall into four execution tiers. Python code avoids direct third-party HTTP libraries; Comfy Cloud egress shells out to `curl.exe`.
+The instruments and core modules fall into four execution tiers. Comfy Cloud requests use `curl.exe`.
 
 | Boundary | Network / spend | Scripts & modules |
 |---|---|---|
-| **Offline CPU** | None (no network, no credits) | Default for 55 of the 59 CPython instruments (all builders without live upload/submit, `canon_gate.py`, `gate_saved_graph.py`, `build_routes_payload.py` catalog/dry-run forwarding, `armature_index.py`, diagnostics, `.pmbank`/GLB/sheet tools), 57 of 60 `armature_core` modules, and `armature check` / `spec` / `verify` / `gates` / `weights` / `routes` / `donor` / `shot` / `arachnid` / `mocap-gate` / `wan22 emit-graph` / `multimorph-mocap` / `clip-scan` / `pmbank`. |
+| **Offline CPU** | None (no network, no credits) | Builders without live upload or submission, diagnostics, `.pmbank`/GLB/sheet tools and `armature check` / `spec` / `verify` / `gates` / `weights` / `routes` / `donor` / `shot` / `arachnid` / `mocap-gate` / `wan22 emit-graph` / `multimorph-mocap` / `clip-scan` / `pmbank`. |
 | **Headless Blender** | None (local `blender -b -P`) | The 21 top-level `bpy` instruments listed above, `stage_render.py`'s render pass, and `armature_core.blender_scene`. |
 | **Localhost HTTP** | Loopback only (`127.0.0.1` / `localhost` / `::1`) | `armature review` / `armature_core.review_desk` (serves MP4 Review Desk on `127.0.0.1:8792` by default; refuses non-loopback hosts) and `armature_core.wan22_local_driver` (posts to local ComfyUI, default `http://127.0.0.1:8188`). |
 | **Comfy Cloud egress / dump** | HTTPS via `curl.exe` (credit spend only on live submit) | `build_submit_payload.py` (the **one** tool that POSTs `/api/prompt` and polls `/api/history` on `https://cloud.comfy.org`; `--dry-run` stays offline), `build_uploads_payload.py` (multipart uploads via `curl.exe`; `--dry-run` stays offline), and `fetch_run.py` / `fetch_t2v_run.py` (parse `get_output` dumps and download returned HTTPS asset URLs via `curl.exe`). |

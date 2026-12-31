@@ -22,7 +22,7 @@ from pygltflib import (
 )
 from scipy.spatial.transform import Rotation
 
-from .grasp import GraspError, hemisphere_continuous, inverse_bind_matrices
+from .grasp import GraspError, hemisphere_continuous, inverse_bind_matrices, measure_mount
 
 
 _COMPONENT_DTYPE = {
@@ -35,6 +35,43 @@ _COMPONENT_DTYPE = {
 
 def _fail(clause: str, message: str, **values):
     raise GraspError(message, {"gate": None, "andon": "GraspError", "clause": clause, **values})
+
+
+def audit_mount(path, clip, primary, secondary, offset_mm, *, tolerance_mm, holds=None, substeps=2):
+    """Check shared-time LINEAR skin joints, including subframes inside inclusive key holds."""
+    from pathlib import Path
+    from .production_round2 import read_serialized_clip
+
+    if primary == secondary or not primary or not secondary:
+        _fail("mount_names", "Choose two distinct named skin joints")
+    try:
+        model = GLTF2.load_binary(str(path))
+        if len(model.skins) != 1:
+            _fail("mount_skin", "Expected exactly one skin")
+        clip_data = read_serialized_clip(Path(path), clip, gltf_cached=model, substeps=substeps)
+    except (OSError, ValueError, KeyError, IndexError, AttributeError, TypeError, RecursionError) as exc:
+        _fail("mount_clip", f"Could not read the rigged clip: {exc}")
+    names = clip_data["joint_names"]
+    if any(names.count(name) != 1 for name in (primary, secondary)):
+        _fail("mount_nodes", "Each named mount must appear exactly once on the skin")
+    times, world = clip_data["times"], clip_data["world"]
+    last = (len(times) - 1) // substeps
+    spans = [[0, last]] if holds is None else holds
+    active = np.zeros(len(times), dtype=bool)
+    for start, end in spans:
+        if type(start) is not int or type(end) is not int or not 0 <= start <= end <= last:
+            _fail("mount_range", f"Use ordered key indices between 0 and {last}")
+        active[start * substeps:end * substeps + 1] = True
+    primary_index, secondary_index = names.index(primary), names.index(secondary)
+    report = measure_mount(world[:, primary_index], world[:, secondary_index, :3, 3],
+                           np.asarray(offset_mm) / 1000., times_s=times,
+                           tolerance_mm=tolerance_mm, active=active)
+    for row in (report["first_failure"], report["worst"]):
+        if row:
+            row["key_position"] = row["sample"] / substeps
+    return {**report, "clip": clip, "primary": primary, "secondary": secondary,
+            "keys": last + 1, "substeps": substeps, "holds": spans,
+            "violations": [] if report["pass"] else ["dual_hand_socket_lock"]}
 
 
 def _append_accessor(gltf: GLTF2, array, component_type: int, gltf_type: str,

@@ -1,7 +1,8 @@
 ---
 import '../styles/global.css';
 import BaseLayout from '@mcptoolshop/site-theme/components/BaseLayout.astro';
-import Hero from '@mcptoolshop/site-theme/components/Hero.astro';
+import CodeCardGrid from '@mcptoolshop/site-theme/components/CodeCardGrid.astro';
+import Crossing from '../components/Crossing.astro';
 import Section from '@mcptoolshop/site-theme/components/Section.astro';
 import FeatureGrid from '@mcptoolshop/site-theme/components/FeatureGrid.astro';
 import DataTable from '@mcptoolshop/site-theme/components/DataTable.astro';
@@ -70,7 +71,10 @@ const links = [
   <Fragment slot="head">
     <PageHead title={config.title} description={config.description} />
   </Fragment>
-  <Hero {...config.hero} />
+  <Crossing />
+  <section aria-label="Install and verify" class="mb-10">
+    <CodeCardGrid cards={(config.hero.previews ?? []).map(({ label, code }) => ({ title: label, code }))} />
+  </section>
 
   <Section
     id="quickstart"

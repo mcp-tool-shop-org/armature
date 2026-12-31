@@ -20,7 +20,7 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 import pygltflib
 from scipy.spatial import cKDTree
-from scipy.spatial.transform import Rotation
+from scipy.spatial.transform import Rotation, Slerp
 
 from . import glb_rig_compiler as GRC
 from . import gltf_multiclip_baker as GMB
@@ -101,8 +101,11 @@ def _node_local_matrix(node: pygltflib.Node) -> np.ndarray:
     return GRC._node_to_mat4(node)
 
 
-def read_serialized_clip(path: Path, clip_name: str, *, gltf_cached: pygltflib.GLTF2 | None = None) -> dict[str, Any]:
-    """Read exact animation keys and reconstruct vectorized world FK from the serialized GLB alone."""
+def read_serialized_clip(path: Path, clip_name: str, *, gltf_cached: pygltflib.GLTF2 | None = None,
+                         substeps: int = 1) -> dict[str, Any]:
+    """Reconstruct FK at shared LINEAR keys and optional local-space subdivisions."""
+    if type(substeps) is not int or not 1 <= substeps <= 8:
+        G._fail("clip_substeps", "Use 1 to 8 samples per key interval")
     gltf = pygltflib.GLTF2.load_binary(str(path)) if gltf_cached is None else gltf_cached
     blob = gltf.binary_blob() or b""
     parent_of, world_bind = GRC._compute_gltf_world_matrices(gltf)
@@ -110,6 +113,8 @@ def read_serialized_clip(path: Path, clip_name: str, *, gltf_cached: pygltflib.G
     jnodes = [int(j) for j in sk.joints]
     jnames = [gltf.nodes[n].name for n in jnodes]
     animations = {a.name: a for a in gltf.animations}
+    if sum(a.name == clip_name for a in gltf.animations) > 1:
+        G._fail("ambiguous_clip", "Choose a uniquely named animation")
     if clip_name not in animations:
         raise G.GraspError(f"clip {clip_name!r} absent from {path.name}",
                            {"gate": None, "andon": "GraspError", "clause": "serialized_clip_missing"})
@@ -117,6 +122,7 @@ def read_serialized_clip(path: Path, clip_name: str, *, gltf_cached: pygltflib.G
     times = None
     rotation_tracks: dict[int, np.ndarray] = {}
     translation_tracks: dict[int, np.ndarray] = {}
+    scale_tracks: dict[int, np.ndarray] = {}
     interpolation = set()
     for channel in anim.channels:
         sampler = anim.samplers[channel.sampler]
@@ -133,15 +139,35 @@ def read_serialized_clip(path: Path, clip_name: str, *, gltf_cached: pygltflib.G
             rotation_tracks[target] = values.astype(np.float64)
         elif channel.target.path == "translation":
             translation_tracks[target] = values.astype(np.float64)
+        elif channel.target.path == "scale":
+            scale_tracks[target] = values.astype(np.float64)
     if times is None or len(times) < 2 or interpolation != {"LINEAR"}:
         raise G.GraspError("clip must carry >=2 shared LINEAR keys",
                            {"gate": None, "andon": "GraspError", "clause": "serialized_linear_keys"})
+    if not np.isfinite(times).all() or times[0] < 0 or np.any(np.diff(times) <= 0):
+        G._fail("serialized_clip_clock", "Invalid animation timestamps")
+    if substeps > 1:
+        # Interpolate local channels first. Averaging world positions would
+        # flatten the arc and can hide a gap even when both endpoint keys pass.
+        keys = times
+        times = np.r_[np.linspace(keys[:-1], keys[1:], substeps, endpoint=False, axis=1).ravel(),
+                      keys[-1]]
+        for nid, q in rotation_tracks.items():
+            rotation_tracks[nid] = Slerp(keys, Rotation.from_quat(q))(times).as_quat()
+        for tracks in (translation_tracks, scale_tracks):
+            for nid, values in tracks.items():
+                tracks[nid] = np.column_stack([np.interp(times, keys, v) for v in values.T])
     F = len(times)
     n_nodes = len(gltf.nodes)
     local = np.repeat(np.stack([_node_local_matrix(n) for n in gltf.nodes])[None], F, axis=0)
-    for nid, q in rotation_tracks.items():
-        qc = G.hemisphere_continuous(q)
-        local[:, nid, :3, :3] = Rotation.from_quat(qc).as_matrix()
+    for nid in rotation_tracks.keys() | scale_tracks.keys():
+        node = gltf.nodes[nid]
+        if nid in rotation_tracks:
+            rot = Rotation.from_quat(G.hemisphere_continuous(rotation_tracks[nid]))
+        else:
+            rot = Rotation.from_quat(node.rotation or [0., 0., 0., 1.])
+        scale = np.asarray(scale_tracks.get(nid, node.scale or [1., 1., 1.]))
+        local[:, nid, :3, :3] = rot.as_matrix() * scale[..., None, :]
     for nid, t in translation_tracks.items():
         local[:, nid, :3, 3] = t
 
@@ -1169,8 +1195,14 @@ def audit_longsword_serialized(path: Path, sword_path: Path, *,
     ni = {n: i for i, n in enumerate(names)}
     geom = body_geometry(s, 2) if geom_cached is None else geom_cached
     V, F, J, W = geom["V"], geom["F"], geom["J"], geom["W"]
-    ph = world[:, ni["SOCKET_weapon_r"], :3, 3]
-    pp = world[:, ni["SOCKET_pommel_l"], :3, 3]
+    # Only the right socket drives the prop. Its +365 and +475 mm mounts
+    # define the target for the other hand independently of that hand.
+    prop = world[:, ni["SOCKET_weapon_r"]]
+    ph = prop[:, :3, 3]
+    offset = [0., 0.110, 0.]
+    pp = G.mount_targets(prop, offset)
+    mount = G.measure_mount(prop, world[:, ni["SOCKET_pommel_l"], :3, 3],
+                            offset, times_s=s["times"], tolerance_mm=0.001)
     world_upper = build_upper_body_grasp_world(world, wb, names)
     if grasp_cal is not None:
         contact_masks = palmar_strip_contact_masks(V, J, W, names, grasp_cal)
@@ -1249,7 +1281,7 @@ def audit_longsword_serialized(path: Path, sword_path: Path, *,
     failures = []
     if not stage_a["pass"]:
         failures.append("stage_a_skin_hygiene")
-    if not grip.get("pass", False):
+    if not grip.get("pass", False) or not mount["pass"]:
         failures.append("serialized_grip_gate")
     if blade_clearance < 0.025:
         failures.append("blade_leg_clearance")
@@ -1263,7 +1295,8 @@ def audit_longsword_serialized(path: Path, sword_path: Path, *,
         failures.append("quaternion_continuity")
     if stride_z < 1.20:
         failures.append("martial_stride_choke")
-    return {"stage_a_skin": stage_a, "grip": grip, "blade_vs_legs_clearance_m": blade_clearance,
+    return {"stage_a_skin": stage_a, "grip": grip, "mount": mount,
+            "blade_vs_legs_clearance_m": blade_clearance,
             "interdigit_capsule_clearance_min_m": capsule_min,
             "foh_pitch_peak_to_peak_deg": pitch_response,
             "vertical_step_settle_m": settle,

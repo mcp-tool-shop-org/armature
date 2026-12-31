@@ -1,0 +1,61 @@
+---
+import { config } from '../site-config';
+
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const movie = root + 'crossing.mp4';
+const { badge, headline, headlineAccent, description, primaryCta, secondaryCta } = config.hero;
+---
+
+<section id="crossing" class="crossing" aria-labelledby="intro">
+  <div>
+    <p class="edition text-accent">{badge}</p>
+    <h1 id="intro" class="text-heading">{headline} <em>{headlineAccent}</em></h1>
+    <p class="summary text-body">{description}</p>
+    <div class="actions">
+      <a class="launch bg-action text-action-text hover:bg-action-hover" href={primaryCta.href}>{primaryCta.label}</a>
+      <a class="text-heading" href={secondaryCta.href}>{secondaryCta.label} →</a>
+    </div>
+  </div>
+  <figure>
+    <div class="label">
+      <span class="text-heading">The crossing</span>
+      <span class="edition text-muted">192 px · GLB bake</span>
+    </div>
+    <video
+      width="1512" height="846" src={movie} controls muted playsinline preload="none"
+      poster={root + 'crossing.png'} aria-describedby="study-caption"
+      aria-label="A swordsman in a red coat walks, then sprints across a stone causeway. Silent film with a fixed camera."
+    >
+      <a href={movie}>Watch the crossing</a>
+    </video>
+    <figcaption id="study-caption" class="text-muted">
+      <p>At 4.5 seconds, watch his planted foot as the walk becomes a sprint. The camera stays still.</p>
+      <a class="text-accent" href={movie}>Full size ↗</a>
+    </figcaption>
+  </figure>
+</section>
+
+<style>
+  .crossing { display:grid; grid-template-columns:minmax(0, 0.78fr) minmax(0, 1.35fr); gap:clamp(1.5rem,4vw,4rem); align-items:center; padding:clamp(1rem,3.3vw,3rem) 0 2rem; scroll-margin-top:6rem }
+  .edition { font:500 .73rem/1.5 ui-monospace,monospace; letter-spacing:.09em; text-transform:uppercase }
+  h1 { margin:1rem 0; font-size:clamp(2.25rem,4.15vw,3.8rem); line-height:1.01; letter-spacing:-.05em; text-wrap:balance }
+  em { display:block; font-family:Georgia,serif; font-weight:normal; letter-spacing:-.045em; color:var(--color-accent) }
+  .summary { max-width:42ch; font-size:1.025rem; line-height:1.62 }
+  .actions,.label,figcaption { display:flex; align-items:center; justify-content:space-between; gap:1rem }
+  .actions { justify-content:start; flex-wrap:wrap; margin-top:1.45rem; font-size:.9rem; font-weight:600 }
+  .launch { padding:.7rem 1rem; border-radius:.4rem }
+  a { white-space:nowrap }
+  a:hover { text-decoration:underline; text-underline-offset:4px }
+  a:focus-visible,video:focus-visible { outline:2px solid var(--color-accent); outline-offset:4px }
+  .label { margin-bottom:.65rem; font:1.45rem/1.1 Georgia,serif }
+  video { display:block; width:100%; height:auto; aspect-ratio:1512/846; background:#132527; border-radius:.38rem }
+  figcaption { align-items:baseline; margin-top:.65rem; font-size:.84rem; line-height:1.48 }
+  @media(max-width:850px) {
+    .crossing { grid-template-columns:minmax(0,1fr); gap:1.65rem }
+    .summary { max-width:64ch }
+    .actions { margin-top:1rem }
+    .label { font-size:1.25rem }
+    figcaption { flex-wrap:wrap; gap:.4rem }
+    .edition { font-size:.68rem }
+  }
+</style>

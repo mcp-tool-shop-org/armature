@@ -81,3 +81,10 @@ main > section:first-of-type p code {
     transition: none;
   }
 }
+
+/* Let code blocks wrap within their grid track at high zoom and on phones. */
+main .grid > *, main [data-copy-card] { min-width: 0; }
+main [data-copy-card] :is(pre, code, h3), main pre[role='region'] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

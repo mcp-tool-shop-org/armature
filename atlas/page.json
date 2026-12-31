@@ -67,9 +67,9 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 3,
+      "added": 11,
       "assigned": 0,
-      "changed": 30,
+      "changed": 51,
       "moved": 0,
       "parts": 7,
       "removed": 0,
@@ -78,35 +78,71 @@
     "items": [
       {
         "kind": "door",
-        "sentence": "ci's pull request trigger now also names `docs/procedural-mocap-arc0-baseline.md`.",
+        "sentence": "ci's push trigger now also names `main`.",
         "subjects": [
           ".github/workflows/ci.yml"
         ]
       },
       {
         "kind": "door",
-        "sentence": "ci's push trigger now also names `docs/procedural-mocap-arc0-baseline.md`.",
+        "sentence": "ci now also runs .github/dependabot.yml and site/scripts/verify-site.mjs.",
         "subjects": [
-          ".github/workflows/ci.yml"
+          ".github/workflows/ci.yml",
+          ".github/dependabot.yml",
+          "site/scripts/verify-site.mjs"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "pages now also runs site/scripts/verify-site.mjs.",
+        "subjects": [
+          ".github/workflows/pages.yml",
+          "site/scripts/verify-site.mjs"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "And 1 more change to a door.",
+        "subjects": []
+      },
+      {
+        "kind": "landing",
+        "sentence": "site/ is now read by site/scripts/verify-site.mjs.",
+        "subjects": [
+          "site/",
+          "site/scripts/verify-site.mjs"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "docs/procedural-mocap-arc0-baseline.md is now read by docs/index/armature.db.cert.json.",
+        "sentence": "site/dist.html is now read by site/scripts/verify-site.mjs.",
         "subjects": [
-          "docs/procedural-mocap-arc0-baseline.md",
-          "docs/index/armature.db.cert.json"
+          "site/dist.html",
+          "site/scripts/verify-site.mjs"
         ]
       },
       {
+        "kind": "landing",
+        "sentence": "site/package.json is now read by tests/test_ci_workflows.py.",
+        "subjects": [
+          "site/package.json",
+          "tests/test_ci_workflows.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 1 more new writer or reader of a place.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "3 files added and 30 changed content, across 7 parts.",
+        "sentence": "11 files added and 51 changed content, across 7 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "8a1bd2da70f961d5a864ec16fde8decf0b0338c0",
-      "generatedAt": "2026-12-25T18:52:08.772Z"
+      "commit": "640a696cf064b9a7c82f84c9c5e599e069f9241a",
+      "generatedAt": "2026-12-25T22:45:11.004Z"
     },
     "unchanged": false
   },
@@ -188,12 +224,12 @@
     }
   ],
   "changesTogetherNote": [
-    "Window: 180 days; a pair counts from 10 shared commits, since 105 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
+    "Window: 180 days; a pair counts from 10 shared commits, since 106 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "640a696cf064b9a7c82f84c9c5e599e069f9241a",
+  "commit": "f475f286210836535182d04a64c01481d4d3a49d",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (397 files), Astro (5), CSS (2), JavaScript (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 6 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
+  "derived": "9 parts, mostly Python (401 files), Astro (6), JavaScript (3), CSS (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 7 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
     {
       "checks": [
@@ -208,6 +244,11 @@
       "pushes": false,
       "reach": [
         {
+          "boundary": ".github",
+          "depth": 0,
+          "files": 1
+        },
+        {
           "boundary": "npm",
           "depth": 0,
           "files": 1
@@ -215,17 +256,17 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 8
+          "files": 10
         },
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 246
+          "files": 249
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 145
+          "files": 146
         },
         {
           "boundary": "fuzz",
@@ -239,19 +280,21 @@
         }
       ],
       "runs": [
+        ".github/dependabot.yml",
         "npm/bin/armature.mjs",
+        "site/scripts/verify-site.mjs",
         "tests/",
         "tools/armature_core/cli.py",
         "site/astro.config.mjs",
         "site/src/"
       ],
-      "runsCount": 5,
-      "runsMore": 3,
+      "runsCount": 7,
+      "runsMore": 253,
       "sends": [],
       "stages": [],
       "triggers": [
         "on a pull request touching 56 paths",
-        "on a push touching 56 paths",
+        "on a push to main touching 56 paths",
         "or by hand"
       ]
     },
@@ -270,12 +313,12 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 246
+          "files": 249
         },
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 145
+          "files": 146
         },
         {
           "boundary": "fuzz",
@@ -289,11 +332,30 @@
         }
       ],
       "runs": [
+        "tests/test_amend_w12_core_gates.py",
+        "tests/test_amend_w12_core_solvers.py",
+        "tests/test_amend_w16_core_solvers.py",
+        "tests/test_amend_w3_andons.py",
+        "tests/test_amend_w6_andons.py",
+        "tests/test_assembly.py",
+        "tests/test_cascade.py",
+        "tests/test_ci_workflows.py",
+        "tests/test_donor_gate.py",
+        "tests/test_gate_s.py",
+        "tests/test_gate_survives_optimize.py",
+        "tests/test_instruments_amend_w18.py",
+        "tests/test_instruments_amend_w18_optics.py",
+        "tests/test_instruments_measure_amend_w12.py",
+        "tests/test_instruments_measure_amend_w14.py",
+        "tests/test_instruments_measure_amend_w18.py",
+        "tests/test_lift_solve.py",
+        "tests/test_resample.py",
+        "tests/test_turnaround.py",
         "tools/armature_core/cli.py",
         "tests/"
       ],
-      "runsCount": 2,
-      "runsMore": 0,
+      "runsCount": 21,
+      "runsMore": 266,
       "sends": [
         "publishes to PyPI and @mcptoolshop/armature-studio to npm (on a run by hand, only with rehearse false)"
       ],
@@ -316,14 +378,15 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 8
+          "files": 10
         }
       ],
       "runs": [
+        "site/scripts/verify-site.mjs",
         "site/astro.config.mjs",
         "site/src/"
       ],
-      "runsCount": 2,
+      "runsCount": 3,
       "runsMore": 0,
       "sends": [
         "deploys the site on main"
@@ -397,7 +460,7 @@
         {
           "boundary": "tools",
           "depth": 0,
-          "files": 36
+          "files": 38
         }
       ],
       "runs": [
@@ -437,12 +500,12 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-25T22:45:11.004Z",
+  "generatedAt": "2026-12-31T03:53:07.379Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
-    "114 writes and 63 reads use paths built at run time and are not named here.",
+    "115 writes and 64 reads use paths built at run time and are not named here.",
     "1 write goes to places this repository does not track, so it is not listed as generated.",
-    "105 writes and 191 reads go to a path their caller passes, not to this repository.",
+    "105 writes and 201 reads go to a path their caller passes, not to this repository.",
     "4 writes and 2 reads go to the directory the command is run in, not to this repository.",
     "4 commands are built at run time and not followed."
   ],
@@ -687,27 +750,27 @@
       "from": "tools/armature_core/cli.py"
     }
   ],
-  "startDoor": ".github/workflows/ci.yml",
+  "startDoor": "pyproject.toml#armature",
   "startHere": [
-    ".github/workflows/ci.yml",
     "tools/armature_core/cli.py",
     "tools/armature_core/route_gates.py",
     "tools/armature_core/canon.py",
     "tools/armature_core/canon_census.py",
     "tools/armature_core/errors.py"
   ],
+  "startReason": "This path follows armature (a command people run, from pyproject.toml) from its entry, since ci only checks code.",
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 266,
+  "testFiles": 269,
   "testedBy": {
     "npm": 1,
-    "tools": 232
+    "tools": 234
   },
   "testedByScript": [
     "npm"
   ],
   "testedCodeParts": 2,
-  "unnamedWrites": 114,
+  "unnamedWrites": 115,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],
