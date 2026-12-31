@@ -6,6 +6,7 @@ from PIL import Image
 from pygltflib import GLTF2, Asset, Mesh, Node
 import pytest
 
+from conftest import load_ok_payload
 from armature_core import cli, mocap_take as takes
 from armature_core.errors import ArmatureError
 from armature_core.grasp_gltf import add_linear_trs_animation
@@ -118,19 +119,31 @@ def test_unusable_source_does_not_become_a_take(shot, issue, clause):
     assert not shot["out"].exists()
 
 
-@pytest.mark.parametrize("override", [
-    {"clip": "absent"}, {"model": "image-only"}, {"seed": -1}, {"strength": 0.},
-    {"fps": float("nan")}, {"start_s": 5.}, {"start_s": -1.}, {"prompt": " "},
-    {"frames": "no-directory-here"}, {"actor": "no-file-here"},
+@pytest.mark.parametrize("override,clause", [
+    ({"clip": "absent"}, "clip_selection"),
+    ({"model": "image-only"}, "take_input"),
+    ({"seed": -1}, "take_settings"),
+    ({"strength": 0.}, "take_settings"),
+    ({"fps": float("nan")}, "take_settings"),
+    ({"start_s": 5.}, "clip_window"),
+    ({"start_s": -1.}, "clip_window"),
+    ({"prompt": " "}, "take_input"),
+    ({"frames": "no-directory-here"}, "take_read"),
+    ({"actor": "no-file-here"}, "glb_unreadable"),
 ])
-def test_bad_input_never_leaves_a_runnable_graph(shot, override):
-    with pytest.raises(ArmatureError):
+def test_bad_input_never_leaves_a_runnable_graph(shot, override, clause):
+    with pytest.raises(ArmatureError) as bad:
         takes.prepare(**{**shot, **override})
+    assert bad.value.evidence["clause"] == clause
     assert not shot["out"].exists()
 
 
-@pytest.mark.parametrize("problem", ["missing", "order", "size", "blank", "alpha", "format", "name"])
-def test_incomplete_control_sequences_refused(shot, problem):
+@pytest.mark.parametrize("problem,clause", [
+    ("missing", "frame_count"), ("order", "frame_order"), ("size", "frame_size"),
+    ("blank", "static_control"), ("alpha", "frame_alpha"), ("format", "frame_format"),
+    ("name", "frame_name"),
+])
+def test_incomplete_control_sequences_refused(shot, problem, clause):
     frames = shot["frames"]
     f = frames / "depth_1.png"
     if problem == "missing":
@@ -148,8 +161,9 @@ def test_incomplete_control_sequences_refused(shot, problem):
         Image.new("L", (32, 16)).save(f, "JPEG")
     else:
         Image.new("L", (16, 16)).save(f)
-    with pytest.raises(ArmatureError):
+    with pytest.raises(ArmatureError) as bad:
         takes.prepare(**shot)
+    assert bad.value.evidence["clause"] == clause
     assert not shot["out"].exists()
 
 
@@ -164,7 +178,8 @@ def test_cli_and_altered_evidence(shot, capsys):
     a = shot["out"]
     b = _bundle(shot, "other", prompt="Brightly")
     assert cli.main(["mocap-gate", "compare", str(a), str(b)]) == 0
-    assert "MOCAP_GATE_OK" in capsys.readouterr().out
+    receipt = load_ok_payload(capsys.readouterr().out, prefix="MOCAP_GATE_OK")
+    assert receipt["paired"] and receipt["changed_inputs"] == ["prompt"]
     graph = a / "graph.json"
     graph.write_text("{}", encoding="utf8")
     with pytest.raises(ArmatureError, match="graph differs"):

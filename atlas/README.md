@@ -1,26 +1,21 @@
 # armature: how it works
 
-Mapped at 2026-12-31 from commit f475f28 by Atlas 1.29.0.
+Mapped at 2026-12-31 from commit dd837ee by Atlas 1.29.0.
 
 ## What this is
 
 9 parts, mostly Python (401 files), Astro (6), JavaScript (3), CSS (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 7 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.
 
-## What changed since 2026-12-25 (640a696)
+## What changed since 2026-12-31 (f475f28)
 
-- ci's push trigger now also names `main`.
-- ci now also runs .github/dependabot.yml and site/scripts/verify-site.mjs.
-- pages now also runs site/scripts/verify-site.mjs.
-- And 1 more change to a door.
-- site/ is now read by site/scripts/verify-site.mjs.
-- site/dist.html is now read by site/scripts/verify-site.mjs.
-- site/package.json is now read by tests/test_ci_workflows.py.
-- And 1 more new writer or reader of a place.
-- 11 files added and 51 changed content, across 7 parts.
+- ci's pull request trigger now also names `.github/release-notes-v0.13.0.md` and `docs/mocap-takes.md`.
+- ci's push trigger now also names `.github/release-notes-v0.13.0.md` and `docs/mocap-takes.md`.
+- docs/mocap-takes.md is now read by docs/index/armature.db.cert.json.
+- 7 files changed content, across 5 parts.
 
 ## What comes in
 
-1. **ci.** On a pull request touching 56 paths; on a push to main touching 56 paths; or by hand. Runs .github/dependabot.yml, npm/bin/armature.mjs, site/scripts/verify-site.mjs and 253 more; checks tools/.
+1. **ci.** On a pull request touching 58 paths; on a push to main touching 58 paths; or by hand. Runs .github/dependabot.yml, npm/bin/armature.mjs, site/scripts/verify-site.mjs and 253 more; checks tools/.
 2. **release.** When a release is published; or by hand. Runs tests/test_amend_w12_core_gates.py, tests/test_amend_w12_core_solvers.py, tests/test_amend_w16_core_solvers.py and 266 more; checks tools/.
 3. **pages.** On a push to main touching 2 paths; or by hand. Runs site/scripts/verify-site.mjs, site/astro.config.mjs and site/src/.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`37 21 * * 1`), Monday at 21:37 UTC; or by hand. Runs no file this map can see.
@@ -98,7 +93,7 @@ Nothing in this repository writes to a tracked place this map can see.
 
 ## Hand-authored
 
-People write .github/, docs/, the repository root and site/. The data in specs/ is written by no code this map names; 115 writes with paths built at run time may land here.
+People write .github/, docs/, the repository root and site/. The data in specs/ is written by no code this map names; 114 writes with paths built at run time may land here.
 
 ## Where to start
 
@@ -111,7 +106,7 @@ Beside the path, tools/armature_core/cli.py also calls tools/armature_core/parts
 ## What this map cannot see
 
 - 44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.
-- 115 writes and 64 reads use paths built at run time and are not named here.
+- 114 writes and 64 reads use paths built at run time and are not named here.
 - 1 write goes to places this repository does not track, so it is not listed as generated.
 - 105 writes and 201 reads go to a path their caller passes, not to this repository.
 - 4 writes and 2 reads go to the directory the command is run in, not to this repository.

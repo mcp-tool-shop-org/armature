@@ -176,7 +176,7 @@
           "path": ".github/release-notes-v0.13.0.md"
         },
         {
-          "hash": "9654936aa1ecbb364f82d2def301b7316bb14a6226fddf98bd44f6512ff33066",
+          "hash": "e6bbe7e1e58673e39059994516f94327ee7164d71dd0d87ba47f5b764b9ef9dc",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -562,11 +562,11 @@
           "path": "docs/facet-handoff.md"
         },
         {
-          "hash": "dc33da1d7b3c281a4f312fa307fc39d684cc9e9d785c66514aa5cd7250150b5c",
+          "hash": "e1688553bc39fe3d7c672c7e6a4bf41e1b01357101347c0c8321cd40090a1fc8",
           "path": "docs/index/armature.db"
         },
         {
-          "hash": "78e91a3cfe74adb15eb04f07f4b78b3b1079d9744df0c20d2b7bbb536deda6e3",
+          "hash": "50af1fce795d66a5aa5c3056b0d0acbc46ae5d1a2954e5ccbd129e992cc2d983",
           "path": "docs/index/armature.db.cert.json"
         },
         {
@@ -1223,7 +1223,7 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "ae4c3dfd890f5bb01472890f85cc608dcefc37984f115c9061eb73285db83bb7",
+          "hash": "8349c8b568e80fcde55bfa7cc371ccdf64e3566c2e73972376d369b33a43deff",
           "path": "site/package-lock.json"
         },
         {
@@ -25150,8 +25150,9 @@
             "test_incomplete_control_sequences_refused",
             "test_unusable_source_does_not_become_a_take"
           ],
-          "hash": "afa69caf0b4a1ded7f0eedbc659c8840bf54408bd7b2361dded00761d122b9e5",
+          "hash": "b1d81faf43021e2d381dd94a40e60b03d80e37fed99f72e79c65a73da3aa4bb4",
           "importOrder": [
+            "tests/conftest.py",
             "tools/armature_core/__init__.py",
             "tools/armature_core/cli.py",
             "tools/armature_core/mocap_take.py",
@@ -25159,6 +25160,7 @@
             "tools/armature_core/grasp_gltf.py"
           ],
           "importsFiles": [
+            "tests/conftest.py",
             "tools/armature_core/__init__.py",
             "tools/armature_core/cli.py",
             "tools/armature_core/errors.py",
@@ -25180,14 +25182,16 @@
             "test_malformed_contact_request",
             "test_sideways_drift_preserves_distance_and_breaks_contact"
           ],
-          "hash": "477b63468295d2e78766ad11ead8d7d787339371ec4d774a26f822470c293a44",
+          "hash": "c0e9482d728b64e05fc55bd6b679e98a57de5307c1b3c0f45b3805a4d4d99444",
           "importOrder": [
+            "tests/conftest.py",
             "tools/armature_core/__init__.py",
             "tools/armature_core/grasp.py",
             "tools/armature_core/cli.py",
             "tools/armature_core/grasp_gltf.py"
           ],
           "importsFiles": [
+            "tests/conftest.py",
             "tools/armature_core/__init__.py",
             "tools/armature_core/cli.py",
             "tools/armature_core/grasp.py",
@@ -30790,7 +30794,7 @@
       "dynamicReads": 60,
       "dynamicSpawns": 0,
       "dynamicSpawnsInTests": 0,
-      "dynamicWrites": 115,
+      "dynamicWrites": 114,
       "entryPoints": [
         "tools/armature_core/cli.py"
       ],
@@ -36638,7 +36642,7 @@
             {
               "in": "_refuse",
               "kind": "raise",
-              "line": 29
+              "line": 27
             },
             {
               "in": "prepare",
@@ -36651,7 +36655,7 @@
               "line": 209
             }
           ],
-          "hash": "5da36e300f7d8681f7898aed25bafb67335fb9913b3fcf450c562e613bb673ab",
+          "hash": "94f865d78b5fa53229e7766d1eea00c996cb2fbbdb58bf074109004b4cd7c3d5",
           "importOrder": [
             "tools/armature_core/__init__.py",
             "tools/armature_core/gates.py",
@@ -54906,6 +54910,7 @@
           "paths": [
             ".github/actions/**",
             ".github/dependabot.yml",
+            ".github/release-notes-v0.13.0.md",
             ".github/workflows/**",
             ".gitignore",
             "CHANGELOG.md",
@@ -54938,6 +54943,7 @@
             "docs/index/**",
             "docs/license-map.md",
             "docs/local-wan22-and-review-desk.md",
+            "docs/mocap-takes.md",
             "docs/pmbank-zero-clip-quickstart.md",
             "docs/procedural-mocap-arc0-baseline.md",
             "docs/publishing.md",
@@ -54970,6 +54976,7 @@
           "paths": [
             ".github/actions/**",
             ".github/dependabot.yml",
+            ".github/release-notes-v0.13.0.md",
             ".github/workflows/**",
             ".gitignore",
             "CHANGELOG.md",
@@ -55002,6 +55009,7 @@
             "docs/index/**",
             "docs/license-map.md",
             "docs/local-wan22-and-review-desk.md",
+            "docs/mocap-takes.md",
             "docs/pmbank-zero-clip-quickstart.md",
             "docs/procedural-mocap-arc0-baseline.md",
             "docs/publishing.md",
@@ -55874,7 +55882,7 @@
   ],
   "engine": "1.29.0",
   "generatedFrom": {
-    "commit": "f475f286210836535182d04a64c01481d4d3a49d",
+    "commit": "dd837eee545304ef4d8d2d08cc2c5f9c684c3af3",
     "tracked": 617
   },
   "landings": [
@@ -57511,6 +57519,17 @@
         }
       ],
       "target": "docs/local-wan22-and-review-desk.md",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "docs/index/armature.db.cert.json",
+          "call": "literal",
+          "confidence": "text"
+        }
+      ],
+      "target": "docs/mocap-takes.md",
       "writers": []
     },
     {

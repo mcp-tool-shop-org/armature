@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
+from conftest import load_ok_payload
 from armature_core import grasp as G
 from armature_core import cli, grasp_gltf as gg
 from pygltflib import GLTF2, Asset, Node, Skin
@@ -51,17 +52,23 @@ def test_grip_scaled_and_translated_through_actor_space():
     assert G.measure_mount(**take)["first_failure"]["error_mm"] == pytest.approx(3.)
 
 
-@pytest.mark.parametrize("key,value", [
-    ("times_s", [0, 1, 1, 2, 3, 4]), ("times_s", [-1, 0, 1, 2, 3, 4]),
-    ("offset_m", [0., np.nan, 0.]), ("primary_world", []),
-    ("primary_world", np.zeros((6, 4, 4))), ("tolerance_mm", -1), ("tolerance_mm", np.inf),
-    ("active", [False] * 6), ("active", [True]), ("active", [1] * 6),
+@pytest.mark.parametrize("key,value,clause", [
+    ("times_s", [0, 1, 1, 2, 3, 4], "mount_time_order"),
+    ("times_s", [-1, 0, 1, 2, 3, 4], "mount_time_order"),
+    ("offset_m", [0., np.nan, 0.], "numeric_array_not_finite"),
+    ("primary_world", [], "mount_frames"),
+    ("primary_world", np.zeros((6, 4, 4)), "mount_frame_invalid"),
+    ("tolerance_mm", -1, "mount_tolerance"), ("tolerance_mm", np.inf, "mount_tolerance"),
+    ("active", [False] * 6, "mount_hold_missing"),
+    ("active", [True], "mount_hold_missing"),
+    ("active", [1] * 6, "mount_hold_missing"),
 ])
-def test_invalid_data_never_counts_as_a_held_contact(key, value):
+def test_invalid_data_never_counts_as_a_held_contact(key, value, clause):
     take = _frames()
     take[key] = value
-    with pytest.raises(G.GraspError):
+    with pytest.raises(G.GraspError) as bad:
         G.measure_mount(**take)
+    assert bad.value.evidence["clause"] == clause
 
 
 @pytest.fixture
@@ -87,7 +94,8 @@ def test_cli_detects_between_keys_and_reports_deliberate_release(arc, capsys):
             "--primary", "handle", "--secondary", "palm", "--offset-mm", "0", "110", "0",
             "--tolerance-mm", "0.001"]
     assert cli.main(argv + ["--substeps", "1"]) == 0
-    assert "MOCAP_GATE_OK" in capsys.readouterr().out
+    receipt = load_ok_payload(capsys.readouterr().out, prefix="MOCAP_GATE_OK")
+    assert receipt["pass"] and receipt["held"] == 3
     assert cli.main(argv) == 2
     failure = json.loads(capsys.readouterr().out.split("MOCAP_GATE_HALT ")[1])
     assert failure["gate"] == "GRASP"
@@ -100,15 +108,18 @@ def test_cli_detects_between_keys_and_reports_deliberate_release(arc, capsys):
     assert held["pass"] and held["released"] == 1 and held["held"] == 4
 
 
-@pytest.mark.parametrize("changes", [
-    {"primary": "palm"}, {"secondary": "absent"}, {"substeps": 0}, {"substeps": 9},
-    {"holds": [[0, 3]]}, {"holds": [[1, 0]]}, {"path": "missing.glb"},
+@pytest.mark.parametrize("changes,clause", [
+    ({"primary": "palm"}, "mount_names"), ({"secondary": "absent"}, "mount_nodes"),
+    ({"substeps": 0}, "clip_substeps"), ({"substeps": 9}, "clip_substeps"),
+    ({"holds": [[0, 3]]}, "mount_range"), ({"holds": [[1, 0]]}, "mount_range"),
+    ({"path": "missing.glb"}, "mount_clip"),
 ])
-def test_malformed_contact_request(arc, changes):
+def test_malformed_contact_request(arc, changes, clause):
     args = dict(path=arc, clip="turn", primary="handle", secondary="palm", offset_mm=[0, 110, 0],
                 tolerance_mm=.001)
-    with pytest.raises(G.GraspError):
+    with pytest.raises(G.GraspError) as bad:
         gg.audit_mount(**{**args, **changes})
+    assert bad.value.evidence["clause"] == clause
 
 
 def test_ambiguous_or_unskinned_source_cannot_measure_contact(arc):

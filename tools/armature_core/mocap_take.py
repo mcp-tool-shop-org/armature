@@ -14,8 +14,6 @@ from pathlib import Path
 import re
 import tempfile
 
-from PIL import Image
-
 from . import gates, glb, route_gates
 from .errors import ArmatureError
 
@@ -143,6 +141,8 @@ def _encode_graph(graph):
 def prepare(*, actor, motion, clip, frames, out, prompt, model, camera, control,
             fps, start_s, strength, seed):
     """Stage a private, replayable control bundle. No network or model execution."""
+    from PIL import Image
+
     out = Path(out)
     if out.exists():
         _refuse("take_exists", "Choose a new take directory")

@@ -67,82 +67,46 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 11,
+      "added": 0,
       "assigned": 0,
-      "changed": 51,
+      "changed": 7,
       "moved": 0,
-      "parts": 7,
+      "parts": 5,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "door",
-        "sentence": "ci's push trigger now also names `main`.",
+        "sentence": "ci's pull request trigger now also names `.github/release-notes-v0.13.0.md` and `docs/mocap-takes.md`.",
         "subjects": [
           ".github/workflows/ci.yml"
         ]
       },
       {
         "kind": "door",
-        "sentence": "ci now also runs .github/dependabot.yml and site/scripts/verify-site.mjs.",
+        "sentence": "ci's push trigger now also names `.github/release-notes-v0.13.0.md` and `docs/mocap-takes.md`.",
         "subjects": [
-          ".github/workflows/ci.yml",
-          ".github/dependabot.yml",
-          "site/scripts/verify-site.mjs"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "pages now also runs site/scripts/verify-site.mjs.",
-        "subjects": [
-          ".github/workflows/pages.yml",
-          "site/scripts/verify-site.mjs"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "And 1 more change to a door.",
-        "subjects": []
-      },
-      {
-        "kind": "landing",
-        "sentence": "site/ is now read by site/scripts/verify-site.mjs.",
-        "subjects": [
-          "site/",
-          "site/scripts/verify-site.mjs"
+          ".github/workflows/ci.yml"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "site/dist.html is now read by site/scripts/verify-site.mjs.",
+        "sentence": "docs/mocap-takes.md is now read by docs/index/armature.db.cert.json.",
         "subjects": [
-          "site/dist.html",
-          "site/scripts/verify-site.mjs"
+          "docs/mocap-takes.md",
+          "docs/index/armature.db.cert.json"
         ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "site/package.json is now read by tests/test_ci_workflows.py.",
-        "subjects": [
-          "site/package.json",
-          "tests/test_ci_workflows.py"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 1 more new writer or reader of a place.",
-        "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "11 files added and 51 changed content, across 7 parts.",
+        "sentence": "7 files changed content, across 5 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "640a696cf064b9a7c82f84c9c5e599e069f9241a",
-      "generatedAt": "2026-12-25T22:45:11.004Z"
+      "commit": "f475f286210836535182d04a64c01481d4d3a49d",
+      "generatedAt": "2026-12-31T03:53:07.379Z"
     },
     "unchanged": false
   },
@@ -227,7 +191,7 @@
     "Window: 180 days; a pair counts from 10 shared commits, since 106 source files reach 10 revisions; the floor falls to 3 when fewer than 20 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "f475f286210836535182d04a64c01481d4d3a49d",
+  "commit": "dd837eee545304ef4d8d2d08cc2c5f9c684c3af3",
   "defaultBranch": "main",
   "derived": "9 parts, mostly Python (401 files), Astro (6), JavaScript (3), CSS (2), TypeScript (2) and PowerShell (1). Work enters through 6 doors; the busiest is ci, which reaches 7 parts. It publishes to PyPI and @mcptoolshop/armature-studio to npm. It deploys a site to GitHub Pages. People run armature.",
   "doors": [
@@ -293,8 +257,8 @@
       "sends": [],
       "stages": [],
       "triggers": [
-        "on a pull request touching 56 paths",
-        "on a push to main touching 56 paths",
+        "on a pull request touching 58 paths",
+        "on a push to main touching 58 paths",
         "or by hand"
       ]
     },
@@ -500,10 +464,10 @@
   ],
   "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-31T03:53:07.379Z",
+  "generatedAt": "2026-12-31T04:31:33.026Z",
   "limits": [
     "44 imports could not be resolved: `tests/blender/test_check_pack.py` imports `conftest`, which is no module on its import path and no declared dependency; `tests/blender_stub.py` imports a path built at run time; `tests/conftest.py` imports a path built at run time; and 41 more.",
-    "115 writes and 64 reads use paths built at run time and are not named here.",
+    "114 writes and 64 reads use paths built at run time and are not named here.",
     "1 write goes to places this repository does not track, so it is not listed as generated.",
     "105 writes and 201 reads go to a path their caller passes, not to this repository.",
     "4 writes and 2 reads go to the directory the command is run in, not to this repository.",
@@ -770,7 +734,7 @@
     "npm"
   ],
   "testedCodeParts": 2,
-  "unnamedWrites": 115,
+  "unnamedWrites": 114,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],
