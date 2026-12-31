@@ -13,6 +13,18 @@ installs.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-31
+
+### Follow a motion take from source to review
+
+The new [fixed-camera study](https://mcp-tool-shop-org.github.io/armature/#crossing) shows a walk blending into a sprint. The actor moves across a stationary causeway. Each of the 250 sprite poses comes from the animated GLB at 192 px.
+
+- Use `armature mocap-gate prepare` to record the actor, animation, control images, prompt, seed and graph for an offline take.
+- Use `armature mocap-gate compare` to identify which inputs changed before committing to a render.
+- Check prop contact against an independent target, including the intervals between sampled keys. The contact check measures attachment accuracy. A human reviewer still needs to judge the grip and acting.
+
+[Prepare a pair of takes](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/mocap-takes.md) · [Inspect the crossing](https://mcp-tool-shop-org.github.io/armature/handbook/crossing/)
+
 ## [0.12.1] - 2026-12-29
 
 **Security hardening (CWE-502 `SOMA77` `.npz` pickle disallow + Review Desk `GET` loopback `Host` guard), Review Desk & Clip Scanner performance (`O(1)` stat-cached media allowlist `9.2x–43.1x` faster; `cKDTree` + lazy AABB broadphase deferral `1.89x` faster with bit-for-bit parity), `@mcptoolshop/site-theme@2.4.0` UX & handbook parity, and parallel `pytest-xdist` CI + Astro site verification.** Not 1.0.0: `filled` and `shotdiag.py` visual calibration remain open (`SHIP_GATE.md` keeps the `v0.x` target).

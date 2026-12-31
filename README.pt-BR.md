@@ -16,18 +16,15 @@
   <a href="https://www.bestpractices.dev/en/projects/17830"><img src="https://www.bestpractices.dev/projects/17830/badge" alt="OpenSSF Best Practices"></a>
 </p>
 
-# armadura
+# armature
 
-**Você bloqueia o disparo. O modelo o realiza.**
+**Planeje a cena no Blender. Mantenha os movimentos editáveis.**
 
-**[Página inicial e manual →](https://mcp-tool-shop-org.github.io/armature/)**
+[Veja a caminhada transformar-se numa corrida](https://mcp-tool-shop-org.github.io/armature/#crossing) · [Leia o manual](https://mcp-tool-shop-org.github.io/armature/handbook/)
 
-Um modelo de vídeo pode produzir movimento, luz e vida que nenhum renderizador consegue. Não se pode dizer *quem está na tela e onde está posicionado*. A armadura fornece exatamente isso: uma malha de personagem canônica é preparada e animada no Blender sem interface, e o render se torna uma
-**sequência de controle** por quadro que o modelo de vídeo deve obedecer — para que o vídeo gerado por IA possa apresentar um personagem principal persistente cuja posição e pose sejam conhecidas em cada quadro.
+Armature transforma um GLB animado em poses, profundidade e controles de borda para geração de vídeo. Você escolhe o ator, a câmera e o tempo. Salve dois conjuntos de controles com `armature mocap-gate prepare` e compare as suas entradas com `armature mocap-gate compare` antes de executar um modelo.
 
-**A armadura é imagem para vídeo com um arquivo GLB em vez de uma imagem.** Tudo o que é espacial é criado, e o modelo adiciona vida a ele. O resultado é uma filmagem — filme, cenas, poses e movimentos de personagens, qualquer tipo de cena. Um jogo é apenas um dos consumidores dessa filmagem, nunca o limite da ferramenta.
-
-Posicione seu personagem no Blender. Renderize a sequência de controle. Deixe o modelo de vídeo adicionar vida a ela. A estrutura vem da geometria que você possui; a vida vem do modelo; a identidade é algo nomeado e versionado que está presente no prompt e na pilha de referências — nunca um acidente de um quadro sortudo.
+O movimento segue um caminho diferente. Uma caminhada e uma corrida compartilham um pé fixo. O GLB animado fornece as poses do sprite 2.5D diretamente. [Acompanhe o movimento ao longo do pipeline](https://mcp-tool-shop-org.github.io/armature/handbook/crossing/) ou [prepare uma sequência controlada por vídeo](docs/mocap-takes.md).
 
 ```mermaid
 flowchart LR
@@ -99,22 +96,21 @@ Fundado em **10 de agosto de 2026**. Treze experimentos foram concluídos e a te
 | Gastos | 22 sondagens de fundação a 4 créditos cada; E08–E12 mediram **0 créditos** (cobrança por hora de GPU); E13 gastos em 424–844 créditos de parceiros; E14 mediram **0 créditos de parceiros**. |
 | Mapa de licenças | Cada dependência adotada carrega um **documento de licença recuperado** (NÃO VERIFICADO = NÃO); camadas de terceiros adicionam **divulgação por rota** (decisão do mantenedor, 2026-08-12). |
 | Portões de gastos | O **portão CANON** rejeita envios pagos cujo assunto não pode ser correspondido a um cânone legível por máquina, disparando **antes** que o diretório de saída seja criado. |
-| Testes | Última linha de base completa medida (`v0.6.2`, 2026-12-19): **8631 aprovados** (`78` ignorados, `83.01%` cobertura de linha em `tools/`); o CI aplica `>=80%` no Python `3.13` e `-O`. |
-| Status | **v0.12.0** (alvo do manifesto, tag pendente; `v0.11.0` é a última tag git) — CLI de 19 subcomandos que tem como alvo 60 `SURFACE` módulos (`59` CPython + `blender_scene`). |
+| Testes | O CI verifica a cobertura do Python `3.13` e executa novamente os testes de validação com `-O`. |
+| Status | `v0.13.0` inclui 61 módulos no inventário `SURFACE`. Execute `armature modules` para obter a lista completa. |
 
 - **Detalhes dos experimentos:** arco de controle (`E01–E06`), reparo do equipamento + aprovação do esqueleto (`E07`), **primeira cena renderizada** (`E08`), linha de base de animação limpa (`E09`), animação mais detalhada (`E10`), falha crítica sem controle (`E11`), **mundo de rota livre** na versão 6.0 / `uni_pc` (`E12`), **rota composta** com bloqueio de identidade (`E13`, enviada, interrompida com gasto zero, reparada, reativada, executada e finalizada dentro de uma data; referências que orientam o modelo para determinar os mundos), e **LoRA cena-alavanca** em teste comparativo (`E14`: ambos os estilos LoRAs aplicados em pesos derivados; a figura mantém-se em `technically_color` e falha no par fotorrealista; o vencedor recebe uma camada de arquivo servido irresolvível e uma obrigação de crédito).
 - **Detalhes das rotas:** **rota animada** (elementos renderizados pelo equipamento AAPose → Animar; comprovada no nível da cena, pausada, com licença válida para ser retomada), **rota livre** (quadro inicial criado em GLB → camada da câmera na versão 6.0 / `uni_pc`; a identidade mantém-se sem ancoragem, o mundo mantido possui duas sementes, LoRA cena-alavanca medida em E14), **rota composta** (referências criadas em uma camada de bloqueio de identidade hospedada — identidade bloqueada, cinematografia determinada pelo modelo com mundos orientados por referências; nota de divulgação na especificação).
 - **Detalhes do Gate CANON:** verifica ambas as direções (o prompt abrange o cânone; tudo no prompt *é* cânone), tratando um ocupante nulo como um **buraco em vez de uma ausência**, dentro de cada um dos sete criadores de carga. `--no-canon` em um assunto que *tem* cânone é recusado; cada execução imprime `[canon] ARMED: <subject>` ou `[canon] UNGATED: <subject> — <census row reason>` e registra o resultado em `gates.CANON`.
-- **Detalhes dos testes:** `8631` aumentou em relação a `8602` em `v0.6.0` após a adição de `v0.6.1` `fuzz/` testes de corpus e `v0.6.2` `verify.py`, testes multiplataforma `curl` e testes de paridade da interface. As sequências pós-`v0.6.2` (`external_rig`, `creature_arc`, `rig_audit`, `pose_check`, `grasp`, `mocap_*`, `arachnid_mocap`, `multimorph_mocap`, `wan22_local_driver`, `review_desk`, testes de colisão da Sprint 91 e `procedural`) são reavaliadas pelo CI / verificação serial antes da marcação `v0.12.0`; os recursos locais do equipamento são ignorados visivelmente.
 - **Detalhes do status:** adiciona Arc 0 + Arc 1, `SO(3)` simbólico de destilação de movimento procedural e `CUBICSPLINE` compilador (`procedural`), a sequência de testes de colisão GLB da Sprint 91 com zero cortes, locomoção multi-mórfica/aracnídea/humanoide e portões de captura de movimento, driver local Wan 2.2 e OpenSSF `#17830` / `80%` de aumento da cobertura do CI. Não é a versão 1.0.0: `filled` e `shotdiag.py` permanecem abertos para calibração visual. Consulte abaixo, [CHANGELOG.md](CHANGELOG.md) e [docs/tools.md](docs/tools.md).
 
-### Capacidades atuais (alvo do manifesto `v0.12.0`)
+### Capacidades atuais
 
 - **Destilação procedural de IA e captura de movimento (mocap) e compilação de `CUBICSPLINE` (Arc 0 + Arc 1):** pré-download/pré-inferência da licença do sistema de captura de movimento (mocap) (`Gate PROCEDURAL`), distância geodésica `SO(3)` de Fréchet + destilação simbólica de movimento de fase compartilhada de Fourier / cúbica Hermite adaptativa / mola-amortecedor (`ProceduralMotionSpec`), ajuste de parâmetros simbólicos imutáveis (`tune`) e glTF 2.0 Apêndice C `CUBICSPLINE` + `v0x0086` `.pmbank` compilação (`procedural` / `armature procedural {license-check,fit,verify,tune,compile}`).
 - **Simulação de colisão e de vestuário (Sprint 91):** scanner de interseção de triângulos GLB de malha deformada para todas as partes (`glb_clip_scanner` / `armature clip-scan`, Gate `CLIP_SCAN`), simulação refinada de 24 ossos para casaco/fivela/dobra + `enforce_zero_clip_coat_over_legs` (`garment_sim`) e `100%`, e armadura/ombradeira rígida acoplada `SO(3)xR^3` com IK de cone de pulso HEMA (`self_collision_ik`).
 - **Morfologia múltipla e locomoção de aracnídeos:** codecs para quadrúpedes/serpentes/bípedes alados `.pmbank` (`1,280 B` / `1,184 B` / `1,408 B`), rastreador de cinemática de vídeo de silhueta, compiladores de rig de contorno duplo geodésico (`FACET-DOGFOOD-04..07`), sintetizadores de múltiplos clipes Hard-IK de 60 Hz + auditor de malha deformada LBS (`multimorph_mocap`, Gate `MULTIMORPH_MOCAP`) e captura de movimento de aracnídeo com 8 patas + `ARACHNID_PMBANK_v1` (`1,052 B`) + IK radial de garra com 6 articulações (`arachnid_mocap`, Gate `ARACHNID_MOCAP`).
 - **Captura de movimento de personagens humanoides, auditoria e otimização de animações:** Solucionador de pés com três pontos de articulação e estabilização da cabeça vestibulo-ocular (`foot_head_stabilizer`), Gate `MOCAP_QUALITY` + destilador de conjunto multi-ciclo `.pmbank` (`mocap_quality_gate`), avaliação de animações de personagens com múltiplos sistemas (`rig_audit`), teste de estresse de deformação LBS FK (`pose_check`), preensão cilíndrica de arma com cinco dedos (`grasp`, `grasp_gltf`, Gate `GRASP`), C2 `SO(3)` fluxo / otimização multi-clip de 60 Hz glTF / `1,584 B`, matemática procedural Troje `K=8` `.pmbank` (`so3_flow_and_inertializer`, `gltf_multiclip_baker`, `sprint86_pose_compiler`), retargeting híbrido UE5 / `SOMA77` de vídeo (`mocap_glb_retarget`, `mocap_retarget`), ingestão de animação GLB externa (`external_rig`) e C1 arcos de movimento de criaturas/naves (`creature_arc`).
-- **Ferramentas e práticas de engenharia para o ambiente de desenvolvimento local:** pure-stdlib Split-Expert local Wan 2.2 A14B driver (`wan22_local_driver`), localhost MP4 Review Desk com comparação A/B sincronizada e `B` marcadores de quadros (`review_desk`), inspetor/verificador unificado em 7 formatos `.pmbank` (`pmbank_inspect` / `armature pmbank`, Gate `PMBANK`), compatível com várias plataformas `curl` + stdlib `verify.py`, OpenSSF `#17830`, `80%`, cobertura de testes CI, `fuzz/`, conjunto de dados de teste e CLI com 19 subcomandos, direcionado a 60 `SURFACE` módulos (`59` CPython + `blender_scene`).
+- **Ferramentas e higiene de engenharia para o estúdio local:** pure-stdlib Split-Expert local Wan 2.2 A14B driver (`wan22_local_driver`), localhost MP4 Review Desk com comparação A/B sincronizada e marcadores de `B` quadros (`review_desk`), inspetor/verificador unificado de 7 formatos `.pmbank` (`pmbank_inspect` / `armature pmbank`, Gate `PMBANK`), multiplataforma `curl` + stdlib `verify.py`, OpenSSF `#17830`, `80%`, cobertura do CI, `fuzz/` corpus e CLI de 19 subcomandos que visa 61 `SURFACE` módulos (`60` CPython + `blender_scene`).
 
 ### O que é medido (o arco atual)
 
@@ -292,8 +288,7 @@ uma ferramenta grava onde seus argumentos indicam. Falhas inesperadas imprimem u
 As recusas deliberadas não: cada barreira levanta um erro tipado que contém a medição que
 a acionou, e **nenhuma delas é uma `assert`** — o conjunto é executado uma segunda vez sob `-O` no CI
 para provar que elas ainda são acionadas.
-- **Status de suporte** — `main` é o único estado suportado. Existem versões marcadas (`v0.12.0`
-é o destino atual do manifesto, aguardando a criação da tag; `v0.11.0` é a tag git mais recente); não há política de retrocompatibilidade e nem SLA.
+- **Estado do suporte** — As correções têm como alvo `main`. Não existe uma política de retrocompatibilidade ou um acordo de nível de serviço. Consulte [lançamentos](https://github.com/mcp-tool-shop-org/armature/releases) para obter versões marcadas.
 
 **Governança e comunidade.** [GOVERNANCE.md](GOVERNANCE.md) documenta a autoridade do responsável,
 a assinatura de lançamentos e o mapa de evidências das OpenSSF Melhores Práticas (`projects/17830`) / OSPS.

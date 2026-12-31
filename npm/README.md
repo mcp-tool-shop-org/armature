@@ -113,7 +113,7 @@ happens to have it.
 | `armature routes {check-weight,profiles,rulings,attribution}` | Inspect route_gates rulings, G1/hosted profiles, and attribution |
 | `armature review --desk <dir> [--check \| --export-md]` | MP4 Review Desk: check, export Markdown, or serve locally |
 | `armature arachnid` | Gate ARACHNID_MOCAP: inspect/verify ARACHNID_PMBANK_v1 |
-| `armature mocap-gate` | Gate MOCAP_QUALITY: audit raw SOMA77 .npz lifts |
+| `armature mocap-gate` | Prepare and compare video-controlled takes or audit raw SOMA77 .npz lifts |
 | `armature wan22` | Emit validated Split-Expert Wan 2.2 ComfyUI workflow JSON |
 | `armature multimorph-mocap` | Gate MULTIMORPH_MOCAP: multi-morphology .pmbank & 60 Hz IK |
 | `armature clip-scan` | Gate CLIP_SCAN: deformed-mesh GLB self-collision & floor scanner |

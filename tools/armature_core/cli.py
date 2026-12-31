@@ -1044,6 +1044,36 @@ def _cmd_arachnid_inspect(args):
     })
 
 
+def _cmd_mocap_contact(args):
+    from . import grasp, grasp_gltf
+
+    result = grasp_gltf.audit_mount(args.glb, args.clip, args.primary, args.secondary,
+                                   args.offset_mm, tolerance_mm=args.tolerance_mm,
+                                   holds=args.hold, substeps=args.substeps)
+    grasp.require_grip(result)
+    if args.json:
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return 0
+    return _ok("MOCAP_GATE", result)
+
+
+def _cmd_mocap_take(args):
+    from . import mocap_take
+
+    if args.mocap_gate_cmd == "prepare":
+        result = mocap_take.prepare(
+            actor=args.actor, motion=args.motion, clip=args.clip, frames=args.frames,
+            out=args.out, camera=args.camera, control=args.control, model=args.model,
+            prompt=args.prompt, fps=args.fps, start_s=args.start_s, seed=args.seed,
+            strength=args.strength)
+    else:
+        result = mocap_take.compare(args.left, args.right)
+    if args.json:
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return 0
+    return _ok("MOCAP_GATE", result)
+
+
 def _cmd_mocap_gate_check(args):
     """Run Gate MOCAP_QUALITY on a SOMA77 .npz lift."""
     from . import mocap_quality_gate as MQG
@@ -1374,6 +1404,7 @@ SURFACE = [
     ("production_round2_driver", "staged Round-2 multi-asset certification entry point"),
     ("mocap_retarget", "chord-compensated 120 Hz mocap retargeting maths for UniRig GLBs"),
     ("mocap_glb_retarget", "hybrid 3D mocap, GEM-X/SOMA77 lift, and pmbank retargeter"),
+    ("mocap_take", "prepare and compare offline video-controlled motion takes"),
     ("foot_head_stabilizer", "humanoid 3-rocker reverse-foot solver and vestibulo-ocular head stabilizer"),
     ("mocap_quality_gate", "multi-cycle ensemble .pmbank distiller and lift audit — Gate MOCAP_QUALITY"),
     ("wan22_local_driver", "pure-stdlib split-expert Wan 2.2 A14B FP8 + LightX2V ComfyUI driver"),
@@ -2108,16 +2139,55 @@ def main(argv=None):
     # Gate MOCAP_QUALITY — physical audit on a raw SOMA77 .npz lift.
     p_mgate = sub.add_parser(
         "mocap-gate",
-        help="Gate MOCAP_QUALITY: audit SOMA77 .npz lifts",
+        help="prepare motion takes, compare inputs and audit SOMA77 lifts",
         description=(
-            "Run Gate MOCAP_QUALITY over a SOMA77 .npz capture to detect ankle speed/accel "
-            "teleport glitches, hip-travel drops, and contralateral arm-phase inversions."),
+            "Prepare video controls offline, compare two takes, or run Gate MOCAP_QUALITY "
+            "over a SOMA77 walking capture."),
         epilog=HALT_EPILOG,
         formatter_class=_EpilogUnwrapped,
     )
     mgate_sub = p_mgate.add_subparsers(
-        dest="mocap_gate_cmd", required=True, metavar="{check}"
+        dest="mocap_gate_cmd", required=True, metavar="{prepare,compare,contact,check}"
     )
+    contact = mgate_sub.add_parser(
+        "contact", help="check a prop-local mount at and between shared LINEAR keys",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped)
+    contact.add_argument("glb", help="single-skin GLB with a named animation")
+    contact.add_argument("--clip", required=True)
+    contact.add_argument("--primary", default="SOCKET_weapon_r", help="driving skin joint")
+    contact.add_argument("--secondary", default="SOCKET_pommel_l", help="measured skin joint")
+    contact.add_argument("--offset-mm", required=True, type=float, nargs=3, metavar=("X", "Y", "Z"))
+    contact.add_argument("--tolerance-mm", required=True, type=float)
+    contact.add_argument("--hold", action="append", nargs=2, type=int, metavar=("START", "END"),
+                         help="inclusive zero-based held key range, repeat after a release")
+    contact.add_argument("--substeps", type=int, default=2, help="samples per key interval (1 to 8)")
+    contact.add_argument("--json", action="store_true", help="machine-readable output")
+    contact.set_defaults(_mocap_gate_func=_cmd_mocap_contact)
+    take = mgate_sub.add_parser(
+        "prepare", help="stage a private ComfyUI VACE graph and ordered PNG controls offline",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped)
+    take.add_argument("--actor", required=True, help="source character GLB")
+    take.add_argument("--motion", required=True, help="GLB containing the rough animation")
+    take.add_argument("--clip", required=True, help="unique animation name in the motion GLB")
+    take.add_argument("--frames", required=True, help="folder of consecutive numbered PNG controls")
+    take.add_argument("--control", required=True, choices=("depth", "pose", "edge"))
+    take.add_argument("--camera", required=True, help="camera setup identifier")
+    take.add_argument("--prompt", required=True, help="positive acting direction")
+    take.add_argument("--model", choices=("vace-14b", "vace-1.3b"), default="vace-14b")
+    take.add_argument("--fps", required=True, type=float, help="control frames per second")
+    take.add_argument("--start-s", type=float, default=0., help="first control time in seconds")
+    take.add_argument("--strength", type=float, default=1., help="VACE control strength in (0,1]")
+    take.add_argument("--seed", required=True, type=int)
+    take.add_argument("--out", required=True, help="new private take directory")
+    take.add_argument("--json", action="store_true", help="machine-readable output")
+    take.set_defaults(_mocap_gate_func=_cmd_mocap_take)
+    pair = mgate_sub.add_parser(
+        "compare", help="verify staged graphs and identify which take inputs changed",
+        epilog=HALT_EPILOG, formatter_class=_EpilogUnwrapped)
+    pair.add_argument("left", help="first take directory")
+    pair.add_argument("right", help="second take directory")
+    pair.add_argument("--json", action="store_true", help="machine-readable output")
+    pair.set_defaults(_mocap_gate_func=_cmd_mocap_take)
     p_mg_chk = mgate_sub.add_parser(
         "check",
         help="run Gate MOCAP_QUALITY on a SOMA77 .npz file",

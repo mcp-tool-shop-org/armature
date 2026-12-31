@@ -16,17 +16,15 @@
   <a href="https://www.bestpractices.dev/en/projects/17830"><img src="https://www.bestpractices.dev/projects/17830/badge" alt="OpenSSF Best Practices"></a>
 </p>
 
-# 骨架
+# armature
 
-**你挡住了镜头。模型拍摄了它。**
+**在 Blender 中安排镜头，保留可编辑的角色动作。**
 
-**[登录页面和手册 →](https://mcp-tool-shop-org.github.io/armature/)**
+[观看行走变为奔跑](https://mcp-tool-shop-org.github.io/armature/#crossing) · [阅读手册](https://mcp-tool-shop-org.github.io/armature/handbook/)
 
-一个视频模型可以产生任何渲染器都无法产生的运动、光线和生命。无法判断*屏幕上是谁以及他们站在哪里*。armature 正好提供了这一点：一个规范的角色网格在无头 Blender 中进行设置和动画，渲染结果成为每一帧的**控制序列**，视频模型必须遵守该序列——因此，AI 生成的视频可以呈现一个持续存在的主要角色，并且每一帧都知道该角色的位置和姿势。
+Armature将一个绑定好的 GLB 模型转换为姿势、深度和边缘控制，用于视频生成。您可以选择角色、摄像机和时间。使用 `armature mocap-gate prepare` 保存两组控制，并在运行模型之前，使用 `armature mocap-gate compare` 比较它们的输入。
 
-**armature 是图像到视频的转换，使用 GLB 文件而不是图像。** 所有空间元素都由作者创作，模型在其之上赋予生命。最终交付的是素材——电影、过场动画、角色姿势和动作，以及任何镜头。游戏只是该素材的消费者之一，而不是该工具的边界。
-
-在 Blender 中设置你的角色。渲染控制序列。让视频模型在其之上赋予生命。结构来自你拥有的几何体；生命来自模型；身份是一个命名的、版本化的事物，它存在于提示和参考堆栈中——而不是幸运帧的偶然结果。
+交叉步的路径不同。行走和奔跑都共享一个支撑脚。动画 GLB 模型直接提供 2.5D 精灵的姿势。[通过流水线跟踪运动](https://mcp-tool-shop-org.github.io/armature/handbook/crossing/)，或[准备一个视频控制的镜头](docs/mocap-takes.md)。
 
 ```mermaid
 flowchart LR
@@ -96,22 +94,21 @@ npm 包是一个**启动器，而不是一个端口**：在第二种语言中重
 | 支出 | 22 个初始探测，每个探测 4 个积分；E08–E12 计量 **0 积分**（GPU 小时计费）；E13 在 424–844 合作伙伴积分中支出；E14 计量 **0 合作伙伴积分**。 |
 | 许可证映射 | 每个采用的依赖项都包含一个**检索到的许可证文档**（未验证 = 否）；第三方层级添加**每个路线的披露**（维护者决定，2026-08-12）。 |
 | 支出门控 | **门控 CANON 拒绝付费提交，如果其主题无法与可机器读取的规范进行匹配，则会在创建输出目录**之前**触发。 |
-| 测试 | 上次测量的完整套件基线（`v0.6.2`，2026-12-19）：**8631 个通过**（`78` 个跳过，在 `tools/` 中覆盖 `83.01%` 行）；CI 强制执行 Python `3.13` 和 `-O` 上的 `>=80%`。 |
-| 状态 | **v0.12.0**（清单目标，等待标签剪切；`v0.11.0` 是最新的 git 标签）——19 个子命令 CLI，针对 60 个 `SURFACE` 模块（`59` CPython + `blender_scene`）。 |
+| 测试 | CI 检查 Python `3.13` 的代码覆盖率，并使用 `-O` 重新运行关卡测试。 |
+| 状态 | `v0.13.0` 包含 `SURFACE` 目录中的 61 个模块。运行 `armature modules` 以获取完整列表。 |
 
 - **实验细节：** 控制弧线（`E01–E06`）、设备修复 + 骨骼审核（`E07`）、**首次渲染的镜头**（`E08`）、干净的基准线（`E09`）、密集化的驱动（`E10`）、无控制的严重故障（`E11`）、**自由路线的世界**，版本为 6.0 / `uni_pc`（`E12`）、**合成路线**的身份锁定（`E13`，已分发，在零花费时停止，已修复、重新武装、运行并关闭，所有操作都在同一日期内完成；参考基础用于指导模型决策的世界），以及 **LoRA 场景杠杆**烘焙测试（`E14`：两种风格 LoRAs 绑定在派生权重上；人物模型在 `technically_color` 上保持，但在照片级渲染中失败；获胜者将获得一个无法解决的已服务文件层和一个信用义务）。
 - **路线细节：** **驱动路线**（基于设备的渲染 AAPose 骨骼 → 动画；在镜头级别验证，已停用，已获得许可以重新启用）、**自由路线**（GLB 制作的起始帧 → 6.0 / `uni_pc` 版本的摄像机层；身份保持未锚定，已传递的世界保持在两个种子点上，LoRA 场景杠杆在 E14 中衡量）、**合成路线**（将参考内容整合到托管的身份锁定层中——身份锁定的、基于模型的摄影，世界由参考内容驱动；在规范中包含披露说明）。
 - **门控规范细节：** 检查两个方向（提示涵盖规范；提示中的所有内容*都是*规范），将空占位符视为**一个孔，而不是一个缺失**，在七个有效负载构建器中的每一个中。 `--no-canon` 针对*具有*规范的主题将被拒绝；每次操作都会打印 `[canon] ARMED: <subject>` 或 `[canon] UNGATED: <subject> — <census row reason>`，并在 `gates.CANON` 中记录结果。
-- **测试细节：** `8631` 相比 `8602` 在 `v0.6.0` 时有所提升，添加了 `v0.6.1` `fuzz/` 语料库测试和 `v0.6.2` `verify.py`，跨平台 `curl`，以及前端对等测试。在标记 `v0.12.0` 之前，通过 CI / 串行验证重新衡量后 `v0.6.2` 阶段的测试（`external_rig`、`creature_arc`、`rig_audit`、`pose_check`、`grasp`、`mocap_*`、`arachnid_mocap`、`multimorph_mocap`、`wan22_local_driver`、`review_desk`、Sprint 91 碰撞测试和 `procedural`）；基于设备的本地资源将不会被明显地跳过。
 - **状态细节：** 添加了 Arc 0 + Arc 1 符号 `SO(3)` 程序化运动蒸馏和 `CUBICSPLINE` 编译器（`procedural`）、Sprint 91 零剪切 GLB 碰撞套件、多变形/多足/人形运动和动作捕捉门控、本地 Wan 2.2 驱动程序，以及 OpenSSF `#17830` / `80%` CI 覆盖率提升。尚未达到 1.0.0 版本：`filled` 和 `shotdiag.py` 视觉校准仍在进行中。请参阅下文、[CHANGELOG.md](CHANGELOG.md) 和 [docs/tools.md](docs/tools.md)。
 
-### 当前功能（`v0.12.0` 清单目标）
+### 当前功能
 
 - **程序化 AI-动作捕捉蒸馏和 `CUBICSPLINE` 编译（Arc 0 + Arc 1）：** 预下载/预推理动作捕捉后端许可门控（`Gate PROCEDURAL`）、测地线 `SO(3)` Fréchet 均值 + 共享相位傅里叶 / 自适应三次 Hermite / 弹簧阻尼符号运动蒸馏（`ProceduralMotionSpec`）、不可变的符号参数调整（`tune`），以及 glTF 2.0 附录 C `CUBICSPLINE` + `v0x0086` `.pmbank` 编译（`procedural` / `armature procedural {license-check,fit,verify,tune,compile}`）。
 - **碰撞和服装模拟（Sprint 91）：** 所有部件的变形网格 GLB 三角形相交扫描器（`glb_clip_scanner` / `armature clip-scan`，门控 `CLIP_SCAN`）、纯化的 24 骨骼外套/扣/褶皱悬垂 + `enforce_zero_clip_coat_over_legs`（`garment_sim`），以及 `100%` 刚性护臂/肩甲耦合 `SO(3)xR^3` HEMA 手腕锥体 IK（`self_collision_ik`）。
 - **多形态和多足运动：** 四足/蛇形/翼式双足 `.pmbank` 编解码器（`1,280 B` / `1,184 B` / `1,408 B`）、轮廓视频运动学跟踪器、测地线双轮廓刚体编译器（`FACET-DOGFOOD-04..07`）、60 Hz 硬 IK 多片段合成器 + 变形网格 LBS 审计器（`multimorph_mocap`，门控 `MULTIMORPH_MOCAP`），以及 8 条腿的多足动作捕捉 + `ARACHNID_PMBANK_v1`（`1,052 B`）+ 6 个门控的径向爪 IK（`arachnid_mocap`，门控 `ARACHNID_MOCAP`）。
 - **人形动作捕捉、刚体审计和烘焙：** 3 摇杆反向足部求解器和前庭-视觉头部稳定器（`foot_head_stabilizer`）、门控 `MOCAP_QUALITY` + 多周期集成 `.pmbank` 蒸馏器（`mocap_quality_gate`）、多后端角色刚体分级（`rig_audit`）、LBS FK 变形应力测试（`pose_check`）、封闭形式的五指圆柱形武器抓握（`grasp`、`grasp_gltf`、门控 `GRASP`）、C2 `SO(3)` 流 / 60 Hz 多片段 glTF 烘焙 / `1,584 B` Troje `K=8` `.pmbank` 程序化数学（`so3_flow_and_inertializer`、`gltf_multiclip_baker`、`sprint86_pose_compiler`）、混合 UE5 / `SOMA77` 视频提升重定向（`mocap_glb_retarget`、`mocap_retarget`）、外部 GLB 刚体摄取（`external_rig`），以及 C1 生物/飞船运动弧线（`creature_arc`）。
-- **本地工作室工具和工程卫生：** 纯标准库 Split-Expert 本地 Wan 2.2 A14B 驱动程序（`wan22_local_driver`）、localhost MP4 审查工作台，具有同步的 A/B 比较和 `B` 帧书签（`review_desk`）、统一的 7 格式 `.pmbank` 检查器/验证器（`pmbank_inspect` / `armature pmbank`，门控 `PMBANK`）、跨平台 `curl` + 标准库 `verify.py`、OpenSSF `#17830`、`80%` CI 覆盖率提升、`fuzz/` 语料库和 19 个子命令 CLI，用于定位 60 个 `SURFACE` 模块（`59` CPython + `blender_scene`）。
+- **本地工作室工具和工程规范：** 纯标准库 Split-Expert 本地 Wan 2.2 A14B 驱动程序 (`wan22_local_driver`)，localhost MP4 审查台，具有同步的 A/B 比较和 `B` 帧书签 (`review_desk`)，统一的 7 种格式 `.pmbank` 检查器/验证器 (`pmbank_inspect` / `armature pmbank`，关卡 `PMBANK`)，跨平台 `curl` + 标准库 `verify.py`，OpenSSF `#17830`，`80%` CI 代码覆盖率，`fuzz/` 语料库，以及 19 个子命令的 CLI，针对 61 个 `SURFACE` 模块 (`60` CPython + `blender_scene`)。
 
 ### 正在衡量的内容（当前弧线）
 
@@ -237,7 +234,7 @@ CI 的确切配方是 `.github/workflows/ci.yml` 中的 `python-tests` 作业；
 除此之外，没有任何内容会进行网络调用。
 - **权限**——普通用户权限。无需提升权限、无需安装服务、无需写入注册表或系统设置。
 - **潜在问题，通过披露而不是通过回避来解决**——文件操作不会进行沙箱隔离；工具会将数据写入其参数指定的任何位置。意外错误会打印原始回溯信息。有意的拒绝不会发生：每个网关都会引发一个带有触发它的度量的类型化错误，并且**其中没有任何一个是 `assert`**——该套件会在 CI 中第二次运行 `-O`，以证明它们仍然会引发错误。
-- **支持状态**——`main` 是唯一受支持的状态。存在带有标签的发布版本（`v0.12.0` 是当前的清单目标，等待发布标签；`v0.11.0` 是最新的已发布 git 标签）；没有回溯策略，也没有 SLA。
+- **支持状态** — 修复目标 `main`。没有回溯策略或服务级别协议。请参阅 [发布说明](https://github.com/mcp-tool-shop-org/armature/releases)，以获取标记版本。
 
 **治理与社区。** [GOVERNANCE.md](GOVERNANCE.md) 记录了维护者的权限、发布签名以及 OpenSSF 最佳实践（`projects/17830`）/ OSPS 基线证据图。
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) 采用贡献者公约 v2.1。

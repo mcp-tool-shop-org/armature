@@ -15,7 +15,7 @@ export function withBase(path = ''): string {
 
 export const config: DefaultSiteConfig = {
   template: 'default',
-  title: 'armature — You block the shot. The model shoots it.',
+  title: 'Armature — Direct the shot. Keep the motion.',
   description:
     'Image-to-video with a GLB instead of an image. Spatial previz, control sequences, and gates for video diffusion across film, cutscenes, character performance, and any shot at all — every instrument refuses by name.',
   logoBadge: 'AR',
@@ -28,17 +28,17 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" class="site-footer-link">MCP Tool Shop</a>. Founded 2026-08-10; the record is the repo’s docs tree.',
 
   hero: {
-    badge: 'v0.12.1 · 14 experiments closed · 60 core modules · 19 CLI commands',
-    headline: 'armature —',
-    headlineAccent: 'You block the shot. The model shoots it.',
-    description:
-      'Image-to-video with a GLB instead of an image. Spatial previz, control sequences, and gates for video diffusion across film, cutscenes, character performance, and any shot at all. A game is one consumer, never the boundary.',
-    primaryCta: { href: '#quickstart', label: 'First shot in 3 commands' },
-    secondaryCta: { href: withBase('handbook/'), label: 'Read the handbook' },
+    badge: 'v0.13.0 · Armature',
+    headline: 'Direct the shot.',
+    headlineAccent: 'Keep the motion.',
+    description: 'Stage a rigged character in Blender. Compare motion takes, check a grip through a swing and bring the same performance into a game or video.',
+    primaryCta: { href: withBase('handbook/crossing/'), label: 'Trace the stride' },
+    secondaryCta: { href: withBase('handbook/'), label: 'Handbook' },
     previews: [
       { label: 'PyPI · armature-studio', code: 'pip install armature-studio' },
       { label: 'npm launcher', code: 'npm install -g @mcptoolshop/armature-studio' },
       { label: 'Verify install', code: 'armature check' },
+      { label: 'Inspect a motion take', code: 'armature mocap-gate prepare --help' },
     ],
   },
 
@@ -113,7 +113,7 @@ export const config: DefaultSiteConfig = {
       title: 'Where this is',
       subtitle:
         'armature was founded on 2026-08-10. The thesis it exists to test — does a CG-rendered control sequence hold a character through a video model — is now measured at product level across fourteen closed experiments (E01–E14, with E05 withdrawn un-run on a falsified premise), judged by the maintainer’s eye, and a negative result remains a full success here. The counters below are dated; README.md in the repo carries the live ones.',
-      columns: ['Counter', 'As of v0.12.1'],
+      columns: ['Counter', 'As of v0.13.0'],
       rows: [
         [
           'Experiments',
@@ -141,7 +141,7 @@ export const config: DefaultSiteConfig = {
         ],
         [
           'What exists today',
-          'v0.12.1 ships armature_core on PyPI (armature-studio) and npm (@mcptoolshop/armature-studio launcher with --launcher-json), exposing a 19-subcommand CLI over 60 SURFACE modules (59 pure CPython + blender_scene; 61 total in armature_core including cli.py) and an 80-tool tools/ shelf. Recent releases cover CWE-502 pickle-free SOMA77 .npz loading, Review Desk GET Host-header protection and stat-cached media allowlists, cKDTree + lazy AABB clip scanning, procedural (symbolic SO(3) motion distillation & CUBICSPLINE compilation under Gate PROCEDURAL), pmbank_inspect, multimorph_mocap, garment_sim, glb_clip_scanner, self_collision_ik, foot_head_stabilizer, mocap_quality_gate, wan22_local_driver, arachnid_mocap, and review_desk alongside external_rig, creature_arc, grasp, shotdiag, and the spend/routing/licence gates. See handbook/cli-and-workflow/ for the complete command and module reference.',
+          'v0.13.0 adds offline preparation and comparison of video controls and independent prop contact checks. Install armature-studio from PyPI or use the npm launcher. Run armature modules to inspect all 61 modules.',
         ],
         [
           'Health & feature passes',

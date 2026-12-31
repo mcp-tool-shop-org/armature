@@ -638,6 +638,16 @@ def test_synthetic_self_collision_ik_twist_dp_outer_shell_bracer_wrist_and_round
     rep = SCI.audit_v11_serialized_glb_roundtrip(good_glb, meta, cal, tw_spec, purify, outer_cache)
     assert rep["passed"] is True
     assert rep["clips"]["synth_jog"]["armor_plate_strain_max"] <= 1.001
+    # A jog has sockets, but it cannot pass as carrying a fixed two-hand prop.
+    with pytest.raises(SCI.GateGrip) as drift:
+        SCI.audit_v11_serialized_glb_roundtrip(
+            good_glb, meta, cal, tw_spec, purify, outer_cache, sword_clip_names=["synth_jog"])
+    assert drift.value.evidence["clause"] == "two_hand_pommel_lock"
+    assert drift.value.evidence["mount"]["failed_samples"] > 0
+    with pytest.raises(SCI.GateGrip) as bad_spacing:
+        SCI.audit_v11_serialized_glb_roundtrip(
+            good_glb, meta, cal, tw_spec, purify, outer_cache, sword_clip_names=["synth_jog"], l_grip=0.)
+    assert bad_spacing.value.evidence["clause"] == "two_hand_spacing"
 
     # Negative control A: stale twist leaf track -> must refuse!
     G_bad = G_jog.copy()

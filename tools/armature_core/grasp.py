@@ -2446,6 +2446,67 @@ def _lbs(V, J, W, skin_world, ibm):
     return out
 
 
+def mount_targets(primary_world, offset_m):
+    """Apply the prop's full world transform to an authored local offset in metres."""
+    frames = np.asarray(primary_world)
+    if frames.ndim != 3 or not len(frames):
+        _fail("mount_frames", "expected a nonempty stack of 4x4 prop transforms")
+    frames = _array(frames, (len(frames), 4, 4), "primary world")
+    offset = _array(offset_m, (3,), "local mount offset")
+    basis = frames[:, :3, :3]
+    if (not np.allclose(frames[:, 3], [0., 0., 0., 1.], atol=1e-9, rtol=0)
+            or np.any(np.linalg.det(basis) == 0)):
+        _fail("mount_frame_invalid", "prop transforms must be affine and invertible")
+    return _array(frames[:, :3, 3] + basis @ offset, (len(frames), 3), "mount targets")
+
+
+def measure_mount(primary_world, secondary_xyz, offset_m, *, times_s, tolerance_mm, active=None):
+    """Check a socket against a fixed point on the prop at actual sample times.
+
+    Return evidence even on drift. Exclude samples outside authored holds.
+    This measures position only. Wrist orientation and skin contact need their
+    own checks.
+    """
+    expected = mount_targets(primary_world, offset_m)
+    count = len(expected)
+    observed = _array(secondary_xyz, expected.shape, "secondary position")
+    times = _array(times_s, (count,), "sample times")
+    if times[0] < 0 or np.any(np.diff(times) <= 0):
+        _fail("mount_time_order", "sample times must be nonnegative and strictly increasing")
+    if not math.isfinite(tolerance_mm) or tolerance_mm < 0:
+        _fail("mount_tolerance", "expected a finite nonnegative tolerance in millimetres")
+    mask = np.ones(count, dtype=bool) if active is None else np.asarray(active)
+    if mask.shape != (count,) or mask.dtype != bool or not mask.any():
+        _fail("mount_hold_missing", "expected one boolean per sample and at least one held sample")
+    indices = np.flatnonzero(mask)
+    delta = (observed - expected) * 1000.
+    errors = np.linalg.norm(delta, axis=1)
+    if not np.isfinite(errors).all():
+        _fail("mount_residual_invalid", "non-finite socket displacement")
+    bad = indices[errors[indices] > tolerance_mm]
+
+    def sample(i):
+        return {"sample": int(i), "time_s": float(times[i]), "error_mm": float(errors[i]),
+                "delta_world_mm": delta[i].tolist(), "expected_world_m": expected[i].tolist(),
+                "observed_world_m": observed[i].tolist()}
+
+    return {"samples": count, "held": len(indices), "released": count - len(indices),
+            "offset_m": np.asarray(offset_m, dtype=float).tolist(), "tolerance_mm": float(tolerance_mm),
+            "failed_samples": len(bad), "pass": not len(bad),
+            "first_failure": sample(bad[0]) if len(bad) else None,
+            "worst": sample(indices[np.argmax(errors[indices])])}
+
+
+def require_grip(metrics):
+    """Use one GRASP evidence envelope for socket-only and full skin audits."""
+    violations = metrics["violations"]
+    if violations:
+        raise GateGrip(f"grip audit failed: {violations}",
+                       {"gate": "GRASP", "andon": "GateGrip", "clause": violations[0],
+                        "violations": violations, "metrics": metrics})
+    return metrics
+
+
 def verify_grip_and_wrist_gates(
     V, F, J0, W0, ibm,
     world,
@@ -2606,11 +2667,7 @@ def verify_grip_and_wrist_gates(
     if edge_stretch_seen > edge_stretch_max: violations.append("triangle_edge_stretch")
     metrics["violations"] = violations
     metrics["pass"] = not violations
-    if violations:
-        raise GateGrip(f"grip audit failed: {violations}",
-                       {"gate": "GRASP", "andon": "GateGrip", "clause": violations[0],
-                        "violations": violations, "metrics": metrics})
-    return metrics
+    return require_grip(metrics)
 
 
 def _publish_gate_to_errors_catalog():

@@ -2077,6 +2077,19 @@ def test_production_round2_helpers_clips_audits_and_driver(tmp_path: Path) -> No
     assert rep_unarmed["frames"] == 20
     rep_ls_gcal = P.audit_longsword_serialized(w_baked, sword_path, grasp_cal=m_w["grasp_calibration"])
     assert rep_ls_gcal["frames"] == 16
+    # Break the off hand in one key after reloading. Comparing the socket to
+    # itself would leave the lock metric exactly zero.
+    serialized = P.read_serialized_clip(w_baked, "longsword_carry")
+    prop = serialized["world"][:, serialized["joint_names"].index("SOCKET_weapon_r")]
+    hand = serialized["world"][:, serialized["joint_names"].index("SOCKET_pommel_l")]
+    hand[:, :3, 3] = prop[:, :3, 3] + prop[:, :3, 1] * .110
+    hand[4, 0, 3] += .005
+    from unittest.mock import patch
+    with patch.object(P, "read_serialized_clip", return_value=serialized):
+        broken = P.audit_longsword_serialized(w_baked, sword_path, grasp_cal=m_w["grasp_calibration"])
+    assert broken["mount"]["first_failure"]["sample"] == 4
+    assert broken["mount"]["worst"]["error_mm"] == pytest.approx(5.)
+    assert "serialized_grip_gate" in broken["failures"]
     rep_ls_none = P.audit_longsword_serialized(w_baked, sword_path, grasp_cal=None)
     assert rep_ls_none["frames"] == 16
 

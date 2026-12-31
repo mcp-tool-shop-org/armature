@@ -11,6 +11,8 @@
 
 # armature
 
+[Watch a walk blend into a sprint](https://mcp-tool-shop-org.github.io/armature/#crossing) · [Prepare and compare motion takes](https://github.com/mcp-tool-shop-org/armature/blob/main/docs/mocap-takes.md)
+
 **You block the shot. The model shoots it.**
 
 A video model can produce motion, light and life that no renderer can. It cannot be told
